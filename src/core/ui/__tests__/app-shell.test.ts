@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 const { AppShell } = await import("../app-shell");
 const { ToastProvider } = await import("../toast");
 const { NotificationCenter } = await import("../../notifications/center");
+const { ServiceWorkerRegistration } = await import("../../notifications/service-worker");
 
 type ShellProps = Parameters<typeof AppShell>[0];
 const props: Omit<ShellProps, "children"> = { modules: [] };
@@ -82,5 +83,19 @@ describe("通知中心認得的來源（AppShell）", () => {
       ["system", "系統狀態"],
     ]);
     expect(renderToStaticMarkup(tree)).not.toContain("系統狀態");
+  });
+});
+
+describe("離線頁（AppShell）", () => {
+  function contains(node: ReactNode, type: unknown): boolean {
+    if (Array.isArray(node)) return node.some((child) => contains(child, type));
+    if (!isValidElement<{ children?: ReactNode }>(node)) return false;
+    return node.type === type || contains(node.props.children, type);
+  }
+
+  it("登入後的每一頁都註冊 Service Worker（不只開啟手機通知時）：加到主畫面後沒網路才看得到離線頁", () => {
+    const tree = AppShell({ modules: [], children: createElement("p", null, "頁面內容") });
+
+    expect(contains(tree, ServiceWorkerRegistration)).toBe(true);
   });
 });
