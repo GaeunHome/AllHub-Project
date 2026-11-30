@@ -3,7 +3,12 @@
 /* 共用的彈出視窗 core/ui/dialog.tsx */
 /* 手機從底部升起撐滿寬度 寬螢幕置中 標題列固定只有本文捲動 */
 .dialog {
-  @apply m-0 mt-auto flex max-h-[90dvh] w-full max-w-none flex-col overflow-hidden rounded-t-2xl p-0;
+  @apply m-0 mt-auto flex w-full max-w-none flex-col overflow-hidden rounded-t-2xl p-0;
+  /* iOS 的鍵盤只縮小 visualViewport 由 dialog.tsx 量好寫進這兩個變數 */
+  /* 視窗排在看得到的範圍裡 下緣在鍵盤上面 寬螢幕的 inset 會蓋掉 */
+  top: var(--dialog-top, 0px);
+  bottom: var(--dialog-keyboard, 0px);
+  max-height: calc((100dvh - var(--dialog-top, 0px) - var(--dialog-keyboard, 0px)) * 0.9);
   border: 1px solid var(--line);
   color: var(--ink);
   background-color: var(--surface-solid);
@@ -29,16 +34,17 @@
 }
 /* 滿版的大面板 手機是整個螢幕 高度固定讓內容依面板高度排版 */
 .dialog-full {
-  height: 100dvh;
+  height: calc(100dvh - var(--dialog-top, 0px) - var(--dialog-keyboard, 0px));
   max-height: none;
   border-width: 0;
   border-radius: 0;
 }
+/* 手機橫放也走這裡 兩側扣掉瀏海的 safe area */
 @media (min-width: 40rem) {
   .dialog {
     inset: 0;
     margin: auto;
-    width: calc(100vw - 2rem);
+    width: calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-height: calc(100dvh - 4rem);
     border-radius: 1rem;
   }
@@ -53,7 +59,7 @@
   }
   /* 四周只留 1rem 不設上限 用 inset 撐開而不是 100vw 捲軸才不會吃掉右邊 */
   .dialog-full {
-    inset: 1rem;
+    inset: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     width: auto;
     height: auto;
     max-width: none;

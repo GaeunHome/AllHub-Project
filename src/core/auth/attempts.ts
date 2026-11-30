@@ -19,6 +19,8 @@ const STALE_MS = DAY_MS;
 export const REGISTER_ATTEMPTS = { scope: "register", max: 10, windowMs: HOUR_MS } satisfies AttemptRule;
 /** 同一個 IP 用無效邀請碼的次數 到上限後有效的也先不受理 猜邀請碼就沒有意義 */
 export const INVITE_FAILURES = { scope: "invite", max: 10, windowMs: HOUR_MS } satisfies AttemptRule;
+/** 同一個 IP 送出重設密碼的次數 成功失敗都算 每次都可能要算一次 scrypt */
+export const RESET_ATTEMPTS = { scope: "password-reset", max: 10, windowMs: HOUR_MS } satisfies AttemptRule;
 
 /**
  * IPv4 只有 40 億個 單純的 sha256 很快就能反查

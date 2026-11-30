@@ -82,6 +82,12 @@ describe("proxy", () => {
     expect(needsLogin("/offline")).toBe(true);
   });
 
+  it("重設密碼頁不用登入（忘記密碼的人登入不了）_名稱相近的路徑照樣要登入", () => {
+    expect(needsLogin("/reset-password")).toBe(false);
+    expect(needsLogin("/reset-passwordx")).toBe(true);
+    expect(needsLogin("/reset")).toBe(true);
+  });
+
   it("驗證碼圖片不用登入（登入與註冊頁要載得到）_名稱相近的路徑照樣要登入", () => {
     expect(needsLogin("/api/auth/captcha")).toBe(false);
     expect(needsLogin("/api/auth/captchax")).toBe(true);

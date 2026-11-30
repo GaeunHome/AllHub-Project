@@ -14,11 +14,15 @@ import { INVITE_DAY_OPTIONS, INVITE_USE_OPTIONS } from "../auth/invite-rules";
 import { updateTags, type CacheTag } from "../cache";
 import { INVALID_FORM_MESSAGE, actionErrorMessage, formFlag, formId, formText, formUuid } from "../form";
 import { MODULE_ID_PATTERN } from "../ids";
+import { formatTaipeiHourMinute } from "../time";
 import type { FormState } from "../ui/form-message";
-import { deleteUser, setModuleAccess, setUserDisabled, unlockUser, usernameOf } from "./service";
+import { deleteUser, issuePasswordReset, setModuleAccess, setUserDisabled, unlockUser, usernameOf } from "./service";
 
 /** 資料庫只存雜湊 link 只在建立當下的回應裡 重新整理就拿不回來 */
 export type InviteFormState = FormState & { link?: string };
+
+/** 重設密碼連結不存資料庫 跟邀請一樣只在這次回應裡 */
+export type ResetLinkFormState = FormState & { link?: string };
 
 const USER_GONE = "找不到這個帳號，可能已經被刪除";
 
@@ -152,6 +156,31 @@ export async function unlockUserAction(_prev: FormState, formData: FormData): Pr
   return runAction({ module: "admin", action: "解除鎖定", target: await usernameOf(userId) }, async () => {
     return afterWrite(await unlockUser(userId), { tags: [authTags.users], gone: USER_GONE });
   });
+}
+
+export async function createResetLinkAction(_prev: ResetLinkFormState, formData: FormData): Promise<ResetLinkFormState> {
+  const owner = await requireOwner();
+  const userId = formUuid(formData, "userId");
+  if (userId === null) return { error: INVALID_FORM_MESSAGE };
+  const scope = { module: "admin", action: "產生重設密碼連結" };
+  const actor = await auditActor();
+
+  // 回傳多了 link 所以不套 runAction log 一樣只記錯誤種類 不印連結
+  try {
+    const issued = await issuePasswordReset(owner.id, userId);
+    if (!issued) {
+      refresh();
+      return { error: USER_GONE };
+    }
+    audit(actor, { ...scope, target: issued.username });
+    return {
+      message: `已產生「${issued.username}」的重設密碼連結，${formatTaipeiHourMinute(issued.expiresAt)} 前有效，用過一次就失效。`,
+      link: `${await siteOrigin()}/reset-password?token=${issued.token}`,
+    };
+  } catch (error) {
+    audit(actor, { ...scope, outcome: "failure", target: await usernameOf(userId) });
+    return { error: actionErrorMessage(scope, error) };
+  }
 }
 
 export async function setModuleAccessAction(_prev: FormState, formData: FormData): Promise<FormState> {
