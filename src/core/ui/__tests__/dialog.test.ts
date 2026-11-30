@@ -331,10 +331,11 @@ describe("滿版的大面板（globals.css 的 .dialog-full）", () => {
     expect(mobile).toMatch(/border-width:\s*0/);
   });
 
-  it("寬螢幕：四周只留 1rem，寬高不設上限（不像 sm～lg 是置中的固定寬度卡片）", () => {
+  it("寬螢幕：四周只留 1rem（手機橫放時至少讓開瀏海的 safe area），寬高不設上限（不像 sm～lg 是置中的固定寬度卡片）", () => {
     const wide = fullRules().find((r) => r.media === "@media (min-width: 40rem)")!.body;
+    const sides = ["top", "right", "bottom", "left"].map((side) => `max\\(1rem, env\\(safe-area-inset-${side}\\)\\)`).join(" ");
 
-    expect(wide).toMatch(/inset:\s*1rem/);
+    expect(wide).toMatch(new RegExp(`inset:\\s*${sides};`));
     expect(wide).toMatch(/width:\s*auto/);
     expect(wide).toMatch(/height:\s*auto/);
     expect(wide).toMatch(/max-width:\s*none/);

@@ -1,4 +1,22 @@
-/* core 的元件樣式 卡片 頁面與欄位的間距 卡片裡的清單 */
+/* core 的元件樣式 版面的外框 卡片 頁面與欄位的間距 卡片裡的清單 */
+
+/* 導覽列與內容共用的左右內距 手機 16px 平板 24px 寬螢幕 32px */
+/* 手機橫放時瀏海那一邊的 safe area 比較寬 至少讓開它 */
+.shell-frame {
+  --shell-gutter: 1rem;
+  padding-left: max(var(--shell-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--shell-gutter), env(safe-area-inset-right));
+}
+@media (min-width: 40rem) {
+  .shell-frame {
+    --shell-gutter: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  .shell-frame {
+    --shell-gutter: 2rem;
+  }
+}
 
 .card {
   @apply rounded-2xl p-5 sm:p-6;

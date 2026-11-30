@@ -18,7 +18,7 @@ import { UserAvatar } from "./user-avatar";
 /** 導覽列與內容共用的外框 左右邊線才對齊 超寬螢幕才置中 免得一行拉太長 */
 const ACCOUNT_ICON = <Icon name="circle-user-round" className="size-[1.125rem]" />;
 
-export const SHELL_FRAME = "mx-auto w-full max-w-[120rem] px-4 sm:px-6 lg:px-8";
+export const SHELL_FRAME = "shell-frame mx-auto w-full max-w-[120rem]";
 
 export function AppHeader({ modules }: { modules: NavModule[] }) {
   return (
