@@ -72,13 +72,13 @@ export async function AccountSections() {
           <span className="inline-flex items-center gap-1">
             變更密碼
             <InfoTip label="忘記密碼或要登出所有裝置">
-              {/* 只有站長拿得到資料庫的連線字串 成員只能請站長重設 */}
+              {/* 站長不能替自己產生重設連結 只能用命令列 成員找站長產生連結 */}
               {isOwner ? (
                 <>
                   忘記密碼用 <code>npm run account -- passwd {user.username}</code> 重設，所有裝置會登出
                 </>
               ) : (
-                "忘記密碼請找站長重設，改密碼會登出其他裝置"
+                "忘記密碼請找站長重設，用他給的連結設新密碼"
               )}
             </InfoTip>
           </span>

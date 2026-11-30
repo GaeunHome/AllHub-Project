@@ -1,5 +1,18 @@
 import type { NextConfig } from "next";
 
+// 不放 script-src 與 nonce 每個請求都要換 nonce 時 Cache Components 的靜態外框就不能先給
+// YouTube 播放器與 Geetest 也要載入外部腳本 所以只放不會擋到任何資源的指令
+const CONTENT_SECURITY_POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+const SECURITY_HEADERS = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // YouTube 嵌入的播放器沒有 referrer 會拒絕播放 跨站時至少要送網域
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // 全站沒有用到這些 YouTube 播放器要的全螢幕 自動播放與子母畫面不能關
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), browsing-topics=()" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -38,8 +51,14 @@ const nextConfig: NextConfig = {
   },
   // public 的檔名沒有雜湊 換圖要換檔名或等效期過 重新整理時不用一個個問伺服器
   // 要登入的 /images 與 /illustrations 由 proxy 驗過才加 不然導回登入頁的轉址也會被記住
+  // HSTS 由 Vercel 自動加上 這裡不另外設
   async headers() {
-    return [{ source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // 設定檔的標頭會蓋掉 route 自己設的同名標頭 頭像與驗證碼圖片的 route 有更嚴的 CSP 所以排除
+      { source: "/:path((?!api/avatars/|api/auth/captcha(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }] },
+      { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+    ];
   },
   turbopack: {
     rules: {

@@ -4,6 +4,7 @@ import { db } from "../db";
 import { coreAuditLogs, coreModuleDenials, coreUsers, type UserRole } from "../db/schema";
 import { userAvatar, userLastSeen } from "../db/users";
 import { UserError } from "../form";
+import { createResetToken } from "../auth/password-reset";
 import { AUDIT_PAGE_SIZE, type AuditQuery } from "./audit-query";
 
 /** 管理頁的使用者清單 不含密碼雜湊與登入失敗紀錄 */
@@ -47,6 +48,22 @@ export async function deleteUser(actorId: string, userId: string): Promise<boole
   // 共用的翻譯只把發起人改成 null
   const rows = await db().delete(coreUsers).where(eq(coreUsers.id, userId)).returning({ id: coreUsers.id });
   return rows.length > 0;
+}
+
+export type IssuedPasswordReset = { username: string; token: string; expiresAt: Date };
+
+/**
+ * 只簽出連結 不改密碼也不登出 對方設好新密碼時才生效
+ * 回 null 代表帳號已經不在
+ */
+export async function issuePasswordReset(actorId: string, userId: string, now = new Date()): Promise<IssuedPasswordReset | null> {
+  // 自己的密碼要到帳號頁輸入目前的密碼才能改 偷到站長 cookie 的人不能拿這裡改掉
+  if (actorId === userId) throw new AdminUserError("不能替自己產生重設密碼連結，請到帳號頁變更密碼");
+  const [user] = await db().select({ username: coreUsers.username, sessionVersion: coreUsers.sessionVersion, disabledAt: coreUsers.disabledAt }).from(coreUsers).where(eq(coreUsers.id, userId));
+  if (!user) return null;
+  if (user.disabledAt) throw new AdminUserError("這個帳號已停用，恢復後才能產生重設密碼連結");
+  const { token, expiresAt } = createResetToken({ userId, version: user.sessionVersion }, now);
+  return { username: user.username, token, expiresAt };
 }
 
 /**

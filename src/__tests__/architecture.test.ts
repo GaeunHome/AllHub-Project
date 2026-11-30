@@ -207,6 +207,7 @@ describe("架構規則", () => {
       "core/auth/captcha-route.ts",
       "core/auth/login-page.tsx",
       "core/auth/register-page.tsx",
+      "core/auth/reset-password-page.tsx",
       "core/auth/session-guard.tsx",
       "core/cron.ts",
       "core/manifest.ts",
@@ -373,8 +374,8 @@ describe("架構規則", () => {
 
   // Server Action 可被直接 POST 只有 requireSession 比對資料庫
   // 模組的還要擋被關掉模組的人 所以用 requireModule
-  it("Server Action（use server 檔的每個 export）第一個敘述：模組的是 await requireModule(\"<模組 id>\")，core 的是 await requireSession() 或 requireOwner()；不用登入的只有 login、registerAction、logout", () => {
-    const NO_LOGIN = new Set(["core/auth/actions.ts login", "core/auth/actions.ts registerAction", "core/auth/actions.ts logout"]);
+  it("Server Action（use server 檔的每個 export）第一個敘述：模組的是 await requireModule(\"<模組 id>\")，core 的是 await requireSession() 或 requireOwner()；不用登入的只有 login、registerAction、resetPasswordAction、logout", () => {
+    const NO_LOGIN = new Set(["core/auth/actions.ts login", "core/auth/actions.ts registerAction", "core/auth/actions.ts resetPasswordAction", "core/auth/actions.ts logout"]);
     const ASSIGNED = String.raw`^(?:(?:const|let)\s+[^=]+=\s*)?await\s+`;
     const LOGIN_FIRST = new RegExp(`${ASSIGNED}require(?:Session|Owner)\\(\\s*\\);?$`);
     const MODULE_FIRST = (id: string) => new RegExp(`${ASSIGNED}requireModule\\(\\s*["']${id}["']\\s*\\);?$`);
