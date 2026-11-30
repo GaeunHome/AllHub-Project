@@ -286,7 +286,7 @@ src/
    - 頁面讀資料用 `service/cached.ts` 的快取函式，使用者 id 當參數；寫入時讓對應的 tag 失效（規則見 `.claude/rules/cache.md`）。
    - 發通知用 `core/notify.ts` 的 `notify()`，指定收件人的使用者 id。
 9. **假外部服務**（有的話）：放在 `dev/mock.mjs`，`npm run mock:external` 會自動載入；它的測試用 `src/dev/mock-request.ts` 的 `mockRequest()` 直接呼叫 `handle`。測試共用的 fixture 也放 `dev/`（只有測試能 import）。
-10. **Migration**：執行 `npm run db:generate` 產生 migration，跟程式一起 commit；一個版本只有一個，資料夾只留基準檔與這一版的；要跟還在跑的舊程式相容（先擴充再收斂，見 [部署 › 之後的部署](deploy.md#之後的部署)）。
+10. **Migration**：執行 `npm run db:generate` 產生 migration，跟程式一起 commit；一個版本最多一個，資料夾留基準檔與這個 major 版累積的；要跟還在跑的舊程式相容（先擴充再收斂，見 [部署 › 之後的部署](deploy.md#之後的部署)）。
 11. **文件**：在 [模組設定與使用](modules.md) 加上這個模組的說明；使用聲明（`core/ui/terms-page.tsx`：存了哪些資料、留多久、會連到哪些外部服務）跟著改；模組資料夾裡建這個模組的 `CLAUDE.md` 寫注意事項（每個模組都要有，`architecture.test.ts` 檢查；全站共用的規則寫在 `.claude/rules/`）。
 
 ## 移除模組

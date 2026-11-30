@@ -6,8 +6,9 @@
 
 ```text
 你的電腦
-├─ git push ──────▶ GitHub（AllHub-Project）
+├─ 開 PR、合併 ───▶ GitHub（AllHub-Project）
 │                    ├─ ci.yml：test ‖ lint → build → typecheck
+│                    ├─ pr-title.yml、version-guard.yml：PR 標題、版本號只在發版時改
 │                    ├─ db-migrate.yml：套用 migration ──Session pooler 5432──▶ Supabase
 │                    ├─ cron.yml：手動執行排程（Run workflow）──▶ Vercel
 │                    └─ 自動部署 ──▶ Vercel（函式在 hnd1 東京）
@@ -39,7 +40,7 @@
 
 ## 2. Vercel：匯入 repo、填環境變數
 
-1. 程式碼要放在自己的 GitHub repo。目前的 repo 是 [GaeunHome/AllHub-Project](https://github.com/GaeunHome/AllHub-Project)；要另外部署一份時，先 fork 或建一個新 repo 再 push。
+1. 程式碼要放在自己的 GitHub repo。目前的 repo 是 [GaeunHome/AllHub-Project](https://github.com/GaeunHome/AllHub-Project)；要另外部署一份時先 fork，之後才拉得到新版（見〈[自架的人怎麼升級](#自架的人怎麼升級)〉）。
 2. 在電腦上產生亂數密鑰（指令見 [密鑰管理 › 產生亂數密鑰](secrets.md#產生亂數密鑰)），會印出五行 `名稱=值`。
 3. 到 [vercel.com](https://vercel.com) → Add New → Project → Import 這個 repo。
    - Project Name 填 `allhub-project`，其他保持預設。
@@ -63,6 +64,7 @@
 4. 部署完到專案 → **Settings** → **Environment Variables** 檢查：每個變數的 Environments 只勾 **Production**，`ENCRYPTION_KEY` 不要勾 Sensitive（原因見 [密鑰管理 › 填到 Vercel](secrets.md#填到-vercel)）。
 5. 函式區域（`hnd1` 東京）與所有排程（含每小時的開拓力提醒）都寫在 `vercel.json` 裡，不用到後台設定。順便到 **Settings** → **Functions** 確認 **Fluid Compute** 是開著的（新專案預設開啟）：排程沒有設 `maxDuration`，靠它的預設 300 秒跑完。
 6. **Settings** → **Deployment Protection** 維持預設的 Vercel Authentication（Standard Protection），這樣每次部署的專屬網址都要先登入 Vercel 才看得到（原因見 [Deployment Protection 要保持開啟](#deployment-protection-要保持開啟)）。
+7. **Settings** → **Git** 的 **Git Fork Protection** 維持開啟（預設）：別人從 fork 開的 PR 要你在 Vercel 核准才會建 Preview，不會在你的帳號下自動建置陌生的程式。
 
 ## 3. GitHub Secrets：填三個
 
@@ -81,6 +83,8 @@
 
 ## 5. 建資料表
 
+用 fork 部署的，先到 fork 的 **Actions** 頁按啟用 workflow（GitHub 對 fork 預設不跑，之後的 migration 也靠它自動套用）。
+
 到 GitHub repo → Actions → **db-migrate** → Run workflow，分支選 main。裝了 GitHub CLI（`gh`）的話，也可以用指令：
 
 ```bash
@@ -88,7 +92,7 @@ gh workflow run db-migrate.yml --ref main
 ```
 
 - 確認 **migrate** 這個 job 真的有跑。GitHub Secrets 沒有 `MIGRATION_DATABASE_URL` 時，workflow 只會提示「尚未設定 MIGRATION_DATABASE_URL，略過 migration」，但仍然顯示成功。
-- 之後只要 `src/core/db/migrations/` 有變動，推上 main 時就會自動執行。
+- 之後只要 `src/core/db/migrations/` 有變動，PR 合併到 main 時就會自動執行。
 
 ## 6. 建帳號、登入
 
@@ -106,15 +110,41 @@ npm run account create
 - **第一個帳號就是站長**：只有站長看得到「管理」頁，可以邀請別人（見 [邀請成員](#邀請成員)）。之後再用這個指令建立的帳號都是一般成員。
 - 建好後到網站登入。
 
+## 自架的人怎麼升級
+
+fork 這個 repo 部署的，照版本標籤升級：
+
+1. 第一次：到自己 fork 的 **Actions** 頁按啟用 workflow。GitHub 對 fork 預設不跑 workflow，沒啟用的話 db-migrate 不會自動套用 migration。
+2. 收到新版通知：repo 右上角 **Watch** → **Custom** → 勾 **Releases**。
+3. 升級前看 [更新紀錄](../CHANGELOG.md) 與〈[之後的部署](#之後的部署)〉每一版要注意的事，確認能不能直接跳到最新版。
+4. 在電腦上把新版的標籤合併進自己的 main，再推上去：
+
+   ```bash
+   git remote add upstream https://github.com/GaeunHome/AllHub-Project.git   # 第一次才要
+   git fetch upstream --tags
+   git switch main
+   git merge v1.4.0
+   git push origin main
+   ```
+
+5. Vercel 會自動部署，有 migration 時 db-migrate 同時套用。到 Actions 確認 db-migrate 跑完，再打開網站看一次。
+
+- 不要按 GitHub 的 **Sync fork**：它拉的是 main 的最新狀態，會拿到已經合併、還沒發版的改動。剛 fork 時拿到的 main 也可能比最新版多幾個這樣的改動，照常可以用，之後照標籤升級。
+- 自己改過程式的話，合併標籤時可能有衝突要自己解決；改得越少越好升級。
+- 只有最新版會修漏洞（見 [SECURITY.md](../.github/SECURITY.md)）。
+
 ## 之後的部署
 
-- 推上 main 就會自動部署。`ci.yml` 在 PR 與 main 上都會跑測試、lint、建置與型別檢查。
-- 推上 main 時，Vercel 部署與 db-migrate 是同時進行的。所以 migration 要跟線上還在跑的舊程式相容：一律先擴充（新欄位可為 null 或有預設值、新表直接加，不刪也不改舊欄位），等舊程式不再上線之後的版本才收斂（刪舊欄位、改成 NOT NULL）。唯一的例外是 v0.1.8（直接刪了舊欄位，說明在 `v0.1.8` 標籤的 `docs/deploy.md`）。
+- 改動都走 PR（流程見 [參與 AllHub](../.github/CONTRIBUTING.md)），合併到 main 就會自動部署。`ci.yml` 在 PR 與 main 上都會跑測試、lint、建置與型別檢查，`pr-title.yml` 檢查 PR 標題，`version-guard.yml` 確認只有站長發版的 PR 改版本號與 CHANGELOG。
+- 合併到 main 時，Vercel 部署與 db-migrate 是同時進行的。所以 migration 要跟線上還在跑的舊程式相容：一律先擴充（新欄位可為 null 或有預設值、新表直接加，不刪也不改舊欄位），等舊程式不再上線之後的版本才收斂（刪舊欄位、改成 NOT NULL）。唯一的例外是 v0.1.8（直接刪了舊欄位，說明在 `v0.1.8` 標籤的 `docs/deploy.md`）。
 - PR 的 Preview 部署沒有環境變數（密鑰只設在 Production），只用來確認能建置。
 - 一般的部署不會讓登入失效。只有換 `SESSION_SECRET`、改密碼或重建資料庫才會。
 - 部署後伺服器的快取會清空，交通的車站清單要重新向 TDX 讀。部署完打開交通頁，把高鐵、台鐵、捷運各點一次（捷運要讀三個系統，比較久），之後的人就不用等。
 - 每一版改了什麼見 [更新紀錄](../CHANGELOG.md)；下面是升級時要注意的事。
-- **只能從上一版升級**：`src/core/db/migrations/` 只留基準檔 `0000_baseline`（之前的 migration 合併成的）與這一版的 migration，每一版開始時把上一版的併進基準檔，GitHub 上不會一直累積。基準檔的時間戳記等於正式資料庫最後套用的那一個，db-migrate 會略過它，只套新的。所以正式資料庫要先在上一版：更舊的版本先部署上一版的標籤（例如 `v0.1.6`）跑完 db-migrate 再升級；舊版各自的升級說明在那個標籤的 `docs/deploy.md`。
+- **v1.3.0 起，同一個 major 版裡可以直接升到最新**：`src/core/db/migrations/` 留基準檔 `0000_baseline`（之前的 migration 合併成的）與這個 major 版累積的 migration，開新的 major 版時才併進基準檔。基準檔的時間戳記等於正式資料庫最後套用的那一個，db-migrate 會略過它，只套新的。所以：
+  - 跨 major 版時，先升到上一個 major 的最後一版。
+  - v1.3.0 以前每一版都併進基準檔，更舊的版本要一版一版升到 v1.3.0：部署每一版的標籤（例如 `v1.2.0`），等 db-migrate 跑完再升下一版；舊版各自的升級說明在那個標籤的 `docs/deploy.md`。
+  - 一次跨好幾版時，下面中間每一版的說明都要看，有要手動做的照順序做；部署完成前的一兩分鐘，舊程式可能讀不到後面版本收斂掉的欄位，避開排程的時段（台北 0 點到 7 點）、不要正在用網站。
 - **從 v1.2.0 升級到 v1.3.0**：推送前不用另外設定，環境變數與排程都沒變。migration `0001_user_last_seen` 只在使用者表加一個可以是空的欄位（最後上線），舊程式照常；部署完成前的一兩分鐘新程式可能先上線，登入檢查與改密碼不會因為欄位還沒加而失敗，但這段時間用邀請連結註冊會失敗，稍後再試就好。部署後確認：管理頁的使用者清單有「最後上線」（升級前沒有紀錄，之後有人打開網站才會寫）；旅遊分帳記外幣時會自動帶入匯率（第一次向 exchange-api 讀真的資料）；星穹鐵道的角色詳情有遺器的等級；帳號名牌、終局戰績三種模式的最深一層（末日幻影的首領圖與增益是第一次讀真的資料，讀不到時只少圖、不影響其他）與活動日曆的版面。要退回 v1.2.0 時可以用 Instant Rollback（多的欄位舊程式用不到）。
 - **從 v1.1.0 升級到 v1.2.0**：一般的升級，推送前不用另外設定，環境變數與排程都沒變，沒有 migration。到期或撤銷超過 30 天的邀請由每天的 `notifications:cleanup` 刪掉（第一次跑會把以前失效的一起清掉，已經註冊的帳號不受影響），系統狀態頁的名稱改叫「清理舊通知、公告與邀請」。部署後到星穹鐵道看活動日曆的卡池（同池的五星都有圖）與終局戰績的隊伍，再用「新增帳號或更新 cookie」的「帳號密碼登入」重新連結一次自己的帳號：這是第一次對真的 HoYoverse 登入，確認圖形驗證或 email 驗證碼過得去、連結後每一區都讀得到（登不進去時改用貼上 cookie，不影響其他功能，log 會記 retcode）；到理財看總覽的信用卡未繳只算帳單。要退回 v1.1.0 時可以用 Instant Rollback。
 - **從 v1.0.0 升級到 v1.1.0**：一般的升級，推送前不用另外設定，環境變數與排程都沒變。沒有新的 migration：`0001_account_start_date` 併進基準檔，基準檔的時間戳記等於它，db-migrate 會跑但不套用任何東西。結束超過 30 天的公告由每天的 `notifications:cleanup` 刪掉（第一次跑會把以前結束的一起清掉）。部署後打開理財，淺色與深色各看一次（人像選單切換外觀），在總覽的「我要… → 信用卡」刷一筆、確認帳戶頁那張卡寫出「未出帳」再刪掉；有維護公告時點進去看時間軸。要退回 v1.0.0 時可以用 Instant Rollback。
@@ -207,7 +237,7 @@ npm run account create
 >
 > 下面說的是多人化以前的版本（v0.1.0）。
 
-- 一旦有成員（邀請了別人註冊），就不能把網站還原到 v0.1.0 或任何多人化以前的版本：不論是 Vercel 的 Instant Rollback、Promote 舊的部署，還是重新部署舊的 commit。出問題時修好程式再推上 main。
+- 一旦有成員（邀請了別人註冊），就不能把網站還原到 v0.1.0 或任何多人化以前的版本：不論是 Vercel 的 Instant Rollback、Promote 舊的部署，還是重新部署舊的 commit。出問題時開 `hotfix/` 的 PR 修好再合併。
 - 原因：舊程式只有一個使用者，讀資料時不分擁有者、也不認得角色與停用。登入 cookie 的格式沒變，成員手上的 cookie 在舊版照樣有效，登入後看得到、改得到所有人的資料（包括站長的追蹤名單、記帳與 HoYoLAB 帳號），被停用的人也一樣進得去。
 - **建議**：升級成功、確認新版正常之後，發第一個邀請之前，先到 Vercel → 專案 → **Deployments**，把多人化以前的 production 部署一個一個點開 → 右上角 **⋯** → **Delete** 刪掉。Hobby 方案的 Instant Rollback 只能回到上一個 production 部署，刪掉之後就不會誤按回到單人版（刪掉的部署 30 天內可以在 Settings → Security → Recently Deleted 救回來）。
 - **真的必須回滾時（緊急）**：先讓成員的 cookie 與密碼都失效，再回滾。

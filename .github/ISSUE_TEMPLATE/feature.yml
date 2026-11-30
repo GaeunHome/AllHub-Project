@@ -1,0 +1,54 @@
+name: 建議功能
+description: 想要新的功能或改進
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AllHub 是個人整合網站，站長會看合不合網站的方向再決定要不要做。
+        改配色或版面、新頁面、新套件、改資料表、新模組、新的外部服務或密鑰，都要先在這裡談好再開 PR。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解決什麼問題
+      description: 現在哪裡不方便，什麼情況下會用到
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建議的做法
+      description: 畫面上長什麼樣子、怎麼操作；有參考的網站或截圖可以附上
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 哪個部分
+      options:
+        - 首頁
+        - Twitch
+        - YouTube
+        - 星穹鐵道
+        - 理財
+        - 旅遊
+        - 交通
+        - 天氣
+        - 提醒與倒數
+        - 網站通知與手機通知
+        - 帳號與登入
+        - 管理
+        - 新的模組
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: 願意自己送 PR 嗎
+      options:
+        - 願意
+        - 願意，但需要指點
+        - 沒辦法
+    validations:
+      required: true

@@ -44,3 +44,7 @@ next-env.d.ts
 
 # 本機 PGlite 資料庫（npm run db:local）
 .pglite/
+
+# Claude Code 的個人設定（共用的規則在 CLAUDE.md 與 .claude/rules/）
+.claude/settings.local.json
+CLAUDE.local.md

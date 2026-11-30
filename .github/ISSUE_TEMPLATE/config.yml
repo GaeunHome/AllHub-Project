@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 回報安全性問題
+    url: https://github.com/GaeunHome/AllHub-Project/security/advisories/new
+    about: 漏洞請私下回報，不要開公開的 Issue
+  - name: 部署與使用的問題
+    url: https://github.com/GaeunHome/AllHub-Project/discussions
+    about: 怎麼部署、怎麼設定這類問題請到 Discussions，也可以先看 docs/deploy.md

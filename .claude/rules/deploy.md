@@ -17,11 +17,11 @@ paths:
 發版、改資料表或升級套件前，就算沒有讀到上面這些檔，也要先讀這份。
 
 - 套件（使用者要的：全部升到最新、`npm audit` 連開發工具也是 0）：TypeScript 照官方的共存做法，`typescript` 指向 `@typescript/typescript6`（6.0 的 API，給 Next 的建置、typescript-eslint 與 `architecture.test.ts` 解析程式碼，指令是 `tsc6`），`@typescript/native` 是 7.0（`tsc`，型別檢查用），7.x 有 API 後再合成一個；`package.json` 的 `overrides` 把 drizzle-kit 帶的舊 esbuild 與 lint 工具帶的 minimatch 10 換成修過漏洞的版本，上游更新後拿掉；ESLint 10 的外掛（react、import、jsx-a11y）還沒宣告支援，安裝時 npm 會警告 peer，lint 實測正常；`@types/node` 跟網站與 GitHub Actions 的 Node 一樣留在 24。資料庫驅動 postgres 4 接 Supabase 的 transaction pooler 要 `max_pipeline: 1`（見 `core/db/index.ts`），Supabase 的 Supavisor 升到 2.10 以後才能拿掉；升級驅動或改連線設定時，本機的 PGlite 測不出連線池的問題，上線後要在正式站連續操作幾分鐘確認。
-- 推上 main 時 Vercel 部署與 `db-migrate.yml` 平行執行，舊程式會在新的資料表上跑一小段時間，migration 一律先擴充、之後再收斂：
+- PR 合併到 main 時 Vercel 部署與 `db-migrate.yml` 平行執行，舊程式會在新的資料表上跑一小段時間，migration 一律先擴充、之後再收斂：
   - 新欄位可為 null 或有預設值，新表直接加；不刪也不改舊欄位（舊程式明列欄位的 select、insert、upsert 仍要能用；例外是 `youtube_settings.id` 加上 BY DEFAULT 的 identity，舊程式明確給 id 照樣寫得進去；v0.2.8 把 `youtube_settings` 的主鍵從 `id` 換成 `user_id`（使用者要的，分兩版：`id` 欄留著，舊程式的 select、insert 照常，`on conflict ("user_id")` 由主鍵涵蓋））。
   - 既有資料的回填寫在同一個 migration 的 SQL 裡（例如 v0.1.1 把單人版的資料歸給最早建立的站長）。
   - `src/core/db/__tests__/migrations.integration.test.ts`：這一版有回填或舊寫法要顧時，另外寫測試先套到上一版、用舊程式的寫法寫入，再套新的 migration；基準檔之後的每個 migration 自動檢查一開始設 `lock_timeout = 5s`、沒有 drop、rename、alter column（使用者同意的例外逐條列在測試的 `ALLOWED_CONVERGENCE`，多一條少一條都不行，只給還沒併進基準檔的 migration，併進去時一起拿掉），NOT NULL 的新欄位有預設值，新表開了 RLS。
-  - migration 不累積（使用者的決定）：資料夾只留基準檔 `0000_baseline`（v0.1.6 以前的 0000 到 0013 壓成的）與還沒併進去的這一版 migration。上一版的 migration 確認套用到正式資料庫後，下一版開始時把它併進基準檔：用 `drizzle-kit generate` 從現在的 schema 重新產生（另外指定輸出資料夾），欄位順序調成跟正式資料庫一樣，再把兩種方式建出來的資料庫逐項比對（表、欄位與順序、預設值、identity、約束、索引、RLS、sequence；刪過欄位的表在正式資料庫的欄位編號有空號，比相對順序，跟著刪掉的 check 也要拿掉），一樣才換掉；journal 的 `when` 等於正式資料庫最後套用的那一個（drizzle 只套時間比最後一筆晚的，正式資料庫會略過基準檔；測試另外模擬這件事）。舊檔留在 git 歷史裡。因此只能從上一版升級，更舊的要先升到上一版。
+  - migration 只在開新的 major 版時併進基準檔（使用者的決定，v1.3.0 起；之前每一版都併，所以 v1.3.0 以前只能從上一版升級）：資料夾留基準檔 `0000_baseline`（v0.1.6 以前的 0000 到 0013 壓成的，之後每次併進去的也在裡面）與這個 major 版累積的 migration（v1 從 v1.3.0 的 `0001_user_last_seen` 開始）。開新的 major 版時，確認上一個 major 的 migration 都套用到正式資料庫後，把它們併進基準檔：用 `drizzle-kit generate` 從現在的 schema 重新產生（另外指定輸出資料夾），欄位順序調成跟正式資料庫一樣，再把兩種方式建出來的資料庫逐項比對（表、欄位與順序、預設值、identity、約束、索引、RLS、sequence；刪過欄位的表在正式資料庫的欄位編號有空號，比相對順序，跟著刪掉的 check 也要拿掉），一樣才換掉；journal 的 `when` 等於正式資料庫最後套用的那一個（drizzle 只套時間比最後一筆晚的，正式資料庫會略過基準檔；測試另外模擬這件事）。舊檔留在 git 歷史裡。因此同一個 major 版裡（v1 從 v1.3.0 起）可以直接升到最新，跨 major 要先升到上一個 major 的最後一版。
   - 收斂（刪舊欄位或舊表、把 `user_id` 改成 NOT NULL、刪掉舊索引）要等舊程式不再上線之後的版本，改成 NOT NULL 前先把 null 的列補回或刪掉。drizzle 的查詢會明列 schema 裡的每個欄位，所以刪欄位要分兩版：先從 schema 拿掉（migration 手動去掉 DROP），再下一版才刪。db-migrate 用 GitHub Secrets 的 `MIGRATION_DATABASE_URL`（Session pooler 5432），網站用 `DATABASE_URL`（Transaction pooler 6543）。
     - 例外：v0.1.8 由使用者同意一次做完（`0001_weather_cleanup` 直接刪掉主播表與頻道表的舊 `notify_enabled`、`youtube_settings` 的三個 `*_key_hint`、`savings_accounts.purpose_id` 與 `savings_purposes`、`core_notifications_unread_idx`，`user_id` 先刪掉 null 的列再改成 NOT NULL）。代價：推上 main 後到新版部署完成前（大約一兩分鐘），還在線上的 v0.1.7 讀寫到被刪的欄位會出錯，理財、Twitch、YouTube 的頁面與 webhook 都受影響（Twitch、YouTube 會重送 webhook）；所以推送時避開排程的時段（台北 0 點到 7 點）、不要正在用網站，之後也不能回到 v0.1.7。之後的版本照舊分兩版。
 - v0.2.7 從 schema 拿掉的欄位（理財分類的顏色、信用卡的舊截止日、關台紀錄的種類、YouTube 設定表的六個 API Key 與模型欄位、翻譯的舊批次欄位）v0.2.8 的 migration 刪掉了；`youtube_settings` 的主鍵 v0.2.8 換成 `user_id`，舊的 `id` 欄 v0.2.9 刪掉（schema 早就沒有它，drizzle 不會產生，migration 手寫 `DROP COLUMN` 並列進 `ALLOWED_CONVERGENCE`）。v0.2.11 資產走勢改成每天一列（`savings_asset_days`），舊的 `savings_asset_snapshots` 先從 schema 拿掉，v0.2.12 的 migration 手寫 `DROP TABLE` 刪掉，v0.2.13 併進基準檔（基準檔與 snapshot 都沒有這張表了）。
@@ -41,4 +41,15 @@ paths:
   - `weather:warnings` 同一個路徑每個 UTC 小時各一條（24 條，共 66 條，`modules/__tests__/cron.test.ts` 也檢查總數在 100 條內）。
   - 排程的 route 沒有設 `maxDuration`，靠 Vercel 的 Fluid compute 預設 300 秒（Hobby）：`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）、`savings:dividends`（兩個預告表各最多等 15 秒）都要它開著，關掉時預設只有 10 秒。
   - 新增排程要登記到 `src/modules/cron.ts`、`vercel.json` 與 `docs/architecture.md` 的排程表（`modules/__tests__/cron.test.ts` 檢查登記的排程跟 `vercel.json` 的路徑一一對應，只能手動跑的列在它的 `MANUAL_ONLY`）。
-- 發版：`package.json` 的 version 與 `CHANGELOG.md` 一起改。CHANGELOG 新的一版加在最上面（版本與日期），分「新增／改善／修正」，有的才寫；給人看，寫使用者看得到的改變，不寫內部實作。資料庫 migration 寫在那一版的「資料庫」（沒有就寫沒有），升級時要注意的事另外寫進 `docs/deploy.md` 的〈之後的部署〉。
+- 分支與 PR（使用者要的，v1.3.0 之後開源協作；給貢獻者看的在 `.github/CONTRIBUTING.md`）：main 受保護，站長自己的改動也開分支走 PR，不直接推。
+  - 站長在 repo 裡開的分支用白名單前綴：`feat/` `fix/` `hotfix/` `refactor/` `docs/` `chore/` `release/`，後面接小寫 kebab-case；外部貢獻者在自己的 fork 開分支。
+  - 合併只用 squash，PR 標題就是 main 上的 commit：`<type>(<scope>): <繁體中文簡述>`（`pr-title.yml` 檢查，標題經 `env` 傳進去避免指令注入）。要通過的檢查：`test (1)`、`test (2)`、`test (3)`、`check`、`pr-title`、`version-guard`。站長自己的 PR 用 `gh pr merge --auto --squash`。
+  - 合併到 main 就部署正式站並套用 migration，收不回來：外部的 PR 逐行看 `src/core/db/migrations/`、`package.json` 與 `package-lock.json`（新套件、換來源、install script）、`.github/workflows/`（誰拿得到 secret、什麼時候跑）。workflow 不用 `pull_request_target`，PR 的工作拿不到 secret。
+  - 一版最多一個 migration：改資料表的 PR 合併之後，下一個改資料表的 PR 合併以前要先發版；兩個 PR 同時產生同一個編號時，後面那個等發版後對齊 main 重新產生。
+- 發版（站長決定時機，累積幾個 PR 就發）：
+  - 版本號只由站長升（使用者要的：一律經過站長的整合才升版）：`package.json`、`package-lock.json` 的版本與 `CHANGELOG.md` 只在站長本人從這個 repo 的 `release/vX.Y.Z` 分支開的 PR 裡改，版本要跟分支名稱一樣；其他 PR（包括站長自己的功能 PR）改到就被 `version-guard.yml` 擋下。標籤 `v*` 由 Ruleset 限定只有站長能建。
+  1. 開 `release/vX.Y.Z`：`npm version X.Y.Z --no-git-tag-version`（`package.json` 與 `package-lock.json` 一起改）；`CHANGELOG.md` 從上一個標籤以後合併的 PR 整理（`gh pr list --state merged --base main --search "merged:>=<上一版的日期>"`，PR 模板的「使用者看得到的改變」）；升級時要注意的事寫進 `docs/deploy.md` 的〈之後的部署〉（PR 模板的「自架的人要做的事」）。
+  2. PR 標題 `chore(release): vX.Y.Z`，CI 通過後合併。
+  3. 在合併後的 commit 打標籤 `vX.Y.Z` 推上去，再 `gh release create vX.Y.Z --title vX.Y.Z --notes-file <這一版的 CHANGELOG 段落>`（自架的人訂閱 Releases 收到通知）。
+  - CHANGELOG 新的一版加在最上面（版本與日期），分「新增／改善／修正」，有的才寫；給人看，寫使用者看得到的改變，不寫內部實作；每條後面附 PR 編號，外部貢獻的寫上感謝（例如「（#12，感謝 @帳號）」）。資料庫 migration 寫在那一版的「資料庫」（沒有就寫沒有）。
+  - 版本號給自架的人判斷升級要多小心：patch 只有修正，沒有 migration，環境變數與排程都沒變；minor 有新功能或 migration，升級不用手動做事；major 把累積的 migration 併進基準檔，或升級要手動做事（新的必填環境變數或密鑰、要先跑什麼、升級後不能回滾）。

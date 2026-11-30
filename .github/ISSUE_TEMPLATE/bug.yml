@@ -1,0 +1,84 @@
+name: 回報問題
+description: 網站哪裡壞了、跟說明不一樣
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不要貼密鑰、cookie、連線字串、AI 的 API Key 或 HoYoLAB 帳號；截圖前先遮掉個人資料。
+        漏洞請私下回報（見 SECURITY.md），不要開公開的 Issue。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 例如 v1.3.0，看 package.json 的 version 或 CHANGELOG.md 最上面那一版
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: 在哪裡遇到
+      options:
+        - 自己架的網站
+        - 本機開發（npm run dev）
+        - 別人架的網站（我是成員）
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 哪個部分
+      options:
+        - 首頁
+        - Twitch
+        - YouTube
+        - 星穹鐵道
+        - 理財
+        - 旅遊
+        - 交通
+        - 天氣
+        - 提醒與倒數
+        - 網站通知與手機通知
+        - 帳號與登入
+        - 管理
+        - 部署、排程與 migration
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎麼重現
+      description: 一步一步寫，別人照著做能遇到同樣的問題
+      placeholder: |
+        1. 打開理財的帳戶頁
+        2. 按「新增帳戶」
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期的結果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際的結果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 錯誤訊息或截圖
+      description: 畫面上的錯誤、Vercel 的 log 或 Actions 的紀錄（先遮掉個人資料）
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 送出前
+      options:
+        - label: 搜尋過，沒有重複的 Issue
+          required: true
+        - label: 沒有貼密鑰、cookie、連線字串或個人資料
+          required: true
