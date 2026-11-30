@@ -1,5 +1,5 @@
 {
-  "id": "e1321fbd-0f67-4e1d-92e4-a8c23a3b7cab",
+  "id": "590e8dee-9894-4e2e-a88b-f916683bf508",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -916,6 +916,12 @@
         },
         "locked_until": {
           "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
