@@ -95,7 +95,7 @@ export function RecordRow({ record, accounts, categories, today }: RecordRowProp
       {entryKind && (
         <Dialog {...edit.dialogProps} title={trade ? `修改「${title}」` : "修改紀錄"}>
           {trade ? (
-            <TradeForm record={record} accounts={accounts} today={today} onDone={edit.done} onCancel={edit.close} />
+            <TradeForm record={record} today={today} onDone={edit.done} onCancel={edit.close} />
           ) : record.cardBillId !== null ? (
             <BillRowForm record={record} categories={categories} onDone={edit.done} onCancel={edit.close} />
           ) : (

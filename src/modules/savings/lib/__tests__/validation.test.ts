@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAME_MAX_LENGTH, NOTE_MAX_LENGTH } from "../kinds";
-import { amountFromText, checkAccountStart, isRowId, parseAccountKind, parseAmount, parseBalance, parseCategoryKind, parseEntryDate, parseName, parseNote, parseRowId, parseShares } from "../validation";
+import { amountFromText, isRowId, parseAccountKind, parseAmount, parseBalance, parseCategoryKind, parseEntryDate, parseName, parseNote, parseRowId, parseShares } from "../validation";
 
 const TODAY = "2026-10-14";
 
@@ -245,35 +245,6 @@ describe("parseEntryDate（紀錄的日期，台北時間）", () => {
 
   it("明天_不能記錄未來的日期", () => {
     expect(parseEntryDate("2026-10-15", TODAY)).toEqual({ ok: false, error: "不能記錄未來的日期" });
-  });
-});
-
-describe("checkAccountStart（紀錄的日期不能早於帳戶開始記帳的那天）", () => {
-  // 台北時間 10/14 中午建立
-  const cathay = { name: "國泰", startDate: null, createdAt: new Date("2026-10-14T04:00:00Z") };
-  const BEFORE_CATHAY = "「國泰」從 10 月 14 日開始記帳，日期不能更早";
-
-  it("開始記帳的那天與之後_可以", () => {
-    expect(checkAccountStart(cathay, "2026-10-14")).toEqual({ ok: true, value: "2026-10-14" });
-    expect(checkAccountStart(cathay, "2026-10-15")).toEqual({ ok: true, value: "2026-10-15" });
-  });
-
-  it("更早的日期（9/20、前一天）_錯誤寫出帳戶名稱與開始記帳的日期", () => {
-    expect(checkAccountStart(cathay, "2026-09-20")).toEqual({ ok: false, error: BEFORE_CATHAY });
-    expect(checkAccountStart(cathay, "2026-10-13")).toEqual({ ok: false, error: BEFORE_CATHAY });
-  });
-
-  it("開始記帳的那天以台北時間為準（UTC 10/13 16:30 建立是台北 10/14）", () => {
-    const lateNight = { name: "郵局", startDate: null, createdAt: new Date("2026-10-13T16:30:00Z") };
-
-    expect(checkAccountStart(lateNight, "2026-10-13")).toEqual({ ok: false, error: "「郵局」從 10 月 14 日開始記帳，日期不能更早" });
-    expect(checkAccountStart(lateNight, "2026-10-14")).toEqual({ ok: true, value: "2026-10-14" });
-  });
-
-  it("輸入的日期在前一年_開始記帳的日期寫出年份", () => {
-    const newYear = { name: "國泰", startDate: null, createdAt: new Date("2026-01-05T04:00:00Z") };
-
-    expect(checkAccountStart(newYear, "2025-12-20")).toEqual({ ok: false, error: "「國泰」從 2026 年 1 月 5 日開始記帳，日期不能更早" });
   });
 });
 

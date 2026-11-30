@@ -5,7 +5,9 @@ import { savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import { confirmOccurrence, skipOccurrence, type ConfirmFields } from "../recurring";
-import { allocateSalary, deleteTransaction, type SalaryFields } from "../transactions";
+import { accountBalances } from "../../lib/ledger";
+import { listAccounts } from "../accounts";
+import { accountMonthFlows, allocateSalary, deleteTransaction, type SalaryFields } from "../transactions";
 
 // 待處理的確認與略過 照順序處理 每個人只能動自己的
 
@@ -76,13 +78,23 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
     expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
   });
 
-  it("日期照一般記帳：不能是未來、不能早於帳戶開始記帳的那天", async () => {
+  it("日期照一般記帳：不能是未來", async () => {
     const living = await insertAccount({ name: "生活費帳戶", createdAt: new Date("2026-10-10T04:00:00Z") });
     const rule = await insertRule({ accountId: living.id, dayOfMonth: 12, lastPostedMonth: "2026-09-01" });
 
     expect(await userError(confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-16" }), NOW))).toBe("不能記錄未來的日期");
-    expect(await userError(confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-09" }), NOW))).toBe("「生活費帳戶」從 10 月 10 日開始記帳，日期不能更早");
     expect(await transactions()).toEqual([]);
+  });
+
+  it("日期早於帳戶開始記帳的那天（10/09，帳戶 10/10 開始、起始 30,000）_照一般記帳寫入、游標照推；帳戶的餘額已經包含這筆，照舊 30,000", async () => {
+    const living = await insertAccount({ name: "生活費帳戶", openingBalance: 30_000, createdAt: new Date("2026-10-10T04:00:00Z") });
+    const rule = await insertRule({ accountId: living.id, dayOfMonth: 12, lastPostedMonth: "2026-09-01" });
+
+    await confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-09" }), NOW);
+
+    expect(await transactions()).toMatchObject([{ accountId: living.id, amount: 1652, date: "2026-10-09" }]);
+    expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
+    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me)).get(living.id)?.balance).toBe(30_000);
   });
 
   it("自動記的、停用的固定收支、帳戶停用的_都不能確認，也不寫入", async () => {

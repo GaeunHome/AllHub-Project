@@ -16,7 +16,7 @@ import { NOT_CONFIRM_MODE, PAY_FROM_NOT_DEPOSIT, PERIOD_DONE, RECURRING_INACTIVE
 import { lockOwnHolding, recordBuy } from "./holdings";
 import { sendDueNotices } from "./notices";
 import { claimMonth, lockOwnRule, requireOldestPending } from "./periods";
-import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireStarted, valid } from "./shared";
+import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, valid } from "./shared";
 
 /** 表單的原始字串 交給 lib 解析 定期定額送 regular 或帶 holdingId 的 transfer */
 export type RecurringFields = Record<RecurringFieldName, string>;
@@ -129,7 +129,7 @@ export async function confirmOccurrence(userId: string, fields: ConfirmFields, n
     if (rule.mode !== "confirm") throw new SavingsUserError(NOT_CONFIRM_MODE);
     if (!rule.active) throw new SavingsUserError(RECURRING_INACTIVE);
     requireOldestPending(rule, input.period, today);
-    for (const id of accountIdsOf(rule)) requireStarted(requireAccount(accounts, id, true), input.date);
+    for (const id of accountIdsOf(rule)) requireAccount(accounts, id, true);
     if (holding === null && rule.counterAccountId !== null) await rejectHeldInvestments(tx, userId, accountIdsOf(rule));
 
     let transaction: SavingsTransaction;
@@ -241,8 +241,8 @@ async function postRule(ruleId: number, today: DateKey): Promise<PostResult> {
       return { ...NOTHING, held: months.length };
     }
 
-    // 紀錄不能早於帳戶開始記帳的那天
-    // 改到後來才建立的帳戶時 之前的期別跟停用一樣略過但往前推
+    // 開始記帳以前的期別已經包含在起始餘額裡 記了也不算 跟停用一樣略過但往前推
+    // 例如改到後來才建立的帳戶時之前的期別
     const start = latestOf(accounts.map(accountStartDate)) ?? MIN_DATE;
     const result = { ...NOTHING };
     for (const month of months) {

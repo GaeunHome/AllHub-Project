@@ -27,12 +27,11 @@ const CONFIRM: ConfirmDraft = {
   kind: "transfer",
   amount: 5000,
   date: TODAY,
-  minDate: "2026-01-05",
   where: [{ label: "帳戶", value: "台銀 → 臺銀證券" }],
   notePlaceholder: "留空會寫「買進 006208 N 股」",
   regularBuy: { symbol: "006208", name: "富邦台50", closeCents: 10650, quoteDate: "2026-10-14", estimate: { shares: 46, cost: 4900 } },
 };
-const PAY: PayCardDraft = { cardId: 6, cardName: "國泰卡", amount: 12480, payFromAccountId: 2, minDate: "2026-01-05" };
+const PAY: PayCardDraft = { cardId: 6, cardName: "國泰卡", amount: 12480, payFromAccountId: 2 };
 
 beforeEach(() => {
   vi.mocked(dialog.useDialogForm).mockClear();

@@ -55,8 +55,7 @@ export function heroView({ accounts }: Pick<AccountsInput, "accounts">, { summar
 /** status 是帳戶頁那張卡的狀態 一項一行 */
 export type CardTarget = { id: number; name: string; status: string[]; bill: BillDraft; pay: PayCardDraft };
 
-/** minDate 是證券帳戶開始記帳的那天 買賣不能更早 */
-export type HoldingTarget = { holding: HoldingView; accountName: string; minDate: DateKey };
+export type HoldingTarget = { holding: HoldingView; accountName: string };
 
 /** 信用卡照帳單繳 有持股的證券帳戶照股價算 都不能更新餘額 */
 export type BalanceTarget = BalanceAccount;
@@ -81,7 +80,6 @@ type RuleLike = Parameters<typeof settlementAccounts>[0][number];
 export function quickActionsView(input: AccountsInput, state: AccountsState, categories: Pick<CategoryLike, "id" | "name" | "kind">[], rules: RuleLike[]): QuickActionsView {
   const details = accountDetails(input, state, settlementAccounts(rules));
   const entry = entryFormOptions(input.accounts, categories, input.today, state.withHoldings);
-  const startDates = new Map(entry.accounts.map((account) => [account.id, account.startDate ?? input.today]));
   const cardTarget = (detail: CreditDetail): CardTarget => {
     const status = cardStatusView(detail);
     const lines = [...status.facts.map(({ label, value }) => `${label} ${value}`), ...(status.badge ? [status.badge.label] : [])];
@@ -92,7 +90,7 @@ export function quickActionsView(input: AccountsInput, state: AccountsState, cat
     entry,
     cards: details.flatMap((detail) => (detail.kind === "credit" ? [cardTarget(detail)] : [])),
     holdings: details.flatMap((detail) =>
-      detail.kind === "investment" ? detail.holdings.map((holding) => ({ holding, accountName: detail.name, minDate: startDates.get(detail.id) ?? input.today })) : [],
+      detail.kind === "investment" ? detail.holdings.map((holding) => ({ holding, accountName: detail.name })) : [],
     ),
     balances: balanceAccounts(input.accounts, state),
     depositAccounts: depositOptions(input.accounts),

@@ -111,10 +111,10 @@ describe("入帳並分配的表單", () => {
     expect(submit(markup)).toMatch(/^<button disabled=""/);
   });
 
-  it("日期不能早於入帳帳戶與要轉進去的帳戶開始記帳的那天", () => {
-    const markup = formWith({ salaryText: "43000", edits: {} }, ACCOUNTS.map((account) => ({ ...account, startDate: account.id === 4 ? "2026-10-10" : "2026-09-01" })));
+  it("日期可以早於帳戶開始記帳的那天（那些紀錄不算進餘額）：下限只擋太早的年份", () => {
+    const markup = formWith({ salaryText: "43000", edits: {} }, ACCOUNTS.map((account) => ({ ...account, startDate: "2026-10-10" })));
 
-    expect(inputOf(markup, "date")).toContain('min="2026-10-10"');
+    expect(inputOf(markup, "date")).toContain('min="2000-01-01"');
   });
 
   it("都沒問題：寫出留在入帳帳戶的錢，可以送出", () => {

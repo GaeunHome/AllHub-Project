@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { savingsAccounts, savingsCardBills, savingsTransactions, type SavingsAccount, type SavingsCardBill, type SavingsTransaction } from "../data/schema";
@@ -19,7 +19,7 @@ import {
   STATEMENT_DAY_MISMATCH,
   SavingsUserError,
 } from "./errors";
-import { flowsBy, ownAccounts, requireAccount, requireCategory, requireStarted, valid, type AccountRef } from "./shared";
+import { countsInBalance, flowsBy, ownAccounts, requireAccount, requireCategory, valid, type AccountRef } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在
 // 鎖的順序 使用者 帳戶 分類 帳單 最後才寫紀錄 跟刪除帳號與帳戶的連帶刪除一樣
@@ -118,16 +118,23 @@ function billStatementDate(card: CardRow, statementDate: DateKey | null, today: 
   return statementDate;
 }
 
-/** 起始餘額加上 cutoff 那天以前的紀錄 補的那一筆要先刪掉再算 */
-async function balanceThrough(tx: Executor, userId: string, card: CardRow, cutoff: DateKey): Promise<number> {
+/**
+ * cutoff 那天結束時的餘額 目前的餘額扣回之後的紀錄 結帳日在開始記帳以前也算得出來
+ * 補的那一筆要先刪掉再算 excluded 是這次繳的 結帳日當天或更早繳的不算進這一期
+ */
+async function balanceThrough(tx: Executor, userId: string, card: CardRow, cutoff: DateKey, excluded?: number): Promise<number> {
+  // 每一筆 算進目前餘額的加上 cutoff 之後的扣回
+  const net = (side: typeof t.accountId | typeof t.counterAccountId, signed: SQL) =>
+    sql<number>`coalesce(sum((case when ${countsInBalance(side)} then ${signed} else 0 end) - (case when ${gt(t.date, cutoff)} then ${signed} else 0 end)), 0)`.mapWith(Number);
+  const notExcluded = excluded === undefined ? undefined : or(ne(t.id, excluded), gt(t.date, cutoff));
   const [own] = await tx
-    .select({ net: sql<number>`coalesce(sum(case when ${t.kind} in ('expense', 'transfer') then 0 - ${t.amount} else ${t.amount} end), 0)`.mapWith(Number) })
+    .select({ net: net(t.accountId, sql`case when ${t.kind} in ('expense', 'transfer') then 0 - ${t.amount} else ${t.amount} end`) })
     .from(t)
-    .where(and(eq(t.userId, userId), eq(t.accountId, card.id), lte(t.date, cutoff)));
+    .where(and(eq(t.userId, userId), eq(t.accountId, card.id), notExcluded));
   const [incoming] = await tx
-    .select({ total: sql<number>`coalesce(sum(${t.amount}), 0)`.mapWith(Number) })
+    .select({ total: net(t.counterAccountId, sql`${t.amount}`) })
     .from(t)
-    .where(and(eq(t.userId, userId), eq(t.kind, "transfer"), eq(t.counterAccountId, card.id), lte(t.date, cutoff)));
+    .where(and(eq(t.userId, userId), eq(t.kind, "transfer"), eq(t.counterAccountId, card.id), notExcluded));
   return card.openingBalance + own.net + incoming.total;
 }
 
@@ -141,6 +148,7 @@ async function writeBill(
   card: CardRow,
   input: { amount: number; statementDate: DateKey | null; dueDate: DateKey; categoryId: number | null },
   today: DateKey,
+  payment?: number,
 ): Promise<{ bill: SavingsCardBill; difference: number }> {
   const statementDate = billStatementDate(card, input.statementDate, today);
   const dueDate = valid(checkBillDueDate(statementDate, input.dueDate));
@@ -150,10 +158,10 @@ async function writeBill(
     .onConflictDoUpdate({ target: [savingsCardBills.accountId, savingsCardBills.statementDate], set: { amount: input.amount, dueDate } })
     .returning();
   await tx.delete(t).where(and(eq(t.userId, userId), eq(t.cardBillId, bill.id)));
-  const difference = billDifference(input.amount, await balanceThrough(tx, userId, card, billCutoff(card, statementDate)));
+  const difference = billDifference(input.amount, await balanceThrough(tx, userId, card, billCutoff(card, statementDate), payment));
   if (Math.abs(difference) > MAX_AMOUNT) throw new SavingsUserError(BILL_DIFFERENCE_TOO_LARGE);
   if (difference !== 0) {
-    // 卡是這一期中間才開始記帳的 補的那一筆不能早於開始記帳那天
+    // 卡是這一期中間才開始記帳的 補的那一筆要算進目前餘額 不能早於開始記帳那天
     const start = accountStartDate(card);
     const date = statementDate < start ? start : statementDate;
     const fields = difference > 0 ? { kind: "expense" as const, categoryId: input.categoryId, amount: difference, note: UNRECORDED_NOTE } : { kind: "adjust" as const, amount: 0 - difference, note: BILL_ADJUST_NOTE };
@@ -190,17 +198,15 @@ export async function payCard(
     if (cardRef.kind !== "credit") throw new SavingsUserError(PAY_CARD_NOT_CREDIT);
     const from = requireAccount(accounts, input.fromAccountId, true);
     if (from.kind !== "deposit") throw new SavingsUserError(PAY_FROM_NOT_DEPOSIT);
-    requireStarted(cardRef, input.date);
-    requireStarted(from, input.date);
     const [card] = await tx.select(cardColumns).from(savingsAccounts).where(eq(savingsAccounts.id, cardRef.id));
     const categoryId = input.billAmount === null ? null : input.categoryId;
     if (categoryId !== null) await requireCategory(tx, userId, categoryId, "expense", "key share");
-    // 帳單先寫 補的那一筆照繳款之前的紀錄算
-    const entry = input.billAmount === null || input.dueDate === null ? null : await writeBill(tx, userId, card, { amount: input.billAmount, statementDate: null, dueDate: input.dueDate, categoryId }, today);
     const [transaction] = await tx
       .insert(t)
       .values({ userId, kind: "transfer", accountId: from.id, counterAccountId: card.id, amount: input.amount, date: input.date, note: PAY_CARD_NOTE })
       .returning();
+    // 先寫繳款再算帳單 開始記帳以前在結帳後繳的才扣得回來 結帳日當天或更早繳的照舊不算進這一期
+    const entry = input.billAmount === null || input.dueDate === null ? null : await writeBill(tx, userId, card, { amount: input.billAmount, statementDate: null, dueDate: input.dueDate, categoryId }, today, transaction.id);
     return { transaction, card, from, bill: entry?.bill ?? null, difference: entry?.difference ?? 0 };
   });
 }

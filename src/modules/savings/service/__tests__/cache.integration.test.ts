@@ -11,6 +11,7 @@ import {
   cachedCardFlows,
   cachedCategories,
   cachedCategoryTotals,
+  cachedEarliestMonth,
   cachedHoldings,
   cachedMonthTransactions,
   cachedQuotes,
@@ -27,7 +28,8 @@ beforeEach(async () => {
   me = await insertTestUser(testDb, "alice", { role: "owner" });
   other = await insertTestUser(testDb, "bob");
   const [category] = await testDb.insert(savingsCategories).values({ userId: me, kind: "expense", name: "訂閱" }).returning();
-  const [account] = await testDb.insert(savingsAccounts).values({ userId: me, name: "國泰", kind: "deposit" }).returning();
+  // 紀錄在開始記帳日之後才算進餘額 帳戶是今天建立的 開始記帳日要比紀錄早
+  const [account] = await testDb.insert(savingsAccounts).values({ userId: me, name: "國泰", kind: "deposit", startDate: "2026-01-01" }).returning();
   const [rule] = await testDb.insert(savingsRecurring).values({ userId: me, kind: "expense", accountId: account.id, categoryId: category.id, amount: 390, dayOfMonth: 6, name: "Netflix" }).returning();
   await testDb.insert(savingsTransactions).values([
     { userId: me, kind: "expense", accountId: account.id, categoryId: category.id, amount: 390, date: "2026-10-06", recurringId: rule.id },
@@ -74,6 +76,12 @@ describe("理財的快取讀取：標上讀到的資料表、用 db 效期", () 
       ["2026-09", 43_000, 0],
       ["2026-10", 0, 390],
     ]);
+    expect(tagged()).toEqual(["savings:transactions"]);
+    expect(cacheLife).toHaveBeenCalledWith("db");
+  });
+
+  it("cachedEarliestMonth_最早有紀錄的月份：savings:transactions", async () => {
+    expect(await cachedEarliestMonth(me)).toBe("2026-09");
     expect(tagged()).toEqual(["savings:transactions"]);
     expect(cacheLife).toHaveBeenCalledWith("db");
   });

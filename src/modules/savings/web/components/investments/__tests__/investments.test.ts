@@ -73,7 +73,7 @@ describe("持股的表單", () => {
   });
 
   it("買進：從存款帳戶扣款（預設定期定額的扣款帳戶），金額是實際扣款含手續費，送到 buyHoldingAction", () => {
-    const markup = render(createElement(BuySellForm, { side: "buy", holding: HOLDING, accounts: DEPOSITS, today: TODAY, minDate: "2026-01-05", ...done }));
+    const markup = render(createElement(BuySellForm, { side: "buy", holding: HOLDING, accounts: DEPOSITS, today: TODAY, ...done }));
 
     expect(fieldNames(markup)).toEqual(["amount", "date", "fromAccountId", "holdingId", "note", "shares"]);
     expect(selectedOption(markup, "fromAccountId")).toBe("台銀");
@@ -85,7 +85,7 @@ describe("持股的表單", () => {
   });
 
   it("賣出：入帳到存款帳戶（沒有定期定額時預設第一個），送到 sellHoldingAction", () => {
-    const markup = render(createElement(BuySellForm, { side: "sell", holding: { ...HOLDING, settlementAccountId: null }, accounts: DEPOSITS, today: TODAY, minDate: "2026-01-05", ...done }));
+    const markup = render(createElement(BuySellForm, { side: "sell", holding: { ...HOLDING, settlementAccountId: null }, accounts: DEPOSITS, today: TODAY, ...done }));
 
     expect(fieldNames(markup)).toEqual(["amount", "date", "holdingId", "note", "shares", "toAccountId"]);
     expect(selectedOption(markup, "toAccountId")).toBe("台銀");
@@ -94,7 +94,7 @@ describe("持股的表單", () => {
 });
 
 describe("持股清單", () => {
-  const holdings = (list: HoldingView[] = [HOLDING]) => render(createElement(Holdings, { holdings: list, accounts: DEPOSITS, today: TODAY, minDate: "2026-01-05" }));
+  const holdings = (list: HoldingView[] = [HOLDING]) => render(createElement(Holdings, { holdings: list, accounts: DEPOSITS, today: TODAY }));
   const MENU = "「006208 富邦台50」的選項";
 
   it("每檔寫代號、名稱、股數、均價（95,000 元買 1,000 股是 $95.00）、收盤價、市值與損益（只寫正負號，括號是半形）", () => {
@@ -159,7 +159,6 @@ const BROKERAGE: BrokerageView = {
   quoteDate: "2026-10-14",
   holdings: [HOLDING],
   label: "長期投資",
-  startDate: "2026-01-05",
   usage: { recurringCount: 1, hasRecords: true, hasTransfers: true, holdingCount: 1 },
   draft: {
     id: 6,

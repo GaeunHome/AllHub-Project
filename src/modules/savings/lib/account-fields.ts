@@ -1,5 +1,5 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
-import { formatMonthDay, parseDate, type DateKey } from "./dates";
+import { parseDate, type DateKey } from "./dates";
 import { CARD_STYLES, LABEL_MAX_LENGTH, type AccountKind, type CardStyle } from "./kinds";
 import { balanceFromFigure } from "./ledger";
 import { NOT_FOUND, charCount, checked, labelled, normalizeName, oneOf, optional, optionalId, parseAmount, parseBalance, parseDay, parseName, parseRowId, type Fields } from "./validation";
@@ -94,11 +94,6 @@ export function parseStartDate(raw: string, today: DateKey): Parsed<DateKey | nu
   if (date === null) return fail("開始記帳日不正確");
   if (date > today) return fail("開始記帳日不能是未來的日期");
   return ok(date);
-}
-
-/** 開始記帳日往後改時不能留下更早的紀錄 earliest 是這個帳戶最早的紀錄 */
-export function checkStartBeforeRecords(startDate: DateKey, earliest: DateKey | null): Parsed<DateKey> {
-  return earliest === null || earliest >= startDate ? ok(startDate) : fail(`這個帳戶最早的紀錄在 ${formatMonthDay(earliest, startDate)}，開始記帳日不能更晚`);
 }
 
 /** 別人的帳戶 信用卡或格式不對的 id 修改分配時整批不寫 */

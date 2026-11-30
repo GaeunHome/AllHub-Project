@@ -1,6 +1,6 @@
 import { latestOf, type DateKey } from "../lib/dates";
 import { profitPercentOf, type HoldingLike } from "../lib/holdings";
-import { accountStartDate, bySortOrder, type AccountMonthFlow } from "../lib/ledger";
+import { bySortOrder, type AccountMonthFlow } from "../lib/ledger";
 import type { PendingRuleRow } from "../lib/pending";
 import type { Quote } from "../lib/quotes";
 import { accountDetails, settlementAccounts, type InvestmentDetail } from "./account-details";
@@ -11,13 +11,9 @@ import type { AccountUsage } from "./settings-display";
 
 // 投資頁 伺服器整理好畫面要的形狀 數字跟總覽同一套算法
 
-/**
- * 一個證券帳戶 數字跟總資產同一套算法
- * startDate 是買賣日期的下限 usage 是刪除前要說的
- */
+/** 一個證券帳戶 數字跟總資產同一套算法 usage 是刪除前要說的 */
 export type BrokerageView = InvestmentDetail & {
   label: string | null;
-  startDate: DateKey;
   usage: AccountUsage;
   draft: AccountDraft;
   isFirst: boolean;
@@ -62,7 +58,6 @@ export function investmentsView(sources: InvestmentsSources): InvestmentsView {
       {
         ...detail,
         label: account.label,
-        startDate: accountStartDate(account),
         usage: usageOf(account.id, sources),
         draft: accountDraft(account),
         isFirst: index === 0,

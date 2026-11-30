@@ -188,7 +188,7 @@ function TradeForms({ target, view, back, onDone, onCancel }: { target: HoldingT
           onChange={setSide}
         />
       )}
-      <BuySellForm key={side} side={side} holding={target.holding} accounts={view.depositAccounts} today={view.today} minDate={target.minDate} onDone={onDone} onCancel={onCancel} />
+      <BuySellForm key={side} side={side} holding={target.holding} accounts={view.depositAccounts} today={view.today} onDone={onDone} onCancel={onCancel} />
     </Picked>
   );
 }

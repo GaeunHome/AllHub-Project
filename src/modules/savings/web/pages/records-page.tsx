@@ -5,11 +5,11 @@ import { taipeiMonthKey } from "@/core/time";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { taipeiToday } from "../../lib/dates";
 import { accountsWithHoldings } from "../../lib/holdings";
-import { earliestFlowMonth, monthTotals } from "../../lib/ledger";
+import { monthTotals } from "../../lib/ledger";
 import { resolveMonth, selectableMonths } from "../../lib/month";
 import type { PendingRuleRow } from "../../lib/pending";
 import { revertsPeriod } from "../../lib/recurring";
-import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedCategoryTotals, cachedHoldings, cachedMonthTransactions, cachedRecurring } from "../../service/cached";
+import { cachedAccounts, cachedCategories, cachedCategoryTotals, cachedEarliestMonth, cachedHoldings, cachedMonthTransactions, cachedRecurring } from "../../service/cached";
 import type { TransactionView } from "../../service/transactions";
 import { QuickAddButton } from "../components/forms/quick-add";
 import { MonthSwitcher } from "../components/month-switcher";
@@ -56,10 +56,10 @@ export async function RecordsSection({ searchParams }: { searchParams: SearchPar
   const current = taipeiMonthKey(now);
   const params = await searchParams;
   const month = resolveMonth(params.month, current);
-  const [accounts, categories, flows, transactions, totals, rules, holdings] = await Promise.all([
+  const [accounts, categories, earliest, transactions, totals, rules, holdings] = await Promise.all([
     cachedAccounts(user.id),
     cachedCategories(user.id),
-    cachedAccountFlows(user.id),
+    cachedEarliestMonth(user.id),
     cachedMonthTransactions(user.id, month),
     cachedCategoryTotals(user.id),
     cachedRecurring(user.id),
@@ -87,7 +87,7 @@ export async function RecordsSection({ searchParams }: { searchParams: SearchPar
       accounts={accounts.map((account) => ({ id: account.id, name: account.name, kind: account.kind, active: account.active, ...formExtras(account), withHoldings: withHoldings.has(account.id) }))}
       categories={categoryOptions(categories)}
       today={today}
-      monthSwitcher={<MonthSwitcher month={month} current={current} options={selectableMonths(current, earliestFlowMonth(flows), month)} />}
+      monthSwitcher={<MonthSwitcher month={month} current={current} options={selectableMonths(current, earliest, month)} />}
       monthLabel={periodLabel(month, current)}
       month={{ totals: monthTotals(totals, month), expenses: expenseRows(categories, totals, month) }}
       initialAccount={accountFilterFrom(params.account, accounts)}

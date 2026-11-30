@@ -3,10 +3,10 @@ import type { AccountKind, CategoryKind, EntryKind, HolidayRule } from "../../..
 // 頁面整理好這些形狀交給表單 表單不自己讀資料 整理的函式在 web/form-options.ts
 
 /**
- * payFromAccountId 是繳卡費的轉出 startDate 是日期的下限
+ * payFromAccountId 是繳卡費的轉出
  * withHoldings 的帳戶轉帳不列 要用買進賣出
  */
-export type AccountOption = { id: number; name: string; kind: AccountKind; payFromAccountId?: number | null; startDate?: string; withHoldings?: boolean };
+export type AccountOption = { id: number; name: string; kind: AccountKind; payFromAccountId?: number | null; withHoldings?: boolean };
 
 /** icon 是分類選的圖示 沒選或認不得時畫預設的 */
 export type CategoryOption = { id: number; name: string; kind: CategoryKind; icon?: string | null };

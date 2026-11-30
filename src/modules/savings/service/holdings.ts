@@ -22,7 +22,7 @@ import {
   TRADE_ACCOUNT_NOT_DEPOSIT,
 } from "./errors";
 import { findQuote } from "./quotes";
-import { nextSortOrder, ownAccounts, requireAccount, requireStarted, valid, withUniqueName, type AccountRef } from "./shared";
+import { nextSortOrder, ownAccounts, requireAccount, valid, withUniqueName, type AccountRef } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在
 // 鎖的順序跟刪除帳號 帳戶 持股的連帶刪除一樣 使用者 帳戶 持股 再寫紀錄
@@ -115,8 +115,6 @@ async function lockTrade(executor: Executor, userId: string, input: TradeInput):
   if (cash.kind !== "deposit") throw new SavingsUserError(TRADE_ACCOUNT_NOT_DEPOSIT);
   const investment = requireAccount(accounts, found.accountId, true);
   const holding = await lockOwnHolding(executor, userId, input.holdingId);
-  requireStarted(cash, input.date);
-  requireStarted(investment, input.date);
   return { holding, cash, investment };
 }
 

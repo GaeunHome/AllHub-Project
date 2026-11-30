@@ -48,7 +48,7 @@ export function ConfirmForm({ draft, today, onDone, onCancel }: ConfirmFormProps
       ) : (
         <AmountField name="amount" label="金額（元）" defaultValue={draft.amount} required autoFocus large />
       )}
-      <DateField defaultValue={draft.date} today={today} min={draft.minDate} />
+      <DateField defaultValue={draft.date} today={today} />
       <NoteField placeholder={draft.notePlaceholder} />
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label="確認" pendingLabel="記錄中…" />

@@ -118,14 +118,11 @@ describe("記一筆（快速記帳）", () => {
     expect(inputOf(markup, "note")).toContain('maxLength="200"');
   });
 
-  it("帳戶開始記帳之前的日期不能選（伺服器也不收）；轉帳看兩個帳戶裡比較晚開始的", () => {
-    const accounts = [
-      { ...ACCOUNTS[0], startDate: "2026-09-01" },
-      { ...ACCOUNTS[1], startDate: "2026-10-02" },
-    ];
+  it("帳戶開始記帳之前的日期也能選（那些紀錄不算進餘額）：收支與轉帳的日期下限都只擋太早的年份", () => {
+    const later = ACCOUNTS.map((account) => ({ ...account, startDate: "2026-10-02" }));
 
-    expect(inputOf(render(createElement(QuickAddButton, { ...OPTIONS, accounts })), "date")).toContain('min="2026-09-01"');
-    expect(inputOf(render(createElement(QuickAddButton, { ...OPTIONS, accounts, defaultKind: "transfer" })), "date")).toContain('min="2026-10-02"');
+    expect(inputOf(render(createElement(QuickAddButton, { ...OPTIONS, accounts: later })), "date")).toContain('min="2000-01-01"');
+    expect(inputOf(render(createElement(QuickAddButton, { ...OPTIONS, accounts: later, defaultKind: "transfer" })), "date")).toContain('min="2000-01-01"');
   });
 
   it("轉帳：沒有分類，改成「從」與「到」兩個帳戶，預設不會是同一個", () => {
@@ -628,7 +625,7 @@ describe("視窗裡的表單不用 <form action>", () => {
       render(createElement(AccountForm, { payFromAccounts: [], today: TODAY, ...done })),
       render(createElement(CategoryForm, { defaultKind: "expense", ...done })),
       render(createElement(RecurringForm, { ...OPTIONS, holdings: [], preset: "other", ...done })),
-      render(createElement(TradeForm, { record: { id: 80, accountId: 1, counterAccountId: 4, amount: 1000, date: TODAY, note: null }, accounts: [], today: TODAY, ...done })),
+      render(createElement(TradeForm, { record: { id: 80, accountId: 1, counterAccountId: 4, amount: 1000, date: TODAY, note: null }, today: TODAY, ...done })),
     ];
 
     for (const markup of forms) expect(markup).toMatch(/<form(?![^>]*action=)[^>]*>/);

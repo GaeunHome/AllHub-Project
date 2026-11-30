@@ -10,7 +10,7 @@ import { MoreMenu } from "@/core/ui/more-menu";
 import { formatTwd } from "../../../lib/money";
 import { allocateSalaryAction } from "../../actions-records";
 import { UNCATEGORIZED_LABEL } from "../../entry-display";
-import { confirmDate, defaultIncomeCategory, salaryFormReducer, salaryPreview, salaryStartDate, type SalaryLine } from "../../form-math";
+import { confirmDate, defaultIncomeCategory, salaryFormReducer, salaryPreview, type SalaryLine } from "../../form-math";
 import { lastSalaryAccountPref, pickAccount } from "../../last-used";
 import { SAVINGS_PATHS } from "../../paths";
 import type { SalaryPrefill } from "../../pending-view";
@@ -93,7 +93,7 @@ export function SalaryForm({ accounts, categories, today, prefill, onDone, onCan
             <option value="">{UNCATEGORIZED_LABEL}</option>
           </select>
         </label>
-        <DateField defaultValue={prefill ? confirmDate(prefill.date, today) : today} today={today} min={salaryStartDate(accounts, form.receivingId, preview.lines)} />
+        <DateField defaultValue={prefill ? confirmDate(prefill.date, today) : today} today={today} />
       </div>
       <NoteField placeholder="例如：10 月薪水" />
 
