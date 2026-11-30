@@ -1,4 +1,4 @@
-import type { ModuleInfo } from "@/core/module";
+import { EVERY_HOUR, type ModuleInfo } from "@/core/module";
 
 export const weatherInfo: ModuleInfo = {
   id: "weather",
@@ -13,7 +13,7 @@ export const weatherInfo: ModuleInfo = {
     { id: "weather:warnings", label: "氣象署 天氣警特報" },
   ],
   crons: [
-    { id: "weather:rain", label: "下雨提醒" },
-    { id: "weather:warnings", label: "警特報提醒" },
+    { id: "weather:rain", label: "下雨提醒", hours: [22] },
+    { id: "weather:warnings", label: "警特報提醒", hours: EVERY_HOUR },
   ],
 };

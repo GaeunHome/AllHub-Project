@@ -10,7 +10,19 @@ import { formatTaipeiTime, staminaFullAt, type DailyNote, type HoyolabResult } f
 import { alertThreshold, staminaAlertAction } from "../lib/stamina";
 import { STARRAIL_HREF } from "../lib/urls";
 import { starrailAccounts, type StarrailAccount } from "../data/schema";
-import { cookieOf, isolate, listAccounts, setCookieInvalid, trackingAccountChanges, UNDECRYPTABLE, type AccountChanges, type Outcome } from "./accounts";
+import {
+  byHoyolabAccount,
+  cookieOf,
+  CRON_BUDGET_MS,
+  eachGroupBefore,
+  isolate,
+  listAccounts,
+  setCookieInvalid,
+  trackingAccountChanges,
+  UNDECRYPTABLE,
+  type AccountChanges,
+  type Outcome,
+} from "./accounts";
 import { notifyOwner } from "./notices";
 import { markLoginExpired, readWithRefresh } from "./refresh";
 import { sendEndgameReminders, sendNoteReminders } from "./reminders";
@@ -28,20 +40,31 @@ export async function getDailyNote(account: StarrailAccount, changes?: AccountCh
   return result;
 }
 
-/** 每小時一次 開拓力快滿 每日實訓 每週內容與終局挑戰的提醒都在這裡 */
+/**
+ * 每小時一次 開拓力快滿 每日實訓 每週內容與終局挑戰的提醒都在這裡
+ * 時間不夠時沒輪到的帳號留給下一輪
+ */
 export async function checkStaminaAll(now = new Date()): Promise<string> {
   const accounts = await listAccounts();
   if (accounts.length === 0) return "沒有連結的帳號";
+  const deadline = Date.now() + CRON_BUDGET_MS;
   let failed = 0;
 
-  await trackingAccountChanges(async (changes) => {
-    for (const account of accounts) {
+  const left = await trackingAccountChanges((changes) =>
+    eachGroupBefore(deadline, byHoyolabAccount(accounts), async (account) => {
       const result = await isolate(account, () => checkStamina(account, now, changes));
       if (!result.ok) failed += 1;
-    }
-  });
+    }),
+  );
   // 摘要會顯示在站長的系統狀態頁 不寫成員的遊戲暱稱與開拓力
-  return `查詢 ${accounts.length} 個帳號${failed > 0 ? `，${failed} 個失敗` : ""}`;
+  // 系統狀態頁看到讀不到才標成要注意
+  return [
+    `查詢 ${accounts.length - left.length} 個帳號`,
+    failed > 0 ? `${failed} 個失敗` : null,
+    left.length > 0 ? `超過時間，剩 ${left.length} 個帳號沒輪到，這一輪讀不到便箋` : null,
+  ]
+    .filter(Boolean)
+    .join("，");
 }
 
 async function checkStamina(account: StarrailAccount, now: Date, changes: AccountChanges): Promise<Outcome<{ message: string }>> {

@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_SESSION, requireOwner } from "@/dev/session-stub";
 import { mocksOf, textOf } from "@/dev/test-helpers";
 import type { ModuleInfo } from "../../module";
@@ -84,5 +84,40 @@ describe("系統狀態頁", () => {
     expect(text).toContain("starrail:warps");
     expect(text).toContain("同步 0 個帳號，1 個失敗");
     expect(text).toContain("2.5 秒");
+  });
+});
+
+describe("系統狀態頁：太久沒跑的排程", () => {
+  const DAILY: ModuleInfo[] = [{ ...MODULES[0], crons: [{ id: "starrail:checkin", label: "每日簽到", hours: [16] }] }];
+  const renderDaily = async () => renderToStaticMarkup((await StatusSections({ modules: DAILY, tasks: ["starrail:checkin"], cronLabels: { "starrail:checkin": "每日簽到" } })) as ReactElement);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 上次 11/4 16:10 現在 11/5 18:20 超過每天一次的 26 小時
+    vi.setSystemTime(new Date("2026-11-05T18:20:00Z"));
+    status.listStatus.mockResolvedValue({ services: [], cron: [{ task: "starrail:checkin", lastRunAt: new Date("2026-11-04T16:10:00Z"), durationMs: 2500, ok: true, summary: "簽到 2 個帳號" }] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("照 info.ts 的排程時段算出太久沒跑：黃色的提醒，寫出多久沒跑與上次的結果，總覽算進異常", async () => {
+    const html = await renderDaily();
+    const text = textOf(html);
+
+    expect(html).toContain("status-dot-warning");
+    expect(text).toContain("太久沒跑");
+    expect(text).toContain("已經 26 小時沒有執行，平常每天一次");
+    expect(text).toContain("簽到 2 個帳號");
+    expect(text).toContain("1 個異常");
+  });
+
+  it("還在寬限內_照常是正常", async () => {
+    vi.setSystemTime(new Date("2026-11-05T17:00:00Z"));
+
+    const html = await renderDaily();
+
+    expect(html).not.toContain("status-dot-warning");
+    expect(textOf(html)).toContain("全部正常");
   });
 });

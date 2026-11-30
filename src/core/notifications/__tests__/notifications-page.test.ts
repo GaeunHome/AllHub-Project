@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deniedModules, usableModules } from "@/dev/session-stub";
+import { OTHER_SESSION, deniedModules, requireSession, usableModules } from "@/dev/session-stub";
 import { mocksOf, textOf } from "@/dev/test-helpers";
 import type { ModuleInfo } from "../../module";
 import type { NotificationItem } from "../types";
@@ -69,5 +69,36 @@ describe("通知頁只列能用的模組", () => {
 
     expect(text).toContain("Twitch");
     expect(text).not.toContain("理財");
+  });
+});
+
+describe("系統狀態的通知（排程失敗與太久沒跑，只寄給站長）", () => {
+  beforeEach(() => {
+    requireSession.mockReset();
+    cached.cachedNotificationCounts.mockResolvedValue({ twitch: { total: 1, unread: 1 }, system: { total: 1, unread: 1 } });
+    cached.cachedNotificationList.mockResolvedValue([item(3, "system"), item(1, "twitch")]);
+  });
+
+  it("站長：通知頁有系統狀態的篩選，通知寫出來自系統狀態，不是認不出來的代碼", async () => {
+    const markup = await section();
+
+    expect(markup).toContain('href="/notifications?module=system"');
+    expect(textOf(markup, { spaced: true })).toContain("system 的通知 系統狀態");
+  });
+
+  it("站長：提醒方式多一列系統狀態，可以分開關掉提示音與瀏覽器通知", async () => {
+    const markup = renderToStaticMarkup((await UsableNotificationSettings({ modules: MODULES })) as ReactElement);
+
+    expect(markup).toContain('aria-label="系統狀態：提示音"');
+    expect(markup).toContain('aria-label="系統狀態：瀏覽器通知"');
+  });
+
+  it("成員收不到這種通知：提醒方式沒有系統狀態", async () => {
+    requireSession.mockResolvedValue(OTHER_SESSION);
+
+    const markup = renderToStaticMarkup((await UsableNotificationSettings({ modules: MODULES })) as ReactElement);
+
+    expect(markup).toContain('aria-label="Twitch：提示音"');
+    expect(markup).not.toContain("系統狀態");
   });
 });

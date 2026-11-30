@@ -13,7 +13,7 @@ import { openEmptyDb } from "@/dev/test-db";
 const MIGRATIONS = "src/core/db/migrations";
 const BASELINE = "0000_baseline";
 // 正式資料庫最後套用的 migration 的時間戳記
-const LAST_APPLIED_BEFORE_BASELINE = 1794361050935;
+const LAST_APPLIED_BEFORE_BASELINE = 1794535306266;
 const cleanups: Array<() => Promise<void> | void> = [];
 
 afterEach(async () => {
@@ -65,6 +65,15 @@ describe("基準檔（之前的 migration 合併成一個）", { timeout: 30_000
   it("每月的舊資產表 savings_asset_snapshots 已經刪掉：v0.2.12 在正式資料庫刪了，新建的資料庫也沒有", async () => {
     await migrate(db, { migrationsFolder: MIGRATIONS });
     expect(await one(`select to_regclass('public.savings_asset_snapshots') as old_table`)).toEqual({ old_table: null });
+  });
+
+  it("使用者表的最後上線 last_seen_at（v1.3.0 在正式資料庫加的）新建的資料庫也有、排在最後、可以是空的：舊程式不帶它的寫法照樣寫得進去", async () => {
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+    await insertUser(USERS.boss, "boss");
+
+    const { rows } = await client.query<{ name: string }>(`select attname as name from pg_attribute where attrelid = 'core_users'::regclass and attnum > 0 and not attisdropped order by attnum`);
+    expect(rows.at(-1)).toEqual({ name: "last_seen_at" });
+    expect(await one(`select "last_seen_at" from "core_users" where "id" = $1`, [USERS.boss])).toEqual({ last_seen_at: null });
   });
 });
 

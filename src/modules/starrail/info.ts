@@ -1,4 +1,4 @@
-import type { ModuleInfo } from "@/core/module";
+import { EVERY_HOUR, type ModuleInfo } from "@/core/module";
 
 export const starrailInfo: ModuleInfo = {
   id: "starrail",
@@ -15,10 +15,10 @@ export const starrailInfo: ModuleInfo = {
     { id: "starrail:codes", label: "社群的兌換碼清單" },
   ],
   crons: [
-    { id: "starrail:checkin", label: "每日簽到" },
-    { id: "starrail:stamina", label: "開拓力與每日提醒" },
-    { id: "starrail:cleanup", label: "清理簽到紀錄" },
-    { id: "starrail:reencrypt", label: "重新加密 cookie" },
-    { id: "starrail:redeem", label: "自動兌換" },
+    { id: "starrail:checkin", label: "每日簽到", hours: [16] },
+    { id: "starrail:stamina", label: "開拓力與每日提醒", hours: EVERY_HOUR },
+    { id: "starrail:cleanup", label: "清理簽到紀錄", hours: [18] },
+    { id: "starrail:reencrypt", label: "重新加密 cookie", hours: [19] },
+    { id: "starrail:redeem", label: "自動兌換", hours: [4] },
   ],
 };

@@ -93,3 +93,44 @@ describe("statusSummary：最上面的總結", () => {
     expect(statusSummary([ok], [ok]).problems).toBe(0);
   });
 });
+
+describe("cronViews：太久沒跑的排程", () => {
+  const NOW = new Date("2026-11-06T08:00:00Z");
+  const hours = { "demo:daily": [5], "demo:manual": [] };
+
+  it("超過平常的間隔加上寬限沒跑_標成提醒，寫出多久沒跑", () => {
+    // 上次 11/5 05:20 到 11/6 08:00 是 26 小時 40 分 每天一次的寬限是 26 小時
+    const [view] = cronViews(["demo:daily"], [run("demo:daily", true, "完成")], {}, { hours, now: NOW });
+
+    expect(view).toMatchObject({ state: "stale", overdue: "已經 26 小時沒有執行，平常每天一次", summary: "完成" });
+  });
+
+  it("還在寬限內_正常", () => {
+    expect(cronViews(["demo:daily"], [run("demo:daily", true, "完成")], {}, { hours, now: new Date("2026-11-06T07:00:00Z") })[0].state).toBe("ok");
+  });
+
+  it("上次失敗又太久沒跑_維持紅色的失敗，也寫出多久沒跑", () => {
+    const [view] = cronViews(["demo:daily"], [run("demo:daily", false, "失敗：TypeError")], {}, { hours, now: NOW });
+
+    expect(view).toMatchObject({ state: "failed", overdue: "已經 26 小時沒有執行，平常每天一次" });
+  });
+
+  it("只能手動跑的與還沒有紀錄的不算太久沒跑", () => {
+    const views = cronViews(["demo:manual", "demo:daily"], [run("demo:manual", true, "完成", EARLIER)], {}, { hours, now: NOW });
+
+    expect(views.map((view) => [view.task, view.state])).toEqual([
+      ["demo:manual", "ok"],
+      ["demo:daily", "none"],
+    ]);
+  });
+
+  it("排在失敗與部分失敗後面、正常的前面", () => {
+    const rows = [run("demo:ok", true, "完成", NOW), run("demo:daily", true, "完成"), run("demo:warn", true, "1 個失敗", NOW), run("demo:fail", false, "失敗", NOW)];
+
+    expect(cronViews(["demo:ok", "demo:daily", "demo:warn", "demo:fail"], rows, {}, { hours, now: NOW }).map((view) => view.task)).toEqual(["demo:fail", "demo:warn", "demo:daily", "demo:ok"]);
+  });
+
+  it("總結把太久沒跑也算進異常", () => {
+    expect(statusSummary([], [{ state: "stale" }, { state: "ok" }]).problems).toBe(1);
+  });
+});

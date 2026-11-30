@@ -248,6 +248,53 @@ describe("autoRedeemAll：替打開自動兌換的帳號送出還沒試過的兌
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it("成功、已兌換、過期、無效的記下來之後，隔天清單順序變了也不再送，只送新出現的碼", async () => {
+    captureErrorLog();
+    source.fetchActiveCodes.mockResolvedValue([code("OKCODE"), code("USEDCODE"), code("EXPIREDX"), code("BADCODE")]);
+    await linkFor(me, [role()], "41");
+    const outcomes: Record<string, RedeemOutcome> = { OKCODE: success, USEDCODE: failure(-2017), EXPIREDX: failure(-2001), BADCODE: failure(-1065) };
+    respondBy((_uid, value) => outcomes[value]);
+    await autoRedeemAll(clock);
+    expect(sent.map((s) => s.code)).toEqual(["OKCODE", "USEDCODE", "EXPIREDX", "BADCODE"]);
+
+    clockMs += DAY_MS;
+    const secondDay = clockMs;
+    source.fetchActiveCodes.mockResolvedValue([code("BADCODE"), code("EXPIREDX"), code("NEWCODE"), code("USEDCODE"), code("OKCODE")]);
+    respondBy(() => success);
+    notify.mockClear();
+    await autoRedeemAll(clock);
+
+    expect(sent.filter((s) => s.at >= secondDay).map((s) => s.code)).toEqual(["NEWCODE"]);
+    // 前一天兌換到的不會再通知一次
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify.mock.calls[0][0].body).toContain("NEWCODE");
+    expect(notify.mock.calls[0][0].body).not.toContain("OKCODE");
+  });
+
+  it("同一個 HoYoLAB 帳號的兩個角色各記各的：一個角色記下的碼另一個角色照樣送；隔天清單順序變了，兩個角色都不重送自己記下的", async () => {
+    captureErrorLog();
+    await linkFor(me, [role(), role({ uid: "800000002", nickname: "小號", region: "prod_official_asia" })], "41");
+    // 開拓者兌換成功一個 另一個已兌換過 小號的第一個還沒開放 第二個兌換成功
+    const firstDay: Record<string, RedeemOutcome> = {
+      "900000001 GIFTNEW1": success,
+      "900000001 GIFTNEW2": failure(-2017),
+      "800000002 GIFTNEW1": failure(-2014),
+      "800000002 GIFTNEW2": success,
+    };
+    respondBy((uid, value) => firstDay[`${uid} ${value}`]);
+    await autoRedeemAll(clock);
+    expect(sent.map((s) => `${s.uid} ${s.code}`).sort()).toEqual(Object.keys(firstDay).sort());
+
+    clockMs += DAY_MS;
+    const secondDay = clockMs;
+    source.fetchActiveCodes.mockResolvedValue([code("GIFTNEW2"), code("GIFTNEW1", "60 stellar jade")]);
+    respondBy(() => success);
+    await autoRedeemAll(clock);
+
+    expect(sent.filter((s) => s.at >= secondDay).map((s) => `${s.uid} ${s.code}`)).toEqual(["800000002 GIFTNEW1"]);
+    expect((await tried()).filter((entry) => entry.startsWith("GIFTNEW1:")).length).toBe(2);
+  });
+
   it("每個沒成功的結果都記 retcode（只記數字），認不得的也記；log 不記兌換碼與 cookie", async () => {
     const log = captureErrorLog();
     source.fetchActiveCodes.mockResolvedValue([code("USEDCODE"), code("WEIRDO")]);
