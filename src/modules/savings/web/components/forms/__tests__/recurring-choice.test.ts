@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveMode, modeLockedBy, recurringFormReducer, recurringTypeOf, startMonthOptions, type RecurringFormState } from "../recurring-choice";
+import { effectiveMode, initialRecurringState, recurringFormReducer, recurringTypeOf, startMonthOptions, type RecurringFormState } from "../recurring-choice";
 
 const state = (fields: Partial<RecurringFormState>): RecurringFormState => ({
   type: "expense",
@@ -7,7 +7,6 @@ const state = (fields: Partial<RecurringFormState>): RecurringFormState => ({
   startMonth: "2026-10",
   day: 10,
   holidayRule: "none",
-  mode: "auto",
   allocate: false,
   suggest: true,
   ...fields,
@@ -27,20 +26,23 @@ describe("換類型時建議的假日規則（只在新增時）", () => {
   });
 });
 
-describe("記帳方式", () => {
-  it("定期定額要確認股數、薪水要確認實際金額，都只能「到期請我確認」", () => {
-    expect(modeLockedBy({ type: "regular", allocate: false })).toBe("regular");
-    expect(modeLockedBy({ type: "income", allocate: true })).toBe("salary");
-    expect(effectiveMode(state({ type: "regular", mode: "auto" }))).toBe("confirm");
-    expect(effectiveMode(state({ type: "income", allocate: true, mode: "auto" }))).toBe("confirm");
+describe("記帳方式（表單不再讓人選，站長的決定）", () => {
+  it("定期定額要確認股數、薪水要確認實際金額，到期請我確認", () => {
+    expect(effectiveMode(state({ type: "regular" }))).toBe("confirm");
+    expect(effectiveMode(state({ type: "income", allocate: true }))).toBe("confirm");
   });
 
-  it("一般的收支與轉帳_照自己選的", () => {
-    expect(modeLockedBy({ type: "transfer", allocate: false })).toBeNull();
-    expect(effectiveMode(state({ type: "expense", mode: "auto" }))).toBe("auto");
+  it("其他的支出、收入、轉帳與訂閱，到期自動記帳；新增訂閱與其他固定收支也是", () => {
+    expect(effectiveMode(state({ type: "expense" }))).toBe("auto");
+    expect(effectiveMode(state({ type: "income" }))).toBe("auto");
+    expect(effectiveMode(state({ type: "transfer" }))).toBe("auto");
+    expect(effectiveMode(initialRecurringState(undefined, "subscription", "2026-10-14"))).toBe("auto");
+    expect(effectiveMode(initialRecurringState(undefined, "other", "2026-10-14"))).toBe("auto");
+    expect(effectiveMode(initialRecurringState(undefined, "salary", "2026-10-14"))).toBe("confirm");
+    expect(effectiveMode(initialRecurringState(undefined, "regular-buy", "2026-10-14"))).toBe("confirm");
   });
 
-  it("薪水只有收入才有：換成別的類型時勾選取消，記帳方式回到自己選的", () => {
+  it("薪水只有收入才有：換成別的類型時勾選取消，變成到期自動記帳", () => {
     const next = recurringFormReducer(state({ type: "income", allocate: true }), { type: "type", value: "expense" });
 
     expect(next.allocate).toBe(false);

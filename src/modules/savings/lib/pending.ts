@@ -5,6 +5,7 @@ import type { MonthKey } from "./month";
 import { pendingOccurrences, recurringNames, recurringTitle, type RecurringLike } from "./recurring";
 
 // 總覽的待處理 要確認的固定收支與信用卡帳單 自動記的不列
+// 要確認的只剩薪水與定期定額 其他的到期一律自動記
 
 /** needs-bill 是信用卡結帳了還沒填帳單 還沒有截止日 不算逾期 */
 export type PendingStatus = DueStatus | "needs-bill";

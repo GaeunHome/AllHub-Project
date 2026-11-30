@@ -9,7 +9,7 @@ import { dateParams, savingsRows } from "../../dev/db-fixtures";
 // 排程 savings:recurring 寄的到期通知 沒設定回應時 notify 照常寫進資料庫
 vi.mock("@/core/notify", { spy: true });
 const { notify } = mocksOf(await import("@/core/notify"), "notify");
-const { postDueRecurring } = await import("../recurring");
+const { createRecurring, postDueRecurring } = await import("../recurring");
 
 const getDb = setupTestDb();
 let me: string;
@@ -93,6 +93,17 @@ describe("要確認的固定收支：某一期的日期是今天就通知擁有�
     await postDueRecurring(runAt("2026-10-20"));
 
     expect(await notices()).toEqual([]);
+  });
+
+  it("站長的決定：從表單新增的一般固定收支（房租）到期自動記、不寄「今天到期」；薪水照舊寄「今天發薪」", async () => {
+    const living = await insertAccount({ name: "生活費帳戶" });
+    const form = { kind: "expense", accountId: String(living.id), counterAccountId: "", categoryId: "", amount: "15000", dayOfMonth: "20", note: "", name: "房租", intervalMonths: "1", startMonth: "", holidayRule: "none", holdingId: "", allocate: "", subscription: "" };
+    await createRecurring(me, form, new Date("2026-10-01T04:00:00Z"));
+    await createRecurring(me, { ...form, kind: "income", name: "薪水", amount: "52000", allocate: "on" }, new Date("2026-10-01T04:00:00Z"));
+
+    expect(await postDueRecurring(runAt("2026-10-20"))).toBe("自動記帳 1 筆；通知 1 則");
+
+    expect((await notices()).map((notice) => notice.title)).toEqual(["今天發薪：記得確認實際金額"]);
   });
 
   it("停用的使用者凍結：不寄，也不認領；恢復後到期那天照常寄", async () => {

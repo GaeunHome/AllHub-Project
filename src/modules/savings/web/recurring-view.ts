@@ -107,7 +107,6 @@ const toDraft = (rule: PendingRuleRow): RecurringDraft => ({
   intervalMonths: rule.intervalMonths,
   startMonth: rule.startMonth,
   holidayRule: rule.holidayRule,
-  mode: rule.mode,
   holdingId: rule.holdingId,
   allocate: rule.allocate,
   subscription: rule.subscription,

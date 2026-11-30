@@ -38,7 +38,7 @@ const { insertAccount, insertCategory, insertRule, insertHolding, ruleOf, transa
 });
 const rules = () => getDb().select().from(savingsRecurring).orderBy(asc(savingsRecurring.id));
 
-/** 原本的測試都是自動記帳的固定收支 新欄位給舊資料的值 */
+/** 一般的固定收支 新欄位給舊資料的值 */
 const fields = (values: Partial<RecurringFields> = {}): RecurringFields => ({
   kind: "expense",
   accountId: "",
@@ -51,7 +51,6 @@ const fields = (values: Partial<RecurringFields> = {}): RecurringFields => ({
   intervalMonths: "1",
   startMonth: "",
   holidayRule: "none",
-  mode: "auto",
   holdingId: "",
   allocate: "",
   subscription: "",
@@ -597,12 +596,21 @@ describe("postDueRecurring（排程 savings:recurring）", () => {
 });
 
 describe("新增與修改：名稱、間隔、起始月份、假日規則、記帳方式", () => {
-  it("新增時沒選記帳方式_預設到期請我確認；其他新欄位照表單存", async () => {
+  it("新增一般的固定收支_一律到期自動記帳（站長的決定，表單沒有記帳方式）；其他新欄位照表單存", async () => {
     const living = await insertAccount({ name: "生活費帳戶" });
 
-    const rule = await createRecurring(me, fields({ accountId: String(living.id), name: "電費", amount: "1800", dayOfMonth: "20", intervalMonths: "2", startMonth: "2026-08", holidayRule: "after", mode: "" }), NOW);
+    const rule = await createRecurring(me, fields({ accountId: String(living.id), name: "電費", amount: "1800", dayOfMonth: "20", intervalMonths: "2", startMonth: "2026-08", holidayRule: "after" }), NOW);
 
-    expect(rule).toMatchObject({ name: "電費", intervalMonths: 2, startMonth: "2026-08-01", holidayRule: "after", mode: "confirm", holdingId: null, allocate: false, lastPostedMonth: null });
+    expect(rule).toMatchObject({ name: "電費", intervalMonths: 2, startMonth: "2026-08-01", holidayRule: "after", mode: "auto", holdingId: null, allocate: false, lastPostedMonth: null });
+  });
+
+  it("修改以前選了到期請我確認的一般固定收支_存檔後改成自動記帳，游標不動；薪水存檔後照樣要確認", async () => {
+    const living = await insertAccount({ name: "生活費帳戶" });
+    const rent = await insertRule({ accountId: living.id, dayOfMonth: 5, mode: "confirm", lastPostedMonth: "2026-10-01" });
+    const salary = await insertRule({ kind: "income", accountId: living.id, dayOfMonth: 5, mode: "confirm", allocate: true, lastPostedMonth: "2026-10-01" });
+
+    expect(await updateRecurring(me, rent.id, fields({ accountId: String(living.id), dayOfMonth: "5", amount: "15000" }))).toMatchObject({ mode: "auto", amount: 15000, lastPostedMonth: "2026-10-01" });
+    expect(await updateRecurring(me, salary.id, fields({ kind: "income", accountId: String(living.id), dayOfMonth: "5", allocate: "on", amount: "52000" }))).toMatchObject({ mode: "confirm", allocate: true });
   });
 
   it("定期定額：轉入帳戶照那一檔所在的投資帳戶（不看表單送來的），扣款帳戶要是存款帳戶", async () => {
@@ -612,10 +620,10 @@ describe("新增與修改：名稱、間隔、起始月份、假日規則、記�
     const etf = await insertHolding({ accountId: broker.id });
     const card = await insertAccount({ name: "國泰卡", kind: "credit" });
 
-    const rule = await createRecurring(me, fields({ kind: "transfer", accountId: String(bank.id), counterAccountId: String(other.id), holdingId: String(etf.id), amount: "5000", dayOfMonth: "5", holidayRule: "after", mode: "confirm" }), NOW);
+    const rule = await createRecurring(me, fields({ kind: "transfer", accountId: String(bank.id), counterAccountId: String(other.id), holdingId: String(etf.id), amount: "5000", dayOfMonth: "5", holidayRule: "after" }), NOW);
 
     expect(rule).toMatchObject({ kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, mode: "confirm" });
-    expect(await userError(createRecurring(me, fields({ kind: "regular", accountId: String(card.id), holdingId: String(etf.id), mode: "confirm" }), NOW))).toBe("扣款帳戶要選存款帳戶");
+    expect(await userError(createRecurring(me, fields({ kind: "regular", accountId: String(card.id), holdingId: String(etf.id) }), NOW))).toBe("扣款帳戶要選存款帳戶");
   });
 
   it("定期定額選別人的持股_當作找不到，沒有寫入", async () => {
@@ -623,7 +631,7 @@ describe("新增與修改：名稱、間隔、起始月份、假日規則、記�
     const theirBroker = await insertAccount({ name: "別人的證券", kind: "investment", userId: other });
     const theirs = await insertHolding({ userId: other, accountId: theirBroker.id });
 
-    expect(await userError(createRecurring(me, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(theirs.id), mode: "confirm" }), NOW))).toBe("找不到這一檔持股，可能已經刪除了");
+    expect(await userError(createRecurring(me, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(theirs.id) }), NOW))).toBe("找不到這一檔持股，可能已經刪除了");
     expect(await rules()).toEqual([]);
   });
 
@@ -635,7 +643,7 @@ describe("新增與修改：名稱、間隔、起始月份、假日規則、記�
     const theirs = await insertHolding({ userId: other, accountId: theirBroker.id, symbol: "0050", name: "元大台灣50" });
     const rule = await insertRule({ kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, mode: "confirm", dayOfMonth: 5, amount: 5000 });
 
-    expect(await userError(updateRecurring(me, rule.id, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(theirs.id), amount: "5000", dayOfMonth: "5", mode: "confirm" })))).toBe(
+    expect(await userError(updateRecurring(me, rule.id, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(theirs.id), amount: "5000", dayOfMonth: "5" })))).toBe(
       "找不到這一檔持股，可能已經刪除了",
     );
     expect(await ruleOf(rule.id)).toMatchObject({ holdingId: etf.id, counterAccountId: broker.id });
@@ -654,20 +662,20 @@ describe("新增與修改：名稱、間隔、起始月份、假日規則、記�
     expect(await userError(updateRecurring(me, plain.id, fields({ kind: "transfer", accountId: String(bank.id), counterAccountId: String(broker.id), amount: "5000" })))).toBe(HELD);
     expect((await rules()).map((r) => [r.id, r.counterAccountId])).toEqual([[plain.id, post.id]]);
 
-    expect(await createRecurring(me, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(etf.id), amount: "5000", mode: "confirm" }), NOW)).toMatchObject({ counterAccountId: broker.id, holdingId: etf.id });
+    expect(await createRecurring(me, fields({ kind: "regular", accountId: String(bank.id), holdingId: String(etf.id), amount: "5000" }), NOW)).toMatchObject({ counterAccountId: broker.id, holdingId: etf.id });
   });
 
   it("薪水（分配到各帳戶）不能入帳到信用卡", async () => {
     const card = await insertAccount({ name: "國泰卡", kind: "credit" });
 
-    expect(await userError(createRecurring(me, fields({ kind: "income", accountId: String(card.id), allocate: "on", mode: "confirm" }), NOW))).toBe("薪水要入帳到存款或投資帳戶");
+    expect(await userError(createRecurring(me, fields({ kind: "income", accountId: String(card.id), allocate: "on" }), NOW))).toBe("薪水要入帳到存款或投資帳戶");
   });
 
   it("改間隔與日期_游標不動，處理過的期別不重來", async () => {
     const living = await insertAccount({ name: "生活費帳戶" });
     const rule = await insertRule({ accountId: living.id, dayOfMonth: 20, mode: "confirm", lastPostedMonth: "2026-10-01" });
 
-    expect(await updateRecurring(me, rule.id, fields({ accountId: String(living.id), dayOfMonth: "5", intervalMonths: "3", startMonth: "2026-07", mode: "confirm" }))).toMatchObject({
+    expect(await updateRecurring(me, rule.id, fields({ accountId: String(living.id), dayOfMonth: "5", intervalMonths: "3", startMonth: "2026-07" }))).toMatchObject({
       intervalMonths: 3,
       startMonth: "2026-07-01",
       dayOfMonth: 5,

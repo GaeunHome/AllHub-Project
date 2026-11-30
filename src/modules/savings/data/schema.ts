@@ -152,30 +152,6 @@ export const savingsCardBills = pgTable(
 ).enableRLS();
 
 /**
- * 持股的除權息通知寄到哪一步 一個人一檔一個除息日一列 有這一列就是寄過公布的那則
- * 排程用條件式寫入認領 除息日過了就刪
- */
-export const savingsDividendNotices = pgTable(
-  "savings_dividend_notices",
-  {
-    id: serial("id").primaryKey(),
-    userId: owner(),
-    symbol: text("symbol").notNull(),
-    exDate: date("ex_date", { mode: "string" }).notNull(),
-    // 公布時就有金額的那則也算寄過
-    amountNotified: boolean("amount_notified").notNull().default(false),
-    // 最後買進日的提醒
-    reminded: boolean("reminded").notNull().default(false),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    // 開頭是 user_id 刪除帳號的連帶刪除也用得到
-    uniqueIndex("savings_dividend_notices_user_symbol_date_idx").on(t.userId, t.symbol, t.exDate),
-    check("savings_dividend_notices_symbol", sql`${t.symbol} ~ '${sql.raw(SYMBOL_PATTERN.source)}'`),
-  ],
-).enableRLS();
-
-/**
  * 每 interval_months 個月一期 沒有那天是月底 再照假日規則調整
  * 自動記的由排程記帳 要確認的列在這個月要做的事
  */
@@ -203,7 +179,7 @@ export const savingsRecurring = pgTable(
     // 第一期的月份 存 1 號 null 是舊資料 當成建立的那個月
     startMonth: date("start_month", { mode: "string" }),
     holidayRule: text("holiday_rule").$type<HolidayRule>().notNull().default("none"),
-    // 舊資料維持自動記 新增時 service 預設要確認
+    // 薪水與定期定額要確認 其他的到期自動記 表單不讓人選
     mode: text("mode").$type<RecurringMode>().notNull().default("auto"),
     // 定期定額買哪一檔 轉入的一定是它所在的投資帳戶
     holdingId: integer("holding_id").references(() => savingsHoldings.id, { onDelete: "cascade" }),

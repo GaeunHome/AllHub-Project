@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { insertTestUser, insertTestUsers, pgliteOf, setupTestDb } from "@/dev/test-db";
 import { savingsRows } from "../../dev/db-fixtures";
 import { enterCardBill, payCard } from "../../service/cards";
-import { confirmOccurrence, postDueRecurring, skipOccurrence } from "../../service/recurring";
+import { confirmOccurrence, createRecurring, postDueRecurring, skipOccurrence } from "../../service/recurring";
 import { loadChecklist } from "../overview-data";
 
 // 這個月要做的事接上真的資料庫 確認 略過 排程自動記帳 填帳單與繳卡費之後跟著變
@@ -65,6 +65,23 @@ describe("loadChecklist（總覽的這個月要做的事）", () => {
       [`card:${card}:2026-10-05`, "todo", 3000, null, true],
       [`recurring:${power}:2026-10`, "done", 1412, "2026-10-16", false],
       [`recurring:${netflix}:2026-10`, "auto-done", 390, "2026-10-12", false],
+    ]);
+  });
+
+  it("站長的決定：從表單新增的一般固定收支與訂閱到期自動記（寫自動記帳、不能按），只有薪水要按", async () => {
+    const created = new Date("2026-10-01T04:00:00Z");
+    const form = { kind: "expense", accountId: String(living), counterAccountId: "", categoryId: "", amount: "15000", dayOfMonth: "20", note: "", name: "房租", intervalMonths: "1", startMonth: "", holidayRule: "none", holdingId: "", allocate: "", subscription: "" };
+    const rent = await createRecurring(me, form, created);
+    const spotify = await createRecurring(me, { ...form, name: "Spotify", amount: "149", dayOfMonth: "18", subscription: "on" }, created);
+    const salary = await createRecurring(me, { ...form, kind: "income", name: "薪水", amount: "52000", dayOfMonth: "5", allocate: "on" }, created);
+    const added = new Set([rent.id, spotify.id, salary.id].map(String));
+
+    const checklist = await loadChecklist(me, NOW);
+
+    expect(checklist.items.filter((item) => added.has(String(item.ruleId))).map((item) => [item.key, item.state, item.actionable])).toEqual([
+      [`recurring:${salary.id}:2026-10`, "overdue", true],
+      [`recurring:${spotify.id}:2026-10`, "auto", false],
+      [`recurring:${rent.id}:2026-10`, "auto", false],
     ]);
   });
 

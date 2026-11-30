@@ -6,7 +6,7 @@ import { insertTestUsers, setupTestDb } from "@/dev/test-db";
 import { stubAllEnv } from "@/dev/test-env";
 import { mocksOf } from "@/dev/test-helpers";
 import { remindersItems } from "@/modules/reminders/data/schema";
-import { savingsAccounts, savingsHoldings, savingsRecurring, savingsTransactions } from "@/modules/savings/data/schema";
+import { savingsAccounts, savingsRecurring, savingsTransactions } from "@/modules/savings/data/schema";
 import { twitchFollows, twitchStreamers } from "@/modules/twitch/data/schema";
 import { weatherSettings } from "@/modules/weather/data/schema";
 import { youtubeChannels, youtubeFollows, youtubeSavedVideos } from "@/modules/youtube/data/schema";
@@ -24,7 +24,6 @@ const youtubeApi = mocksOf(await import("@/modules/youtube/lib/api"), "hubReques
 const { handleNotification, syncSubscriptions } = await import("@/modules/twitch/service/streamers");
 const { handleFeed, renewSubscriptions } = await import("@/modules/youtube/service/channels");
 const { postDueRecurring } = await import("@/modules/savings/service/recurring");
-const { sendDividendNotices } = await import("@/modules/savings/service/dividend-notices");
 const { sendRainAlerts } = await import("@/modules/weather/service/rain-alerts");
 const { sendWarningAlerts } = await import("@/modules/weather/service/warning-alerts");
 const { sendDailyReminders } = await import("@/modules/reminders/service/daily");
@@ -137,35 +136,6 @@ describe("停用＝凍結：資料全部保留，只是排程與通知不處理�
     expect(await postDueRecurring(now)).toBe("自動記帳 2 筆");
 
     expect(await datesOf(member)).toEqual(["2026-09-06", "2026-10-06"]);
-  });
-
-  it("理財的除權息通知：停用的人收不到、也不記下寄過，持有同一檔的其他人照常；恢復後照常收到", async () => {
-    // 台北 10/29 早上 8 點多 006208 11/18 除息每股 1.72 元 照證交所 TWT48U_ALL 的格式手寫
-    const morning = new Date("2026-10-29T00:10:00Z");
-    const rows = [{ Date: "1151118", Code: "006208", Name: "富邦台50", Exdividend: "息", StockDividendRatio: "", CashDividend: "1.720000" }];
-    vi.stubGlobal("fetch", fakeFetch(({ url }) => Response.json(url.includes("TWT48U_ALL") ? rows : [])).impl);
-    const [ownerBroker, memberBroker] = await getDb()
-      .insert(savingsAccounts)
-      .values([
-        { userId: owner, name: "元大證券", kind: "investment" },
-        { userId: member, name: "富邦證券", kind: "investment" },
-      ])
-      .returning();
-    await getDb()
-      .insert(savingsHoldings)
-      .values([
-        { userId: owner, accountId: ownerBroker.id, symbol: "006208", name: "富邦台50", shares: 1000, cost: 100_000 },
-        { userId: member, accountId: memberBroker.id, symbol: "006208", name: "富邦台50", shares: 300, cost: 30_000 },
-      ]);
-    await setUserDisabled(owner, member, true);
-
-    expect(await sendDividendNotices(morning)).toBe("寄出 1 則除權息通知");
-    expect(await notificationsOf(member)).toEqual([]);
-    expect(await notificationsOf(owner)).toEqual(["savings"]);
-
-    await setUserDisabled(owner, member, false);
-    expect(await sendDividendNotices(new Date(morning.getTime() + 30 * 60_000))).toBe("寄出 1 則除權息通知");
-    expect(await notificationsOf(member)).toEqual(["savings"]);
   });
 
   it("天氣的下雨提醒：停用的人收不到，同縣市的其他人照常；恢復後照常收到", async () => {

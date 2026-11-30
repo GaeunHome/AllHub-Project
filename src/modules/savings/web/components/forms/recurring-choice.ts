@@ -1,5 +1,6 @@
-import { HOLIDAY_RULES, INTERVAL_MONTHS, RECURRING_MODES, type EntryKind, type HolidayRule, type IntervalMonths, type RecurringMode } from "../../../lib/kinds";
+import { HOLIDAY_RULES, INTERVAL_MONTHS, type EntryKind, type HolidayRule, type IntervalMonths, type RecurringMode } from "../../../lib/kinds";
 import { addMonths, dateToMonth, type MonthKey } from "../../../lib/month";
+import { recurringModeOf } from "../../../lib/recurring";
 import type { RecurringPreset } from "../../paths";
 
 // 固定收支表單的欄位連動 不依賴 React 才能直接測
@@ -38,7 +39,6 @@ export type RecurringFormState = {
   startMonth: MonthKey;
   day: number;
   holidayRule: HolidayRule;
-  mode: RecurringMode;
   allocate: boolean;
   suggest: boolean;
 };
@@ -48,8 +48,7 @@ export type RecurringFormEvent =
   | { type: "interval"; value: IntervalMonths }
   | { type: "startMonth"; value: MonthKey }
   | { type: "day"; value: number }
-  | { type: "holidayRule"; value: HolidayRule }
-  | { type: "mode"; value: RecurringMode };
+  | { type: "holidayRule"; value: HolidayRule };
 
 /** 照原日時才換成建議的 使用者自己選過提前或延後就不動 */
 const suggested = (state: RecurringFormState, rule: HolidayRule): HolidayRule => (state.suggest && state.holidayRule === "none" ? rule : state.holidayRule);
@@ -69,25 +68,17 @@ export function recurringFormReducer(state: RecurringFormState, event: Recurring
       return { ...state, day: event.value };
     case "holidayRule":
       return { ...state, holidayRule: event.value };
-    case "mode":
-      return { ...state, mode: event.value };
   }
 }
 
-/** 定期定額要確認股數 薪水要確認實際金額 都不能自動記 */
-export function modeLockedBy(state: Pick<RecurringFormState, "type" | "allocate">): "regular" | "salary" | null {
-  if (state.type === "regular") return "regular";
-  return state.type === "income" && state.allocate ? "salary" : null;
-}
-
-export function effectiveMode(state: RecurringFormState): RecurringMode {
-  return modeLockedBy(state) ? "confirm" : state.mode;
+/** 跟伺服器存的一樣 下一期那一行才知道要不要寫待確認 */
+export function effectiveMode(state: Pick<RecurringFormState, "type" | "allocate">): RecurringMode {
+  return recurringModeOf({ regular: state.type === "regular", allocate: state.type === "income" && state.allocate });
 }
 
 // 選單的值是字串 認不得的退回預設 跟伺服器一樣
 export const parseInterval = (value: number): IntervalMonths => INTERVAL_MONTHS.find((months) => months === value) ?? 1;
 export const parseHolidayRule = (value: string): HolidayRule => HOLIDAY_RULES.find((rule) => rule === value) ?? "none";
-export const parseMode = (value: string): RecurringMode => RECURRING_MODES.find((mode) => mode === value) ?? "confirm";
 
 /**
  * 從哪個月開始的選項 從這個月起一年 間隔最長一年 這樣就選得到每一種排法
@@ -99,10 +90,10 @@ export function startMonthOptions(today: string, keep?: MonthKey | null): MonthK
   return keep && !months.includes(keep) ? [keep, ...months].sort() : months;
 }
 
-type RuleStart = { kind: EntryKind; holdingId: number | null; intervalMonths: number; startMonth: string | null; dayOfMonth: number; holidayRule: HolidayRule; mode: RecurringMode; allocate: boolean };
+type RuleStart = { kind: EntryKind; holdingId: number | null; intervalMonths: number; startMonth: string | null; dayOfMonth: number; holidayRule: HolidayRule; allocate: boolean };
 
 /**
- * 修改時照原本的 新增時預設每月 今天的日期 到期請我確認
+ * 修改時照原本的 新增時預設每月 今天的日期
  * 新增薪水先勾好 定期定額先選好 假日規則照建議的
  */
 export function initialRecurringState(rule: RuleStart | undefined, preset: RecurringPreset | undefined, today: string): RecurringFormState {
@@ -113,7 +104,6 @@ export function initialRecurringState(rule: RuleStart | undefined, preset: Recur
       startMonth: rule.startMonth ? dateToMonth(rule.startMonth) : dateToMonth(today),
       day: rule.dayOfMonth,
       holidayRule: rule.holidayRule,
-      mode: rule.mode,
       allocate: rule.allocate,
       suggest: false,
     };
@@ -124,14 +114,11 @@ export function initialRecurringState(rule: RuleStart | undefined, preset: Recur
     startMonth: dateToMonth(today),
     day: Number(today.slice(8, 10)),
     holidayRule: "none",
-    mode: "confirm",
     allocate: false,
     suggest: true,
   };
   // 發薪日遇假日只能提前 不能延後
   if (preset === "salary") return { ...blank, type: "income", allocate: true, holidayRule: "before" };
   if (preset === "regular-buy") return recurringFormReducer(blank, { type: "type", value: "regular" });
-  // 訂閱是到期自己扣款 金額也固定 不用每個月確認
-  if (preset === "subscription") return { ...blank, mode: "auto" };
   return blank;
 }
