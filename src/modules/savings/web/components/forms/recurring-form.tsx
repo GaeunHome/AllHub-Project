@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useReducer, useState, type Dispatch, type ReactNode } from "react";
+import { useReducer, useState, type Dispatch, type ReactNode } from "react";
 import { useDialogForm } from "@/core/ui/dialog";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
 import { SegmentedControl } from "@/core/ui/segmented-control";
-import { HOLIDAY_RULES, HOLIDAY_RULE_LABELS, INTERVAL_LABELS, INTERVAL_MONTHS, NAME_MAX_LENGTH, RECURRING_MODES, RECURRING_MODE_LABELS, type RecurringMode } from "../../../lib/kinds";
+import { HOLIDAY_RULES, HOLIDAY_RULE_LABELS, INTERVAL_LABELS, INTERVAL_MONTHS, NAME_MAX_LENGTH } from "../../../lib/kinds";
 import { dateToMonth, formatMonth, monthToDate } from "../../../lib/month";
 import { createRecurringAction, updateRecurringAction } from "../../actions-recurring";
 import { defaultIncomeCategory, nextRunText } from "../../form-math";
@@ -21,10 +21,8 @@ import {
   effectiveMode,
   entryKindOf,
   initialRecurringState,
-  modeLockedBy,
   parseHolidayRule,
   parseInterval,
-  parseMode,
   presetOf,
   recurringFormReducer,
   startMonthOptions,
@@ -47,8 +45,6 @@ type RecurringFormProps = {
 const typeOptions = (types: readonly RecurringType[]) => types.map((type) => ({ id: type, label: RECURRING_TYPE_LABELS[type] }));
 
 const NAME_PLACEHOLDERS: Record<RecurringType, string> = { expense: "例如：Netflix、房租", income: "例如：薪水", transfer: "例如：每月存錢", regular: "例如：006208 定期定額" };
-
-const LOCKED_HINTS = { regular: "定期定額要確認股數", salary: "薪水要確認實際金額" } as const;
 
 /** 下面一行即時寫出下一期的日期 含假日調整 */
 export function RecurringForm(props: RecurringFormProps) {
@@ -81,7 +77,6 @@ export function RecurringForm(props: RecurringFormProps) {
     if (type !== "regular") choice.changeKind(type);
   };
 
-  const locked = modeLockedBy(form);
   const mode = effectiveMode(form);
   const isRegular = form.type === "regular";
   const cannotRegular = isRegular && (holdings.length === 0 || deposits.length === 0);
@@ -122,7 +117,6 @@ export function RecurringForm(props: RecurringFormProps) {
       )}
       {isRegular && holding && <input type="hidden" name="counterAccountId" value={holding.accountId} />}
       <ScheduleFields form={form} dispatch={dispatch} today={today} savedStartMonth={rule?.startMonth ? dateToMonth(rule.startMonth) : null} next={next} />
-      <ModeSelect mode={mode} locked={locked ? LOCKED_HINTS[locked] : null} onChange={(value) => dispatch({ type: "mode", value })} />
       {/* 以前記在其他固定收支的 Netflix 打勾就搬到訂閱 */}
       {form.type === "expense" && <CheckboxField name="subscription" label="這是訂閱，續訂前 3 天提醒我" defaultChecked={rule ? rule.subscription : preset === "subscription"} />}
       {!pending && <FormFeedback state={{ error: state.error }} />}
@@ -172,41 +166,6 @@ function RegularFields({ deposits, holdings, accountId, onAccountChange, holding
           ))}
         </select>
       </label>
-    </div>
-  );
-}
-
-/** 鎖住時選單停用 停用的欄位不會送出 所以另外放隱藏欄位 */
-function ModeSelect({ mode, locked, onChange }: { mode: RecurringMode; locked: string | null; onChange: (mode: RecurringMode) => void }) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id} className="field-label">
-        記帳方式
-      </label>
-      <select
-        id={id}
-        name={locked ? undefined : "mode"}
-        value={mode}
-        disabled={locked !== null}
-        aria-describedby={locked ? `${id}-hint` : undefined}
-        onChange={(event) => onChange(parseMode(event.target.value))}
-        className="input disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {RECURRING_MODES.map((value) => (
-          <option key={value} value={value}>
-            {RECURRING_MODE_LABELS[value]}
-          </option>
-        ))}
-      </select>
-      {locked && (
-        <>
-          <input type="hidden" name="mode" value="confirm" />
-          <p id={`${id}-hint`} className="text-sm text-ink">
-            {locked}
-          </p>
-        </>
-      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { dueText, formatSlashDate, type DateKey } from "../lib/dates";
-import { DIVIDEND_KIND_LABELS, type DividendKind } from "../lib/dividends";
+import { dueText, formatSlashDate } from "../lib/dates";
 import type { TransactionKind } from "../lib/kinds";
 import { formatNumber, formatSignedTwd, formatTwd } from "../lib/money";
 import { formatMonth, formatMonthShort, type MonthKey } from "../lib/month";
@@ -63,16 +62,4 @@ export function recurringNext(row: Pick<RecurringRowView, "nextDate" | "due" | "
   const { date, status, daysLeft, laterCount } = row.due;
   const day = formatSlashDate(date);
   return [status === "today" ? `${day} 今天到期` : `${day} 到期`, ...(status === "upcoming" ? [dueText(daysLeft)] : []), ...(laterCount > 0 ? [`還有 ${laterCount} 期`] : [])];
-}
-
-function dividendWhen(daysLeft: number, lastBuyToday: boolean): string {
-  if (daysLeft === 0) return "今天";
-  // 週一除息時週五就是最後買進日 寫還有幾天會錯過
-  if (lastBuyToday) return "今天最後買進";
-  return daysLeft === 1 ? "明天" : dueText(daysLeft);
-}
-
-/** 除權息那一列名稱下面兩行 第一行是日期與種類 第二行是還有多久 */
-export function dividendDateLines({ exDate, kind, daysLeft, lastBuyToday }: { exDate: DateKey; kind: DividendKind; daysLeft: number; lastBuyToday: boolean }): string[] {
-  return [`${formatSlashDate(exDate)} ${DIVIDEND_KIND_LABELS[kind]}`, dividendWhen(daysLeft, lastBuyToday)];
 }

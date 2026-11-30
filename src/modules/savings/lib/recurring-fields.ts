@@ -1,15 +1,12 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
-import { HOLIDAY_RULES, INTERVAL_MONTHS, RECURRING_MODES, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
+import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
+import { recurringModeOf } from "./recurring";
 import { NOT_FOUND, PERIOD_INVALID, checked, labelled, oneOf, parseAmount, parseDay, parseEntryDate, parseName, parseNote, parsePeriod, parseRowId, parseShares, requiredId, type Fields } from "./validation";
 
 // 固定收支的表單 與確認或略過待處理的一期
-
-/** 定期定額要股數 薪水要實際金額 自動記帳記不出來 */
-export const REGULAR_BUY_NEEDS_CONFIRM = "定期定額要確認股數，只能選『到期請我確認』";
-export const SALARY_NEEDS_CONFIRM = "薪水要確認實際金額，只能選『到期請我確認』";
 
 /**
  * startMonth 存那個月的 1 號 每月一次是 null
@@ -39,7 +36,6 @@ export type RecurringFieldName =
   | "intervalMonths"
   | "startMonth"
   | "holidayRule"
-  | "mode"
   | "holdingId"
   | "allocate"
   | "subscription";
@@ -53,7 +49,7 @@ function parseInterval(raw: string): Parsed<IntervalMonths> {
 
 /**
  * regular 或帶 holdingId 的 transfer 是定期定額 一定要選一檔
- * 空白的間隔 假日規則與記帳方式是每月 照原日 到期確認
+ * 空白的間隔與假日規則是每月 照原日
  */
 export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed<RecurringInput> {
   const regular = fields.kind === "regular" || (fields.kind === "transfer" && fields.holdingId.trim() !== "");
@@ -72,11 +68,7 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
   if (startMonth === null && intervalMonths.value !== 1 && fields.startMonth.trim() !== "") return fail("從哪個月開始不正確");
   const holidayRule = fields.holidayRule.trim() === "" ? "none" : oneOf(HOLIDAY_RULES, fields.holidayRule);
   if (!holidayRule) return fail("遇假日的處理方式不正確");
-  const mode = fields.mode.trim() === "" ? "confirm" : oneOf(RECURRING_MODES, fields.mode);
-  if (!mode) return fail("記帳方式不正確");
   const allocate = core.value.kind === "income" && checked(fields.allocate);
-  if (regular && mode === "auto") return fail(REGULAR_BUY_NEEDS_CONFIRM);
-  if (allocate && mode === "auto") return fail(SALARY_NEEDS_CONFIRM);
   return ok({
     ...core.value,
     dayOfMonth: dayOfMonth.value,
@@ -84,7 +76,7 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
     intervalMonths: intervalMonths.value,
     startMonth: startMonth === null ? null : monthToDate(startMonth),
     holidayRule,
-    mode,
+    mode: recurringModeOf({ regular, allocate }),
     holdingId: holdingId.value,
     allocate,
     subscription: core.value.kind === "expense" && checked(fields.subscription),

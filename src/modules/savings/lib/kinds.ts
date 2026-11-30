@@ -24,7 +24,7 @@ export const HOLIDAY_RULES = ["none", "before", "after"] as const;
 export type HolidayRule = (typeof HOLIDAY_RULES)[number];
 export const HOLIDAY_RULE_LABELS: Record<HolidayRule, string> = { none: "照原日", before: "提前到前一個工作日", after: "延後到下一個工作日" };
 
-/** 舊的固定收支都是自動記 新增時預設要確認 */
+/** 薪水與定期定額要確認 其他的到期自動記 由 recurringModeOf() 照種類決定 */
 export const RECURRING_MODES = ["confirm", "auto"] as const;
 export type RecurringMode = (typeof RECURRING_MODES)[number];
 export const RECURRING_MODE_LABELS: Record<RecurringMode, string> = { confirm: "到期請我確認", auto: "自動記帳" };
