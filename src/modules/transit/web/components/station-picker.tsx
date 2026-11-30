@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { Dialog, useDialog } from "@/core/ui/dialog";
+import { AUTOFOCUS_UNLESS_TOUCH, Dialog, useDialog } from "@/core/ui/dialog";
 import { EmptyState } from "@/core/ui/empty-state";
 import { Icon } from "@/core/ui/icon";
 import { metroMap } from "../../lib/metro-map";
@@ -87,7 +87,7 @@ export function StationPanel({ stations, groups, frequent, map = false, value, e
           autoComplete="off"
           aria-label="搜尋車站"
           placeholder="搜尋車站"
-          data-autofocus
+          {...AUTOFOCUS_UNLESS_TOUCH}
           className="input"
           onChange={(event) => {
             if (!(event.nativeEvent as InputEvent).isComposing) setQuery(event.target.value);

@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleInfo } from "@/core/module";
 import { OTHER_SESSION, TEST_SESSION, requireSession } from "@/dev/session-stub";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { mocksOf } from "@/dev/test-helpers";
 import type { WatchClient } from "../../components/watch-client";
 
@@ -173,6 +174,29 @@ describe("觀看頁的版面：播放器大小優先", () => {
     const { player, side } = columns(1280, 560);
 
     expect(player).toBeGreaterThanOrEqual(side);
+  });
+});
+
+describe("觀看頁的版面：手機橫放", () => {
+  // E2E 量到觸控裝置上固定在頂部的導覽列是 65px 按鈕放大到 44px
+  const HEADER_ON_TOUCH = 65;
+  const SHELL_GUTTER = 24;
+
+  /** lg 以下播放器照寬度排 16:9 矮的視窗由 player.css 封頂 回傳 px */
+  function playerHeight(width: number, height: number) {
+    const rule = stylesheetRules().find((r) => r.selectors.includes(".player-slot") && r.at.includes("@media (width < 64rem)"));
+    const reserve = /^calc\(100dvh - ([\d.]+)rem\)$/.exec(declarationOf(rule?.body ?? "", "max-height"));
+    expect(reserve).not.toBeNull();
+    const byWidth = ((width - SHELL_GUTTER * 2) * 9) / 16;
+    return width < 1024 ? Math.min(byWidth, height - Number(reserve![1]) * 16) : byWidth;
+  }
+
+  it("844×390（iPhone 橫放）：捲到播放器時整個播放器在導覽列下面放得下", () => {
+    expect(HEADER_ON_TOUCH + playerHeight(844, 390)).toBeLessThanOrEqual(390);
+  });
+
+  it("390×844（直的）：播放器照樣撐滿寬度的 16:9，不會被縮小", () => {
+    expect(playerHeight(390, 844)).toBeCloseTo(((390 - SHELL_GUTTER * 2) * 9) / 16);
   });
 });
 

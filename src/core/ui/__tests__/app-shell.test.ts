@@ -1,6 +1,7 @@
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 
 vi.mock("../../auth", () => ({ requireSession: vi.fn(() => new Promise(() => {})), usableModules: vi.fn(() => new Promise(() => {})) }));
 vi.mock("../../auth/actions", () => ({ logout: vi.fn() }));
@@ -18,7 +19,7 @@ const renderShell = () => renderToStaticMarkup(createElement(AppShell, props as 
 
 const classesOf = (markup: string, pattern: RegExp) => markup.match(pattern)?.[1].split(/\s+/) ?? [];
 /** 決定左右邊線的 class 置中 寬度 最大寬度與含斷點的左右內距 */
-const frameOf = (classes: string[]) => classes.filter((c) => /^(?:mx-auto|w-full|max-w-|(?:\w+:)?px-)/.test(c)).sort();
+const frameOf = (classes: string[]) => classes.filter((c) => /^(?:mx-auto|w-full|max-w-|shell-frame$|(?:\w+:)?p[xlr]-)/.test(c)).sort();
 
 describe("版面外框（AppShell）", () => {
   it("導覽列與內容用同一個外框，左右邊線對齊", () => {
@@ -38,6 +39,17 @@ describe("版面外框（AppShell）", () => {
     expect(markup).not.toContain("max-w-5xl");
     expect(main).toContain("mx-auto");
     expect(Number(maxWidth.match(/^max-w-\[(\d+(?:\.\d+)?)rem\]$/)?.[1] ?? 0)).toBeGreaterThanOrEqual(100);
+  });
+
+  it("左右內距：手機 16px、平板 24px、寬螢幕 32px；手機橫放時瀏海那一邊至少讓開 safe area，導覽列與內容不會被蓋住", () => {
+    const main = classesOf(renderShell(), /<main class="([^"]*)"/);
+    const frame = stylesheetRules().filter((rule) => rule.selectors.includes(".shell-frame"));
+    const gutter = (at?: string) => frame.find((rule) => (at ? rule.at.includes(at) : rule.at.every((outer) => outer.startsWith("@layer"))))?.body ?? "";
+
+    expect(main).toContain("shell-frame");
+    expect(declarationOf(gutter(), "padding-left")).toBe("max(var(--shell-gutter), env(safe-area-inset-left))");
+    expect(declarationOf(gutter(), "padding-right")).toBe("max(var(--shell-gutter), env(safe-area-inset-right))");
+    expect([gutter(), gutter("@media (min-width: 40rem)"), gutter("@media (min-width: 64rem)")].map((body) => declarationOf(body, "--shell-gutter"))).toEqual(["1rem", "1.5rem", "2rem"]);
   });
 });
 
