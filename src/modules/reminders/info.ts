@@ -8,5 +8,5 @@ export const remindersInfo: ModuleInfo = {
   icon: "/icons/ui/calendar-clock.svg",
   accent: "violet",
   homeOnly: true,
-  crons: [{ id: "reminders:daily", label: "到期提醒" }],
+  crons: [{ id: "reminders:daily", label: "到期提醒", hours: [23, 4] }],
 };

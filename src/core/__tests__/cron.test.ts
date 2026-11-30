@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCoreEnv } from "@/dev/test-env";
 import { captureErrorLog, loggedText, mocksOf } from "@/dev/test-helpers";
+import type { ModuleInfo } from "../module";
 
 stubCoreEnv();
 
@@ -9,12 +10,14 @@ vi.mock("../notifications/service", { spy: true });
 vi.mock("../announcements/service", { spy: true });
 vi.mock("../auth/invites", { spy: true });
 vi.mock("../status", () => ({ recordCronRun: vi.fn() }));
+vi.mock("../cron-alerts", () => ({ alertCronProblems: vi.fn() }));
 
 const { runCron } = await import("../cron");
 const { cleanupNotifications } = mocksOf(await import("../notifications/service"), "cleanupNotifications");
 const { cleanupAnnouncements } = mocksOf(await import("../announcements/service"), "cleanupAnnouncements");
 const { cleanupInvites } = mocksOf(await import("../auth/invites"), "cleanupInvites");
 const { recordCronRun } = mocksOf(await import("../status"), "recordCronRun");
+const { alertCronProblems } = mocksOf(await import("../cron-alerts"), "alertCronProblems");
 
 const tasks = {
   "demo:ok": vi.fn(),
@@ -30,6 +33,7 @@ beforeEach(() => {
   cleanupAnnouncements.mockReset().mockResolvedValue("刪除 1 則結束超過 30 天的公告");
   cleanupInvites.mockReset().mockResolvedValue("刪除 3 個到期或撤銷超過 30 天的邀請");
   recordCronRun.mockReset().mockResolvedValue(undefined);
+  alertCronProblems.mockReset().mockResolvedValue(undefined);
 });
 
 describe("runCron", () => {
@@ -106,6 +110,36 @@ describe("記下每個排程最後一次的結果", () => {
     await runCron(new Request("https://hub.test/api/cron"), "demo:ok", tasks);
 
     expect(recordCronRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("排程出問題時通知站長", () => {
+  const MODULES = [{ id: "demo", name: "示範", href: "/demo", description: "", icon: "/icons/ui/bell.svg", crons: [{ id: "demo:ok", label: "示範排程", hours: [16] }] }] satisfies ModuleInfo[];
+
+  it("丟錯時通知站長，失敗的摘要只有錯誤種類、不帶錯誤原文", async () => {
+    captureErrorLog();
+
+    await runCron(authed(), "demo:boom", tasks, MODULES);
+
+    const [alert] = alertCronProblems.mock.calls[0];
+    expect(alert).toMatchObject({ task: "demo:boom", failure: expect.stringContaining("Error") });
+    expect(alert.failure).not.toContain("top_secret");
+  });
+
+  it("跑完一個排程就順便檢查其他排程太久沒跑：排程的名稱與時段照模組 info.ts 的 crons，core 自己的排程也算", async () => {
+    await runCron(authed(), "demo:ok", tasks, MODULES);
+
+    const [alert] = alertCronProblems.mock.calls[0];
+    expect(alert).toMatchObject({ task: "demo:ok", failure: null });
+    expect(alert.plans["demo:ok"]).toEqual({ label: "示範排程", hours: [16] });
+    expect(Object.keys(alert.plans)).toEqual(expect.arrayContaining(["notifications:cleanup", "audit:cleanup"]));
+  });
+
+  it("未知的排程與密鑰不對都不檢查", async () => {
+    await runCron(authed(), "demo:nope", tasks, MODULES);
+    await runCron(new Request("https://hub.test/api/cron"), "demo:ok", tasks, MODULES);
+
+    expect(alertCronProblems).not.toHaveBeenCalled();
   });
 });
 

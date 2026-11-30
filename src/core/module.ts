@@ -21,9 +21,15 @@ export type ModuleInfo = {
    * id 是給 reportService 的 模組 id 開頭
    */
   services?: { id: `${string}:${string}`; label: string }[];
-  /** 排程的中文名稱 系統狀態頁用 id 跟 cron 網址一樣 modules/__tests__/cron.test 會檢查 */
-  crons?: { id: `${string}:${string}`; label: string }[];
+  /**
+   * 排程的中文名稱與 vercel.json 排在哪幾個 UTC 小時 系統狀態照它算多久沒跑算太久
+   * id 跟 cron 網址一樣 只能手動跑的 hours 是空的 modules/__tests__/cron.test 會檢查
+   */
+  crons?: { id: `${string}:${string}`; label: string; hours: readonly number[] }[];
 };
+
+/** 同一個路徑每個 UTC 小時各排一條的排程 */
+export const EVERY_HOUR: readonly number[] = Array.from({ length: 24 }, (_, hour) => hour);
 
 /** 只有首頁卡片的模組沒有頁面 不放進導覽列與首頁的模組入口 */
 export const pageModules = <T extends Pick<ModuleInfo, "homeOnly">>(modules: readonly T[]): T[] => modules.filter((m) => !m.homeOnly);

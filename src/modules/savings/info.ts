@@ -13,8 +13,8 @@ export const savingsInfo: ModuleInfo = {
     { id: "savings:quotes", label: "證交所與櫃買中心 收盤價" },
   ],
   crons: [
-    { id: "savings:recurring", label: "固定收支與帳單提醒" },
-    { id: "savings:dividends", label: "除權息通知" },
-    { id: "savings:trend", label: "資產走勢的投資市值" },
+    { id: "savings:recurring", label: "固定收支與帳單提醒", hours: [16] },
+    { id: "savings:dividends", label: "除權息通知", hours: [0] },
+    { id: "savings:trend", label: "資產走勢的投資市值", hours: [16] },
   ],
 };

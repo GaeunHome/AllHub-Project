@@ -21,8 +21,11 @@
   - 換新被拒（例如改了密碼）標 cookie 失效，標記從沒失效變成失效時寄一次 `login_expired` 通知請擁有者重新登入；連不上這類暫時的不算。
   - 次數限制與密碼不存見 `.claude/rules/security.md`。
 - 帳號每人一份（`starrail_accounts.user_id`）；UID 全站唯一，別人已經連結的 UID 拒絕。排程（簽到、開拓力與提醒、自動兌換）處理擁有者沒停用的帳號，同一個 HoYoLAB 帳號只簽到一次，每個擁有者只收到自己帳號的結果。
+  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個 HoYoLAB 帳號（同一個 `ltuid`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()`、`eachGroupBefore()`，照 YouTube 清理 Shorts 的寫法），簽到照舊只送一次、其他角色沿用結果。
+  - 開始 180 秒後（`CRON_BUDGET_MS`）不開始新的帳號，已經送出的照常做完：最慢的一個帳號約 60 秒（例如便箋、換新、重讀與活動日曆各等 15 秒），做完還在 300 秒內，來得及寄通知與記下排程狀態。
+  - 沒輪到的留給下一輪，摘要寫出剩幾個：開拓力是「超過時間，剩 N 個帳號沒輪到，這一輪讀不到便箋」；簽到一天只跑一次，沒輪到等於今天沒簽，寫「超過時間，剩 N 個 HoYoLAB 帳號沒輪到，今天簽到失敗」（站長可以用 `cron.yml` 手動補跑，已簽過的只會是「今天已經簽到過了」），擁有者的簽到通知不列沒輪到的角色。兩種都帶系統狀態頁認得的字（`core/admin/status-view.ts` 的 `PARTIAL_FAILURE`），標成要注意。每次都照帳號 id 的順序，`cron-budget.integration.test.ts` 檢查。
 - service 依用途分檔：
-  - `accounts.ts`（帳號的讀寫與共用的 `pageAccount()`、`cookieOf()`、`setCookieInvalid()`、`trackingAccountChanges()`、`Outcome` 型別）
+  - `accounts.ts`（帳號的讀寫與共用的 `pageAccount()`、`cookieOf()`、`setCookieInvalid()`、`trackingAccountChanges()`、排程分組與時間上限的 `byHoyolabAccount()`、`eachGroupBefore()`、`Outcome` 型別）
   - `link.ts`（連結）
   - `login.ts`（帳號密碼登入）
   - `refresh.ts`（用 `stoken` 換新 cookie）
@@ -36,7 +39,7 @@
   - `maintenance.ts`（清理與重新加密）
   - 通知一律經 `service/notices.ts` 寄給帳號的擁有者（模組 id 只寫在這裡）。
   - 站內的路徑（`STARRAIL_HREF`、`accountHref()`）與簽到頁在 `lib/urls.ts`，web 與 service 共用。
-- 開拓力提醒（`starrail:stamina`，大約每小時一次，兩次之間最長將近兩小時）：兩小時內會達到門檻就通知（每 6 分鐘回 1 點，兩小時 20 點；自然回復只到上限，門檻設得比上限高才等於關閉提醒），同一輪只通知一次，降到兩小時內到不了門檻才重設（`lib/stamina.ts` 的 `staminaAlertAction()`）。先用條件式 update 認領 `last_stamina_alert_at` 再寄，同一小時重送的排程只有一個認領得到，寄不出去用 core 的 `sendOrRelease()` 退回。
+- 開拓力提醒（`starrail:stamina`，大約每小時一次，兩次之間最長將近兩小時）：兩小時內會達到門檻就通知（每 6 分鐘回 1 點，兩小時 20 點；自然回復只到上限，門檻設得比上限高才等於關閉提醒），同一輪只通知一次，降到兩小時內到不了門檻才重設（`lib/stamina.ts` 的 `staminaAlertAction()`）。先用條件式 update 認領 `last_stamina_alert_at` 再寄，同一小時重送的排程只有一個認領得到，寄不出去用 core 的 `sendOrRelease()` 退回。不同的 HoYoLAB 帳號同時查 3 個、開始 180 秒後不開始新的帳號，沒輪到的下一輪再查（見上面的排程時間上限）。
 - 提醒（`lib/reminders.ts`、`service/reminders.ts`，`starrail:stamina` 讀完便箋後發；帳號設定的「每日、每週與終局提醒」＝`game_reminders`，預設開）：時間一律照遊戲伺服器當地（美服 UTC−5、歐服 UTC+1、亞服與台港澳服 UTC+8，認不得的當成 UTC+8；每天 04:00 重置、週一 04:00 換週）。
   - 每日實訓：21:00 以後還沒做完。每週內容：週日 18:00 以後，模擬宇宙積分沒拿滿或歷戰餘響還有次數。
   - 終局挑戰：18:00 以後才查活動日曆，還剩 24～48 小時結束、還沒拿滿的（混沌回憶、虛構敘事、末日幻影、異相仲裁）各一則。
