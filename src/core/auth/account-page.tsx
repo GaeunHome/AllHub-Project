@@ -12,6 +12,7 @@ import { logout } from "./actions";
 import { AvatarButton } from "./avatar-button";
 import { ChangePasswordForm } from "./change-password-form";
 import { DeleteAccountForm } from "./delete-account-form";
+import { LogoutOthersButton } from "./logout-others-button";
 import { displayNameOf } from "./nickname";
 import { NicknameButton } from "./nickname-button";
 
@@ -54,6 +55,7 @@ export async function AccountProfile() {
             登出這台裝置
           </button>
         </form>
+        <LogoutOthersButton username={user.username} />
       </div>
     </section>
   );

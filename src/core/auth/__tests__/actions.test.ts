@@ -28,7 +28,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const users = vi.hoisted(() => ({ updateAvatar: vi.fn(), authenticate: vi.fn(), changePassword: vi.fn(), findSessionUser: vi.fn(), hasAnyUser: vi.fn(), deleteOwnAccount: vi.fn(), updateNickname: vi.fn() }));
+const users = vi.hoisted(() => ({ updateAvatar: vi.fn(), authenticate: vi.fn(), changePassword: vi.fn(), findSessionUser: vi.fn(), hasAnyUser: vi.fn(), deleteOwnAccount: vi.fn(), updateNickname: vi.fn(), logoutOtherSessions: vi.fn() }));
 // 登入檢查讀的是帶最後上線的那一份 包住 findSessionUser 各測試照舊設定它
 vi.mock("../users", () => ({
   ...users,
@@ -45,7 +45,7 @@ vi.mock("../captcha", { spy: true });
 
 const captcha = mocksOf(await import("../captcha"), "takeCaptchaToken", "verifyCaptcha");
 const { audit, auditActor, auditLoginFailure } = await import("@/dev/audit-stub");
-const { changePasswordAction, deleteAccountAction, login, logout, updateAvatarAction, updateNicknameAction } = await import("../actions");
+const { changePasswordAction, deleteAccountAction, login, logout, logoutOtherDevicesAction, updateAvatarAction, updateNicknameAction } = await import("../actions");
 const { SESSION_COOKIE, signSession, verifySessionToken } = await import("../session");
 const { removeOtherSubscriptions } = await import("../../push/service");
 
@@ -245,6 +245,91 @@ describe("changePasswordAction", () => {
     users.changePassword.mockRejectedValue(new Error("db down"));
 
     expect(await changePasswordAction({}, passwords(PASSWORD, NEW_PASSWORD))).toEqual({ error: "變更密碼失敗（詳見伺服器 log）" });
+  });
+});
+
+describe("logoutOtherDevicesAction（登出其他裝置）", () => {
+  const OTHER_USER = "1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+  async function loggedIn(userId = USER_ID, version = 1) {
+    request.jar.set(SESSION_COOKIE, { value: await signSession({ userId, version }, SECRET) });
+    users.findSessionUser.mockImplementation(async (claims: { userId: string; version: number }) =>
+      claims.userId === userId && claims.version === version ? { id: userId, username: "alice", role: "member" } : null,
+    );
+  }
+
+  it("沒登入_導向登入頁，不變更", async () => {
+    users.findSessionUser.mockResolvedValue(null);
+
+    await expect(logoutOtherDevicesAction({}, form({ password: PASSWORD }))).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(users.logoutOtherSessions).not.toHaveBeenCalled();
+  });
+
+  it("密碼正確_版本加一後替這台重發 cookie：這台保持登入、帶新版本，成功訊息給提示視窗", async () => {
+    await loggedIn();
+    users.logoutOtherSessions.mockResolvedValue({ ok: true, sessionVersion: 2 });
+
+    const state = await logoutOtherDevicesAction({}, form({ password: PASSWORD }));
+
+    expect(users.logoutOtherSessions).toHaveBeenCalledWith(USER_ID, PASSWORD);
+    expect(await verifySessionToken(request.jar.get(SESSION_COOKIE)!.value, SECRET)).toEqual({ userId: USER_ID, version: 2 });
+    expect(state.error).toBeUndefined();
+    expect(state.message).toBeTruthy();
+  });
+
+  it("只能登出自己的其他裝置：使用者 id 來自 session，表單帶別人的 id 也不理", async () => {
+    await loggedIn();
+    users.logoutOtherSessions.mockResolvedValue({ ok: true, sessionVersion: 2 });
+
+    await logoutOtherDevicesAction({}, form({ password: PASSWORD, userId: OTHER_USER }));
+
+    expect(users.logoutOtherSessions).toHaveBeenCalledExactlyOnceWith(USER_ID, PASSWORD);
+  });
+
+  it("其他手機的通知跟舊的登入一起失效，這支手機留著；密碼錯誤時不動", async () => {
+    await loggedIn();
+    vi.mocked(removeOtherSubscriptions).mockClear();
+    users.logoutOtherSessions.mockResolvedValue({ ok: false, reason: "wrong_password", error: "密碼不正確" });
+    await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+    expect(removeOtherSubscriptions).not.toHaveBeenCalled();
+
+    users.logoutOtherSessions.mockResolvedValue({ ok: true, sessionVersion: 2 });
+    await logoutOtherDevicesAction({}, form({ password: PASSWORD, pushEndpoint: "https://fcm.googleapis.com/fcm/send/1" }));
+
+    expect(removeOtherSubscriptions).toHaveBeenCalledWith(USER_ID, "https://fcm.googleapis.com/fcm/send/1");
+  });
+
+  it("密碼錯誤_回錯誤訊息，cookie 不變", async () => {
+    await loggedIn();
+    const before = request.jar.get(SESSION_COOKIE)!.value;
+    users.logoutOtherSessions.mockResolvedValue({ ok: false, reason: "wrong_password", error: "密碼不正確" });
+
+    expect(await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }))).toEqual({ error: "密碼不正確" });
+    expect(request.jar.get(SESSION_COOKIE)!.value).toBe(before);
+  });
+
+  it("密碼連續錯 5 次_先鎖住，不再驗證（跟改密碼、刪除帳號一樣依帳號計算）", async () => {
+    await loggedIn("2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f");
+    users.logoutOtherSessions.mockResolvedValue({ ok: false, reason: "wrong_password", error: "密碼不正確" });
+    for (let i = 0; i < 5; i++) {
+      request.ip = `198.51.100.${i}`;
+      await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+    }
+
+    const state = await logoutOtherDevicesAction({}, form({ password: PASSWORD }));
+
+    expect(state.error).toMatch(/^錯誤次數太多，請 \d+ 分鐘後再試$/);
+    expect(users.logoutOtherSessions).toHaveBeenCalledTimes(5);
+  });
+
+  it("寫進操作紀錄（不記密碼）", async () => {
+    await loggedIn();
+    users.logoutOtherSessions.mockResolvedValue({ ok: true, sessionVersion: 2 });
+
+    await logoutOtherDevicesAction({}, form({ password: PASSWORD }));
+
+    expect(vi.mocked(audit).mock.calls.map(([, entry]) => entry)).toContainEqual(expect.objectContaining({ module: "auth", action: "登出其他裝置", outcome: "success" }));
+    expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain(PASSWORD);
   });
 });
 

@@ -27,6 +27,8 @@ export type ChangePasswordResult =
   | { ok: true; sessionVersion: number }
   | { ok: false; reason: "wrong_password" | "invalid" | "not_found" | "conflict"; error: string };
 
+export type LogoutOthersResult = { ok: true; sessionVersion: number } | { ok: false; reason: "wrong_password" | "not_found"; error: string };
+
 export type DeleteAccountResult = { ok: true } | { ok: false; reason: "wrong_password" | "last_owner" | "not_found"; error: string };
 
 export type UpdateNicknameResult = { ok: true; nickname: string | null } | { ok: false; error: string };
@@ -143,6 +145,24 @@ export async function changePassword(userId: string, currentPassword: string, ne
     .returning({ sessionVersion: coreUsers.sessionVersion });
   if (!updated) return { ok: false, reason: "conflict", error: "密碼剛被變更過，請重新登入後再試" };
   return { ok: true, sessionVersion: updated.sessionVersion };
+}
+
+/**
+ * 要再輸入密碼 偷到 cookie 的人才不能把本人的其他裝置都登出
+ * 呼叫端要用回傳的新版本重發這台裝置的 cookie
+ */
+export async function logoutOtherSessions(userId: string, password: string): Promise<LogoutOthersResult> {
+  // 只讀密碼雜湊 部署時新程式比 migration 先上線 整列讀會碰到還不存在的欄位
+  const [user] = await db().select({ passwordHash: coreUsers.passwordHash }).from(coreUsers).where(eq(coreUsers.id, userId));
+  if (!(await verifyPassword(password, user?.passwordHash ?? null)) || !user) {
+    return user ? { ok: false, reason: "wrong_password", error: "密碼不正確" } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
+  }
+  const [updated] = await db()
+    .update(coreUsers)
+    .set({ sessionVersion: sql`${coreUsers.sessionVersion} + 1`, updatedAt: new Date() })
+    .where(eq(coreUsers.id, userId))
+    .returning({ sessionVersion: coreUsers.sessionVersion });
+  return updated ? { ok: true, sessionVersion: updated.sessionVersion } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
 }
 
 /** 只是顯示用的名字 帳號名稱 登入與 session 都不受影響 所以不用密碼 userId 一律來自 session */
