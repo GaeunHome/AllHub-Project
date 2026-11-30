@@ -313,11 +313,15 @@ describe("高鐵與台鐵的查詢結果", () => {
   });
 
   it("選了出發時間_只列那個時間之後的班次", async () => {
+    // 查詢日要在今天之後 不然頁面改查今天 過了 11/20 就整個失敗
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-11-19T09:00:00+08:00");
     const dayStart = Date.parse("2026-11-20T00:00:00+08:00");
     const clock = (hour: number) => ({ at: dayStart + hour * 3_600_000, arrivesAt: dayStart + (hour + 2) * 3_600_000, trainNo: String(hour), kind: null, toward: null });
     cached.cachedDepartures.mockResolvedValue({ ok: true, data: [clock(8), clock(12), clock(18)] });
 
     const text = await render({ ...search, date: "2026-11-20", time: "10:00" });
+    vi.useRealTimers();
 
     expect(text).toContain("共 2 班");
     expect(text).not.toMatch(/(?<!\d)8 車次/);
