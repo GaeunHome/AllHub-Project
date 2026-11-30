@@ -19,7 +19,7 @@ import { clientIp, createFailureLimiter } from "./rate-limit";
 import { registerMember, type RegisterResult } from "./registration";
 import { KEEP_AVATAR } from "./avatar-rules";
 import { removeOtherSubscriptions } from "../push/service";
-import { authenticate, changePassword, deleteOwnAccount, saveUploadedAvatar, updateAvatar, updateNickname } from "./users";
+import { authenticate, changePassword, deleteOwnAccount, logoutOtherSessions, saveUploadedAvatar, updateAvatar, updateNickname } from "./users";
 
 /** 登入與註冊共用 失敗時帶回帳號 欄位才不用重打 */
 export type AuthFormState = { error?: string; username?: string };
@@ -168,6 +168,29 @@ export async function logout(): Promise<void> {
   await deleteSession();
   if (actor?.id) audit(actor, { module: "auth", action: "登出" });
   redirect("/login");
+}
+
+/**
+ * cookie 被偷走時用 版本加一讓其他裝置的 cookie 失效 這台換發新的繼續登入
+ * 要再輸入密碼 次數限制跟改密碼共用
+ */
+export async function logoutOtherDevicesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireSession();
+  const gate = passwordLimiter.check(session.id);
+  if (!gate.allowed) return { error: tooManyAttempts(gate.retryAfterMs, "錯誤") };
+
+  return runAction({ module: "auth", action: "登出其他裝置" }, async () => {
+    const result = await logoutOtherSessions(session.id, formText(formData, "password"));
+    if (!result.ok) {
+      if (result.reason === "wrong_password") passwordLimiter.recordFailure(session.id);
+      return { error: result.error };
+    }
+    passwordLimiter.reset(session.id);
+    await createSession(session.id, result.sessionVersion);
+    // 其他手機的通知跟著舊的登入一起失效 這支留著
+    await removeOtherSubscriptions(session.id, formText(formData, "pushEndpoint") || null);
+    return "已登出其他裝置，這台裝置保持登入";
+  });
 }
 
 /** 要再輸入密碼 次數限制跟改密碼共用 最後一個站長由 deleteOwnAccount 擋下 */

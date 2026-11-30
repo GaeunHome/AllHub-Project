@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mocksOf, textOf } from "@/dev/test-helpers";
 
 vi.mock("..", () => ({ requireSession: vi.fn() }));
-vi.mock("../actions", () => ({ logout: vi.fn(), changePasswordAction: vi.fn(), deleteAccountAction: vi.fn(), updateNicknameAction: vi.fn() }));
+vi.mock("../actions", () => ({ logout: vi.fn(), changePasswordAction: vi.fn(), deleteAccountAction: vi.fn(), updateNicknameAction: vi.fn(), logoutOtherDevicesAction: vi.fn() }));
 
 const session = mocksOf(await import(".."), "requireSession");
 const { AccountPage, AccountProfile, AccountSections } = await import("../account-page");
@@ -51,6 +51,13 @@ describe("帳號頁", () => {
 
     session.requireSession.mockResolvedValue({ ...ALICE, role: "member" });
     expect(textOf(await profile())).not.toContain("帳號名稱：");
+  });
+
+  it("登出其他裝置跟登出這台裝置放在一起：按鈕打開視窗（要再輸入密碼才登出）", async () => {
+    const markup = await profile();
+
+    expect(markup).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>(?:(?!<\/button>).)*登出其他裝置(?:(?!<\/button>).)*<\/button>/);
+    expect(textOf(markup)).toContain("登出這台裝置");
   });
 
   it("可以改暱稱：按鈕打開視窗，不用密碼", async () => {
