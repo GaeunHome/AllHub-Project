@@ -8,7 +8,7 @@ import { readStylesheet } from "@/dev/stylesheet";
 
 vi.mock("../toast", () => import("@/dev/toast-stub"));
 
-const { Dialog, DialogButton, dialogFormAction, isBackdropClick, returnFocusTarget, showDialog, useDialog, useDialogForm } = await import("../dialog");
+const { AUTOFOCUS_UNLESS_TOUCH, Dialog, DialogButton, dialogFormAction, isBackdropClick, keyboardInsets, returnFocusTarget, showDialog, useDialog, useDialogForm } = await import("../dialog");
 const { keepFocusInFrame } = await import("../focus-frame");
 
 const amountInput = createElement("input", { name: "amount" });
@@ -100,6 +100,126 @@ describe("打開與關閉（showDialog）", () => {
 
     expect(dialog.close).toHaveBeenCalledOnce();
     expect(dialog.open).toBe(false);
+  });
+});
+
+/** 假的 window 與 visualViewport 預設是 390×844 的手機 鍵盤還沒出來 */
+function fakeWindow({ coarse = true, visualViewport = true } = {}) {
+  const listeners = new Map<string, Set<() => void>>();
+  const viewport = {
+    height: 844,
+    offsetTop: 0,
+    scale: 1,
+    addEventListener: vi.fn((name: string, listener: () => void) => void (listeners.get(name) ?? listeners.set(name, new Set()).get(name)!).add(listener)),
+    removeEventListener: vi.fn((name: string, listener: () => void) => void listeners.get(name)?.delete(listener)),
+  };
+  const win = {
+    innerHeight: 844,
+    visualViewport: visualViewport ? viewport : undefined,
+    matchMedia: vi.fn((query: string) => ({ matches: query === "(pointer: coarse)" && coarse })),
+  };
+  /** iOS 的鍵盤升起或捲動 只改 visualViewport */
+  const move = (changes: Partial<typeof viewport>) => {
+    Object.assign(viewport, changes);
+    for (const name of ["resize", "scroll"]) for (const listener of listeners.get(name) ?? []) listener();
+  };
+  const listening = () => [...listeners.values()].reduce((total, set) => total + set.size, 0);
+  return { win, move, listening };
+}
+
+/** 有 style 的假 dialog 記下寫進去的 CSS 變數 */
+function styledDialog(field: { focus: () => void; dataset?: Record<string, string> } = { focus: vi.fn() }, win?: object) {
+  const vars = new Map<string, string>();
+  const dialog = {
+    open: false,
+    showModal: vi.fn(() => {
+      dialog.open = true;
+    }),
+    close: vi.fn(() => {
+      dialog.open = false;
+    }),
+    querySelector: vi.fn((selector: string) => (selector === "[data-autofocus]" ? field : null)),
+    ownerDocument: { defaultView: win },
+    style: { setProperty: vi.fn((name: string, value: string) => void vars.set(name, value)), removeProperty: vi.fn((name: string) => void vars.delete(name)) },
+  };
+  return { dialog, vars, field };
+}
+
+describe("鍵盤擋住底部的視窗（iOS 的 visualViewport）", () => {
+  it.each([
+    ["鍵盤還沒出來", { height: 844, offsetTop: 0, scale: 1 }, 844, { top: 0, bottom: 0 }],
+    ["iPhone 的鍵盤升起 336px：視窗的下緣要抬到鍵盤上面", { height: 508, offsetTop: 0, scale: 1 }, 844, { top: 0, bottom: 336 }],
+    ["Safari 把畫面往下捲了 120px 讓欄位露出來：上下都要跟著", { height: 508, offsetTop: 120, scale: 1 }, 844, { top: 120, bottom: 216 }],
+    ["Android Chrome（resizes-content）：版面本身就縮小了，不用再抬", { height: 508, offsetTop: 0, scale: 1 }, 508, { top: 0, bottom: 0 }],
+    ["兩指放大畫面時不跟著動：只是在看細節，視窗不要跳來跳去", { height: 422, offsetTop: 200, scale: 2 }, 844, { top: 0, bottom: 0 }],
+  ])("%s", (_name, viewport, layoutHeight, expected) => {
+    expect(keyboardInsets(viewport, layoutHeight)).toEqual(expected);
+  });
+
+  it("打開時開始跟著鍵盤：寫進 --dialog-top 與 --dialog-keyboard，鍵盤升起、畫面捲動時更新", () => {
+    const { win, move } = fakeWindow();
+    const { dialog, vars } = styledDialog(undefined, win);
+
+    showDialog(dialog as unknown as HTMLDialogElement);
+    expect(Object.fromEntries(vars)).toEqual({ "--dialog-top": "0px", "--dialog-keyboard": "0px" });
+
+    move({ height: 508 });
+    expect(Object.fromEntries(vars)).toEqual({ "--dialog-top": "0px", "--dialog-keyboard": "336px" });
+
+    move({ offsetTop: 120 });
+    expect(Object.fromEntries(vars)).toEqual({ "--dialog-top": "120px", "--dialog-keyboard": "216px" });
+  });
+
+  it("關掉時不再聽 visualViewport，也拿掉變數：下一次打開從頭量", () => {
+    const { win, listening } = fakeWindow();
+    const { dialog, vars } = styledDialog(undefined, win);
+
+    const cleanup = showDialog(dialog as unknown as HTMLDialogElement);
+    expect(listening()).toBeGreaterThan(0);
+    cleanup();
+
+    expect(listening()).toBe(0);
+    expect(vars.size).toBe(0);
+  });
+
+  it("沒有 visualViewport 的瀏覽器照常打開，不寫變數", () => {
+    const { win } = fakeWindow({ visualViewport: false });
+    const { dialog, vars } = styledDialog(undefined, win);
+
+    showDialog(dialog as unknown as HTMLDialogElement);
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(vars.size).toBe(0);
+  });
+});
+
+describe("一打開就聚焦搜尋框的視窗（data-autofocus=\"unless-touch\"）", () => {
+  it("觸控裝置上不聚焦：鍵盤一出來就蓋掉半個視窗（捷運路網圖），要打字再點搜尋框", () => {
+    const { win } = fakeWindow({ coarse: true });
+    const { dialog, field } = styledDialog({ focus: vi.fn(), dataset: { autofocus: AUTOFOCUS_UNLESS_TOUCH["data-autofocus"] } }, win);
+
+    showDialog(dialog as unknown as HTMLDialogElement);
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(field.focus).not.toHaveBeenCalled();
+  });
+
+  it("有滑鼠的電腦照舊聚焦，打開就能打字", () => {
+    const { win } = fakeWindow({ coarse: false });
+    const { dialog, field } = styledDialog({ focus: vi.fn(), dataset: { autofocus: AUTOFOCUS_UNLESS_TOUCH["data-autofocus"] } }, win);
+
+    showDialog(dialog as unknown as HTMLDialogElement);
+
+    expect(field.focus).toHaveBeenCalledOnce();
+  });
+
+  it("一般的 data-autofocus（表單的第一個欄位）觸控裝置上照舊聚焦，鍵盤擋住的部分由 visualViewport 讓開", () => {
+    const { win } = fakeWindow({ coarse: true });
+    const { dialog, field } = styledDialog({ focus: vi.fn(), dataset: { autofocus: "" } }, win);
+
+    showDialog(dialog as unknown as HTMLDialogElement);
+
+    expect(field.focus).toHaveBeenCalledOnce();
   });
 });
 
@@ -322,10 +442,10 @@ describe("滿版的大面板（globals.css 的 .dialog-full）", () => {
     return found;
   };
 
-  it("手機：整個螢幕（高度跟著網址列伸縮），不留圓角與邊框", () => {
+  it("手機：整個螢幕（高度跟著網址列伸縮，iOS 的鍵盤出來時扣掉被蓋住的部分），不留圓角與邊框", () => {
     const mobile = fullRules().find((r) => r.media === null)!.body;
 
-    expect(mobile).toMatch(/height:\s*100dvh/);
+    expect(mobile).toMatch(/(?:^|[;\s])height:\s*calc\(100dvh - var\(--dialog-top, 0px\) - var\(--dialog-keyboard, 0px\)\);/);
     expect(mobile).toMatch(/max-height:\s*none/);
     expect(mobile).toMatch(/border-radius:\s*0/);
     expect(mobile).toMatch(/border-width:\s*0/);

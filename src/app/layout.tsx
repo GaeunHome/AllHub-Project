@@ -32,6 +32,8 @@ export const metadata: Metadata = {
 
 // 手機的網址列跟著頁面背景換色 深色模式時才不會頂著一條亮色
 export const viewport: Viewport = {
+  // Android Chrome 的鍵盤出來時版面跟著縮小 從底部升起的視窗才在鍵盤上面 iOS 由 dialog.tsx 處理
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f6f7f9" },
     { media: "(prefers-color-scheme: dark)", color: "#0f1012" },
