@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { auditCron } from "@/core/audit/cron";
-import { coreCronLabels } from "@/core/cron";
+import { coreCronLabels, cronPlans } from "@/core/cron";
 import { notificationsCron } from "@/core/notifications/cron";
 import { cronTasks } from "../cron";
 import { modules } from "../index";
@@ -30,6 +30,22 @@ describe("排程清單", () => {
         .map((task) => `/api/cron/${task}`)
         .sort(),
     );
+  });
+
+  // 太久沒跑照這份時段算 不然會誤報或漏報
+  it("系統狀態照 vercel.json 算多久該跑一次：模組 info.ts 與 core 的 crons 寫的 hours 等於 vercel.json 排的 UTC 小時，只能手動跑的是空的", () => {
+    const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)];
+    const plans = cronPlans(modules);
+    const scheduledHours = (task: string) =>
+      crons
+        .filter((c) => c.path === `/api/cron/${task}`)
+        .map((c) => Number(c.schedule.split(" ")[1]))
+        .sort((a, b) => a - b);
+
+    // 時段只看小時 每週或每月的排程要另外算間隔
+    expect(crons.filter((c) => !/^\d{1,2} \d{1,2} \* \* \*$/.test(c.schedule))).toEqual([]);
+    expect(Object.keys(plans).sort()).toEqual([...registered].sort());
+    expect(Object.fromEntries(registered.map((task) => [task, [...plans[task].hours].sort((a, b) => a - b)]))).toEqual(Object.fromEntries(registered.map((task) => [task, scheduledHours(task)])));
   });
 
   it("理財的固定收支每天自動記帳：vercel.json 在台北 00:30 呼叫（UTC 16:30，Hobby 只保證那個小時內，台北還是同一天）", () => {
