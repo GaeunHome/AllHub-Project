@@ -41,7 +41,7 @@ paths:
   - `reminders:daily` 每天兩條（UTC 23:00＝台北 07:00、UTC 04:00＝台北 12:00：中午那一次補寄早上沒寄出去的，排程不只一條才會有下一次，不然寄不出去的提醒隔天就被刪掉）。
   - `weather:warnings` 同一個路徑每個 UTC 小時各一條（24 條，共 66 條，`modules/__tests__/cron.test.ts` 也檢查總數在 100 條內）。
   - 排程的 route 沒有設 `maxDuration`，靠 Vercel 的 Fluid compute 預設 300 秒（Hobby）：`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）、`savings:dividends`（兩個預告表各最多等 15 秒）都要它開著，關掉時預設只有 10 秒。
-  - 新增排程要登記到 `src/modules/cron.ts`、`vercel.json` 與 `docs/architecture.md` 的排程表（`modules/__tests__/cron.test.ts` 檢查登記的排程跟 `vercel.json` 的路徑一一對應，只能手動跑的列在它的 `MANUAL_ONLY`）。
+  - 新增排程要登記到 `src/modules/cron.ts`、`vercel.json` 與 `docs/architecture.md` 的排程表（`modules/__tests__/cron.test.ts` 檢查登記的排程跟 `vercel.json` 的路徑一一對應，只能手動跑的列在它的 `MANUAL_ONLY`），模組 `info.ts` 的 `crons` 寫上中文名稱與 `vercel.json` 排的 UTC 小時（`hours`，同一個測試檢查一樣；系統狀態與通知站長照它算多久沒跑算太久，見 `docs/architecture.md` 的〈排程〉）。改 `vercel.json` 的時段時 `hours` 一起改。排程一律寫成每天固定的時間（`分 時 * * *`），每週或每月的要先改 `core/cron-schedule.ts` 的算法。
 - 分支與 PR（使用者要的，v1.3.0 之後開源協作；給貢獻者看的在 `.github/CONTRIBUTING.md`）：main 受保護，站長自己的改動也開分支走 PR，不直接推。
   - 站長在 repo 裡開的分支用白名單前綴：`feat/` `fix/` `hotfix/` `refactor/` `docs/` `chore/` `release/`，後面接小寫 kebab-case；外部貢獻者在自己的 fork 開分支。
   - 合併只用 squash，PR 標題就是 main 上的 commit：`<type>(<scope>): <繁體中文簡述>`（`pr-title.yml` 檢查，標題經 `env` 傳進去避免指令注入）。要通過的檢查：`test (1)`、`test (2)`、`test (3)`、`check`、`pr-title`、`version-guard`。站長自己的 PR 用 `gh pr merge --auto --squash`。

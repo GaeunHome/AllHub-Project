@@ -33,6 +33,12 @@
   @apply inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-ink;
   @apply hover:bg-surface-muted;
 }
+/* 跟 globals.css 的觸控放大一樣 手指點得到 44px */
+@media (pointer: coarse) {
+  .trn-side-toggle {
+    min-height: 2.75rem;
+  }
+}
 /* 手機往上收 寬螢幕往右收 收起後箭頭反過來 */
 .trn-side-toggle > :first-child {
   rotate: -90deg;

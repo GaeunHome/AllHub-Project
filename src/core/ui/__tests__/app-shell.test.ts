@@ -1,6 +1,7 @@
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 
 vi.mock("../../auth", () => ({ requireSession: vi.fn(() => new Promise(() => {})), usableModules: vi.fn(() => new Promise(() => {})) }));
 vi.mock("../../auth/actions", () => ({ logout: vi.fn() }));
@@ -8,6 +9,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 
 const { AppShell } = await import("../app-shell");
 const { ToastProvider } = await import("../toast");
+const { NotificationCenter } = await import("../../notifications/center");
 
 type ShellProps = Parameters<typeof AppShell>[0];
 const props: Omit<ShellProps, "children"> = { modules: [] };
@@ -17,7 +19,7 @@ const renderShell = () => renderToStaticMarkup(createElement(AppShell, props as 
 
 const classesOf = (markup: string, pattern: RegExp) => markup.match(pattern)?.[1].split(/\s+/) ?? [];
 /** 決定左右邊線的 class 置中 寬度 最大寬度與含斷點的左右內距 */
-const frameOf = (classes: string[]) => classes.filter((c) => /^(?:mx-auto|w-full|max-w-|(?:\w+:)?px-)/.test(c)).sort();
+const frameOf = (classes: string[]) => classes.filter((c) => /^(?:mx-auto|w-full|max-w-|shell-frame$|(?:\w+:)?p[xlr]-)/.test(c)).sort();
 
 describe("版面外框（AppShell）", () => {
   it("導覽列與內容用同一個外框，左右邊線對齊", () => {
@@ -37,6 +39,17 @@ describe("版面外框（AppShell）", () => {
     expect(markup).not.toContain("max-w-5xl");
     expect(main).toContain("mx-auto");
     expect(Number(maxWidth.match(/^max-w-\[(\d+(?:\.\d+)?)rem\]$/)?.[1] ?? 0)).toBeGreaterThanOrEqual(100);
+  });
+
+  it("左右內距：手機 16px、平板 24px、寬螢幕 32px；手機橫放時瀏海那一邊至少讓開 safe area，導覽列與內容不會被蓋住", () => {
+    const main = classesOf(renderShell(), /<main class="([^"]*)"/);
+    const frame = stylesheetRules().filter((rule) => rule.selectors.includes(".shell-frame"));
+    const gutter = (at?: string) => frame.find((rule) => (at ? rule.at.includes(at) : rule.at.every((outer) => outer.startsWith("@layer"))))?.body ?? "";
+
+    expect(main).toContain("shell-frame");
+    expect(declarationOf(gutter(), "padding-left")).toBe("max(var(--shell-gutter), env(safe-area-inset-left))");
+    expect(declarationOf(gutter(), "padding-right")).toBe("max(var(--shell-gutter), env(safe-area-inset-right))");
+    expect([gutter(), gutter("@media (min-width: 40rem)"), gutter("@media (min-width: 64rem)")].map((body) => declarationOf(body, "--shell-gutter"))).toEqual(["1rem", "1.5rem", "2rem"]);
   });
 });
 
@@ -62,5 +75,24 @@ describe("提示視窗與焦點（AppShell）", () => {
 
     expect(main).toContain("data-focus-frame");
     expect(main).toContain('tabindex="-1"');
+  });
+});
+
+describe("通知中心認得的來源（AppShell）", () => {
+  function centerModules(node: ReactNode): { id: string; name: string }[] | undefined {
+    if (Array.isArray(node)) return node.map(centerModules).find(Boolean);
+    if (!isValidElement<{ children?: ReactNode; modules?: { id: string; name: string }[] }>(node)) return undefined;
+    if (node.type === NotificationCenter) return node.props.modules;
+    return centerModules(node.props.children);
+  }
+
+  it("模組清單之外還有 core 的系統狀態：鈴鐺與提示卡片寫得出排程通知來自哪裡，導覽列不多一個入口", () => {
+    const tree = AppShell({ modules: [{ id: "twitch", name: "Twitch", href: "/twitch", description: "", icon: "/icons/brands/twitch.svg" }], children: null });
+
+    expect(centerModules(tree)?.map(({ id, name }) => [id, name])).toEqual([
+      ["twitch", "Twitch"],
+      ["system", "系統狀態"],
+    ]);
+    expect(renderToStaticMarkup(tree)).not.toContain("系統狀態");
   });
 });

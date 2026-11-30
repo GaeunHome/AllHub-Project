@@ -39,11 +39,12 @@
   border-width: 0;
   border-radius: 0;
 }
+/* 手機橫放也走這裡 兩側扣掉瀏海的 safe area */
 @media (min-width: 40rem) {
   .dialog {
     inset: 0;
     margin: auto;
-    width: calc(100vw - 2rem);
+    width: calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-height: calc(100dvh - 4rem);
     border-radius: 1rem;
   }
@@ -58,7 +59,7 @@
   }
   /* 四周只留 1rem 不設上限 用 inset 撐開而不是 100vw 捲軸才不會吃掉右邊 */
   .dialog-full {
-    inset: 1rem;
+    inset: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     width: auto;
     height: auto;
     max-width: none;

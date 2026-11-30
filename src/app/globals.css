@@ -385,6 +385,8 @@
     .card-header-link,
     .link-block,
     .disclosure > summary,
+    .scene-button,
+    .notice-item-link,
     .yt-pill-sm,
     .yt-chip,
     .sr-tab {
@@ -395,6 +397,19 @@
       width: 2.75rem;
       height: 2.75rem;
     }
+    /* iPhone 聚焦小於 16px 的欄位會放大整個畫面 */
+    .input {
+      font-size: 1rem;
+    }
+  }
+}
+
+/* 欄位上直接寫的 text-sm 在 utilities 層 寫在 @layer 外面才蓋得過 */
+/* 比 16px 大的字級照舊 */
+@media (pointer: coarse) {
+  .input.text-xs,
+  .input.text-sm {
+    font-size: 1rem;
   }
 }
 

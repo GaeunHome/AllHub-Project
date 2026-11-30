@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Rajdhani } from "next/font/google";
 import { NO_INDEX } from "@/core/robots";
-import { THEME_INIT_SCRIPT } from "@/core/ui/theme";
+import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/core/ui/theme";
 import { ThemeSync } from "@/core/ui/theme-sync";
 import "./globals.css";
 
@@ -31,13 +31,16 @@ export const metadata: Metadata = {
 };
 
 // 手機的網址列跟著頁面背景換色 深色模式時才不會頂著一條亮色
+// 站內選了外觀時由 THEME_INIT_SCRIPT 與 ThemeSync 蓋過這兩個
 export const viewport: Viewport = {
   // Android Chrome 的鍵盤出來時版面跟著縮小 從底部升起的視窗才在鍵盤上面 iOS 由 dialog.tsx 處理
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f7f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1012" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
   ],
+  // iOS 的 env(safe-area-inset-*) 要有這個才不是 0 橫放時才讓得開瀏海
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

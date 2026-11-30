@@ -50,7 +50,11 @@ export async function trackService<T>(service: string, work: () => Promise<T>): 
   }
 }
 
+export async function listCronStatus(): Promise<CronStatusRow[]> {
+  return db().select().from(coreCronStatus);
+}
+
 export async function listStatus(): Promise<{ cron: CronStatusRow[]; services: ServiceStatusRow[] }> {
-  const [cron, services] = await Promise.all([db().select().from(coreCronStatus), db().select().from(coreServiceStatus)]);
+  const [cron, services] = await Promise.all([listCronStatus(), db().select().from(coreServiceStatus)]);
   return { cron, services };
 }
