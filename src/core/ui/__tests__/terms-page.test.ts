@@ -39,6 +39,12 @@ describe("使用聲明（公開頁）", () => {
     expect(text).not.toContain("之後的版本");
   });
 
+  it("重設密碼連結照實際揭露：站長產生、1 小時內有效、只能用一次、設好後所有裝置登出；送出次數算進防濫用紀錄，手機通知跟著刪除", () => {
+    for (const phrase of ["重設密碼連結", "1 小時內有效", "只能用一次", "所有裝置都會登出"]) expect(text, phrase).toContain(phrase);
+    expect(text).toMatch(/防濫用紀錄：[^。]*重設密碼[^。]*嘗試次數/);
+    expect(text).toMatch(/手機通知：[^。]*重設密碼/);
+  });
+
   it("旅遊要寫清楚：同行的人看得到也能改、回程 7 天後刪除、刪除帳號時旅程留給同行的人", () => {
     for (const phrase of ["加入同一趟旅程的人都看得到也都能改", "回程 7 天後自動刪除", "你加入的旅程留給同行的人"]) expect(text).toContain(phrase);
   });
