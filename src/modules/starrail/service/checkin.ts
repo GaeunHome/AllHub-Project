@@ -6,7 +6,20 @@ import { reportService } from "@/core/status";
 import { fetchCheckinInfo, signIn } from "../lib/hoyolab";
 import { CHECKIN_PAGE } from "../lib/urls";
 import { starrailAccounts, starrailCheckinLogs, type StarrailAccount } from "../data/schema";
-import { cookieOf, isolate, listAccounts, ownAccount, setCookieInvalid, trackingAccountChanges, UNDECRYPTABLE, type AccountChanges, type Outcome } from "./accounts";
+import {
+  byHoyolabAccount,
+  cookieOf,
+  CRON_BUDGET_MS,
+  eachGroupBefore,
+  isolate,
+  listAccounts,
+  ownAccount,
+  setCookieInvalid,
+  trackingAccountChanges,
+  UNDECRYPTABLE,
+  type AccountChanges,
+  type Outcome,
+} from "./accounts";
 import { notifyOwner } from "./notices";
 import { markLoginExpired, readWithRefresh } from "./refresh";
 
@@ -64,26 +77,31 @@ export async function checkinAccount(userId: string, id: number): Promise<Checki
   return { ...(await checkin(account, changes)), accountChanged: changes.changed };
 }
 
+/** 時間不夠時沒輪到的 HoYoLAB 帳號留給下一輪 */
 export async function checkinAll(): Promise<string> {
   const accounts = await listAccounts();
   if (accounts.length === 0) return "沒有連結的帳號";
+  const deadline = Date.now() + CRON_BUDGET_MS;
+  const groups = byHoyolabAccount(accounts);
 
-  const lines: string[] = [];
   const seenLtuid = new Map<string, CheckinResult>();
-  const byOwner = new Map<string, { lines: string[]; results: CheckinResult[] }>();
-  await trackingAccountChanges(async (changes) => {
-    for (const account of accounts) {
+  await trackingAccountChanges((changes) =>
+    eachGroupBefore(deadline, groups, async (account) => {
       // 同一個 HoYoLAB 帳號只送一次簽到 其餘角色沿用結果
-      const result = seenLtuid.get(account.ltuid) ?? (await isolate(account, () => checkin(account, changes)));
-      seenLtuid.set(account.ltuid, result);
-      const line = `${account.nickname ?? account.uid}：${result.ok ? result.message : `失敗 — ${result.error}`}`;
-      lines.push(line);
-      const owner = byOwner.get(account.userId) ?? { lines: [], results: [] };
-      owner.lines.push(line);
-      owner.results.push(result);
-      byOwner.set(account.userId, owner);
-    }
-  });
+      if (!seenLtuid.has(account.ltuid)) seenLtuid.set(account.ltuid, await isolate(account, () => checkin(account, changes)));
+    }),
+  );
+
+  // 照角色的順序列 沒輪到的不列
+  const byOwner = new Map<string, { lines: string[]; results: CheckinResult[] }>();
+  for (const account of accounts) {
+    const result = seenLtuid.get(account.ltuid);
+    if (!result) continue;
+    const owner = byOwner.get(account.userId) ?? { lines: [], results: [] };
+    owner.lines.push(`${account.nickname ?? account.uid}：${result.ok ? result.message : `失敗 — ${result.error}`}`);
+    owner.results.push(result);
+    byOwner.set(account.userId, owner);
+  }
 
   // 每個擁有者只收到自己帳號的結果 全都是今天已簽過的人不通知
   for (const [userId, owner] of byOwner) {
@@ -96,6 +114,14 @@ export async function checkinAll(): Promise<string> {
     }
   }
   // 摘要會顯示在站長的系統狀態頁 不寫成員的遊戲暱稱
+  // 簽到一天一次 沒輪到的今天就沒簽 系統狀態頁看到失敗才標成要注意
   const failed = [...seenLtuid.values()].filter((result) => !result.ok).length;
-  return `處理 ${seenLtuid.size} 個 HoYoLAB 帳號${failed > 0 ? `，${failed} 個失敗` : ""}`;
+  const left = groups.length - seenLtuid.size;
+  return [
+    `處理 ${seenLtuid.size} 個 HoYoLAB 帳號`,
+    failed > 0 ? `${failed} 個失敗` : null,
+    left > 0 ? `超過時間，剩 ${left} 個 HoYoLAB 帳號沒輪到，今天簽到失敗` : null,
+  ]
+    .filter(Boolean)
+    .join("，");
 }
