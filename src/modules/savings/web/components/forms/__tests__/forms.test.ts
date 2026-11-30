@@ -467,14 +467,14 @@ describe("固定收支表單", () => {
   const optionsOf = (select: string) => [...select.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
   const hidden = (markup: string, name: string) => markup.match(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)"`))?.[1];
 
-  it("新增：預設支出；每月一次、日期預設今天、記帳方式預設「到期請我確認」", () => {
+  it("新增：預設支出；每月一次、日期預設今天；沒有記帳方式這一欄（一般的到期一律自動記帳，站長的決定）", () => {
     const markup = render(createElement(RecurringForm, ADD));
 
     expect(hidden(markup, "kind")).toBe("expense");
     expect(selectedOption(markup, "intervalMonths")).toBe("每月");
     expect(selectedOption(markup, "dayOfMonth")).toBe("14 日");
-    expect(selectedOption(markup, "mode")).toBe("到期請我確認");
-    expect(fieldNames(markup)).toEqual(["accountId", "amount", "categoryId", "dayOfMonth", "holidayRule", "intervalMonths", "kind", "mode", "name", "subscription"]);
+    expect(fieldNames(markup)).toEqual(["accountId", "amount", "categoryId", "dayOfMonth", "holidayRule", "intervalMonths", "kind", "name", "subscription"]);
+    expect(textOf(markup)).not.toContain("記帳方式");
     expect(formActions()).toEqual([actions.createRecurringAction]);
   });
 
@@ -487,13 +487,13 @@ describe("固定收支表單", () => {
 
   it("下一期的那一行緊接在日期與遇假日下面，改了馬上念出新的日子（aria-live）", () => {
     const markup = render(createElement(RecurringForm, ADD));
-    const order = [markup.indexOf('name="holidayRule"'), markup.indexOf('<p aria-live="polite"'), markup.indexOf('name="mode"')];
+    const order = [markup.indexOf('name="holidayRule"'), markup.indexOf('<p aria-live="polite"'), markup.indexOf('name="subscription"')];
 
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order.every((index) => index >= 0)).toBe(true);
   });
 
-  it("修改：帶入原本的名稱、金額、日期、遇假日與記帳方式；表單沒有備註欄位，原本的備註原樣送回", () => {
+  it("修改：帶入原本的名稱、金額、日期與遇假日；表單沒有備註欄位，原本的備註原樣送回", () => {
     const markup = render(createElement(RecurringForm, { ...FORM, rule }));
 
     expect(markup).toMatch(/<input type="hidden" name="id" value="30"/);
@@ -501,7 +501,6 @@ describe("固定收支表單", () => {
     expect(inputOf(markup, "amount")).toContain('value="1280"');
     expect(selectedOption(markup, "dayOfMonth")).toBe("20 日");
     expect(selectedOption(markup, "holidayRule")).toBe("延後到下一個工作日");
-    expect(selectedOption(markup, "mode")).toBe("自動記帳");
     expect(hidden(markup, "note")).toBe("舊備註");
     expect(markup).not.toMatch(/<input(?![^>]*type="hidden")[^>]*name="note"/);
     // 10 月已經處理過 下一期是 11 月 20 日 週五照常上班
@@ -534,7 +533,7 @@ describe("固定收支表單", () => {
     expect(nextLine(markup)).toBe(expected);
   });
 
-  it("以前記在其他固定收支的 Netflix 打勾就變成訂閱；新增訂閱時先勾好、預設到期自動記帳", () => {
+  it("以前記在其他固定收支的 Netflix 打勾就變成訂閱；新增訂閱時先勾好，也沒有記帳方式這一欄", () => {
     const checkbox = (markup: string) => markup.match(/<input[^>]*name="subscription"[^>]*>/)?.[0];
 
     expect(checkbox(render(createElement(RecurringForm, { ...FORM, rule })))).not.toContain("checked");
@@ -542,11 +541,11 @@ describe("固定收支表單", () => {
 
     const added = render(createElement(RecurringForm, { ...FORM, rule: undefined, preset: "subscription" }));
     expect(checkbox(added)).toContain("checked");
-    expect(added).toMatch(/<option value="auto" selected=""/);
+    expect(fieldNames(added)).not.toContain("mode");
   });
 
-  it("定期定額：扣款帳戶只列存款帳戶、哪一檔從持股選，轉入是那一檔所在的投資帳戶；記帳方式只能「到期請我確認」", () => {
-    const markup = render(createElement(RecurringForm, { ...FORM, rule: { ...rule, kind: "transfer", name: null, accountId: 2, counterAccountId: 4, categoryId: null, holdingId: 51, mode: "confirm", amount: 3000 } }));
+  it("定期定額：扣款帳戶只列存款帳戶、哪一檔從持股選，轉入是那一檔所在的投資帳戶；沒有記帳方式這一欄（伺服器一律存成要確認）", () => {
+    const markup = render(createElement(RecurringForm, { ...FORM, rule: { ...rule, kind: "transfer", name: null, accountId: 2, counterAccountId: 4, categoryId: null, holdingId: 51, amount: 3000 } }));
 
     expect(hidden(markup, "kind")).toBe("transfer");
     expect(optionsOf(selectOf(markup, "accountId"))).toEqual(["國泰", "郵局"]);
@@ -554,25 +553,22 @@ describe("固定收支表單", () => {
     expect(selectedOption(markup, "holdingId")).toBe("0050 元大台灣50");
     expect(hidden(markup, "counterAccountId")).toBe("4");
     expect(inputsOf(markup, "categoryId")).toEqual([]);
-    expect(markup).toMatch(/<select[^>]*disabled=""[^>]*>[\s\S]*?<option value="confirm" selected="">到期請我確認/);
-    expect(textOf(markup)).toContain("定期定額要確認股數");
-    expect(hidden(markup, "mode")).toBe("confirm");
+    expect(fieldNames(markup)).not.toContain("mode");
     expect(textOf(markup)).toContain("約定金額（元）");
   });
 
-  it("修改薪水：還是薪水（不用選類型、照樣送出薪水），記帳方式只能「到期請我確認」；支出沒有薪水", () => {
-    const salary = render(createElement(RecurringForm, { ...FORM, rule: { ...rule, kind: "income", name: "薪水", categoryId: 21, allocate: true, mode: "confirm", holidayRule: "before" } }));
+  it("修改薪水：還是薪水（不用選類型、照樣送出薪水），沒有記帳方式這一欄；支出沒有薪水", () => {
+    const salary = render(createElement(RecurringForm, { ...FORM, rule: { ...rule, kind: "income", name: "薪水", categoryId: 21, allocate: true, holidayRule: "before" } }));
 
     expect(typeOptions(salary)).toEqual([]);
     expect(hidden(salary, "kind")).toBe("income");
     expect(hidden(salary, "allocate")).toBe("on");
-    expect(hidden(salary, "mode")).toBe("confirm");
-    expect(selectOf(salary, "mode")).toBe("");
+    expect(fieldNames(salary)).not.toContain("mode");
     expect(inputOf(render(createElement(RecurringForm, { ...FORM, rule })), "allocate")).toBe("");
   });
 
   describe("每月固定頁的三區各自新增（?add=salary|regular-buy|other）", () => {
-    it("薪水：不用選類型；收入、先選好薪水分類；遇假日提前（勞動部：發薪日遇假日可以提前，不能延後）；記帳方式只能確認", () => {
+    it("薪水：不用選類型；收入、先選好薪水分類；遇假日提前（勞動部：發薪日遇假日可以提前，不能延後）", () => {
       const markup = render(createElement(RecurringForm, { ...FORM, preset: "salary" }));
 
       expect(typeOptions(markup)).toEqual([]);
@@ -580,7 +576,6 @@ describe("固定收支表單", () => {
       expect(hidden(markup, "allocate")).toBe("on");
       expect(inputsOf(markup, "categoryId").find((radio) => radio.includes('checked=""'))).toContain('value="21"');
       expect(selectedOption(markup, "holidayRule")).toBe("提前到前一個工作日");
-      expect(hidden(markup, "mode")).toBe("confirm");
     });
 
     it("薪水的入帳帳戶不列信用卡（伺服器不收）", () => {
@@ -610,10 +605,11 @@ describe("固定收支表單", () => {
     });
   });
 
-  it("要確認的規則到期了還沒處理：那一期在總覽的這個月要做的事，寫「待確認」不寫成下一期", () => {
-    const markup = render(createElement(RecurringForm, { ...FORM, rule: { ...rule, dayOfMonth: 5, holidayRule: "none", mode: "confirm", lastPostedMonth: "2026-09-01" } }));
+  it("薪水到期了還沒確認：那一期在總覽的這個月要做的事，寫「待確認」不寫成下一期；一般的到期自動記，寫下一期", () => {
+    const salary = { ...rule, kind: "income" as const, name: "薪水", categoryId: 21, allocate: true, dayOfMonth: 5, holidayRule: "none" as const, lastPostedMonth: "2026-09-01" };
 
-    expect(nextLine(markup)).toBe("待確認 10/5");
+    expect(nextLine(render(createElement(RecurringForm, { ...FORM, rule: salary })))).toBe("待確認 10/5");
+    expect(nextLine(render(createElement(RecurringForm, { ...FORM, rule: { ...rule, dayOfMonth: 5, holidayRule: "none", lastPostedMonth: "2026-09-01" } })))).toBe("下一期 10/5");
   });
 
   it("停用的不寫下一期", () => {

@@ -52,13 +52,6 @@ describe("排程清單", () => {
     expect(crons).toContainEqual({ path: "/api/cron/savings:recurring", schedule: "30 16 * * *" });
   });
 
-  it("理財的除權息通知每天開盤前一次：vercel.json 只有一條、在台北 08:00 那個小時（UTC 0 點，Hobby 只保證那個小時內，9 點開盤前寄到）", () => {
-    const dividends = crons.filter((c) => c.path === "/api/cron/savings:dividends").map((c) => c.schedule);
-
-    expect(dividends).toHaveLength(1);
-    expect(dividends[0]).toMatch(/^\d{1,2} 0 \* \* \*$/);
-  });
-
   it("星穹鐵道的自動兌換每天一次：vercel.json 只有一條、每天固定的時間", () => {
     const redeem = crons.filter((c) => c.path === "/api/cron/starrail:redeem");
 

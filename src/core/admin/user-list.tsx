@@ -6,6 +6,7 @@ import { ActionButton } from "../ui/action-button";
 import { Icon } from "../ui/icon";
 import { UserAvatar } from "../ui/user-avatar";
 import { deleteUserAction, setUserDisabledAction, unlockUserAction } from "./actions";
+import { UserRowMenu } from "./reset-link-menu";
 import type { ManagedUser } from "./service";
 
 const ROLE_CHIP: Record<UserRole, string> = { owner: "chip chip-brand", member: "chip" };
@@ -24,7 +25,7 @@ function lastSeenText(seen: Date | undefined, now: Date): string {
 type UserListProps = { users: ManagedUser[]; currentUserId: string; lockedUntil: ReadonlyMap<string, Date>; lastSeen: ReadonlyMap<string, Date>; now: Date };
 
 /**
- * 自己那一列不給停用與刪除 停用自己就沒人能恢復 刪除要到帳號頁輸入密碼
+ * 自己那一列不給停用 刪除與重設密碼 停用自己就沒人能恢復 刪除與改密碼要到帳號頁輸入密碼
  * 站長被鎖時進不了這一頁 所以也不必解除自己的鎖定
  */
 export function UserList({ users, currentUserId, lockedUntil, lastSeen, now }: UserListProps) {
@@ -78,6 +79,8 @@ export function UserList({ users, currentUserId, lockedUntil, lastSeen, now }: U
                   <Icon name="trash-2" className="size-3.5" />
                   <span className="sr-only sm:not-sr-only">刪除</span>
                 </ActionButton>
+                {/* 停用的帳號不能重設密碼 選單裡沒有別的項目 所以整個不放 */}
+                {!user.disabledAt && <UserRowMenu userId={user.id} username={user.username} />}
               </div>
             )}
           </li>

@@ -17,7 +17,6 @@ describe("parseRecurringFields（固定收支）", () => {
     intervalMonths: "",
     startMonth: "",
     holidayRule: "",
-    mode: "",
     holdingId: "",
     allocate: "",
     subscription: "",
@@ -31,7 +30,7 @@ describe("parseRecurringFields（固定收支）", () => {
     expect(parseRecurringFields(rule({ kind: "transfer", counterAccountId: "2", subscription: "on" }))).toMatchObject({ ok: true, value: { subscription: false } });
   });
 
-  it("每月 6 日的支出_沒填的間隔、假日規則、記帳方式是每月、照原日、到期請我確認", () => {
+  it("每月 6 日的支出_沒填的間隔、假日規則是每月、照原日；一般的固定收支一律到期自動記帳（站長的決定，表單沒有記帳方式）", () => {
     expect(parseRecurringFields(rule({ categoryId: "3", note: "Netflix" }))).toEqual({
       ok: true,
       value: {
@@ -46,7 +45,7 @@ describe("parseRecurringFields（固定收支）", () => {
         intervalMonths: 1,
         startMonth: null,
         holidayRule: "none",
-        mode: "confirm",
+        mode: "auto",
         holdingId: null,
         allocate: false,
         subscription: false,
@@ -55,7 +54,7 @@ describe("parseRecurringFields（固定收支）", () => {
   });
 
   it("名稱、每 2 個月從 8 月開始（存 1 號）、遇假日延後、自動記帳", () => {
-    expect(parseRecurringFields(rule({ name: " 電費 ", intervalMonths: "2", startMonth: "2026-08", holidayRule: "after", mode: "auto" }))).toMatchObject({
+    expect(parseRecurringFields(rule({ name: " 電費 ", intervalMonths: "2", startMonth: "2026-08", holidayRule: "after" }))).toMatchObject({
       ok: true,
       value: { name: "電費", intervalMonths: 2, startMonth: "2026-08-01", holidayRule: "after", mode: "auto" },
     });
@@ -69,7 +68,6 @@ describe("parseRecurringFields（固定收支）", () => {
     [{ intervalMonths: "4" }, "多久一次"],
     [{ intervalMonths: "2", startMonth: "2026-13" }, "哪個月開始"],
     [{ holidayRule: "skip" }, "遇假日"],
-    [{ mode: "manual" }, "記帳方式"],
     [{ name: "字".repeat(21) }, "20 個字"],
   ])("%j_錯誤提到「%s」", (fields, keyword) => {
     expect(parseRecurringFields(rule(fields))).toEqual({ ok: false, error: expect.stringContaining(keyword) });
@@ -78,20 +76,29 @@ describe("parseRecurringFields（固定收支）", () => {
   it("定期定額（regular 或帶 holdingId 的轉帳）_要選哪一檔，轉入帳戶先是 null（service 照那一檔填），分類忽略", () => {
     const expected = { ok: true, value: { kind: "transfer", accountId: 1, counterAccountId: null, categoryId: null, holdingId: 21, mode: "confirm" } };
 
-    expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21", counterAccountId: "9", categoryId: "3", mode: "confirm" }))).toMatchObject(expected);
-    expect(parseRecurringFields(rule({ kind: "transfer", holdingId: "21", counterAccountId: "9", mode: "confirm" }))).toMatchObject(expected);
+    expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21", counterAccountId: "9", categoryId: "3" }))).toMatchObject(expected);
+    expect(parseRecurringFields(rule({ kind: "transfer", holdingId: "21", counterAccountId: "9" }))).toMatchObject(expected);
     expect(parseRecurringFields(rule({ kind: "regular", holdingId: "" }))).toEqual({ ok: false, error: expect.stringContaining("哪一檔") });
     expect(parseRecurringFields(rule({ kind: "regular", holdingId: "abc" }))).toEqual({ ok: false, error: NOT_FOUND.holding });
   });
 
-  it("定期定額要確認股數、薪水要確認實際金額_選自動記帳時擋下", () => {
-    expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21", mode: "auto" }))).toEqual({ ok: false, error: expect.stringMatching(/股數.*到期請我確認/) });
-    expect(parseRecurringFields(rule({ kind: "income", allocate: "on", mode: "auto" }))).toEqual({ ok: false, error: expect.stringMatching(/實際金額.*到期請我確認/) });
+  it("定期定額要確認股數、薪水要確認實際金額_一律到期請我確認；其他的（收入、轉帳、訂閱）一律自動記帳", () => {
+    expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21" }))).toMatchObject({ ok: true, value: { mode: "confirm" } });
+    expect(parseRecurringFields(rule({ kind: "income", allocate: "on" }))).toMatchObject({ ok: true, value: { allocate: true, mode: "confirm" } });
+    expect(parseRecurringFields(rule({ kind: "income" }))).toMatchObject({ ok: true, value: { allocate: false, mode: "auto" } });
+    expect(parseRecurringFields(rule({ kind: "transfer", counterAccountId: "2" }))).toMatchObject({ ok: true, value: { mode: "auto" } });
+    expect(parseRecurringFields(rule({ subscription: "on" }))).toMatchObject({ ok: true, value: { subscription: true, mode: "auto" } });
+  });
+
+  it("舊的表單或直接 POST 帶記帳方式_不理它：一般的照樣自動記，薪水與定期定額照樣要確認", () => {
+    expect(parseRecurringFields(rule({ mode: "confirm" }))).toMatchObject({ ok: true, value: { mode: "auto" } });
+    expect(parseRecurringFields(rule({ kind: "income", allocate: "on", mode: "auto" }))).toMatchObject({ ok: true, value: { mode: "confirm" } });
+    expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21", mode: "auto" }))).toMatchObject({ ok: true, value: { mode: "confirm" } });
   });
 
   it("「這是薪水」只有收入有效", () => {
     expect(parseRecurringFields(rule({ kind: "income", allocate: "on" }))).toMatchObject({ ok: true, value: { allocate: true } });
-    expect(parseRecurringFields(rule({ kind: "expense", allocate: "on", mode: "auto" }))).toMatchObject({ ok: true, value: { allocate: false, mode: "auto" } });
+    expect(parseRecurringFields(rule({ kind: "expense", allocate: "on" }))).toMatchObject({ ok: true, value: { allocate: false, mode: "auto" } });
   });
 
   it("每月轉帳（定期定額）", () => {

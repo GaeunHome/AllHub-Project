@@ -23,6 +23,14 @@ export type Occurrence = { period: MonthKey; date: DateKey };
 /** 待處理提早幾天出現 確認與略過也只收這段時間內的期別 */
 export const PENDING_LOOKAHEAD_DAYS = 7;
 
+/**
+ * 定期定額要股數 薪水要實際金額 自動記帳記不出來 其他的到期一律自動記
+ * 站長說要確認的太多會卡住 表單也不再讓人選
+ */
+export function recurringModeOf(rule: { regular: boolean; allocate: boolean }): RecurringMode {
+  return rule.regular || rule.allocate ? "confirm" : "auto";
+}
+
 /** 沒有那一天的月份就是月底 例如 2 月 30 日 */
 export function scheduledDate(month: MonthKey, dayOfMonth: number): DateKey {
   return `${month}-${String(Math.min(dayOfMonth, lastDayOfMonth(month))).padStart(2, "0")}`;

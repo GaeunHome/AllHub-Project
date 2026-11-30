@@ -149,6 +149,74 @@ describe("基準檔之後的 migration 都只擴充（明列的收斂例外除�
   });
 });
 
+// 站長的決定 一般的固定收支到期一律自動記 薪水與定期定額照舊要確認
+// 逾期沒處理的期別預設當成略過 排程才不會照預計金額補出一堆舊紀錄
+describe("0001_savings_auto_recurring：一般固定收支改成自動記，逾期沒處理的期別略過", { timeout: 30_000 }, () => {
+  const TAG = "0001_savings_auto_recurring";
+  const sqlOf = (tag: string) => readMigrationFiles({ migrationsFolder: MIGRATIONS })[journal().entries.findIndex((entry) => entry.tag === tag)].sql;
+
+  // migration 用 now() 算今天 測試在交易裡把 now() 換成固定的時間
+  async function migrateAt(taipeiTime: string) {
+    await client.exec(`create schema test_clock`);
+    await client.query(`create function test_clock.now() returns timestamptz language sql as 'select ''${taipeiTime}''::timestamptz'`);
+    await client.transaction(async (tx) => {
+      await tx.exec(`set local search_path = test_clock, pg_catalog, public`);
+      for (const statement of sqlOf(TAG)) await tx.exec(statement);
+    });
+  }
+
+  it("台北 2026-10-27（週二，10/24、10/25 週末、10/26 補假）套用：一般的改成 auto、游標推到今天以前最後一個到期的期別；薪水、定期定額、本來就自動記的不動", async () => {
+    // 上一版的資料庫 跟正式資料庫一樣只有基準檔
+    for (const statement of sqlOf(BASELINE)) await client.exec(statement);
+    const { boss } = USERS;
+    await insertUser(boss, "boss", "owner");
+    const deposit = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '台銀', 'deposit') returning "id"`, [boss]);
+    const broker = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '證券', 'investment') returning "id"`, [boss]);
+    const etf = await one<{ id: number }>(`insert into "savings_holdings" ("user_id", "account_id", "symbol", "name", "shares", "cost") values ($1, $2, '006208', '富邦台50', 10, 1200) returning "id"`, [boss, broker.id]);
+    // 舊程式新增時沒選記帳方式就是到期請我確認
+    const rule = (name: string, fields: Record<string, unknown>) => {
+      const row: Record<string, unknown> = { user_id: boss, name, kind: "expense", account_id: deposit.id, amount: 1000, mode: "confirm", ...fields };
+      const columns = Object.keys(row);
+      return client.query(`insert into "savings_recurring" (${columns.map((column) => `"${column}"`).join(", ")}) values (${columns.map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(row));
+    };
+    // 每月 5 日 8 月到 10 月都沒處理
+    await rule("房租", { day_of_month: 5, last_posted_month: "2026-07-01", created_at: "2026-05-20T10:00:00+08:00" });
+    await rule("暫停的健身房", { day_of_month: 5, last_posted_month: "2026-07-01", created_at: "2026-05-20T10:00:00+08:00", active: false });
+    // 10/24 週六遇假日延後 10/25 週日 10/26 補假 所以是 10/27 今天 還沒逾期 留給排程自動記
+    await rule("管理費", { day_of_month: 24, holiday_rule: "after", last_posted_month: "2026-09-01", created_at: "2026-01-10T10:00:00+08:00" });
+    // 9 月沒有 31 日 是 9/30
+    await rule("電話費", { day_of_month: 31, last_posted_month: "2026-08-01", created_at: "2026-01-10T10:00:00+08:00" });
+    // 每 3 個月 從 2 月開始 2/15 5/15 8/15 都過了 11/15 還沒到
+    await rule("保險", { day_of_month: 15, interval_months: 3, start_month: "2026-02-01", created_at: "2026-01-20T10:00:00+08:00" });
+    // 每年 12 月 還沒到第一期
+    await rule("年費", { day_of_month: 20, interval_months: 12, start_month: "2026-12-01", created_at: "2026-10-01T10:00:00+08:00" });
+    // 10/10 才建立 10/5 那一期在建立之前 本來就不算
+    await rule("新的訂閱", { day_of_month: 5, subscription: true, created_at: "2026-10-10T09:00:00+08:00" });
+    // 11/1 那一期在 7 天內 已經提早確認了
+    await rule("提早確認的", { day_of_month: 1, last_posted_month: "2026-11-01", created_at: "2026-01-10T10:00:00+08:00" });
+    await rule("本來就自動記", { day_of_month: 5, mode: "auto", last_posted_month: "2026-07-01", created_at: "2026-01-10T10:00:00+08:00" });
+    await rule("薪水", { kind: "income", allocate: true, day_of_month: 5, holiday_rule: "before", last_posted_month: "2026-07-01", created_at: "2026-01-10T10:00:00+08:00" });
+    await rule("定期定額", { kind: "transfer", counter_account_id: broker.id, holding_id: etf.id, day_of_month: 6, holiday_rule: "after", last_posted_month: "2026-07-01", created_at: "2026-01-10T10:00:00+08:00" });
+
+    await migrateAt("2026-10-27T15:00:00+08:00");
+
+    const { rows } = await client.query<{ name: string; mode: string; cursor: string | null }>(`select "name", "mode", "last_posted_month"::text as "cursor" from "savings_recurring" order by "id"`);
+    expect(Object.fromEntries(rows.map((row) => [row.name, `${row.mode} ${row.cursor}`]))).toEqual({
+      房租: "auto 2026-10-01",
+      暫停的健身房: "auto 2026-10-01",
+      管理費: "auto 2026-09-01",
+      電話費: "auto 2026-09-01",
+      保險: "auto 2026-08-01",
+      年費: "auto null",
+      新的訂閱: "auto null",
+      提早確認的: "auto 2026-11-01",
+      本來就自動記: "auto 2026-07-01",
+      薪水: "confirm 2026-07-01",
+      定期定額: "confirm 2026-07-01",
+    });
+  });
+});
+
 // 刪除帳號的外鍵在 account-deletion.integration.test.ts 檢查
 describe("模組內資料之間的外鍵與唯一限制", { timeout: 30_000 }, () => {
   beforeEach(async () => {

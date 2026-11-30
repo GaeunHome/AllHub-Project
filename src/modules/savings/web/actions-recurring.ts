@@ -27,7 +27,6 @@ const RECURRING_FIELDS = [
   "intervalMonths",
   "startMonth",
   "holidayRule",
-  "mode",
   "holdingId",
   "allocate",
   "subscription",

@@ -1,4 +1,4 @@
-import type { AccountKind, CategoryKind, EntryKind, HolidayRule, RecurringMode } from "../../../lib/kinds";
+import type { AccountKind, CategoryKind, EntryKind, HolidayRule } from "../../../lib/kinds";
 
 // 頁面整理好這些形狀交給表單 表單不自己讀資料 整理的函式在 web/form-options.ts
 
@@ -44,7 +44,6 @@ export type RecurringDraft = EntryValues & {
   /** 第一期的月份 1 號 null 是舊資料 當成建立的那個月 */
   startMonth: string | null;
   holidayRule: HolidayRule;
-  mode: RecurringMode;
   holdingId: number | null;
   allocate: boolean;
   subscription: boolean;

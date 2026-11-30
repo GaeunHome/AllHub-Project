@@ -2,27 +2,23 @@ import { requireModule } from "@/core/auth";
 import type { ModuleInfo, SearchParams } from "@/core/module";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { taipeiToday } from "../../lib/dates";
-import { heldShares } from "../../lib/dividends";
 import { accountBalances } from "../../lib/ledger";
 import { quoteSymbols } from "../../lib/quotes";
-import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedDividends, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
+import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
 import { CARD_GRID } from "../components/dashboard/layout";
 import { FactsSkeleton, HeroSkeleton } from "../components/dashboard/skeletons";
 import { BrokerageList } from "../components/investments/brokerage-list";
-import { DividendsCard } from "../components/investments/dividends-card";
 import { SummaryCard } from "../components/investments/summary-card";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
 import { RegularBuyList } from "../components/recurring/regular-buy-list";
-import { dividendsView } from "../dividends-view";
 import { depositOptions } from "../form-options";
 import { investmentsView } from "../investments-view";
 import { recurringPageView } from "../recurring-view";
 
 /**
- * 總市值在橫幅裡 下面是除權息 證券帳戶 定期定額
- * 沒有持股時不查股價與除權息預告
+ * 總市值在橫幅裡 下面是證券帳戶 定期定額 沒有持股時不查股價
+ * 橫幅的總市值與下面的清單各自串流 讀到的是同一份快取
  */
-/** 橫幅的總市值與下面的清單各自串流 讀到的是同一份快取 */
 async function readBase(userId: string) {
   const [accounts, flows, holdings, rules] = await Promise.all([cachedAccounts(userId), cachedAccountFlows(userId), cachedHoldings(userId), cachedRecurring(userId)]);
   return { accounts, flows, holdings, rules };
@@ -46,28 +42,20 @@ export async function InvestmentsSection({ searchParams }: { searchParams: Searc
   const today = taipeiToday(new Date());
   const [base, categories, params] = await Promise.all([readBase(user.id), cachedCategories(user.id), searchParams]);
   const { accounts, flows, holdings, rules } = base;
-  // 除權息只看啟用中的證券帳戶 跟排程寄通知的一樣
-  const held = heldShares(accounts, holdings);
-  const heldSymbols = quoteSymbols(held.map((holding) => holding.symbol));
-  const [quotes, events] = await Promise.all([quotesOf(holdings), heldSymbols.length > 0 ? cachedDividends(heldSymbols) : null]);
-  const dividends = dividendsView(held, events, today);
+  const quotes = await quotesOf(holdings);
   const view = investmentsView({ ...base, quotes, today });
   const regular = recurringPageView({ accounts, rules, categories, holdings, quotes, balances: accountBalances(accounts, flows), today });
   const deposits = accounts.filter((account) => account.kind === "deposit").map(({ id, name, active }) => ({ id, name, active }));
 
   return (
     <div className="page-stack">
-      {dividends && <DividendsCard view={dividends} />}
       <BrokerageList view={view} depositAccounts={depositOptions(accounts)} payFromAccounts={deposits} today={today} openAdd={params.add === "investment"} />
       {(view.brokerages.length > 0 || regular.regularBuys.length > 0) && <RegularBuyList items={regular.regularBuys} form={regular.form} linkToInvestments={false} />}
     </div>
   );
 }
 
-/**
- * 跟載入完的版面排得一樣 串流進來時才不會跳
- * 除權息只在快到除息日時出現 骨架照平常沒有它的樣子
- */
+/** 跟載入完的版面排得一樣 串流進來時才不會跳 */
 function InvestmentsSkeleton() {
   return (
     <LoadingState label="載入投資…" className="stack">

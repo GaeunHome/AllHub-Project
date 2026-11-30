@@ -45,7 +45,7 @@ async function ruleTitle(rule: SavingsRecurring, accounts: { id: number; name: s
   return recurringTitle(rule, recurringNames({ accounts, categories, holdings }));
 }
 
-/** 續訂前 3 天的訂閱 或今天到期要確認的 都不是回 null 用游標判斷 提早確認過的那一期不再提醒 */
+/** 續訂前 3 天的訂閱 或今天到期要確認的薪水與定期定額 都不是回 null 用游標判斷 提早確認過的那一期不再提醒 */
 function ruleNoticeOf(rule: SavingsRecurring, today: DateKey): { kind: "subscription_renewal"; date: DateKey } | { kind: "recurring_due" } | null {
   const renewal = addDays(today, RENEWAL_NOTICE_DAYS);
   if (rule.subscription && pendingOccurrences(rule, today, RENEWAL_NOTICE_DAYS).some((occurrence) => occurrence.date === renewal)) return { kind: "subscription_renewal", date: renewal };
