@@ -1,5 +1,6 @@
 import { createElement, isValidElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { AUTOFOCUS_UNLESS_TOUCH } from "@/core/ui/dialog";
 import { markup, textOf } from "@/dev/test-helpers";
 import { metroMap } from "../../../lib/metro-map";
 import { StationPanel } from "../station-picker";
@@ -11,6 +12,12 @@ const panel = (props = {}) => markup(createElement(StationPanel, { ...DATA, valu
 describe("選車站的面板", () => {
   it("使用者要的：打開時焦點在搜尋框 搜尋框有名稱", () => {
     expect(panel()).toMatch(/<input[^>]*aria-label="搜尋車站"[^>]*data-autofocus|<input[^>]*data-autofocus[^>]*aria-label="搜尋車站"/);
+  });
+
+  it("觸控裝置上不自動聚焦搜尋框：鍵盤一出來路網圖被蓋掉一半 要打字再點", () => {
+    const search = panel().match(/<input[^>]*aria-label="搜尋車站"[^>]*>/)![0];
+
+    expect(search).toContain(`data-autofocus="${AUTOFOCUS_UNLESS_TOUCH["data-autofocus"]}"`);
   });
 
   it("面板在查詢表單裡面 每個站都要是 type=button 不然一點就送出查詢", () => {

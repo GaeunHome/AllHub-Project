@@ -51,15 +51,63 @@ export function returnFocusTarget<T extends { isConnected: boolean }>(focusLost:
   return fallback?.isConnected ? fallback : null;
 }
 
+/**
+ * 一打開就聚焦的搜尋框用這個 觸控裝置上不聚焦
+ * 鍵盤一出來就蓋掉半個視窗 例如捷運路網圖 要打字再點
+ */
+export const AUTOFOCUS_UNLESS_TOUCH = { "data-autofocus": "unless-touch" } as const;
+
+type VisibleViewport = { height: number; offsetTop: number; scale: number };
+
+/**
+ * iOS 的鍵盤不改版面的高度 只縮小 visualViewport
+ * 回傳看得到的範圍離版面上下緣多遠 Android 縮的是版面本身 兩個都是 0
+ */
+export function keyboardInsets(viewport: VisibleViewport, layoutHeight: number): { top: number; bottom: number } {
+  // 兩指放大只是在看細節 視窗不跟著跳
+  if (Math.abs(viewport.scale - 1) > 0.01) return { top: 0, bottom: 0 };
+  const top = Math.max(0, Math.round(viewport.offsetTop));
+  return { top, bottom: Math.max(0, Math.round(layoutHeight - viewport.height - viewport.offsetTop)) };
+}
+
+type KeyboardWindow = Pick<Window, "innerHeight" | "visualViewport" | "matchMedia">;
+
+/** 開著時把看得到的範圍寫進 CSS 變數 dialog.css 照它排從底部升起的視窗 */
+function followKeyboard(dialog: HTMLDialogElement, win: KeyboardWindow | null | undefined): () => void {
+  const viewport = win?.visualViewport;
+  if (!win || !viewport) return () => {};
+  const update = () => {
+    const { top, bottom } = keyboardInsets(viewport, win.innerHeight);
+    dialog.style.setProperty("--dialog-top", `${top}px`);
+    dialog.style.setProperty("--dialog-keyboard", `${bottom}px`);
+  };
+  update();
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("resize", update);
+    viewport.removeEventListener("scroll", update);
+    dialog.style.removeProperty("--dialog-top");
+    dialog.style.removeProperty("--dialog-keyboard");
+  };
+}
+
 /** 用 showModal 打開並把焦點交給 data-autofocus 的欄位 回傳關掉它的函式 */
 export function showDialog(dialog: HTMLDialogElement): () => void {
+  const win = dialog.ownerDocument?.defaultView;
   // 已經開著時再呼叫 showModal 會丟錯
   if (!dialog.open) {
     dialog.showModal();
     // React 的 autoFocus 在 dialog 還藏著時就跑完了 打開後再把焦點交給標記的欄位
-    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    const field = dialog.querySelector<HTMLElement>("[data-autofocus]");
+    const skip = field?.dataset?.autofocus === AUTOFOCUS_UNLESS_TOUCH["data-autofocus"] && win?.matchMedia("(pointer: coarse)").matches;
+    if (!skip) field?.focus();
   }
-  return () => dialog.close();
+  const stop = followKeyboard(dialog, win);
+  return () => {
+    stop();
+    dialog.close();
+  };
 }
 
 /** 用原生 dialog 的 showModal 焦點鎖在裡面 背景不能點 關閉後焦點回到按鈕 */

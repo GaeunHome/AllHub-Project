@@ -1,7 +1,8 @@
 /* core 的元件樣式 提示視窗 開關與 ⋮ 選單 */
 
+/* 手機橫放時讓開瀏海與 Home 指示條 */
 .toast-region {
-  @apply pointer-events-none fixed right-4 bottom-4 flex w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 sm:right-5 sm:bottom-5;
+  @apply pointer-events-none fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] flex w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 sm:right-[max(1.25rem,env(safe-area-inset-right))] sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))];
   z-index: 60;
 }
 .toast {

@@ -7,7 +7,7 @@ import { hashPassword, verifyPassword } from "../credentials";
 // 包一層 spy 確認帳號不存在時也有呼叫驗證 跑假的 scrypt
 vi.mock("../credentials", { spy: true });
 
-const { authenticate, changePassword, deleteOwnAccount, findSessionUser, hasAnyUser, updateAvatar, updateNickname } = await import("../users");
+const { authenticate, changePassword, deleteOwnAccount, findSessionUser, hasAnyUser, logoutOtherSessions, updateAvatar, updateNickname } = await import("../users");
 
 const getDb = setupTestDb();
 const FAST = { N: 1024, r: 8, p: 1 };
@@ -312,6 +312,38 @@ describe("authenticate：依帳號鎖定（計數存在 core_users，多個執�
 
     expect(await authenticate("alice", PASSWORD, T0)).toEqual({ id: user.id, sessionVersion: 1, disabled: true });
     expect(await authenticate("alice", WRONG, T0)).toBeNull();
+  });
+});
+
+describe("logoutOtherSessions（登出其他裝置）", () => {
+  it("密碼正確_session 版本加一並回傳新版本：舊版本的 cookie 都失效，新版本才登入得了；密碼不變", async () => {
+    const user = await createUser();
+
+    expect(await logoutOtherSessions(user.id, PASSWORD)).toEqual({ ok: true, sessionVersion: 2 });
+
+    expect(await findSessionUser({ userId: user.id, version: 1 })).toBeNull();
+    expect(await findSessionUser({ userId: user.id, version: 2 })).toMatchObject({ id: user.id });
+    expect((await userRow(user.id)).passwordHash).toBe(user.passwordHash);
+  });
+
+  it("密碼錯誤_不變更，其他裝置照樣登入", async () => {
+    const user = await createUser();
+
+    expect(await logoutOtherSessions(user.id, "wrong password!!")).toEqual({ ok: false, reason: "wrong_password", error: "密碼不正確" });
+    expect((await userRow(user.id)).sessionVersion).toBe(1);
+  });
+
+  it("只動自己的帳號：別人的登入不受影響", async () => {
+    const user = await createUser();
+    const other = await createUser("bob");
+
+    await logoutOtherSessions(user.id, PASSWORD);
+
+    expect((await userRow(other.id)).sessionVersion).toBe(1);
+  });
+
+  it("帳號不存在_回找不到", async () => {
+    expect(await logoutOtherSessions("6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f", PASSWORD)).toMatchObject({ ok: false, reason: "not_found" });
   });
 });
 

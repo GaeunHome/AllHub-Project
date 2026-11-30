@@ -132,8 +132,16 @@
 .trv-leg {
   @apply pl-7 text-sm;
 }
+/* 看起來 28px 上下用透明範圍撐到 44px 剛好碰到前後兩張卡片 版面不動 */
 .trv-leg-link {
-  @apply inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1 font-medium text-ink;
+  @apply relative inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1 font-medium text-ink;
+}
+.trv-leg-link::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2.75rem;
+  translate: 0 -50%;
 }
 .trv-leg-link:hover {
   background-color: var(--surface-muted);
