@@ -5,6 +5,13 @@
   width: 100%;
   aspect-ratio: 16 / 9;
 }
+/* lg 以下照寬度排 手機橫放這類矮的視窗會比畫面高 扣掉固定的導覽列封頂 */
+/* 跟劇院模式一樣 影片置中兩側留黑 */
+@media (width < 64rem) {
+  .player-slot {
+    max-height: calc(100dvh - 5rem);
+  }
+}
 /* 劇院模式撐滿寬度 高度封頂讓播放器留在畫面裡 */
 /* 伺服器讀不到偏好 整頁載入時由同步腳本先標好 */
 @media (min-width: 64rem) {
