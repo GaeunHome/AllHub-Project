@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireOwner } from "../auth";
-import { coreCronLabels } from "../cron";
+import { coreCronLabels, cronPlans } from "../cron";
 import type { ModuleInfo } from "../module";
 import { listStatus } from "../status";
 import { formatTaipeiDateTime } from "../time";
@@ -15,7 +15,8 @@ import { cronViews, serviceViews, statusSummary, type CronView, type ServiceView
 type StatusPageProps = { modules: ModuleInfo[]; tasks: string[]; cronLabels?: Record<string, string> };
 
 // 使用者要的 正常是綠色圓圈 異常是紅色圓圈 旁邊一定有字 不能只靠顏色
-type Light = { label: string; dot: "success" | "danger" | "idle" };
+// 太久沒跑是黃色的提醒 上次的結果可能還是成功的
+type Light = { label: string; dot: "success" | "warning" | "danger" | "idle" };
 
 const SERVICE_LIGHTS: Record<ServiceView["state"], Light> = {
   problem: { label: "異常", dot: "danger" },
@@ -26,6 +27,7 @@ const SERVICE_LIGHTS: Record<ServiceView["state"], Light> = {
 const CRON_LIGHTS: Record<CronView["state"], Light> = {
   failed: { label: "失敗", dot: "danger" },
   warning: { label: "部分失敗", dot: "danger" },
+  stale: { label: "太久沒跑", dot: "warning" },
   ok: { label: "正常", dot: "success" },
   none: { label: "還沒有紀錄", dot: "idle" },
 };
@@ -44,7 +46,7 @@ export function StatusPage(props: StatusPageProps) {
         title={
           <span className="inline-flex items-center gap-1">
             系統狀態
-            <InfoTip label="系統狀態的說明">排程與外部服務最後一次的結果，打開頁面才讀的不算</InfoTip>
+            <InfoTip label="系統狀態的說明">排程與外部服務最後一次的結果，打開頁面才讀的不算，排程太久沒跑標黃色</InfoTip>
           </span>
         }
         actions={
@@ -64,7 +66,8 @@ export async function StatusSections({ modules, tasks, cronLabels = {} }: Status
   await requireOwner();
   const { cron, services } = await listStatus();
   const serviceList = serviceViews(modules, services);
-  const cronList = cronViews([...tasks, ...Object.keys(coreCronLabels)], cron, { ...cronLabels, ...coreCronLabels });
+  const hours = Object.fromEntries(Object.entries(cronPlans(modules)).map(([task, plan]) => [task, plan.hours]));
+  const cronList = cronViews([...tasks, ...Object.keys(coreCronLabels)], cron, { ...cronLabels, ...coreCronLabels }, { hours, now: new Date() });
   return (
     <>
       <Summary {...statusSummary(serviceList, cronList)} />
@@ -103,10 +106,12 @@ function NameCell({ dot, label, code }: { dot: Light["dot"]; label: string; code
   );
 }
 
-function ResultCell({ label, detail }: { label: string; detail: string | null }) {
+/** note 是太久沒跑的說明 放在上次的結果前面 */
+function ResultCell({ label, note, detail }: { label: string; note?: string; detail: string | null }) {
   return (
     <td className="status-result">
       <span className="block font-medium text-ink">{label}</span>
+      {note && <span className="block break-words text-ink">{note}</span>}
       {detail && <span className="block break-words text-ink">{detail}</span>}
     </td>
   );
@@ -156,10 +161,10 @@ function CronSection({ views }: { views: CronView[] }) {
             </tr>
           </thead>
           <tbody>
-            {views.map(({ task, label, state, at, durationMs, summary }) => (
+            {views.map(({ task, label, state, at, durationMs, summary, overdue }) => (
               <tr key={task}>
                 <NameCell dot={CRON_LIGHTS[state].dot} label={label} code={task} />
-                <ResultCell label={CRON_LIGHTS[state].label} detail={summary} />
+                <ResultCell label={CRON_LIGHTS[state].label} note={overdue} detail={summary} />
                 <td className="status-took">{durationMs !== null && `${(durationMs / 1000).toFixed(1)} 秒`}</td>
                 <td className="status-when">{at && formatTaipeiDateTime(at)}</td>
               </tr>

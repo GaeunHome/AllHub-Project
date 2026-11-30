@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 
 const { AppShell } = await import("../app-shell");
 const { ToastProvider } = await import("../toast");
+const { NotificationCenter } = await import("../../notifications/center");
 
 type ShellProps = Parameters<typeof AppShell>[0];
 const props: Omit<ShellProps, "children"> = { modules: [] };
@@ -62,5 +63,24 @@ describe("提示視窗與焦點（AppShell）", () => {
 
     expect(main).toContain("data-focus-frame");
     expect(main).toContain('tabindex="-1"');
+  });
+});
+
+describe("通知中心認得的來源（AppShell）", () => {
+  function centerModules(node: ReactNode): { id: string; name: string }[] | undefined {
+    if (Array.isArray(node)) return node.map(centerModules).find(Boolean);
+    if (!isValidElement<{ children?: ReactNode; modules?: { id: string; name: string }[] }>(node)) return undefined;
+    if (node.type === NotificationCenter) return node.props.modules;
+    return centerModules(node.props.children);
+  }
+
+  it("模組清單之外還有 core 的系統狀態：鈴鐺與提示卡片寫得出排程通知來自哪裡，導覽列不多一個入口", () => {
+    const tree = AppShell({ modules: [{ id: "twitch", name: "Twitch", href: "/twitch", description: "", icon: "/icons/brands/twitch.svg" }], children: null });
+
+    expect(centerModules(tree)?.map(({ id, name }) => [id, name])).toEqual([
+      ["twitch", "Twitch"],
+      ["system", "系統狀態"],
+    ]);
+    expect(renderToStaticMarkup(tree)).not.toContain("系統狀態");
   });
 });
