@@ -251,6 +251,10 @@ src/
 - **只碰自己的資料**：表單或網址送來的 id 只決定操作哪一筆，service 一律用登入者的 id 比對擁有者；改 id 去操作別人的資料會被當作不存在（每一類都有測試）。
 - **公開頁面**：`/login`、`/register`、`/terms` 與驗證碼圖片 `/api/auth/captcha` 不用登入（`proxy.ts` 的 matcher 整段比對，`/registerx` 這類路徑照樣要登入）；加到主畫面用的 `/manifest.webmanifest`、`/sw.js`、`public/icons/` 與瀏覽器分頁的圖示 `/favicon.ico` 也是，裡面沒有任何人的資料。
 - **手機通知**：內容用手機自己的金鑰加密，推送服務（Apple、Google、Mozilla、Microsoft）看不到；鎖定畫面上會被別人看到，所以理財的通知只寫「理財有一件事要處理」。訂閱的網址是瀏覽器送來的，只收推送服務的網域，內部位址一律拒絕。Service Worker 只處理推播，不快取也不接 fetch，換人登入時看不到上一個人的資料。
+- **安全標頭**（`next.config.ts` 的 `headers()`，每個回應都有）：
+  - 不能被別的網站用 iframe 嵌入（`X-Frame-Options: DENY` 加 CSP 的 `frame-ancestors 'none'`），瀏覽器不猜內容類型（`nosniff`），跨站時只送網域當 referrer（YouTube 嵌入的播放器沒有 referrer 會拒絕播放），用不到的相機、麥克風、定位這類權限都關掉（`Permissions-Policy`）。
+  - CSP 只有 `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`，不限制腳本：每個請求換 nonce 會讓 Cache Components 的靜態外框不能先給，YouTube 播放器與 Geetest 也要載入外部腳本。頭像與驗證碼圖片的 route 有自己更嚴的 CSP（`default-src 'none'`），設定檔的同名標頭會蓋掉它，所以這兩個不套全站的 CSP。
+  - HSTS 由 Vercel 自動加上（自訂網域是 `max-age=63072000`），不另外設。
 - **不讓搜尋引擎收錄**：`/robots.txt` 全部 Disallow，每一頁帶 `noindex, nofollow`；登入、註冊與驗證碼圖片另外可以用 Vercel Firewall 限制次數（見 [部署 › 防機器人與被攻擊時](deploy.md#防機器人與被攻擊時)）。
 - **外部服務的端點各自驗證**：
   - Twitch EventSub：驗 HMAC-SHA256 簽章。
