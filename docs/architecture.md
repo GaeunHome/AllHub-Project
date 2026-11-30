@@ -116,8 +116,8 @@ src/
 
 | 排程 | 做什麼 | 時間（台北） | 由誰呼叫 |
 |---|---|---|---|
-| `starrail:checkin` | 每日簽到 | 每天 00:10 | Vercel Cron |
-| `starrail:stamina` | 查每個帳號的便箋：開拓力兩小時內會達到門檻就提醒（每 6 分鐘回 1 點，兩小時 20 點）；提醒開著的帳號，每日實訓（晚上 9 點後）、每週內容（週日傍晚 6 點後）沒做完時提醒，傍晚 6 點後再查活動日曆，終局挑戰剩 1～2 天還沒拿滿時提醒（時間照遊戲伺服器當地） | 大約每小時一次 | Vercel Cron（每個小時一條） |
+| `starrail:checkin` | 每日簽到（同一個 HoYoLAB 帳號只簽一次；不同的 HoYoLAB 帳號同時 3 個，開始 3 分鐘後不開始新的，沒輪到的當天沒簽，摘要寫出剩幾個，系統狀態頁標成要注意） | 每天 00:10 | Vercel Cron |
+| `starrail:stamina` | 查每個帳號的便箋：開拓力兩小時內會達到門檻就提醒（每 6 分鐘回 1 點，兩小時 20 點）；提醒開著的帳號，每日實訓（晚上 9 點後）、每週內容（週日傍晚 6 點後）沒做完時提醒，傍晚 6 點後再查活動日曆，終局挑戰剩 1～2 天還沒拿滿時提醒（時間照遊戲伺服器當地）；不同的 HoYoLAB 帳號同時查 3 個，開始 3 分鐘後不開始新的，沒輪到的下一輪再查（摘要寫出剩幾個，系統狀態頁標成要注意） | 大約每小時一次 | Vercel Cron（每個小時一條） |
 | `savings:recurring` | 補記到今天為止該自動記的固定收支（排程漏跑的期別會補上，最多 12 期；停用的使用者、停用的帳戶與固定收支略過）；寄到期通知（要確認的固定收支到期當天、信用卡結帳隔天還沒填帳單、帳單截止前 3 天還沒繳清）；每張信用卡只留最新 5 張帳單 | 每天 00:30 | Vercel Cron |
 | `savings:trend` | 資產走勢：記下前一天的投資市值，清掉 30 天以前的（持股照收盤價，同一天重跑覆蓋那一列；有一檔讀不到收盤價的人當天略過；停用的使用者略過；收盤價讀不到時系統狀態的「收盤價」亮紅燈） | 每天 00:45 | Vercel Cron |
 | `twitch:cleanup` | 刪除超過 14 天的開台紀錄 | 每天 02:00 | Vercel Cron |
@@ -144,7 +144,7 @@ src/
 - Hobby 方案每個排程一天最多跑一次，而且只保證在設定的那個小時內執行；每個專案最多 100 個排程。
 - `src/modules/__tests__/cron.test.ts` 檢查登記的排程（模組的與 core 的 `notifications:cleanup`、`audit:cleanup`）跟 `vercel.json` 的路徑一一對應；只能手動跑的排程另外列在它的 `MANUAL_ONLY`。
 - 同一個路徑可以登記好幾個時間：`starrail:stamina`、`weather:warnings` 每個 UTC 小時各一條（各 24 條），所以大約每小時跑一次。每條都可能在那個小時裡的任何時候觸發，相鄰兩次可能只隔幾分鐘，也可能隔將近兩小時。
-- 排程的 route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒）。最久的是 `youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）與 `savings:dividends`（兩個預告表各最多等 15 秒），所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。
+- 排程的 route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒）。最久的是 `starrail:checkin`、`starrail:stamina`（開始 180 秒後不開始新的帳號，已經開始的最慢再約 60 秒，合計約 4 分鐘）、`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）與 `savings:dividends`（兩個預告表各最多等 15 秒），所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。
 - Vercel 偶爾會漏送或重送同一次排程（[官方說明](https://vercel.com/docs/cron-jobs/manage-cron-jobs#cron-job-delivery-and-idempotency)）：排程都可以重跑，自動記帳與提醒會先認領，同一件事不會做兩次。
 - **太久沒跑**：每個排程在模組 `info.ts` 的 `crons`（core 自己的在 `core/cron.ts`）寫上 `vercel.json` 排在哪幾個 UTC 小時（`hours`，只能手動跑的是空的；`src/modules/__tests__/cron.test.ts` 檢查兩邊一樣）。`core/cron-schedule.ts` 的 `overdueNote()` 照它算出兩次之間最長隔多久（每小時的 1 小時、每天的 24 小時、`reminders:daily` 是 19 小時），超過這個間隔再加 2 小時（Hobby 只保證在那個小時內，前後兩次最多差將近一小時，再多留一小時）就算太久沒跑：每天的是 26 小時、每小時的是 3 小時（只漏一次不算）。系統狀態頁把它標成黃色的「太久沒跑」，寫出多久沒跑與平常多久一次；上次是失敗或部分失敗的維持紅色，一樣寫出多久沒跑。還沒有紀錄的不算（不知道從什麼時候開始）。
 - **通知站長**：`runCron()` 跑完一個排程後呼叫 `core/cron-alerts.ts` 的 `alertCronProblems()`：這個排程丟錯就寄「排程失敗」，再檢查其他排程有沒有太久沒跑（剛跑完的自己不算）。被 300 秒上限中斷的排程連 `finish` 都不會執行、紀錄寫不進去，只能靠別的排程發現；`starrail:stamina` 與 `weather:warnings` 每個小時都會跑，所以最晚大約一小時內就會檢查到，不用多佔一條排程（Hobby 有條數上限）。收件人是所有沒停用的站長，通知歸在「系統狀態」（模組 id `system`）、連到 `/admin/status`；同一個排程一天（台北日期）最多一則，失敗與太久沒跑共用同一個認領（`core/claim.ts` 的 `sendOnce()`，scope `system:cron`），一直沒好時隔天會再提醒。部分失敗不寄，只在系統狀態頁標紅色。檢查出錯只記 log，不影響排程的回應。

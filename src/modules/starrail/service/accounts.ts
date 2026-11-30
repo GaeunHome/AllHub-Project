@@ -67,6 +67,47 @@ export async function listAccounts(): Promise<StarrailAccount[]> {
   return db().select(getTableColumns(starrailAccounts)).from(starrailAccounts).innerJoin(coreUsers, activeOwnerOf(starrailAccounts.userId, "starrail")).orderBy(starrailAccounts.id);
 }
 
+/** 非官方介面 不同的 HoYoLAB 帳號同時處理幾個就好 不要一次送太多 */
+const HOYOLAB_CONCURRENCY = 3;
+
+/**
+ * 排程只在這段時間內開始新的帳號 最慢的一個帳號約 60 秒 例如便箋 換新 重讀與活動日曆各等 15 秒
+ * 做完還在 Vercel 的 300 秒內 來得及寄通知與記下排程狀態
+ */
+export const CRON_BUDGET_MS = 180_000;
+
+/** 同一個 HoYoLAB 帳號的角色排在同一組 保持原本的順序 */
+export function byHoyolabAccount(accounts: StarrailAccount[]): StarrailAccount[][] {
+  const groups = new Map<string, StarrailAccount[]>();
+  for (const account of accounts) groups.set(account.ltuid, [...(groups.get(account.ltuid) ?? []), account]);
+  return [...groups.values()];
+}
+
+/**
+ * 同一組依序處理 不同組同時處理幾組 過了 deadline 就不開始新的
+ * 已送出的請求各自有逾時 回傳沒輪到的
+ */
+export async function eachGroupBefore<T>(deadline: number, groups: T[][], task: (item: T) => Promise<void>): Promise<T[]> {
+  const queue = groups.map((group) => [...group]);
+  const left: T[] = [];
+  const worker = async () => {
+    for (let group = queue.shift(); group !== undefined; group = queue.shift()) {
+      for (const [index, item] of group.entries()) {
+        if (Date.now() > deadline) {
+          left.push(...group.slice(index), ...queue.splice(0).flat());
+          return;
+        }
+        await task(item);
+      }
+    }
+  };
+  // 一個出錯也等每個 worker 停下來才丟出 排程結束前不能還有請求在跑
+  const results = await Promise.allSettled(Array.from({ length: Math.min(HOYOLAB_CONCURRENCY, queue.length) }, worker));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+  return left;
+}
+
 /** 單一帳號出錯不能中斷整批排程 錯誤細節只進 log */
 export async function isolate<T extends object>(account: StarrailAccount, work: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
   try {
