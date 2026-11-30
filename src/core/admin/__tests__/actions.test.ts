@@ -12,13 +12,14 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers(request.header
 
 const invites = mocksOf(await import("../../auth/invites"), "createInvite", "revokeInvite");
 const { AdminUserError } = await import("../service");
-const service = mocksOf(await import("../service"), "setUserDisabled", "deleteUser", "unlockUser", "setModuleAccess");
+const service = mocksOf(await import("../service"), "setUserDisabled", "deleteUser", "unlockUser", "setModuleAccess", "issuePasswordReset");
 const { audit } = await import("@/dev/audit-stub");
-const { createAnnouncementAction, createInviteAction, deleteAnnouncementAction, deleteUserAction, revokeInviteAction, setModuleAccessAction, setUserDisabledAction, unlockUserAction, updateAnnouncementAction } = await import("../actions");
+const { createAnnouncementAction, createInviteAction, createResetLinkAction, deleteAnnouncementAction, deleteUserAction, revokeInviteAction, setModuleAccessAction, setUserDisabledAction, unlockUserAction, updateAnnouncementAction } = await import("../actions");
 const { INVALID_FORM_MESSAGE } = await import("../../form");
 
 const TOKEN = "T".repeat(43);
 const MEMBER_ID = "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d";
+const RESET_TOKEN = `${MEMBER_ID}.1.1796011200000.${"R".repeat(43)}`;
 
 beforeEach(() => {
   requireOwner.mockReset();
@@ -29,6 +30,7 @@ beforeEach(() => {
   service.deleteUser.mockReset().mockResolvedValue(true);
   service.unlockUser.mockReset().mockResolvedValue(true);
   service.setModuleAccess.mockReset().mockResolvedValue(true);
+  service.issuePasswordReset.mockReset().mockResolvedValue({ username: "bob", token: RESET_TOKEN, expiresAt: new Date("2026-11-30T04:00:00Z") });
 });
 
 describe("只有站長能用", () => {
@@ -39,6 +41,7 @@ describe("只有站長能用", () => {
     ["setModuleAccessAction", setModuleAccessAction, { userId: MEMBER_ID, moduleId: "savings", allowed: "false" }],
     ["deleteUserAction", deleteUserAction, { userId: MEMBER_ID }],
     ["unlockUserAction", unlockUserAction, { userId: MEMBER_ID }],
+    ["createResetLinkAction", createResetLinkAction, { userId: MEMBER_ID }],
     ["createAnnouncementAction", createAnnouncementAction, { kind: "general", title: "公告" }],
     ["updateAnnouncementAction", updateAnnouncementAction, { id: "1", kind: "general", title: "公告" }],
     ["deleteAnnouncementAction", deleteAnnouncementAction, { id: "1" }],
@@ -171,6 +174,53 @@ describe("unlockUserAction", () => {
   it("帳號 id 格式不對_不解除", async () => {
     expect(await unlockUserAction({}, form({ userId: "abc" }))).toEqual({ error: INVALID_FORM_MESSAGE });
     expect(service.unlockUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("createResetLinkAction（重設密碼連結）", () => {
+  it("替表單指定的人產生、以站長的 id 呼叫 service；連結只在這次回應裡出現，寫出幾點前有效（台北時間）", async () => {
+    const state = await createResetLinkAction({}, form({ userId: MEMBER_ID }));
+
+    expect(service.issuePasswordReset).toHaveBeenCalledWith(TEST_SESSION.id, MEMBER_ID);
+    expect(state.link).toBe(`https://hub.example.com/reset-password?token=${RESET_TOKEN}`);
+    expect(state.message).toContain("bob");
+    expect(state.message).toContain("12:00");
+  });
+
+  it("寫進操作紀錄：看得到替誰產生，不記連結", async () => {
+    await createResetLinkAction({}, form({ userId: MEMBER_ID }));
+
+    const [, entry] = vi.mocked(audit).mock.calls[0];
+    expect(entry).toMatchObject({ module: "admin", action: "產生重設密碼連結", target: "bob" });
+    expect(JSON.stringify(entry)).not.toContain(RESET_TOKEN);
+  });
+
+  it("帳號 id 格式不對_不產生", async () => {
+    expect(await createResetLinkAction({}, form({ userId: "../etc" }))).toEqual({ error: INVALID_FORM_MESSAGE });
+    expect(service.issuePasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("替自己或停用的帳號（AdminUserError）_顯示原因、沒有連結", async () => {
+    service.issuePasswordReset.mockRejectedValue(new AdminUserError("不能替自己產生重設密碼連結"));
+
+    expect(await createResetLinkAction({}, form({ userId: TEST_SESSION.id }))).toEqual({ error: "不能替自己產生重設密碼連結" });
+  });
+
+  it("帳號已經被刪除_告訴站長、沒有連結", async () => {
+    service.issuePasswordReset.mockResolvedValue(null);
+
+    const state = await createResetLinkAction({}, form({ userId: MEMBER_ID }));
+    expect(state.error).toContain("找不到這個帳號");
+    expect(state.link).toBeUndefined();
+  });
+
+  it("出錯_只回摘要、log 只記錯誤種類", async () => {
+    const log = captureErrorLog();
+    service.issuePasswordReset.mockRejectedValue(Object.assign(new Error(`select core_users ${MEMBER_ID}`), { name: "PostgresError" }));
+
+    expect(await createResetLinkAction({}, form({ userId: MEMBER_ID }))).toEqual({ error: "產生重設密碼連結失敗（詳見伺服器 log）" });
+    expect(loggedText(log)).toContain("PostgresError");
+    expect(loggedText(log)).not.toContain(MEMBER_ID);
   });
 });
 

@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { setupTestDb } from "@/dev/test-db";
+import { stubCoreEnv } from "@/dev/test-env";
 import { hashPassword } from "../../auth/credentials";
 import { coreInvites, coreModuleDenials, coreUsers } from "../../db/schema";
 
-const { AdminUserError, deleteUser, listLastSeen, listLockedUsers, listModuleDenials, listUsers, setModuleAccess, setUserDisabled, unlockUser } = await import("../service");
+// 重設密碼連結的金鑰從 SESSION_SECRET 衍生
+stubCoreEnv();
+
+const { AdminUserError, deleteUser, issuePasswordReset, listLastSeen, listLockedUsers, listModuleDenials, listUsers, setModuleAccess, setUserDisabled, unlockUser } = await import("../service");
 const { authenticate, findSessionUser } = await import("../../auth/users");
+const { readResetToken } = await import("../../auth/password-reset");
 
 const getDb = setupTestDb();
 const NOW = new Date("2026-10-08T00:00:00Z");
@@ -139,6 +144,38 @@ describe("unlockUser", { timeout: 30_000 }, () => {
     expect(await unlockUser(bob.id)).toBe(true);
 
     expect(await authenticate("bob", password)).toEqual({ id: bob.id, sessionVersion: 1 });
+  });
+});
+
+describe("issuePasswordReset：站長替別人產生重設密碼連結", () => {
+  it("替別人產生_連結對應那個人與他目前的 session 版本，1 小時後到期；產生本身不改密碼也不登出", async () => {
+    const owner = await createUser("owner", { role: "owner" });
+    const bob = await createUser("bob", { sessionVersion: 4 });
+
+    const issued = await issuePasswordReset(owner.id, bob.id, NOW);
+
+    expect(issued).toMatchObject({ username: "bob", expiresAt: new Date(NOW.getTime() + 3_600_000) });
+    expect(readResetToken(issued!.token, NOW)).toEqual({ ok: true, claims: { userId: bob.id, version: 4 } });
+    expect(await userRow(bob.id)).toMatchObject({ passwordHash: bob.passwordHash, sessionVersion: 4 });
+  });
+
+  it("不能替自己產生（自己改密碼走帳號頁）", async () => {
+    const owner = await createUser("owner", { role: "owner" });
+
+    await expect(issuePasswordReset(owner.id, owner.id, NOW)).rejects.toThrow(AdminUserError);
+  });
+
+  it("被停用的帳號不能產生", async () => {
+    const owner = await createUser("owner", { role: "owner" });
+    const bob = await createUser("bob", { disabledAt: NOW });
+
+    await expect(issuePasswordReset(owner.id, bob.id, NOW)).rejects.toThrow(AdminUserError);
+  });
+
+  it("帳號不存在_回 null", async () => {
+    const owner = await createUser("owner", { role: "owner" });
+
+    expect(await issuePasswordReset(owner.id, "6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f", NOW)).toBeNull();
   });
 });
 

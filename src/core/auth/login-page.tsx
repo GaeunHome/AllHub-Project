@@ -7,6 +7,7 @@ import { LoadingState, Skeleton } from "../ui/skeleton";
 import { AuthCard, AuthNotice } from "./auth-card";
 import { LoginForm } from "./login-form";
 import { captchaImageUrl } from "./messages";
+import { ResetDoneToast } from "./reset-done-toast";
 import { hasAnyUser } from "./users";
 
 export function LoginPage({ searchParams }: { searchParams: SearchParams }) {
@@ -14,6 +15,7 @@ export function LoginPage({ searchParams }: { searchParams: SearchParams }) {
     <AuthCard title="AllHub">
       <Suspense fallback={null}>
         <DeletedNotice searchParams={searchParams} />
+        <ResetDoneNotice searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<LoginFormSkeleton />}>
         <LoginGate searchParams={searchParams} />
@@ -27,6 +29,12 @@ export function LoginPage({ searchParams }: { searchParams: SearchParams }) {
 export async function DeletedNotice({ searchParams }: { searchParams: SearchParams }) {
   if ((await searchParams).deleted !== "1") return null;
   return <AuthNotice icon="circle-check">帳號已刪除。謝謝你用過 AllHub。</AuthNotice>;
+}
+
+/** 用站長給的連結設好新密碼後導回這裡 */
+export async function ResetDoneNotice({ searchParams }: { searchParams: SearchParams }) {
+  if ((await searchParams).reset !== "1") return null;
+  return <ResetDoneToast />;
 }
 
 function LoginFooter() {

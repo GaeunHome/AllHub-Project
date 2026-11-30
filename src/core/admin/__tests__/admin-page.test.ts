@@ -11,12 +11,14 @@ vi.mock("../cached", () => ({ cachedUsers: vi.fn(), cachedInvites: vi.fn() }));
 vi.mock("../service", () => ({ listLastSeen: vi.fn(), listLockedUsers: vi.fn(), listModuleDenials: vi.fn() }));
 // 視窗關著時不算繪內容 換掉才看得到建立邀請的表單
 vi.mock("../../ui/dialog", { spy: true });
-vi.mock("../actions", () => ({ createInviteAction: vi.fn(), revokeInviteAction: vi.fn(), setUserDisabledAction: vi.fn(), deleteUserAction: vi.fn(), unlockUserAction: vi.fn(), setModuleAccessAction: vi.fn() }));
+vi.mock("../actions", () => ({ createInviteAction: vi.fn(), revokeInviteAction: vi.fn(), setUserDisabledAction: vi.fn(), deleteUserAction: vi.fn(), unlockUserAction: vi.fn(), setModuleAccessAction: vi.fn(), createResetLinkAction: vi.fn() }));
+vi.mock("../../ui/more-menu", () => import("@/dev/more-menu-stub"));
 
 const cached = mocksOf(await import("../cached"), "cachedUsers", "cachedInvites");
 const service = mocksOf(await import("../service"), "listLastSeen", "listLockedUsers", "listModuleDenials");
 const { AdminPage, AdminStats, InviteSection, LockedNotices, ModuleAccessSection, UserSection } = await import("../admin-page");
 const { Dialog } = await import("../../ui/dialog");
+const { menuOf } = await import("@/dev/more-menu-stub");
 
 const DAY = 86_400_000;
 const at = (offsetMs: number) => new Date(Date.now() + offsetMs);
@@ -85,6 +87,20 @@ describe("管理頁：使用者", () => {
     expect(text).toContain("停用");
     expect(text).toContain("恢復");
     expect(text).toContain("刪除");
+  });
+});
+
+describe("管理頁：重設密碼連結（成員忘記密碼時站長在這裡產生，不用到電腦上連正式資料庫）", () => {
+  const rowOf = (markup: string, username: string) => markup.split("<li").find((row) => row.includes(username))!;
+
+  it("其他人那一列的 ⋮ 有「產生重設密碼連結」，送出的是那個人的 id；自己與已停用的人那一列沒有", async () => {
+    const markup = renderToStaticMarkup((await UserSection()) as ReactElement);
+
+    const bobMenu = menuOf(rowOf(markup, "bob"), "「bob」的選項");
+    expect(textOf(bobMenu)).toContain("產生重設密碼連結");
+    expect(rowOf(markup, "bob")).toMatch(new RegExp(`name="userId"[^>]*value="${MEMBER_ID}"|value="${MEMBER_ID}"[^>]*name="userId"`));
+    expect(rowOf(markup, "alice")).not.toContain("重設密碼");
+    expect(rowOf(markup, "carol")).not.toContain("重設密碼");
   });
 });
 

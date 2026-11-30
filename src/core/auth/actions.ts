@@ -9,11 +9,12 @@ import { logError } from "../errors";
 import { formText } from "../form";
 import type { FormState } from "../ui/form-message";
 import { createSession, deleteSession, requireSession } from ".";
-import { INVITE_FAILURES, REGISTER_ATTEMPTS, checkAttempts, clientKey, recordAttempt } from "./attempts";
+import { INVITE_FAILURES, REGISTER_ATTEMPTS, RESET_ATTEMPTS, checkAttempts, clientKey, recordAttempt } from "./attempts";
 import { authTags } from "./cache-tags";
 import { takeCaptchaToken, verifyCaptcha } from "./captcha";
 import { CAPTCHA_ERROR, CAPTCHA_FIELD, HONEYPOT_FIELD, INVALID_CREDENTIALS, safeNextPath, tooManyAttempts } from "./messages";
 import { normalizeUsername } from "./credentials";
+import { resetPasswordWithToken, type ResetPasswordResult } from "./password-reset";
 import { clientIp, createFailureLimiter } from "./rate-limit";
 import { registerMember, type RegisterResult } from "./registration";
 import { KEEP_AVATAR } from "./avatar-rules";
@@ -32,6 +33,7 @@ const FAILURE_DELAY_MS = 1000;
 
 const guest = (ip: string): AuditActor => ({ id: null, name: ANONYMOUS_ACTOR, ip });
 const REGISTER_FAILURES = { invite: "邀請連結無效", taken: "帳號已被使用", invalid: "資料不符合規定" } as const;
+const RESET_FAILURES = { invalid: "連結無效", expired: "連結過期" } as const;
 
 export async function login(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const ip = clientIp((await headers()).get("x-forwarded-for"));
@@ -119,6 +121,45 @@ export async function registerAction(_prev: AuthFormState, formData: FormData): 
   await createSession(result.id, result.sessionVersion);
   audit({ id: result.id, name: normalizeUsername(username), ip }, { module: "auth", action: "註冊帳號" }, { module: "auth", action: "使用邀請連結", detail: result.deniedModules.length > 0 ? `不開放：${result.deniedModules.join("、")}` : "全部功能" });
   redirect("/");
+}
+
+/**
+ * 站長產生的連結 不用登入 次數依 IP 雜湊存在資料庫
+ * 成功後所有裝置都登出 導回登入頁用新密碼登入
+ */
+export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ip = clientIp((await headers()).get("x-forwarded-for"));
+  const newPassword = formText(formData, "newPassword");
+  let result: ResetPasswordResult;
+  try {
+    const now = new Date();
+    // 成功失敗都算一次 打錯規則重送也算
+    const gate = await recordAttempt(RESET_ATTEMPTS, clientKey(ip), now);
+    if (!gate.allowed) {
+      auditMergedFailure(guest(ip), { module: "auth", action: "重設密碼被擋下", target: "這個 IP 太多次" });
+      return { error: tooManyAttempts(gate.retryAfterMs) };
+    }
+    if (newPassword !== formText(formData, "confirmPassword")) return { error: "兩次輸入的新密碼不一樣" };
+    result = await resetPasswordWithToken(formText(formData, "token"), newPassword, now);
+  } catch (error) {
+    // 資料庫錯誤的 message 可能夾帶使用者 id 與雜湊 log 只記錯誤種類
+    logError("auth", "重設密碼時發生錯誤", error);
+    return { error: "暫時無法重設密碼，請稍後再試" };
+  }
+
+  if (!result.ok) {
+    if (result.reason !== "weak") auditMergedFailure(guest(ip), { module: "auth", action: "重設密碼失敗", target: RESET_FAILURES[result.reason] });
+    return { error: result.error };
+  }
+  // 版本加一後其他裝置都登出了 手機通知也跟著舊的登入一起取消
+  try {
+    await removeOtherSubscriptions(result.userId, null);
+  } catch (error) {
+    // 密碼已經換好了 手機通知沒取消到不能讓他以為沒設成功
+    logError("auth", "重設密碼後取消手機通知失敗", error);
+  }
+  audit({ id: result.userId, name: result.username, ip }, { module: "auth", action: "重設密碼", detail: "用站長產生的連結" });
+  redirect("/login?reset=1");
 }
 
 export async function logout(): Promise<void> {
