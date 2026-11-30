@@ -1,6 +1,7 @@
 {
   "name": "allhub-project",
   "version": "1.3.0",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev",

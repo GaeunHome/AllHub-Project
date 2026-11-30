@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openEmptyDb } from "@/dev/test-db";
 
-// 推上 main 時 Vercel 部署與 db-migrate 同時進行
+// PR 合併到 main 時 Vercel 部署與 db-migrate 同時進行
 // migration 套用到正式資料庫時線上可能還是舊程式
 
 const MIGRATIONS = "src/core/db/migrations";

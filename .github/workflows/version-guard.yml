@@ -1,0 +1,61 @@
+# 使用者要的 版本號只由站長發版時升 其他 PR 改到版本或 CHANGELOG 就擋下
+# 放行的條件 站長本人 從這個 repo 的 release/vX.Y.Z 分支開 而且版本跟分支一樣
+name: version-guard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  version-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # PR 的 merge commit 第一個 parent 是 main 抓兩層才比得到
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: 檢查版本號與 CHANGELOG
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base=$(git show HEAD^1:package.json | jq -r .version)
+          head=$(jq -r .version package.json)
+          lock_base=$(git show HEAD^1:package-lock.json | jq -r .version)
+          lock_head=$(jq -r .version package-lock.json)
+          lock_root=$(jq -r '.packages[""].version' package-lock.json)
+          changelog=$(git diff --name-only HEAD^1 HEAD -- CHANGELOG.md)
+
+          if [ "$base" = "$head" ] && [ "$lock_base" = "$lock_head" ] && [ -z "$changelog" ]; then
+            echo "沒有改版本號與 CHANGELOG.md"
+            exit 0
+          fi
+
+          case "$HEAD_REF" in
+            release/v*) ;;
+            *)
+              echo "::error::版本號與 CHANGELOG.md 只在站長發版的 release/vX.Y.Z PR 裡改，請把這個 PR 的版本號與 CHANGELOG.md 還原（見 .github/CONTRIBUTING.md）"
+              exit 1
+              ;;
+          esac
+
+          if [ "$HEAD_REPO" != "$REPO" ] || [ "$AUTHOR" != "$OWNER" ]; then
+            echo "::error::只有站長能發版"
+            exit 1
+          fi
+
+          want="${HEAD_REF#release/v}"
+          if [ "$head" != "$want" ] || [ "$lock_head" != "$want" ] || [ "$lock_root" != "$want" ]; then
+            echo "::error::package.json 與 package-lock.json 的版本要跟分支一樣是 ${want}（用 npm version ${want} --no-git-tag-version 改）"
+            exit 1
+          fi
+
+          echo "發版 v${want}"

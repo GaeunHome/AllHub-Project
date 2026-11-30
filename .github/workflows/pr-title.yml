@@ -1,0 +1,23 @@
+# squash 合併後 PR 標題就是 main 上的 commit 所以檢查格式
+# 標題是使用者輸入 經 env 傳進去 不直接寫在 run 裡
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 檢查 PR 標題
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s' "$TITLE" | grep -Eq '^(feat|fix|perf|refactor|docs|test|chore|ci)(\([a-z0-9-]+\))?!?: .+'; then
+            echo "::error::PR 標題要寫成 <type>(<scope>): <簡述>，例如 fix(savings): 修正信用卡未繳，見 .github/CONTRIBUTING.md"
+            exit 1
+          fi

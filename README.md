@@ -95,17 +95,18 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 
 第一次部署的順序（除了建帳號，都在網頁上操作）：
 
-1. 在 Supabase 建專案，取得兩個連線字串。
-2. 在 Vercel 匯入這個 repo，填環境變數。
-3. 在 GitHub Secrets 填 `MIGRATION_DATABASE_URL`、`CRON_SECRET`、`HUB_URL`，再到 Vercel 重新部署。
-4. 執行 db-migrate workflow 建資料表。
-5. 執行 `npm run account create`，依提示貼上連線字串，建好站長帳號後登入；其他人用「管理」頁的邀請連結註冊。
+1. fork 這個 repo（之後才拉得到新版），到 fork 的 Actions 頁啟用 workflow。
+2. 在 Supabase 建專案，取得兩個連線字串。
+3. 在 Vercel 匯入你 fork 的 repo，填環境變數。
+4. 在 GitHub Secrets 填 `MIGRATION_DATABASE_URL`、`CRON_SECRET`、`HUB_URL`，再到 Vercel 重新部署。
+5. 執行 db-migrate workflow 建資料表。
+6. 執行 `npm run account create`，依提示貼上連線字串，建好站長帳號後登入；其他人用「管理」頁的邀請連結註冊。
 
 完整步驟與自己的網域見 [部署](docs/deploy.md)。
 
 上線之後：
 
-- **升級**：先看 [更新紀錄](CHANGELOG.md) 與 [之後的部署](docs/deploy.md#之後的部署)，只能從上一版升級。
+- **升級**：照版本標籤升級，不要按 Sync fork；先看 [更新紀錄](CHANGELOG.md) 與 [之後的部署](docs/deploy.md#之後的部署)，步驟見 [自架的人怎麼升級](docs/deploy.md#自架的人怎麼升級)。
 - **回滾**：有些版本不能回滾，只能往前修；Deployment Protection 要保持開啟、Supabase 的 Data API 建議關閉，見 [回滾與部署保護](docs/deploy.md#回滾與部署保護)。
 - **防護**：網站不讓搜尋引擎收錄；次數限制與被攻擊時的處理見 [防機器人與被攻擊時](docs/deploy.md#防機器人與被攻擊時)。
 
@@ -120,6 +121,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 | [本機開發](docs/development.md) | 本機環境的細節、假伺服器的特殊輸入、模擬 webhook、指令與測試 |
 | `CLAUDE.md` | 寫程式時每次都要知道的事（給 AI 助手與開發者）；詳細規則照主題放在 `.claude/rules/`，各模組的注意事項在 `src/modules/<id>/CLAUDE.md`，用到時才讀 |
 | [更新紀錄](CHANGELOG.md) | 每一版的新增、改善與修正，以及要套用的資料庫 migration |
+| [參與 AllHub](.github/CONTRIBUTING.md) | 回報問題、建議功能與送 PR 的流程和規則 |
 
 ## 第三方聲明
 
@@ -154,6 +156,12 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 
 **非官方做法**：HoYoLAB 的資料讀取、簽到與兌換，YouTube 的字幕讀取、頻道頭像與 Shorts 判斷都不是官方 API，可能失效或違反服務條款，請只用在自己的帳號（見 [模組設定與使用](docs/modules.md)）。
 
+## 回報問題與參與
+
+- 回報問題、建議功能：開 [Issue](https://github.com/GaeunHome/AllHub-Project/issues/new/choose)，照表單填。
+- 漏洞：私下回報，見 [SECURITY.md](.github/SECURITY.md)。
+- 送 PR：先看 [參與 AllHub](.github/CONTRIBUTING.md)。
+
 ## 授權
 
-尚未指定授權條款。本專案是個人製作、非商業用途的網站：不收費、不放廣告，也不拿來營利。專案裡的第三方素材只在非商業用途下使用，著作權屬於原權利人（見〈第三方聲明〉）。
+原始碼以 [MIT](LICENSE) 授權。本專案是個人製作、非商業用途的網站：不收費、不放廣告，也不拿來營利。第三方素材不在 MIT 授權範圍內，專案裡只在非商業用途下使用，著作權屬於原權利人（見〈第三方聲明〉）。
