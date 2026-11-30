@@ -18,7 +18,7 @@ vi.mock("../../components/forms/quick-add", () => ({
   QuickAddButton: (p: { accounts: unknown[]; today: string }) => createElement("button", { "data-form": "quick-add", "data-accounts": JSON.stringify(p.accounts), "data-today": p.today }, "記一筆"),
 }));
 
-const cached = mocksOf(await import("../../../service/cached"), "cachedAccounts", "cachedCategories", "cachedAccountFlows", "cachedMonthTransactions", "cachedCategoryTotals", "cachedRecurring", "cachedHoldings");
+const cached = mocksOf(await import("../../../service/cached"), "cachedAccounts", "cachedCategories", "cachedEarliestMonth", "cachedMonthTransactions", "cachedCategoryTotals", "cachedRecurring", "cachedHoldings");
 const { ActionButton } = await import("@/core/ui/action-button");
 const { RecordsPage, RecordsSection, RecordsActions } = await import("../records-page");
 
@@ -67,7 +67,7 @@ beforeEach(() => {
   requireSession.mockReset();
   cached.cachedAccounts.mockReset().mockResolvedValue(ACCOUNTS);
   cached.cachedCategories.mockReset().mockResolvedValue(CATEGORIES);
-  cached.cachedAccountFlows.mockReset().mockResolvedValue([{ accountId: 1, month: PREVIOUS, income: 0, expense: 100, transferIn: 0, transferOut: 0, adjust: 0 }]);
+  cached.cachedEarliestMonth.mockReset().mockResolvedValue(PREVIOUS);
   cached.cachedMonthTransactions.mockReset().mockResolvedValue([LUNCH]);
   cached.cachedCategoryTotals.mockReset().mockResolvedValue([]);
   cached.cachedRecurring.mockReset().mockResolvedValue([]);
@@ -95,6 +95,17 @@ describe("理財的紀錄頁", () => {
     expect(cached.cachedMonthTransactions).toHaveBeenCalledWith(OTHER_SESSION.id, MONTH);
   });
 
+  it("月份選單從最早有紀錄的月份開始（開始記帳以前補記的也算，15 個月前的也選得到）；用登入者的 id 讀", async () => {
+    const oldest = addMonths(MONTH, -15);
+    cached.cachedEarliestMonth.mockResolvedValue(oldest);
+
+    const markup = await section();
+
+    expect(markup).toContain(`<option value="${oldest}">`);
+    expect(markup).not.toContain(`<option value="${addMonths(MONTH, -16)}">`);
+    expect(cached.cachedEarliestMonth).toHaveBeenCalledWith(TEST_SESSION.id);
+  });
+
   it("?month= 換月份；未來或格式不對的月份當成本月", async () => {
     await section(PREVIOUS);
     expect(cached.cachedMonthTransactions).toHaveBeenLastCalledWith(TEST_SESSION.id, PREVIOUS);
@@ -107,13 +118,13 @@ describe("理財的紀錄頁", () => {
     expect(await section()).toContain(`href="/savings/records?month=${PREVIOUS}"`);
   });
 
-  it("頁首的記一筆（手機也用這一顆）：只拿得到啟用中的帳戶（帶扣款帳戶與開始記帳的日期），日期上限是今天；用登入者的 id 讀", async () => {
+  it("頁首的記一筆（手機也用這一顆）：只拿得到啟用中的帳戶（帶扣款帳戶；開始記帳日不再是日期的下限，不用帶），日期上限是今天；用登入者的 id 讀", async () => {
     requireSession.mockResolvedValue(OTHER_SESSION);
     const markup = render(await RecordsActions());
 
     expect(JSON.parse(attr(markup, "quick-add", "data-accounts") ?? "[]")).toEqual([
-      { id: 1, name: "國泰", kind: "deposit", payFromAccountId: null, startDate: "2025-01-05", withHoldings: false },
-      { id: 3, name: "國泰信用卡", kind: "credit", payFromAccountId: 1, startDate: "2025-01-05", withHoldings: false },
+      { id: 1, name: "國泰", kind: "deposit", payFromAccountId: null, withHoldings: false },
+      { id: 3, name: "國泰信用卡", kind: "credit", payFromAccountId: 1, withHoldings: false },
     ]);
     expect(attr(markup, "quick-add", "data-today")).toBe("2026-10-14");
     expect(taipeiToday(new Date())).toBe("2026-10-14");

@@ -21,18 +21,16 @@ type HoldingsProps = {
   /** 買進扣款與賣出入帳能選的存款帳戶 */
   accounts: AccountOption[];
   today: DateKey;
-  /** 投資帳戶開始記帳的那天 買賣的日期不能更早 */
-  minDate: DateKey;
   /** 排在最後一格的新增持股 */
   addTile?: ReactNode;
 };
 
 /** 一檔一張卡 買進賣出在卡片上 修改與刪除收在 ⋮ */
-export function Holdings({ holdings, accounts, today, minDate, addTile }: HoldingsProps) {
+export function Holdings({ holdings, accounts, today, addTile }: HoldingsProps) {
   return (
     <ul className={CARD_GRID}>
       {holdings.map((holding) => (
-        <HoldingCard key={holding.id} holding={holding} accounts={accounts} today={today} minDate={minDate} />
+        <HoldingCard key={holding.id} holding={holding} accounts={accounts} today={today} />
       ))}
       {addTile && <li className="grid">{addTile}</li>}
     </ul>
@@ -42,7 +40,7 @@ export function Holdings({ holdings, accounts, today, minDate, addTile }: Holdin
 type HoldingCardProps = Omit<HoldingsProps, "holdings" | "addTile"> & { holding: HoldingView };
 
 /** 視窗放在選單外面 選單收起時才不會一起卸載 */
-function HoldingCard({ holding, accounts, today, minDate }: HoldingCardProps) {
+function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
   const buy = useDialog();
   const sell = useDialog();
   const edit = useDialog();
@@ -95,10 +93,10 @@ function HoldingCard({ holding, accounts, today, minDate }: HoldingCardProps) {
         </MoreMenu>
       </div>
       <Dialog {...buy.dialogProps} title={`買進 ${label}`}>
-        <BuySellForm side="buy" holding={holding} accounts={accounts} today={today} minDate={minDate} onDone={buy.done} onCancel={buy.close} />
+        <BuySellForm side="buy" holding={holding} accounts={accounts} today={today} onDone={buy.done} onCancel={buy.close} />
       </Dialog>
       <Dialog {...sell.dialogProps} title={`賣出 ${label}`}>
-        <BuySellForm side="sell" holding={holding} accounts={accounts} today={today} minDate={minDate} onDone={sell.done} onCancel={sell.close} />
+        <BuySellForm side="sell" holding={holding} accounts={accounts} today={today} onDone={sell.done} onCancel={sell.close} />
       </Dialog>
       <Dialog {...edit.dialogProps} title={`修改 ${label}`} size="sm">
         <EditHoldingForm holding={holding} onDone={edit.done} onCancel={edit.close} />

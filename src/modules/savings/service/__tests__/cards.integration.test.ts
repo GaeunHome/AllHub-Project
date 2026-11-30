@@ -213,6 +213,16 @@ describe("enterCardBill（填帳單：金額與截止日照銀行的，跟紀錄
     expect(await userError(enterCardBill(me, billFields(card.id, { statementDate: "2026-06-05", dueDate: "2026-06-20" }), NOW))).toContain("開始記帳");
   });
 
+  it("結帳日（10/5）在開始記帳日（10/10，起始未繳 1,000）以前、中間補記了 10/8 繳的 2,000_結帳日的未繳照目前往回推是 3,000：估的帳單 3,000、已繳 2,000、還要繳 1,000；填 3,000 的帳單不用補差額", async () => {
+    const { living, card } = await cathay(-1000, { createdAt: new Date("2026-10-10T04:00:00Z") });
+    await payCard(me, pay(card.id, living.id, { amount: "2,000", date: "2026-10-08" }), NOW);
+
+    expect(await billNow(card)).toMatchObject({ statementDate: "2026-10-05", estimate: 3000, paid: 2000, remainingDue: 1000, owedNow: 1000, unbilled: 0 });
+    expect((await enterCardBill(me, billFields(card.id, { amount: "3,000" }), NOW)).difference).toBe(0);
+    expect(await reconciles()).toEqual([]);
+    expect(await billNow(card)).toMatchObject({ statementAmount: 3000, paid: 2000, remainingDue: 1000, owedNow: 1000 });
+  });
+
   it("開始記帳時還沒繳的那一期（7/5 結帳，8/1 才開始記帳）也能填_補的那一筆記在開始記帳那天", async () => {
     const { card } = await cathay(-3000);
 
@@ -291,6 +301,17 @@ describe("payCard 帶帳單金額（填這一期的帳單再記繳款，同一�
 
     expect(result.difference).toBe(0);
     expect(await billNow(card, "2026-10-18")).toMatchObject({ statementDate: "2026-10-18", paid: 3500, remainingDue: 0, status: "none" });
+  });
+
+  it("繳款日（10/8）在開始記帳日（10/10，起始未繳 0：已經繳清）以前、同時填 10/5 的帳單 12,680_結帳日的未繳把這次繳的扣回是 12,680，跟帳單一樣，不補差額；目前未繳照舊 0", async () => {
+    const living = await insertAccount({ name: "生活費帳戶", openingBalance: 80_000 });
+    const card = await insertAccount({ name: "新卡", kind: "credit", openingBalance: 0, statementDay: 5, createdAt: new Date("2026-10-10T04:00:00Z") });
+
+    const result = await payCard(me, pay(card.id, living.id, { amount: "12,680", date: "2026-10-08", billAmount: "12,680", dueDate: "2026-10-20" }), NOW);
+
+    expect(result).toMatchObject({ difference: 0, bill: { statementDate: "2026-10-05", amount: 12_680 } });
+    expect(await reconciles()).toEqual([]);
+    expect(await billNow(card)).toMatchObject({ owedNow: 0, paid: 12_680, remainingDue: 0 });
   });
 
   it("帳單金額不對、沒填截止日、截止日早於結帳日_連繳款也不寫", async () => {

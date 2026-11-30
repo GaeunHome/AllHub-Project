@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, min, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
@@ -33,7 +33,7 @@ import {
 } from "./errors";
 import { revertTrade } from "./holdings";
 import { claimMonth, lockOwnRule, requireOldestPending } from "./periods";
-import { checkEntryReferences, flowsBy, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, requireStarted, valid } from "./shared";
+import { checkEntryReferences, countsInBalance, flowsBy, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, valid } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在 now 讓測試固定今天
 
@@ -131,9 +131,7 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
   }
   const date = valid(parseEntryDate(fields.date, taipeiToday(now)));
   const note = valid(parseNote(fields.note));
-  // 停用的帳戶也可以改 但日期不能早於開始記帳的那天
-  const accounts = await ownAccounts(db(), userId, accountIdsOf(existing));
-  for (const account of accounts.values()) requireStarted(account, date);
+  // 停用的帳戶也可以改 日期比開始記帳的那天早時只是不算進餘額
   const [transaction] = await db().update(savingsTransactions).set({ date, note }).where(own(userId, id)).returning();
   if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
   return transaction;
@@ -262,11 +260,9 @@ export async function allocateSalary(userId: string, fields: SalaryFields, now =
     );
     const receiving = requireAccount(accounts, input.accountId, true);
     if (receiving.kind === "credit") throw new SavingsUserError(SALARY_INTO_CREDIT);
-    requireStarted(receiving, input.date);
     for (const line of input.transfers) {
       const destination = requireAccount(accounts, line.accountId, true);
       if (destination.kind === "credit") throw new SavingsUserError(SALARY_TO_CREDIT);
-      requireStarted(destination, input.date);
     }
     if (input.transfers.length > 0) await rejectHeldInvestments(tx, userId, [input.accountId, ...input.transfers.map((line) => line.accountId)]);
     if (input.categoryId !== null) await requireCategory(tx, userId, input.categoryId, "income", "key share");
@@ -326,18 +322,33 @@ export async function listMonthTransactions(userId: string, month: MonthKey): Pr
 
 const MONTH = sql<string>`to_char(${savingsTransactions.date}, 'YYYY-MM')`;
 
-/** 更新餘額時只算一個帳戶 而且要在交易裡讀 */
+/**
+ * 只有算進餘額的紀錄 開始記帳以前的不算 見 countsInBalance
+ * 更新餘額時只算一個帳戶 而且要在交易裡讀
+ */
 async function monthFlows(executor: Executor, userId: string, accountId?: number): Promise<AccountMonthFlow[]> {
-  const flows = await flowsBy(executor, MONTH, (side) => and(eq(savingsTransactions.userId, userId), accountId === undefined ? undefined : eq(side, accountId)));
+  const flows = await flowsBy(executor, MONTH, (side) => and(eq(savingsTransactions.userId, userId), accountId === undefined ? undefined : eq(side, accountId), countsInBalance(side)));
   return flows.map(({ period, ...flow }) => ({ ...flow, month: period }));
 }
 
-/** 每個帳戶每月一列 資料量是帳戶數乘月數 彙總交給 lib */
+/** 每個帳戶每月一列 用來算餘額 資料量是帳戶數乘月數 彙總交給 lib */
 export async function accountMonthFlows(userId: string): Promise<AccountMonthFlow[]> {
   return monthFlows(db(), userId);
 }
 
-/** 每個帳戶每天一列 since 當天也算 資產走勢只要最近 30 天 */
+/** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */
+export async function earliestRecordMonth(userId: string): Promise<MonthKey | null> {
+  const [row] = await db()
+    .select({ earliest: min(savingsTransactions.date) })
+    .from(savingsTransactions)
+    .where(eq(savingsTransactions.userId, userId));
+  return row?.earliest ? dateToMonth(row.earliest) : null;
+}
+
+/**
+ * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 30 天
+ * 開始記帳以前的也在裡面 用法是從目前的餘額往回扣 那天以前的日子才扣得回去
+ */
 export async function accountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
   const flows = await flowsBy(db(), savingsTransactions.date, () => and(eq(savingsTransactions.userId, userId), gte(savingsTransactions.date, since)));
   return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));

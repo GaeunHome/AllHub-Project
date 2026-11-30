@@ -7,7 +7,7 @@ import { FormFeedback, type FormState } from "@/core/ui/form-message";
 import { SegmentedControl } from "@/core/ui/segmented-control";
 import { ENTRY_KINDS, TRANSACTION_KIND_LABELS, type EntryKind } from "../../../lib/kinds";
 import { lastAccountPref, lastTransferToPref, pickAccount, pickOtherAccount } from "../../last-used";
-import { cannotTransfer, entryChoiceReducer, entryStartDate, initialEntryChoice, transferOptions, type ChoiceStart } from "./entry-choice";
+import { cannotTransfer, entryChoiceReducer, initialEntryChoice, transferOptions, type ChoiceStart } from "./entry-choice";
 import { AccountSelect, AmountField, CategoryChips, DateField, NoteField, type SelectableAccount } from "./fields";
 import type { CategoryOption, EntryDraft } from "./options";
 
@@ -113,7 +113,7 @@ export function EntryForm({ accounts, categories, today, action, entry, accountI
         accounts={accounts}
         categories={categories}
         amount={entry?.amount}
-        when={<DateField defaultValue={entry?.date ?? today} today={today} min={entryStartDate(choice, accounts)} />}
+        when={<DateField defaultValue={entry?.date ?? today} today={today} />}
       />
       <NoteField defaultValue={entry?.note} />
       {!pending && <FormFeedback state={{ error: state.error }} />}

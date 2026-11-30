@@ -1,12 +1,11 @@
 import "server-only";
-import { and, asc, eq, inArray, min, or } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
-import { savingsAccounts, savingsTransactions, type SavingsAccount } from "../data/schema";
-import { taipeiToday, type DateKey } from "../lib/dates";
-import { accountStartDate } from "../lib/ledger";
+import { savingsAccounts, type SavingsAccount } from "../data/schema";
+import { taipeiToday } from "../lib/dates";
 import type { Direction } from "../lib/order";
-import { ALLOCATION_ACCOUNT_INVALID, checkStartBeforeRecords, parseAccountFields, parseAllocationFields, parseStartDate, type AccountInput } from "../lib/account-fields";
+import { ALLOCATION_ACCOUNT_INVALID, parseAccountFields, parseAllocationFields, parseStartDate, type AccountInput } from "../lib/account-fields";
 import { NOT_FOUND, isRowId, parseAccountKind } from "../lib/validation";
 import { DUPLICATE_NAME, PAY_FROM_NOT_DEPOSIT, SavingsUserError } from "./errors";
 import { allOf, moveWithin, nextSortOrder, valid, withUniqueName } from "./shared";
@@ -73,39 +72,21 @@ export async function createAccount(userId: string, fields: AccountFields, now =
   return account;
 }
 
-/** 這個帳戶最早的紀錄 轉入的也算 */
-async function earliestRecord(executor: Executor, userId: string, id: number): Promise<DateKey | null> {
-  const t = savingsTransactions;
-  const [row] = await executor
-    .select({ earliest: min(t.date) })
-    .from(t)
-    .where(and(eq(t.userId, userId), or(eq(t.accountId, id), eq(t.counterAccountId, id))));
-  return row?.earliest ?? null;
-}
-
 /**
  * 類型建立後不能改 哪些欄位有效看原本的類型 舊的繳款截止日不動 只當填帳單的預設
- * 開始記帳日往前改都可以 往後改不能晚於最早的紀錄
+ * 開始記帳日往前往後都可以 那天以前的紀錄當成已經包含在起始餘額裡
  */
 export async function updateAccount(userId: string, id: number, fields: AccountFields, now = new Date()): Promise<SavingsAccount> {
   if (!isRowId(id)) throw new SavingsUserError(NOT_FOUND.account);
   const startDate = valid(parseStartDate(fields.startDate, taipeiToday(now)));
-  return db().transaction(async (tx) => {
-    await lockUserRow(tx, userId, "key share");
-    // for update 連排程記固定收支的 key share 一起擋 查完最早的紀錄到改好之間不會多出更早的
-    const [existing] = await tx
-      .select({ kind: savingsAccounts.kind, startDate: savingsAccounts.startDate, createdAt: savingsAccounts.createdAt })
-      .from(savingsAccounts)
-      .where(own(userId, id))
-      .for("update");
-    if (!existing) throw new SavingsUserError(NOT_FOUND.account);
-    const input = valid(parseAccountFields(fields, existing.kind, "update"));
-    await checkReferences(tx, userId, input, id);
-    if (startDate !== null && startDate > accountStartDate(existing)) valid(checkStartBeforeRecords(startDate, await earliestRecord(tx, userId, id)));
-    const changes = startDate === null ? input : { ...input, startDate };
-    const [account] = await withUniqueName(tx.update(savingsAccounts).set(changes).where(own(userId, id)).returning(), DUPLICATE_NAME.account);
-    return account;
-  });
+  const [existing] = await db().select({ kind: savingsAccounts.kind }).from(savingsAccounts).where(own(userId, id));
+  if (!existing) throw new SavingsUserError(NOT_FOUND.account);
+  const input = valid(parseAccountFields(fields, existing.kind, "update"));
+  await checkReferences(db(), userId, input, id);
+  const changes = startDate === null ? input : { ...input, startDate };
+  const [account] = await withUniqueName(db().update(savingsAccounts).set(changes).where(own(userId, id)).returning(), DUPLICATE_NAME.account);
+  if (!account) throw new SavingsUserError(NOT_FOUND.account);
+  return account;
 }
 
 /** 修改分配的一個帳戶 空字串是不設 */

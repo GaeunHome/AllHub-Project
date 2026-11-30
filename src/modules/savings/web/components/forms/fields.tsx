@@ -108,13 +108,13 @@ export function LabelField({ defaultValue, placeholder }: { defaultValue?: strin
 
 /**
  * 只能記到台北時間的今天 today 由伺服器算好傳進來
- * min 是帳戶開始記帳的日期 不知道時只擋太早的年份
+ * 比帳戶開始記帳早的也能記 只是不算進餘額 所以只擋太早的年份
  */
-export function DateField({ defaultValue, today, min, autoFocus = false }: { defaultValue: string; today: string; min?: string; autoFocus?: boolean }) {
+export function DateField({ defaultValue, today, autoFocus = false }: { defaultValue: string; today: string; autoFocus?: boolean }) {
   return (
     <label className="field">
       <span className="field-label">日期</span>
-      <input type="date" name="date" required defaultValue={defaultValue} min={min ?? MIN_DATE} max={today} data-autofocus={autoFocus || undefined} className="input" />
+      <input type="date" name="date" required defaultValue={defaultValue} min={MIN_DATE} max={today} data-autofocus={autoFocus || undefined} className="input" />
     </label>
   );
 }
@@ -124,7 +124,7 @@ export function StartDateField({ defaultValue, today, onChange }: { defaultValue
   const id = useId();
   return (
     <div className="field">
-      <FieldLabel htmlFor={id} label="開始記帳日" tip="選更早的日期就能補記之前的收支，金額填那天的數字" />
+      <FieldLabel htmlFor={id} label="開始記帳日" tip="金額填這天的數字，比這天早的紀錄已經算在裡面" />
       <input id={id} type="date" name="startDate" required defaultValue={defaultValue} min={MIN_DATE} max={today} onChange={(event) => onChange(event.target.value)} className="input" />
     </div>
   );

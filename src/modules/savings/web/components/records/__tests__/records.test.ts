@@ -164,10 +164,10 @@ describe("買賣持股的紀錄", () => {
     expect(vi.mocked(dialog.useDialogForm).mock.calls.map(([action]) => action)).toEqual([actions.updateTransactionAction]);
   });
 
-  it("日期不能早於兩個帳戶裡比較晚開始記帳的那天，也不能是未來", () => {
+  it("日期可以早於帳戶開始記帳的那天（那些紀錄不算進餘額），不能是未來", () => {
     const date = row(BUY).match(/<input type="date"[^>]*>/)?.[0] ?? "";
 
-    expect(date).toContain('min="2026-03-02"');
+    expect(date).toContain('min="2000-01-01"');
     expect(date).toContain(`max="${TODAY}"`);
   });
 

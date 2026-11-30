@@ -42,15 +42,15 @@ beforeEach(() => {
 });
 
 describe("這個月要做的事", () => {
-  const BILL: BillDraft = { cardId: 6, cardName: "國泰卡", estimate: 12480, statementDate: "2026-10-05", dueDate: "2026-10-27", payFromAccountId: 2, minDate: "2026-01-05" };
+  const BILL: BillDraft = { cardId: 6, cardName: "國泰卡", estimate: 12480, statementDate: "2026-10-05", dueDate: "2026-10-27", payFromAccountId: 2 };
   const entryRow = (key: string, action: "bill" | "pay" | "confirm" | "allocate") => ({ key, action });
   const ENTRIES: Record<string, PendingEntry> = {
     bill: { row: entryRow("card:6:2026-10-05", "bill"), rule: null, bill: BILL },
-    pay: { row: entryRow("card:7:2026-09-25", "pay"), rule: null, pay: { cardId: 7, cardName: "台新卡", amount: 3200, payFromAccountId: 2, minDate: "2026-01-05" } },
+    pay: { row: entryRow("card:7:2026-09-25", "pay"), rule: null, pay: { cardId: 7, cardName: "台新卡", amount: 3200, payFromAccountId: 2 } },
     confirm: {
       row: entryRow("recurring:3:2026-10", "confirm"),
       rule: { ruleId: 3, period: "2026-10" },
-      confirm: { ruleId: 3, period: "2026-10", name: "電費", kind: "expense", amount: 1800, date: TODAY, minDate: "2026-01-05", where: [{ label: "帳戶", value: "生活費帳戶" }, { label: "分類", value: "帳單" }], notePlaceholder: "留空會寫「電費」", regularBuy: null },
+      confirm: { ruleId: 3, period: "2026-10", name: "電費", kind: "expense", amount: 1800, date: TODAY, where: [{ label: "帳戶", value: "生活費帳戶" }, { label: "分類", value: "帳單" }], notePlaceholder: "留空會寫「電費」", regularBuy: null },
     },
     allocate: { row: entryRow("recurring:1:2026-10", "allocate"), rule: { ruleId: 1, period: "2026-10" }, salary: { ruleId: 1, period: "2026-10", amount: 52000, accountId: 2, categoryId: null, date: "2026-10-10" } },
   };
@@ -148,13 +148,13 @@ const card = (id: number, name: string, needsBill: boolean) => ({
   id,
   name,
   status: needsBill ? ["結帳日 10/5", "待填帳單"] : ["截止日 10/20"],
-  bill: { cardId: id, cardName: name, estimate: 7000, statementDate: "2026-10-05", dueDate: "2026-10-27", payFromAccountId: 2, minDate: "2026-01-05" },
-  pay: { cardId: id, cardName: name, amount: 7000, payFromAccountId: 2, minDate: "2026-01-05" },
+  bill: { cardId: id, cardName: name, estimate: 7000, statementDate: "2026-10-05", dueDate: "2026-10-27", payFromAccountId: 2 },
+  pay: { cardId: id, cardName: name, amount: 7000, payFromAccountId: 2 },
 });
 const VIEW: QuickActionsView = {
   entry: { accounts: DEPOSITS, categories: [{ id: 11, name: "餐飲", kind: "expense" }], today: TODAY },
   cards: [card(6, "國泰卡", true), card(7, "台新卡", false)],
-  holdings: [{ holding: holding(1, "006208"), accountName: "臺銀證券", minDate: "2026-01-05" }],
+  holdings: [{ holding: holding(1, "006208"), accountName: "臺銀證券" }],
   balances: [
     { id: 1, name: "台銀", kind: "deposit", balance: 8300 },
     { id: 2, name: "生活費帳戶", kind: "deposit", balance: 124000 },
@@ -195,7 +195,7 @@ describe("我要…", () => {
   });
 
   it("買賣股票要先選：哪個帳戶與目前幾股分行寫", () => {
-    const second = { holding: holding(2, "0050"), accountName: "元大證券", minDate: "2026-01-05" };
+    const second = { holding: holding(2, "0050"), accountName: "元大證券" };
 
     expect(textOf(body("trade", { holdings: [...VIEW.holdings, second] }), { spaced: true })).toContain("0050 0050 名稱 元大證券 目前 1,000 股");
   });
@@ -236,7 +236,7 @@ describe("我要…", () => {
   });
 
   it("賣光的那一檔（0 股）只能買進，跟投資頁一樣不能選賣出", () => {
-    const soldOut = body("trade", { holdings: [{ holding: { ...holding(1, "006208"), shares: 0 }, accountName: "臺銀證券", minDate: "2026-01-05" }] });
+    const soldOut = body("trade", { holdings: [{ holding: { ...holding(1, "006208"), shares: 0 }, accountName: "臺銀證券" }] });
 
     expect(soldOut).not.toMatch(/<button[^>]*>賣出<\/button>/);
     expect(body("trade")).toMatch(/<button[^>]*>賣出<\/button>/);

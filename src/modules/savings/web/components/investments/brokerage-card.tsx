@@ -91,7 +91,7 @@ export function BrokerageCard({ brokerage, depositAccounts, payFromAccounts, tod
         <AccountForm account={brokerage.draft} payFromAccounts={payFromAccounts} today={today} onDone={edit.done} onCancel={edit.close} />
       </Dialog>
       {hasHoldings ? (
-        <Holdings holdings={brokerage.holdings} accounts={depositAccounts} today={today} minDate={brokerage.startDate} addTile={addTile} />
+        <Holdings holdings={brokerage.holdings} accounts={depositAccounts} today={today} addTile={addTile} />
       ) : (
         <div className={CARD_GRID}>
           <div className="card flex min-w-0 flex-col gap-4">

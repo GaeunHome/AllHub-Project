@@ -16,7 +16,7 @@ import { fetchDividends } from "./dividends";
 import { listHoldings } from "./holdings";
 import { fetchQuotes } from "./quotes";
 import { listRecurring } from "./recurring";
-import { accountDayFlows, accountMonthFlows, categoryMonthTotals, listMonthTransactions, recurringRecords, type TransactionView } from "./transactions";
+import { accountDayFlows, accountMonthFlows, categoryMonthTotals, earliestRecordMonth, listMonthTransactions, recurringRecords, type TransactionView } from "./transactions";
 import { listAssetDays } from "./trend";
 
 // 同一次請求裡重複呼叫會自動合併 不必再包 React cache
@@ -48,6 +48,13 @@ export async function cachedAccountFlows(userId: string): Promise<AccountMonthFl
   cacheLife("db");
   cacheTag(savingsTags.transactions);
   return accountMonthFlows(userId);
+}
+
+export async function cachedEarliestMonth(userId: string): Promise<MonthKey | null> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(savingsTags.transactions);
+  return earliestRecordMonth(userId);
 }
 
 export async function cachedAssetDays(userId: string): Promise<AssetSnapshot[]> {

@@ -1,8 +1,8 @@
 import type { BillDefaults } from "../lib/cards";
-import { MIN_DATE, latestOf, type DateKey } from "../lib/dates";
+import type { DateKey } from "../lib/dates";
 import { estimateRegularBuy, type HoldingLike } from "../lib/holdings";
 import type { EntryKind } from "../lib/kinds";
-import { accountStartDate, type AccountLike, type CategoryLike } from "../lib/ledger";
+import type { AccountLike, CategoryLike } from "../lib/ledger";
 import type { MonthKey } from "../lib/month";
 import type { PendingItem, PendingRuleRow } from "../lib/pending";
 import type { Quote } from "../lib/quotes";
@@ -32,7 +32,6 @@ export type ConfirmDraft = {
   kind: EntryKind;
   amount: number;
   date: DateKey;
-  minDate: DateKey;
   /** 帳戶與分類在這裡不能改 寫出來讓人確認記到哪裡 */
   where: FactRow[];
   notePlaceholder: string;
@@ -79,13 +78,11 @@ export function pendingEntries(items: PendingItem[], { accounts, rules, holdings
   const holdingById = new Map(holdings.map((holding) => [holding.id, holding]));
   const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
   const quoteBySymbol = new Map((quotes ?? []).map((quote) => [quote.symbol, quote]));
-  // 收支沒有轉入的帳戶 只看用得到的帳戶開始記帳的日期
-  const startOf = (...ids: (number | null)[]) => latestOf(ids.map((id) => (id === null ? undefined : accountById.get(id))).map((account) => account && accountStartDate(account))) ?? MIN_DATE;
 
   return items.flatMap((item): PendingEntry[] => {
     const row = pendingRowView(item);
     if (item.type === "card") {
-      const card = { cardId: item.accountId, cardName: item.name, payFromAccountId: item.payFromAccountId, minDate: startOf(item.accountId) };
+      const card = { cardId: item.accountId, cardName: item.name, payFromAccountId: item.payFromAccountId };
       if (!item.needsBill) return [{ row, rule: null, pay: { ...card, amount: item.amount } }];
       const fill = fills.get(item.accountId);
       return fill ? [{ row, rule: null, bill: billDraft(card, fill, item.statementDate) }] : [];
@@ -114,7 +111,6 @@ export function pendingEntries(items: PendingItem[], { accounts, rules, holdings
           kind: item.kind,
           amount: item.amount,
           date: confirmDate(item.date, today),
-          minDate: startOf(item.accountId, item.counterAccountId),
           where,
           notePlaceholder: notePlaceholder(rule, holding?.symbol ?? null),
           regularBuy: holding

@@ -1,5 +1,5 @@
 import type { CardBill } from "./cards";
-import { earliestOf, taipeiToday, type DateKey } from "./dates";
+import { taipeiToday, type DateKey } from "./dates";
 import type { AccountKind, CategoryKind } from "./kinds";
 import type { MonthKey } from "./month";
 
@@ -110,14 +110,17 @@ type FlowTotals = Omit<AccountMonthFlow, "accountId" | "month">;
 const noFlow = (): FlowTotals => ({ income: 0, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 });
 
 /**
- * 起始餘額是開始記帳那天的餘額 紀錄不能更早 表單拿它當日期的 min
+ * 起始餘額是開始記帳那天的餘額 更早的紀錄已經包含在裡面 不算進餘額
  * 沒選過的舊帳戶從建立帳戶的台北日期算
  */
 export function accountStartDate(account: Pick<AccountLike, "startDate" | "createdAt">): DateKey {
   return account.startDate ?? taipeiToday(account.createdAt);
 }
 
-/** 起始餘額加上全部紀錄 投資另外算成本 信用卡另外算未繳 */
+/**
+ * 起始餘額加上算進餘額的紀錄 投資另外算成本 信用卡另外算未繳
+ * flows 只有開始記帳那天與之後的 由 service 的 countsInBalance 濾好
+ */
 export function accountBalances(accounts: readonly AccountLike[], flows: readonly AccountMonthFlow[]): Map<number, AccountBalance> {
   const totals = new Map<number, FlowTotals>();
   for (const flow of flows) {
@@ -247,9 +250,4 @@ export function suggestAllocation(
       return needed < plan ? { accountId: account.id, suggested: needed, reason: "target-capped" } : { accountId: account.id, suggested: plan, reason: "plan" };
     });
   return { lines, remainder: amount - sum(lines.map((line) => line.suggested)) };
-}
-
-/** 最早有紀錄的月份 月份選單用 沒有紀錄是 null */
-export function earliestFlowMonth(flows: AccountMonthFlow[]): MonthKey | null {
-  return earliestOf(flows.map((flow) => flow.month));
 }

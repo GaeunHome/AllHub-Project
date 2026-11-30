@@ -1,4 +1,4 @@
-import { accountStartDate, bySortOrder, type AccountBalance, type AccountLike, type CategoryLike } from "../lib/ledger";
+import { bySortOrder, type AccountBalance, type AccountLike, type CategoryLike } from "../lib/ledger";
 import type { AccountsState } from "./accounts-state";
 import type { AccountOption, CategoryOption, EntryFormOptions, SalaryAccountOption } from "./components/forms/options";
 import type { BalanceAccount } from "./components/forms/update-balance";
@@ -10,11 +10,8 @@ export function activeAccountsInOrder<T extends Pick<AccountLike, "id" | "active
   return accounts.filter((account) => account.active).sort(bySortOrder);
 }
 
-/**
- * 扣款帳戶是信用卡換成轉帳時繳卡費的轉出
- * 開始記帳的日期是日期欄位的下限
- */
-export const formExtras = (account: AccountLike) => ({ payFromAccountId: account.payFromAccountId, startDate: accountStartDate(account) });
+/** 扣款帳戶是信用卡換成轉帳時繳卡費的轉出 */
+export const formExtras = (account: AccountLike) => ({ payFromAccountId: account.payFromAccountId });
 
 type CategoryChoice = Pick<CategoryLike, "id" | "name" | "kind"> & { icon?: string | null };
 

@@ -8,7 +8,7 @@ import { accountsWithHoldings } from "../lib/holdings";
 import { accountIdsOf } from "../lib/ledger";
 import type { AccountKind, EntryKind, TransactionKind } from "../lib/kinds";
 import { moveInOrder, type Direction } from "../lib/order";
-import { NOT_FOUND, checkAccountStart } from "../lib/validation";
+import { NOT_FOUND } from "../lib/validation";
 import { CATEGORY_KIND_MISMATCH, HELD_INVESTMENT_TRANSFER, INACTIVE_ACCOUNT, SavingsUserError } from "./errors";
 
 // userId 都是 Server Action 從 session 拿的登入者 別人的 id 一律當作不存在
@@ -104,11 +104,6 @@ export async function requireCategory(executor: Executor, userId: string, id: nu
   if (category.kind !== kind) throw new SavingsUserError(CATEGORY_KIND_MISMATCH);
 }
 
-/** 起始餘額是開始記帳那天的 紀錄的日期不能更早 */
-export function requireStarted(account: AccountRef, date: DateKey): void {
-  valid(checkAccountStart(account, date));
-}
-
 /** 有持股的投資帳戶市值照持股算 一般轉帳轉進轉出的錢會從總資產消失 */
 export async function heldInvestmentIds(executor: Executor, userId: string, accountIds: number[]): Promise<Set<number>> {
   if (accountIds.length === 0) return new Set();
@@ -124,20 +119,17 @@ export async function rejectHeldInvestments(executor: Executor, userId: string, 
   if ((await heldInvestmentIds(executor, userId, accountIds)).size > 0) throw new SavingsUserError(HELD_INVESTMENT_TRANSFER);
 }
 
-/** date 只有紀錄有 定期定額帶 holdingId 它的轉帳就是買進 */
-type EntryReferences = { kind: EntryKind; accountId: number; counterAccountId: number | null; categoryId: number | null; date?: DateKey; holdingId?: number | null };
+/** 定期定額帶 holdingId 它的轉帳就是買進 */
+type EntryReferences = { kind: EntryKind; accountId: number; counterAccountId: number | null; categoryId: number | null; holdingId?: number | null };
 
 /**
  * 新用到的帳戶要啟用中 原本就用著的停用帳戶不擋 例如改舊紀錄的備註
- * 紀錄的日期不能早於任一個帳戶開始記帳的那天
+ * 日期可以早於開始記帳的那天 那些紀錄不算進餘額
  */
 export async function checkEntryReferences(executor: Executor, userId: string, input: EntryReferences, alreadyUsed: (number | null)[] = []): Promise<void> {
   const ids = accountIdsOf(input);
   const accounts = await ownAccounts(executor, userId, ids);
-  for (const id of ids) {
-    const account = requireAccount(accounts, id, !alreadyUsed.includes(id));
-    if (input.date !== undefined) requireStarted(account, input.date);
-  }
+  for (const id of ids) requireAccount(accounts, id, !alreadyUsed.includes(id));
   if (input.categoryId !== null) await requireCategory(executor, userId, input.categoryId, input.kind);
   if (input.kind === "transfer" && !input.holdingId) await rejectHeldInvestments(executor, userId, ids);
 }
@@ -147,6 +139,15 @@ const t = savingsTransactions;
 const sumOf = (kind: TransactionKind) => sql<number>`coalesce(sum(${t.amount}) filter (where ${t.kind} = ${kind}), 0)`.mapWith(Number);
 
 type FlowSide = typeof t.accountId | typeof t.counterAccountId;
+
+/**
+ * 算進餘額的紀錄 只有那一邊帳戶開始記帳那天與之後的 更早的已經包含在起始餘額裡
+ * 開始記帳日跟 lib/ledger 的 accountStartDate 同一個規則 沒選過的舊帳戶照建立的台北日期
+ */
+export function countsInBalance(side: FlowSide): SQL {
+  const a = savingsAccounts;
+  return sql`${t.date} >= (select coalesce(${a.startDate}, (${a.createdAt} at time zone 'Asia/Taipei')::date) from ${a} where ${a.id} = ${side})`;
+}
 
 /** 一個帳戶一段時間的合計 金額都是正數 只有調整帶正負號 */
 export type FlowRow = { accountId: number; period: string; income: number; expense: number; transferIn: number; transferOut: number; adjust: number };

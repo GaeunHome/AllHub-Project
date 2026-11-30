@@ -9,7 +9,6 @@ import {
   budgetRows,
   bySortOrder,
   creditCardStatuses,
-  earliestFlowMonth,
   expenseSlices,
   monthTotals,
   shownFigure,
@@ -438,15 +437,5 @@ describe("suggestAllocation（發薪分配的建議）", () => {
       ],
       remainder: 39_000,
     });
-  });
-});
-
-describe("earliestFlowMonth（月份選單最早的月份）", () => {
-  it("最早有紀錄的月份", () => {
-    expect(earliestFlowMonth([flow(1, "2026-05", {}), flow(2, "2026-03", {}), flow(1, "2026-04", {})])).toBe("2026-03");
-  });
-
-  it("沒有紀錄_null", () => {
-    expect(earliestFlowMonth([])).toBeNull();
   });
 });

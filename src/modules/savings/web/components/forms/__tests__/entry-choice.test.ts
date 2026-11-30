@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cannotTransfer, entryChoiceReducer, entryStartDate, initialEntryChoice, transferOptions, type EntryChoice } from "../entry-choice";
+import { cannotTransfer, entryChoiceReducer, initialEntryChoice, transferOptions, type EntryChoice } from "../entry-choice";
 
 const ACCOUNTS = [
   { id: 1, kind: "deposit" as const },
@@ -99,27 +99,6 @@ describe("cannotTransfer：轉帳要有另一個帳戶可以轉入", () => {
   it("兩邊都有帳戶、或不是轉帳_可以", () => {
     expect(cannotTransfer(choice({ kind: "transfer" }))).toBe(false);
     expect(cannotTransfer(choice({ counterId: undefined }))).toBe(false);
-  });
-});
-
-describe("entryStartDate：日期欄位的下限（帳戶開始記帳之前的日期伺服器不收）", () => {
-  const DATED = [
-    { id: 1, kind: "deposit" as const, startDate: "2026-09-01" },
-    { id: 2, kind: "deposit" as const, startDate: "2026-10-14" },
-    { id: 4, kind: "investment" as const },
-  ];
-
-  it("收支_看這筆的帳戶", () => {
-    expect(entryStartDate(choice({ accountId: 1, counterId: 2 }), DATED)).toBe("2026-09-01");
-  });
-
-  it("轉帳_看兩個帳戶裡比較晚開始的", () => {
-    expect(entryStartDate(choice({ kind: "transfer", accountId: 1, counterId: 2 }), DATED)).toBe("2026-10-14");
-  });
-
-  it("不知道開始的日期（選項沒帶）_沒有下限，交給伺服器檢查", () => {
-    expect(entryStartDate(choice({ accountId: 4 }), DATED)).toBeUndefined();
-    expect(entryStartDate(choice({ kind: "transfer", accountId: 4, counterId: 1 }), DATED)).toBe("2026-09-01");
   });
 });
 

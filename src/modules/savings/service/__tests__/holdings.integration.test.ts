@@ -6,7 +6,9 @@ import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import type { Quote } from "../../lib/quotes";
 import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
-import { deleteTransaction, updateTransaction } from "../transactions";
+import { accountBalances } from "../../lib/ledger";
+import { listAccounts } from "../accounts";
+import { accountMonthFlows, deleteTransaction, updateTransaction } from "../transactions";
 
 const getDb = setupTestDb();
 let me: string;
@@ -138,7 +140,7 @@ describe("buyHolding（買進）", () => {
     expect(holding).toMatchObject({ shares: 31, cost: 7916 });
   });
 
-  it("錢要從存款帳戶出；帳戶停用、日期早於開始記帳或在未來都不行；都不寫入", async () => {
+  it("錢要從存款帳戶出；帳戶停用或日期在未來都不行；都不寫入", async () => {
     const { etf } = await setup();
     const card = await insertAccount({ name: "國泰卡", kind: "credit" });
     const closed = await insertAccount({ name: "舊帳戶", active: false });
@@ -146,10 +148,19 @@ describe("buyHolding（買進）", () => {
 
     expect(await userError(buyHolding(me, buy(etf.id, card.id), NOW))).toBe("買進賣出的錢要從存款帳戶轉，請選存款帳戶");
     expect(await userError(buyHolding(me, buy(etf.id, closed.id), NOW))).toBe("這個帳戶已停用，請先恢復");
-    expect(await userError(buyHolding(me, buy(etf.id, late.id), NOW))).toBe("「新帳戶」從 10 月 10 日開始記帳，日期不能更早");
     expect(await userError(buyHolding(me, buy(etf.id, late.id, { date: "2026-10-16" }), NOW))).toBe("不能記錄未來的日期");
     expect(await transactions()).toEqual([]);
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 12, cost: 3000 });
+  });
+
+  it("買進的日期（10/05）早於扣款帳戶開始記帳（10/10，起始 20,000）_照樣寫入、持股照樣加上；扣款帳戶的餘額已經包含這筆，照舊 20,000", async () => {
+    const { etf } = await setup();
+    const late = await insertAccount({ name: "新帳戶", openingBalance: 20_000, createdAt: new Date("2026-10-10T04:00:00Z") });
+
+    await buyHolding(me, buy(etf.id, late.id), NOW);
+
+    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me)).get(late.id)?.balance).toBe(20_000);
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 31, cost: 7916 });
   });
 
   it("總成本會超過 1 億_擋下", async () => {
