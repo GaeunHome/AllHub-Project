@@ -15,6 +15,16 @@ export function pushSupport(): PushSupport {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) ? "install" : "unsupported";
 }
 
+/**
+ * 登入後的頁面都註冊 沒網路時才有離線頁
+ * 只註冊 不要求通知權限也不訂閱 推播照舊在通知頁按開啟才訂閱
+ */
+export async function registerServiceWorker(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  // 隱私模式或瀏覽器擋掉時只是沒有離線頁 頁面照常
+  await navigator.serviceWorker.register(SERVICE_WORKER).catch(() => undefined);
+}
+
 const send = (method: string, body: unknown) => fetch(API, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 async function currentSubscription(): Promise<PushSubscription | null> {

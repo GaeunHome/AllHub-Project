@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { AnnouncementTicker } from "../announcements/announcement-ticker";
 import type { ModuleInfo } from "../module";
 import { NotificationCenter } from "../notifications/center";
+import { ServiceWorkerRegistration } from "../notifications/service-worker";
 import { SYSTEM_NOTIFICATIONS } from "../notifications/system";
 import { AppHeader, SHELL_FRAME } from "./app-header";
 import { QuietErrorBoundary } from "./card-error-boundary";
@@ -21,6 +22,7 @@ export function AppShell({ modules, children }: { modules: ModuleInfo[]; childre
   return (
     <ToastProvider>
       <DragScrollRoot />
+      <ServiceWorkerRegistration />
       {/* 系統狀態的通知只有站長會收到 名稱與圖示對照用 不放進導覽列 */}
       <NotificationCenter modules={[...navModules, SYSTEM_NOTIFICATIONS]}>
         {/* 使用者要的 重要公告的跑馬燈在導覽列上面 讀不到就不出現 */}

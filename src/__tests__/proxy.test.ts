@@ -76,6 +76,12 @@ describe("proxy", () => {
     expect(needsLogin("/account")).toBe(true);
   });
 
+  it("離線頁不用登入（Service Worker 安裝時要存得到，沒網路時也沒有登入可言）_名稱相近的路徑照樣要登入", () => {
+    expect(needsLogin("/offline.html")).toBe(false);
+    expect(needsLogin("/offline.htmlx")).toBe(true);
+    expect(needsLogin("/offline")).toBe(true);
+  });
+
   it("重設密碼頁不用登入（忘記密碼的人登入不了）_名稱相近的路徑照樣要登入", () => {
     expect(needsLogin("/reset-password")).toBe(false);
     expect(needsLogin("/reset-passwordx")).toBe(true);
