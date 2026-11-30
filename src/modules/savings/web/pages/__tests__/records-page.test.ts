@@ -107,13 +107,13 @@ describe("理財的紀錄頁", () => {
     expect(await section()).toContain(`href="/savings/records?month=${PREVIOUS}"`);
   });
 
-  it("頁首的記一筆（手機也用這一顆）：只拿得到啟用中的帳戶（帶扣款帳戶與開始記帳的日期），日期上限是今天；用登入者的 id 讀", async () => {
+  it("頁首的記一筆（手機也用這一顆）：只拿得到啟用中的帳戶（帶扣款帳戶；開始記帳日不再是日期的下限，不用帶），日期上限是今天；用登入者的 id 讀", async () => {
     requireSession.mockResolvedValue(OTHER_SESSION);
     const markup = render(await RecordsActions());
 
     expect(JSON.parse(attr(markup, "quick-add", "data-accounts") ?? "[]")).toEqual([
-      { id: 1, name: "國泰", kind: "deposit", payFromAccountId: null, startDate: "2025-01-05", withHoldings: false },
-      { id: 3, name: "國泰信用卡", kind: "credit", payFromAccountId: 1, startDate: "2025-01-05", withHoldings: false },
+      { id: 1, name: "國泰", kind: "deposit", payFromAccountId: null, withHoldings: false },
+      { id: 3, name: "國泰信用卡", kind: "credit", payFromAccountId: 1, withHoldings: false },
     ]);
     expect(attr(markup, "quick-add", "data-today")).toBe("2026-10-14");
     expect(taipeiToday(new Date())).toBe("2026-10-14");

@@ -86,12 +86,12 @@ describe("我要…", () => {
     expect(status).not.toContain("待填帳單");
   });
 
-  it("買賣股票：每一檔持股都能選，日期不能早於證券帳戶開始記帳那天；定期定額的扣款帳戶是買賣的預設", () => {
+  it("買賣股票：每一檔持股都能選；定期定額的扣款帳戶是買賣的預設", () => {
     const { holdings } = view();
 
-    expect(holdings.map((target) => [target.holding.symbol, target.accountName, target.minDate])).toEqual([
-      ["006208", "臺銀證券", "2026-01-05"],
-      ["0050", "臺銀證券", "2026-01-05"],
+    expect(holdings.map((target) => [target.holding.symbol, target.accountName])).toEqual([
+      ["006208", "臺銀證券"],
+      ["0050", "臺銀證券"],
     ]);
     expect(holdings[0].holding.settlementAccountId).toBe(1);
   });

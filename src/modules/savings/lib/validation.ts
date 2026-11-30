@@ -1,7 +1,6 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
-import { formatMonthDay, parseDate, type DateKey } from "./dates";
+import { parseDate, type DateKey } from "./dates";
 import { ACCOUNT_KINDS, CATEGORY_KINDS, MAX_SHARES, NAME_MAX_LENGTH, NOTE_MAX_LENGTH, type AccountKind, type CategoryKind } from "./kinds";
-import { accountStartDate, type AccountLike } from "./ledger";
 import { MAX_AMOUNT } from "./money";
 import { parseMonth, type MonthKey } from "./month";
 
@@ -141,15 +140,6 @@ export function parseEntryDate(raw: string, today: DateKey): Parsed<DateKey> {
   if (date === null) return fail("日期不正確");
   if (date > today) return fail("不能記錄未來的日期");
   return ok(date);
-}
-
-/**
- * 起始餘額是開始記帳那天的 更早的紀錄會讓過去的月份只扣錢
- * name 只會是登入者自己的帳戶 別人的 id 先當作找不到
- */
-export function checkAccountStart(account: Pick<AccountLike, "name" | "startDate" | "createdAt">, date: DateKey): Parsed<DateKey> {
-  const start = accountStartDate(account);
-  return date >= start ? ok(date) : fail(`「${account.name}」從 ${formatMonthDay(start, date)}開始記帳，日期不能更早`);
 }
 
 /** 格式不對就當作找不到 可能是隱藏欄位被改過或畫面太舊 */

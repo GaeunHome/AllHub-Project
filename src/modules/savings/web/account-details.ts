@@ -1,7 +1,7 @@
 import { billDefaults, billStatus, cardBill, payableDueDate, type BillDefaults, type CardBill, type CardBillStatus } from "../lib/cards";
 import { latestOf, type DateKey } from "../lib/dates";
 import { profitPercentOf, valueHolding, type HoldingLike, type InvestmentValue } from "../lib/holdings";
-import { accountStartDate, creditCardStatuses, targetProgress, type AccountBalance, type AccountMonthFlow, type CardStatus } from "../lib/ledger";
+import { creditCardStatuses, targetProgress, type AccountBalance, type AccountMonthFlow, type CardStatus } from "../lib/ledger";
 import { dateToMonth, type MonthKey } from "../lib/month";
 import type { PendingRuleRow } from "../lib/pending";
 import type { Quote } from "../lib/quotes";
@@ -35,7 +35,7 @@ export type HoldingView = {
 };
 
 /** 繳卡費視窗先填好的內容 金額是本期應繳 沒有帳單時是目前未繳 */
-export type PayCardDraft = { cardId: number; cardName: string; amount: number; payFromAccountId: number | null; minDate: DateKey };
+export type PayCardDraft = { cardId: number; cardName: string; amount: number; payFromAccountId: number | null };
 
 /**
  * 填帳單視窗先填好的內容 dueDate 是帳單上印的日子
@@ -145,7 +145,6 @@ function investmentDetail(account: OverviewAccount, detailBase: DetailBase, bala
 
 function creditDetail(account: OverviewAccount, base: DetailBase, balance: AccountBalance, bill: CardBill, fill: BillDefaults, status: CardStatus | undefined, names: ReadonlyMap<number, string>, input: AccountsInput): CreditDetail {
   const payFromName = account.payFromAccountId === null ? undefined : names.get(account.payFromAccountId);
-  const minDate = accountStartDate(account);
   const history = input.cardBills
     .filter((record) => record.accountId === account.id)
     .sort((a, b) => b.statementDate.localeCompare(a.statementDate) || b.id - a.id)
@@ -165,8 +164,8 @@ function creditDetail(account: OverviewAccount, base: DetailBase, balance: Accou
     statementDay: account.statementDay,
     payFrom: payFromName !== undefined && status && status.payFromRemaining !== null ? { name: payFromName, remaining: status.payFromRemaining, short: status.short } : null,
     needsBill: bill.needsBill,
-    pay: { cardId: account.id, cardName: account.name, amount: bill.remainingDue > 0 ? bill.remainingDue : bill.owedNow, payFromAccountId: account.payFromAccountId, minDate },
-    bill: billDraft({ cardId: account.id, cardName: account.name, payFromAccountId: account.payFromAccountId, minDate }, fill, account.statementDay === null ? null : fill.statementDate),
+    pay: { cardId: account.id, cardName: account.name, amount: bill.remainingDue > 0 ? bill.remainingDue : bill.owedNow, payFromAccountId: account.payFromAccountId },
+    bill: billDraft({ cardId: account.id, cardName: account.name, payFromAccountId: account.payFromAccountId }, fill, account.statementDay === null ? null : fill.statementDate),
     history,
   };
 }

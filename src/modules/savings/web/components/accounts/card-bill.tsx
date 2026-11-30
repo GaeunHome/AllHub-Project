@@ -111,7 +111,7 @@ export function BillForm({ draft, categories, accounts, today, onDone, onCancel 
         <div className="grid gap-4 sm:grid-cols-2">
           <AmountField name="amount" label="繳款金額（元）" value={payText ?? billText} onValueChange={setPayText} required />
           <AccountSelect name="fromAccountId" label="從哪個帳戶繳" accounts={accounts} defaultValue={pickAccount(accounts, draft.payFromAccountId)} />
-          <DateField defaultValue={today} today={today} min={draft.minDate} />
+          <DateField defaultValue={today} today={today} />
         </div>
       )}
       {!pending && <FormFeedback state={{ error: state.error }} />}

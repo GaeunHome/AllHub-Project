@@ -1,7 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { insertTestUsers, logQueries, pgliteOf, setupTestDb } from "@/dev/test-db";
-import { savingsHoldings, savingsRecurring, savingsTransactions } from "../../data/schema";
+import { savingsAccounts, savingsHoldings, savingsRecurring, savingsTransactions } from "../../data/schema";
+import { accountBalances } from "../../lib/ledger";
 import { dateParams, savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import {
@@ -639,14 +640,14 @@ describe("allocateSalary（發薪分配）", () => {
     expect(await allRows()).toEqual([]);
   });
 
-  it("檢查與寫入前先在交易裡鎖住用到的帳戶（for share）：同時停用或刪除帳戶時等這次寫完；PGlite 只有一條連線，所以直接看送出的 SQL", async () => {
+  it("檢查與寫入前先在交易裡鎖住用到的帳戶（for update，補記時接著改開始記帳日）：同時停用或刪除帳戶時等這次寫完；PGlite 只有一條連線，所以直接看送出的 SQL", async () => {
     const { cathay, post } = await accounts();
     const queries = logQueries(getDb());
 
     await allocateSalary(me, salaryFields({ accountId: String(cathay.id), transfers: [{ accountId: String(post.id), amount: "100" }] }), NOW);
 
     const begin = queries.findIndex((query) => /^begin/i.test(query));
-    const lock = queries.findIndex((query) => /from "savings_accounts" where .* for share$/i.test(query));
+    const lock = queries.findIndex((query) => /from "savings_accounts" where .* for update$/i.test(query));
     const insert = queries.findIndex((query) => /^insert into "savings_transactions"/i.test(query));
     expect(begin).toBeGreaterThanOrEqual(0);
     expect(lock).toBeGreaterThan(begin);
@@ -655,101 +656,195 @@ describe("allocateSalary（發薪分配）", () => {
   });
 });
 
-describe("紀錄的日期不能早於帳戶開始記帳的那天（建立帳戶的台北日期；起始餘額是那天的餘額）", () => {
-  const BEFORE_CATHAY = "「國泰」從 10 月 14 日開始記帳，日期不能更早";
-
-  /** 國泰 10/14 才開始記帳 郵局很早就開始了 */
+describe("記帳的日期早於帳戶開始記帳的那天：開始記帳日自動往前、起始餘額回推，目前餘額不變（起始餘額是開始那天的餘額，本來就包含這筆）", () => {
+  /** 國泰 10/14 才開始記帳 起始 10,000 郵局很早就開始了 起始 5,000 */
   async function accounts() {
-    const cathay = await insertAccount({ name: "國泰", openingBalance: 52_000, createdAt: noonOf("2026-10-14") });
-    const post = await insertAccount({ name: "郵局" });
+    const cathay = await insertAccount({ name: "國泰", openingBalance: 10_000, startDate: TODAY, createdAt: noonOf(TODAY) });
+    const post = await insertAccount({ name: "郵局", openingBalance: 5000 });
     return { cathay, post };
   }
 
-  it("記一筆 9/20 的支出到 10/14 建立的帳戶_丟使用者錯誤（寫出帳戶名稱與開始記帳的日期）_沒有寫入", async () => {
+  /** 開始記帳日 起始餘額與照全部紀錄算的目前餘額 */
+  async function stateOf(id: number) {
+    const [account] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, id));
+    const balance = accountBalances([account], await accountMonthFlows(account.userId)).get(id);
+    return { startDate: account.startDate, opening: account.openingBalance, balance: balance?.balance };
+  }
+
+  it("記一筆 3 天前（10/11）的支出 500_起始變 10,500、從 10/11 開始記帳，目前照舊 10,000", async () => {
     const { cathay } = await accounts();
 
-    expect(await userError(addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-09-20", amount: "350" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await userError(addTransaction(me, entry({ kind: "income", accountId: String(cathay.id), date: "2026-10-13" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await allRows()).toEqual([]);
+    expect(await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-11", amount: "500" }), NOW)).toMatchObject({ date: "2026-10-11", amount: 500 });
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-11", opening: 10_500, balance: 10_000 });
   });
 
-  it("日期就是建立的那天_可以", async () => {
+  it("補記的收入 1,000（10/01）_起始變 9,000，目前照舊 10,000", async () => {
     const { cathay } = await accounts();
 
-    expect(await addTransaction(me, entry({ accountId: String(cathay.id), date: TODAY }), NOW)).toMatchObject({ accountId: cathay.id, date: TODAY });
+    await addTransaction(me, entry({ kind: "income", accountId: String(cathay.id), date: "2026-10-01", amount: "1000" }), NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-01", opening: 9000, balance: 10_000 });
   });
 
-  it("建立的那天以台北時間為準（UTC 10/13 16:30 建立是台北 10/14）_10/13 不行、10/14 可以", async () => {
-    const lateNight = await insertAccount({ name: "台新", createdAt: new Date("2026-10-13T16:30:00Z") });
+  it("日期是開始記帳那天或之後_照一般的紀錄算：開始記帳日與起始餘額不動，目前餘額少 120", async () => {
+    const { cathay } = await accounts();
 
-    expect(await userError(addTransaction(me, entry({ accountId: String(lateNight.id), date: "2026-10-13" }), NOW))).toBe("「台新」從 10 月 14 日開始記帳，日期不能更早");
-    expect((await addTransaction(me, entry({ accountId: String(lateNight.id), date: TODAY }), NOW)).date).toBe(TODAY);
+    await addTransaction(me, entry({ accountId: String(cathay.id), date: TODAY }), NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: TODAY, opening: 10_000, balance: 9880 });
   });
 
-  it("轉帳_轉出或轉入的帳戶任一個還沒開始記帳都不行，訊息寫出是哪一個_沒有寫入", async () => {
+  it("開始記帳日往前之後，新的開始記帳日當天與之後的補記照一般的紀錄算（目前餘額會變），更早的才再往前", async () => {
+    const { cathay } = await accounts();
+    await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-11", amount: "500" }), NOW);
+
+    await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-12", amount: "200" }), NOW);
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-11", opening: 10_500, balance: 9800 });
+
+    await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-09", amount: "300" }), NOW);
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-09", opening: 10_800, balance: 9800 });
+  });
+
+  it("沒選開始記帳日的舊帳戶（照建立的台北日期：UTC 10/13 16:30 是台北 10/14）_補記 10/13 的支出 120：開始記帳日寫成 10/13、起始 2,120，目前照舊 2,000", async () => {
+    const legacy = await insertAccount({ name: "台新", openingBalance: 2000, startDate: null, createdAt: new Date("2026-10-13T16:30:00Z") });
+
+    await addTransaction(me, entry({ accountId: String(legacy.id), date: "2026-10-13" }), NOW);
+
+    expect(await stateOf(legacy.id)).toEqual({ startDate: "2026-10-13", opening: 2120, balance: 2000 });
+  });
+
+  it("轉帳兩邊各算各的：郵局轉 2,000 到國泰（10/10）_國泰起始扣掉 2,000、目前照舊；郵局早就開始記帳，照一般的轉出少 2,000", async () => {
     const { cathay, post } = await accounts();
 
-    expect(await userError(addTransaction(me, entry({ kind: "transfer", accountId: String(post.id), counterAccountId: String(cathay.id), date: "2026-09-20" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await userError(addTransaction(me, entry({ kind: "transfer", accountId: String(cathay.id), counterAccountId: String(post.id), date: "2026-09-20" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await allRows()).toEqual([]);
-    expect(await addTransaction(me, entry({ kind: "transfer", accountId: String(post.id), counterAccountId: String(cathay.id), date: TODAY }), NOW)).toMatchObject({ kind: "transfer", date: TODAY });
+    await addTransaction(me, entry({ kind: "transfer", accountId: String(post.id), counterAccountId: String(cathay.id), date: "2026-10-10", amount: "2000" }), NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-10", opening: 8000, balance: 10_000 });
+    expect(await stateOf(post.id)).toMatchObject({ opening: 5000, balance: 3000 });
   });
 
-  it("修改紀錄_日期改到開始記帳之前、或改到還沒開始記帳的帳戶（含轉入帳戶）_丟使用者錯誤_資料不變", async () => {
+  it("轉帳的兩個帳戶都還沒開始記帳（10/14 起始 10,000 轉 1,000 到 10/14 起始 3,000）_轉出的起始 11,000、轉入的起始 2,000，兩邊目前都照舊", async () => {
+    const { cathay } = await accounts();
+    const taishin = await insertAccount({ name: "台新", openingBalance: 3000, startDate: TODAY, createdAt: noonOf(TODAY) });
+
+    await addTransaction(me, entry({ kind: "transfer", accountId: String(cathay.id), counterAccountId: String(taishin.id), date: "2026-10-12", amount: "1000" }), NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-12", opening: 11_000, balance: 10_000 });
+    expect(await stateOf(taishin.id)).toEqual({ startDate: "2026-10-12", opening: 2000, balance: 3000 });
+  });
+
+  it("信用卡（起始未繳 3,000 存成 -3,000）補記 10/12 刷卡 500_起始變 -2,500（起始未繳 2,500），目前未繳照舊 3,000", async () => {
+    const card = await insertAccount({ name: "卡", kind: "credit", openingBalance: -3000, startDate: TODAY, createdAt: noonOf(TODAY) });
+
+    await addTransaction(me, entry({ accountId: String(card.id), date: "2026-10-12", amount: "500" }), NOW);
+
+    expect(await stateOf(card.id)).toEqual({ startDate: "2026-10-12", opening: -2500, balance: -3000 });
+  });
+
+  it("修改紀錄把日期改到開始記帳之前（10/14 的支出 100 改成 10/11）_起始扣掉這一筆變 10,100（原本的起始餘額已經包含它）、從 10/11 開始，目前不再多扣這筆", async () => {
+    const { cathay } = await accounts();
+    const lunch = await insertTransaction({ accountId: cathay.id, amount: 100, date: TODAY });
+    expect((await stateOf(cathay.id)).balance).toBe(9900);
+
+    expect(await updateTransaction(me, lunch.id, entry({ accountId: String(cathay.id), amount: "100", date: "2026-10-11" }), NOW)).toMatchObject({ date: "2026-10-11" });
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-11", opening: 10_100, balance: 10_000 });
+  });
+
+  it("修改紀錄改到還沒開始記帳的帳戶（郵局的支出 200 改記到國泰的 9/20）_國泰的起始扣掉 200，郵局照一般的少了這筆", async () => {
     const { cathay, post } = await accounts();
-    const onCathay = await insertTransaction({ accountId: cathay.id, amount: 100, date: TODAY });
     const onPost = await insertTransaction({ accountId: post.id, amount: 200, date: "2026-09-20" });
 
-    expect(await userError(updateTransaction(me, onCathay.id, entry({ accountId: String(cathay.id), date: "2026-09-20" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await userError(updateTransaction(me, onPost.id, entry({ accountId: String(cathay.id), date: "2026-09-20" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await userError(updateTransaction(me, onPost.id, entry({ kind: "transfer", accountId: String(post.id), counterAccountId: String(cathay.id), date: "2026-09-20" }), NOW))).toBe(BEFORE_CATHAY);
-    expect((await allRows()).map((t) => [t.kind, t.accountId, t.counterAccountId, t.date])).toEqual([
-      ["expense", cathay.id, null, TODAY],
-      ["expense", post.id, null, "2026-09-20"],
-    ]);
+    await updateTransaction(me, onPost.id, entry({ accountId: String(cathay.id), amount: "200", date: "2026-09-20" }), NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-09-20", opening: 10_200, balance: 10_000 });
+    expect(await stateOf(post.id)).toMatchObject({ opening: 5000, balance: 5000 });
   });
 
-  it("開始記帳之前的舊紀錄（這條規則之前記的）_修改時也要改成開始記帳之後的日期；刪除照樣可以", async () => {
+  it("開始記帳之前的舊紀錄（這條規則之前記的，已經算在目前餘額裡）_只改備註：開始記帳日移到那天，起始與目前餘額都不變；刪除照樣可以", async () => {
     const { cathay } = await accounts();
     const legacy = await insertTransaction({ accountId: cathay.id, amount: 350, date: "2026-09-20" });
 
-    expect(await userError(updateTransaction(me, legacy.id, entry({ accountId: String(cathay.id), amount: "350", date: "2026-09-20", note: "補備註" }), NOW))).toBe(BEFORE_CATHAY);
-    expect(await updateTransaction(me, legacy.id, entry({ accountId: String(cathay.id), amount: "350", date: TODAY }), NOW)).toMatchObject({ date: TODAY });
+    expect(await updateTransaction(me, legacy.id, entry({ accountId: String(cathay.id), amount: "350", date: "2026-09-20", note: "補備註" }), NOW)).toMatchObject({ note: "補備註" });
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-09-20", opening: 10_000, balance: 9650 });
     expect(await deleteTransaction(me, legacy.id)).toBe(true);
   });
 
-  it("發薪分配_入帳帳戶還沒開始記帳_丟使用者錯誤_什麼都不寫入", async () => {
+  it("發薪分配：郵局收 43,000（10/05）再轉 5,000 到還沒開始記帳的國泰_國泰起始扣掉 5,000、目前照舊；郵局照一般的多 38,000", async () => {
     const { cathay, post } = await accounts();
 
-    expect(await userError(allocateSalary(me, { accountId: String(cathay.id), categoryId: "", amount: "43,000", date: "2026-10-05", note: "", transfers: [{ accountId: String(post.id), amount: "100" }] }, NOW))).toBe(
-      "「國泰」從 10 月 14 日開始記帳，日期不能更早",
+    await allocateSalary(me, { accountId: String(post.id), categoryId: "", amount: "43,000", date: "2026-10-05", note: "", transfers: [{ accountId: String(cathay.id), amount: "5000" }] }, NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-05", opening: 5000, balance: 10_000 });
+    expect(await stateOf(post.id)).toMatchObject({ opening: 5000, balance: 43_000 });
+  });
+
+  it("發薪分配：入帳的國泰（起始 50,000）還沒開始記帳_收入 43,000 與轉出 5,000 一起算，起始變 12,000、目前照舊 50,000", async () => {
+    const cathay = await insertAccount({ name: "國泰", openingBalance: 50_000, startDate: TODAY, createdAt: noonOf(TODAY) });
+    const post = await insertAccount({ name: "郵局", openingBalance: 5000 });
+
+    await allocateSalary(me, { accountId: String(cathay.id), categoryId: "", amount: "43,000", date: "2026-10-05", note: "", transfers: [{ accountId: String(post.id), amount: "5000" }] }, NOW);
+
+    expect(await stateOf(cathay.id)).toEqual({ startDate: "2026-10-05", opening: 12_000, balance: 50_000 });
+    expect(await stateOf(post.id)).toMatchObject({ opening: 5000, balance: 10_000 });
+  });
+
+  it("回推後的起始超過資料庫的範圍（起始 99,999,500 補記支出 1,000 會變 100,000,500；證券帳戶起始成本 500 補記轉入 1,000 會變 -500）_丟看得懂的使用者錯誤，什麼都不寫", async () => {
+    const { post } = await accounts();
+    const rich = await insertAccount({ name: "大戶", openingBalance: 99_999_500, startDate: TODAY, createdAt: noonOf(TODAY) });
+    const broker = await insertAccount({ name: "證券", kind: "investment", openingBalance: 2000, openingCost: 500, startDate: TODAY, createdAt: noonOf(TODAY) });
+
+    expect(await userError(addTransaction(me, entry({ accountId: String(rich.id), date: "2026-10-11", amount: "1000" }), NOW))).toBe("記到「大戶」開始記帳之前，起始的金額會超過 1 億元或成本變成負的，請確認日期與金額");
+    expect(await userError(addTransaction(me, entry({ kind: "transfer", accountId: String(post.id), counterAccountId: String(broker.id), date: "2026-10-11", amount: "1000" }), NOW))).toBe(
+      "記到「證券」開始記帳之前，起始的金額會超過 1 億元或成本變成負的，請確認日期與金額",
     );
     expect(await allRows()).toEqual([]);
+    expect(await stateOf(rich.id)).toEqual({ startDate: TODAY, opening: 99_999_500, balance: 99_999_500 });
+    expect(await stateOf(broker.id)).toMatchObject({ startDate: TODAY, opening: 2000 });
   });
 
-  it("發薪分配_轉入的帳戶有一個還沒開始記帳_丟使用者錯誤（寫出是哪一個）_連收入也不寫入；日期是開始記帳那天就可以", async () => {
-    const { cathay, post } = await accounts();
-    const broker = await insertAccount({ name: "證券", kind: "investment" });
-    const salary = (date: string): SalaryFields => ({
-      accountId: String(post.id),
-      categoryId: "",
-      amount: "43,000",
-      date,
-      note: "",
-      transfers: [
-        { accountId: String(broker.id), amount: "5000" },
-        { accountId: String(cathay.id), amount: "100" },
-      ],
-    });
+  it("停用的帳戶照樣不能記、未來的日期照樣不行_開始記帳日與起始餘額都不動", async () => {
+    const closed = await insertAccount({ name: "舊帳戶", openingBalance: 1000, active: false, startDate: TODAY, createdAt: noonOf(TODAY) });
 
-    expect(await userError(allocateSalary(me, salary("2026-10-05"), NOW))).toBe(BEFORE_CATHAY);
+    expect(await userError(addTransaction(me, entry({ accountId: String(closed.id), date: "2026-10-01" }), NOW))).toBe(INACTIVE);
+    expect(await userError(addTransaction(me, entry({ accountId: String(closed.id), date: "2026-10-15" }), NOW))).toBe("不能記錄未來的日期");
+    expect(await stateOf(closed.id)).toEqual({ startDate: TODAY, opening: 1000, balance: 1000 });
     expect(await allRows()).toEqual([]);
-    expect((await allocateSalary(me, salary(TODAY), NOW)).transfers).toHaveLength(2);
   });
 
-  it("別人的帳戶（比紀錄的日期晚建立）_當作找不到，不寫出別人帳戶的名稱與日期", async () => {
+  it("同時補記兩筆（10/09 支出 500、10/11 支出 300）_照一筆接一筆的結果：從 10/09 開始，起始與目前餘額是兩種先後順序之一，不會漏掉一筆的回推或把開始記帳日改回比紀錄晚", async () => {
+    const { cathay } = await accounts();
+
+    await Promise.all([
+      addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-09", amount: "500" }), NOW),
+      addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-11", amount: "300" }), NOW),
+    ]);
+
+    const state = await stateOf(cathay.id);
+    expect(state.startDate).toBe("2026-10-09");
+    // 先記 10/11 兩筆都往前回推 先記 10/09 的話 10/11 已經在開始記帳日之後 照一般的扣
+    expect([
+      { opening: 10_800, balance: 10_000 },
+      { opening: 10_500, balance: 9700 },
+    ]).toContainEqual({ opening: state.opening, balance: state.balance });
+  });
+
+  it("交易裡先鎖使用者、再用 for update 鎖帳戶，之後才改開始記帳日與起始餘額、寫紀錄：同時補記的會等前一筆寫完；PGlite 只有一條連線，所以直接看送出的 SQL", async () => {
+    const { cathay } = await accounts();
+    const queries = logQueries(getDb());
+
+    await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-11", amount: "500" }), NOW);
+
+    const at = (pattern: RegExp) => queries.findIndex((query) => pattern.test(query));
+    const order = [at(/^begin$/), at(/from "core_users" where .* for key share$/i), at(/from "savings_accounts" where .* for update$/i), at(/^update "savings_accounts"/i), at(/^insert into "savings_transactions"/i)];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("別人的帳戶（比紀錄的日期晚建立）_當作找不到，不寫出別人帳戶的名稱，別人帳戶的開始記帳日與起始餘額都不動", async () => {
     const { post } = await accounts();
-    const theirs = await insertAccount({ name: "別人的秘密帳戶", userId: other, createdAt: noonOf("2026-10-14") });
+    const theirs = await insertAccount({ name: "別人的秘密帳戶", userId: other, openingBalance: 7000, startDate: TODAY, createdAt: noonOf(TODAY) });
 
     const messages = [
       await userError(addTransaction(me, entry({ accountId: String(theirs.id), date: "2026-09-20" }), NOW)),
@@ -759,6 +854,7 @@ describe("紀錄的日期不能早於帳戶開始記帳的那天（建立帳戶�
 
     expect(messages).toEqual([ACCOUNT_NOT_FOUND, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_FOUND]);
     expect(await allRows()).toEqual([]);
+    expect(await stateOf(theirs.id)).toEqual({ startDate: TODAY, opening: 7000, balance: 7000 });
   });
 });
 

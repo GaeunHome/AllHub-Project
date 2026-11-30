@@ -98,11 +98,10 @@ type BuySellFormProps = {
   /** 啟用中的存款帳戶 買進從這裡扣款 賣出入帳到這裡 */
   accounts: AccountOption[];
   today: DateKey;
-  minDate: DateKey;
 } & DoneProps;
 
 /** 金額照券商的成交填 買進含手續費 賣出是實際入帳 */
-export function BuySellForm({ side, holding, accounts, today, minDate, onDone, onCancel }: BuySellFormProps) {
+export function BuySellForm({ side, holding, accounts, today, onDone, onCancel }: BuySellFormProps) {
   const buy = side === "buy";
   const { state, pending, formProps } = useDialogForm(buy ? buyHoldingAction : sellHoldingAction, onDone);
 
@@ -118,7 +117,7 @@ export function BuySellForm({ side, holding, accounts, today, minDate, onDone, o
         <AmountField name="amount" label={buy ? "實際扣款（含手續費）" : "實際入帳"} required />
       </div>
       <AccountSelect name={buy ? "fromAccountId" : "toAccountId"} label={buy ? "扣款帳戶" : "入帳帳戶"} accounts={accounts} defaultValue={pickAccount(accounts, holding.settlementAccountId)} />
-      <DateField defaultValue={today} today={today} min={minDate} />
+      <DateField defaultValue={today} today={today} />
       <NoteField placeholder={`留空會寫「${buy ? "買進" : "賣出"} ${holding.symbol} N 股」`} />
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label={buy ? "記下買進" : "記下賣出"} pendingLabel="記錄中…" />

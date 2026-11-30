@@ -23,6 +23,7 @@ export const SALARY_TO_CREDIT = "發薪分配不能轉到信用卡";
 export const ADJUST_TOO_LARGE = "跟目前的餘額差超過 1 億元，請確認輸入的金額";
 export const BALANCE_NOT_FOR_CREDIT = "信用卡不用更新餘額：刷卡請記一筆，繳款請用繳卡費";
 export const BALANCE_HELD_INVESTMENT = "這個投資帳戶有持股：市值照股價算，要對帳請修改持股";
+export const BACKDATE_OUT_OF_RANGE = (name: string) => `記到「${name}」開始記帳之前，起始的金額會超過 1 億元或成本變成負的，請確認日期與金額`;
 
 export const HOLDING_NOT_INVESTMENT = "持股要放在投資帳戶";
 export const HELD_INVESTMENT_TRANSFER = "這個投資帳戶有持股：轉進轉出請用買進或賣出";

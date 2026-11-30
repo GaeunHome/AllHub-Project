@@ -1,4 +1,4 @@
-import { formatSlashDate, latestOf, type DateKey } from "../lib/dates";
+import { formatSlashDate, type DateKey } from "../lib/dates";
 import type { CategoryKind, RecurringMode } from "../lib/kinds";
 import { suggestAllocation, type AccountBalance, type AllocationLine } from "../lib/ledger";
 import { formatSignedTwd } from "../lib/money";
@@ -47,12 +47,6 @@ export function salaryPreview(accounts: readonly SalaryAccountOption[], receivin
   });
   const remainder = salary === null ? null : lines.reduce((left, line) => left - (line.amount ?? 0), salary);
   return { lines, remainder, blocked: lines.some((line) => line.invalid) || (remainder !== null && remainder < 0) };
-}
-
-/** 入帳帳戶與真的要轉入的帳戶都要已經開始記帳 伺服器才收 */
-export function salaryStartDate(accounts: readonly SalaryAccountOption[], receivingAccountId: number, lines: readonly SalaryLine[]): string | undefined {
-  const startOf = (id: number) => accounts.find((account) => account.id === id)?.startDate;
-  return latestOf([startOf(receivingAccountId), ...lines.filter((line) => (line.amount ?? 0) > 0).map((line) => startOf(line.accountId))]) ?? undefined;
 }
 
 /** 發薪分配視窗的狀態 edits 是改過的各行的字 */

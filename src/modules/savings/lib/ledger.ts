@@ -1,6 +1,6 @@
 import type { CardBill } from "./cards";
 import { earliestOf, taipeiToday, type DateKey } from "./dates";
-import type { AccountKind, CategoryKind } from "./kinds";
+import type { AccountKind, CategoryKind, TransactionKind } from "./kinds";
 import type { MonthKey } from "./month";
 
 // 頁面與表單共用同一套計算 資料庫只給每個帳戶與分類每月的合計
@@ -110,11 +110,52 @@ type FlowTotals = Omit<AccountMonthFlow, "accountId" | "month">;
 const noFlow = (): FlowTotals => ({ income: 0, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 });
 
 /**
- * 起始餘額是開始記帳那天的餘額 紀錄不能更早 表單拿它當日期的 min
+ * 起始餘額是開始記帳那天的餘額 補記更早的紀錄時跟著往前 見 movedStart
  * 沒選過的舊帳戶從建立帳戶的台北日期算
  */
 export function accountStartDate(account: Pick<AccountLike, "startDate" | "createdAt">): DateKey {
   return account.startDate ?? taipeiToday(account.createdAt);
+}
+
+/** 算餘額只要這幾個欄位 調整的 amount 帶正負號 */
+export type LedgerEntry = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number };
+
+const touches = (entry: Pick<LedgerEntry, "accountId" | "counterAccountId">, accountId: number) => entry.accountId === accountId || entry.counterAccountId === accountId;
+
+/** 一筆紀錄讓這個帳戶的餘額變多少 正負號跟 accountBalances 一樣 */
+function entryEffect(entry: LedgerEntry, accountId: number): number {
+  const own = entry.accountId !== accountId ? 0 : entry.kind === "income" || entry.kind === "adjust" ? entry.amount : 0 - entry.amount;
+  return own + (entry.kind === "transfer" && entry.counterAccountId === accountId ? entry.amount : 0);
+}
+
+/** 投資的成本只跟著轉進轉出變 */
+function costEffect(entry: LedgerEntry, accountId: number): number {
+  if (entry.kind !== "transfer") return 0;
+  return (entry.counterAccountId === accountId ? entry.amount : 0) - (entry.accountId === accountId ? entry.amount : 0);
+}
+
+export type StartMove = Pick<AccountLike, "startDate" | "openingBalance" | "openingCost">;
+
+/**
+ * 起始餘額是開始那天的餘額 更早的紀錄本來就包含在裡面 扣掉它們的影響目前的餘額與成本才不變
+ * replaced 是修改前的那一筆 它本來就在開始日之前時已經算在目前餘額裡 只移日期 不用動時是 null
+ */
+export function movedStart(
+  account: Pick<AccountLike, "id" | "kind" | "openingBalance" | "openingCost" | "startDate" | "createdAt">,
+  date: DateKey,
+  entries: readonly LedgerEntry[],
+  replaced?: Pick<LedgerEntry, "accountId" | "counterAccountId"> & { date: DateKey },
+): StartMove | null {
+  const start = accountStartDate(account);
+  const touched = entries.filter((entry) => touches(entry, account.id));
+  if (date >= start || touched.length === 0) return null;
+  if (replaced !== undefined && replaced.date < start && touches(replaced, account.id)) return { startDate: date, openingBalance: account.openingBalance, openingCost: account.openingCost };
+  const effect = sum(touched.map((entry) => entryEffect(entry, account.id)));
+  const moved = { startDate: date, openingBalance: account.openingBalance - effect, openingCost: account.openingCost };
+  if (account.kind !== "investment") return moved;
+  // 沒填起始成本時成本跟著起始市值算 這一筆不是轉帳就要寫下原本的成本
+  const cost = sum(touched.map((entry) => costEffect(entry, account.id)));
+  return { ...moved, openingCost: account.openingCost === null && cost === effect ? null : (account.openingCost ?? account.openingBalance) - cost };
 }
 
 /** 起始餘額加上全部紀錄 投資另外算成本 信用卡另外算未繳 */

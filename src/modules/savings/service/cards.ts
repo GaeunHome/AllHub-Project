@@ -19,7 +19,7 @@ import {
   STATEMENT_DAY_MISMATCH,
   SavingsUserError,
 } from "./errors";
-import { flowsBy, ownAccounts, requireAccount, requireCategory, requireStarted, valid, type AccountRef } from "./shared";
+import { flowsBy, moveStartBack, ownAccounts, requireAccount, requireCategory, valid, type AccountRef } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在
 // 鎖的順序 使用者 帳戶 分類 帳單 最後才寫紀錄 跟刪除帳號與帳戶的連帶刪除一樣
@@ -185,13 +185,13 @@ export async function payCard(
   return db().transaction(async (tx) => {
     // 先鎖使用者再鎖帳戶 新紀錄的外鍵也要鎖使用者 反了會跟刪除帳號互相等
     await lockUserRow(tx, userId, "key share");
-    const accounts = await ownAccounts(tx, userId, [input.cardId, input.fromAccountId], "share");
+    const accounts = await ownAccounts(tx, userId, [input.cardId, input.fromAccountId], "update");
     const cardRef = requireAccount(accounts, input.cardId, true);
     if (cardRef.kind !== "credit") throw new SavingsUserError(PAY_CARD_NOT_CREDIT);
     const from = requireAccount(accounts, input.fromAccountId, true);
     if (from.kind !== "deposit") throw new SavingsUserError(PAY_FROM_NOT_DEPOSIT);
-    requireStarted(cardRef, input.date);
-    requireStarted(from, input.date);
+    // 開始記帳日先往前再讀卡 帳單照移過的起始餘額算 不含這次繳的
+    await moveStartBack(tx, userId, accounts, input.date, [{ kind: "transfer", accountId: from.id, counterAccountId: cardRef.id, amount: input.amount }]);
     const [card] = await tx.select(cardColumns).from(savingsAccounts).where(eq(savingsAccounts.id, cardRef.id));
     const categoryId = input.billAmount === null ? null : input.categoryId;
     if (categoryId !== null) await requireCategory(tx, userId, categoryId, "expense", "key share");

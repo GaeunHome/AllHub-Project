@@ -182,8 +182,8 @@ describe("待處理", () => {
     expect(entry.confirm?.regularBuy).toMatchObject({ closeCents: null, estimate: null });
   });
 
-  it("確認的日期預設那一期的日期，不能早於帳戶開始記帳的那天（收支沒有轉入的帳戶）", () => {
-    expect(entryOf("recurring:3:").confirm).toMatchObject({ period: "2026-08", date: "2026-08-08", minDate: "2026-01-05", where: [{ label: "帳戶", value: "生活費帳戶" }, { label: "分類", value: "水電" }] });
+  it("確認的日期預設那一期的日期", () => {
+    expect(entryOf("recurring:3:").confirm).toMatchObject({ period: "2026-08", date: "2026-08-08", where: [{ label: "帳戶", value: "生活費帳戶" }, { label: "分類", value: "水電" }] });
   });
 
   it("還沒到的那一期先確認時，日期預設今天，不能記未來", () => {

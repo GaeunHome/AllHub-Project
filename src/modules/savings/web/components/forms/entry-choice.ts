@@ -1,10 +1,9 @@
-import { latestOf } from "../../../lib/dates";
 import type { AccountKind, CategoryKind, EntryKind } from "../../../lib/kinds";
 
 // 記帳與固定收支的欄位連動 不依賴 React 才能直接測
 
 /** 選填的欄位由頁面帶進來 沒帶就不做那一項 交給伺服器檢查 */
-export type ChoiceAccount = { id: number; kind?: AccountKind; payFromAccountId?: number | null; startDate?: string; withHoldings?: boolean };
+export type ChoiceAccount = { id: number; kind?: AccountKind; payFromAccountId?: number | null; withHoldings?: boolean };
 type ChoiceCategory = { id: number; kind: CategoryKind };
 
 /** cardPayment 是自動排成繳卡費的那張卡 自己改過轉出或轉入就清掉 */
@@ -79,10 +78,4 @@ export function initialEntryChoice(start: ChoiceStart, accounts: readonly Choice
 /** 轉帳要有另一個帳戶可以轉入 */
 export function cannotTransfer(choice: EntryChoice): boolean {
   return choice.kind === "transfer" && (choice.counterId === undefined || choice.accountId === undefined);
-}
-
-/** 開始記帳之前的日期伺服器不收 轉帳看比較晚開始的那個帳戶 */
-export function entryStartDate(choice: EntryChoice, accounts: readonly ChoiceAccount[]): string | undefined {
-  const ids = choice.kind === "transfer" ? [choice.accountId, choice.counterId] : [choice.accountId];
-  return latestOf(ids.map((id) => accounts.find((account) => account.id === id)?.startDate)) ?? undefined;
 }

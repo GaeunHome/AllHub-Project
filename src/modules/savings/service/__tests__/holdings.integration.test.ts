@@ -138,7 +138,7 @@ describe("buyHolding（買進）", () => {
     expect(holding).toMatchObject({ shares: 31, cost: 7916 });
   });
 
-  it("錢要從存款帳戶出；帳戶停用、日期早於開始記帳或在未來都不行；都不寫入", async () => {
+  it("錢要從存款帳戶出；帳戶停用或日期在未來都不行；都不寫入", async () => {
     const { etf } = await setup();
     const card = await insertAccount({ name: "國泰卡", kind: "credit" });
     const closed = await insertAccount({ name: "舊帳戶", active: false });
@@ -146,10 +146,31 @@ describe("buyHolding（買進）", () => {
 
     expect(await userError(buyHolding(me, buy(etf.id, card.id), NOW))).toBe("買進賣出的錢要從存款帳戶轉，請選存款帳戶");
     expect(await userError(buyHolding(me, buy(etf.id, closed.id), NOW))).toBe("這個帳戶已停用，請先恢復");
-    expect(await userError(buyHolding(me, buy(etf.id, late.id), NOW))).toBe("「新帳戶」從 10 月 10 日開始記帳，日期不能更早");
     expect(await userError(buyHolding(me, buy(etf.id, late.id, { date: "2026-10-16" }), NOW))).toBe("不能記錄未來的日期");
     expect(await transactions()).toEqual([]);
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 12, cost: 3000 });
+  });
+
+  it("買進的日期（10/05）早於扣款帳戶開始記帳（10/10，起始 20,000）_扣款帳戶從 10/05 開始、起始變 24,916，目前餘額照舊；證券帳戶早就開始記帳不動；持股照樣加上股數與成本", async () => {
+    const { etf } = await setup();
+    const late = await insertAccount({ name: "新帳戶", openingBalance: 20_000, createdAt: new Date("2026-10-10T04:00:00Z") });
+
+    await buyHolding(me, buy(etf.id, late.id), NOW);
+
+    const [row] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, late.id));
+    expect(row).toMatchObject({ startDate: "2026-10-05", openingBalance: 24_916 });
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 31, cost: 7916 });
+  });
+
+  it("賣出的日期（10/14）早於證券帳戶開始記帳（10/15，起始市值 9,000、起始成本 8,000）_證券帳戶從 10/14 開始，起始市值 10,300、起始成本 9,300（轉出的錢加回來，目前的市值與成本不變）", async () => {
+    const bank = await insertAccount({ name: "台銀" });
+    const broker = await insertAccount({ name: "新證券", kind: "investment", openingBalance: 9000, openingCost: 8000, createdAt: NOW });
+    const etf = await insertHolding({ accountId: broker.id });
+
+    await sellHolding(me, sell(etf.id, bank.id), NOW);
+
+    const [row] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, broker.id));
+    expect(row).toMatchObject({ startDate: "2026-10-14", openingBalance: 10_300, openingCost: 9300 });
   });
 
   it("總成本會超過 1 億_擋下", async () => {
@@ -171,7 +192,7 @@ describe("buyHolding（買進）", () => {
     expect(await holdingOf(theirs.id)).toMatchObject({ shares: 12, cost: 3000 });
   });
 
-  it("先鎖使用者、再鎖帳戶（for share）、最後鎖持股（for update），然後才寫紀錄與改持股", async () => {
+  it("先鎖使用者、再鎖帳戶（for update，補記時接著改開始記帳日）、最後鎖持股（for update），然後才寫紀錄與改持股", async () => {
     const { bank, etf } = await setup();
     const statements = logQueries(getDb());
 
@@ -181,7 +202,7 @@ describe("buyHolding（買進）", () => {
     const order = [
       at(/^begin$/),
       at(/from "core_users" where .* for key share$/i),
-      at(/from "savings_accounts" where .* for share$/i),
+      at(/from "savings_accounts" where .* for update$/i),
       at(/from "savings_holdings" where .* for update$/i),
       at(/^insert into "savings_transactions"/i),
       at(/^update "savings_holdings"/i),
@@ -294,6 +315,18 @@ describe("刪除與修改買賣紀錄", () => {
     expect(await userError(updateTransaction(me, transaction.id, { ...same, amount: "5000", date: "2026-10-06", note: "" }, NOW))).toBe(blocked);
     expect(await userError(updateTransaction(me, transaction.id, { ...same, accountId: String(broker.id), date: "2026-10-06", note: "" }, NOW))).toBe(blocked);
     expect(await userError(updateTransaction(me, transaction.id, { ...same, kind: "expense", date: "2026-10-06", note: "" }, NOW))).toBe(blocked);
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 31, cost: 7916 });
+  });
+
+  it("修改買賣紀錄把日期改到扣款帳戶開始記帳之前（10/12 買進 4,916 改成 10/05，帳戶 10/10 開始、起始 20,000）_扣款帳戶從 10/05 開始，起始扣掉這筆轉出變 24,916；持股不動", async () => {
+    const { broker, etf } = await setup();
+    const late = await insertAccount({ name: "新帳戶", openingBalance: 20_000, createdAt: new Date("2026-10-10T04:00:00Z") });
+    const { transaction } = await buyHolding(me, buy(etf.id, late.id, { date: "2026-10-12" }), NOW);
+
+    await updateTransaction(me, transaction.id, { kind: "transfer", accountId: String(late.id), counterAccountId: String(broker.id), categoryId: "", amount: "4,916", date: "2026-10-05", note: "" }, NOW);
+
+    const [row] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, late.id));
+    expect(row).toMatchObject({ startDate: "2026-10-05", openingBalance: 24_916 });
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 31, cost: 7916 });
   });
 });

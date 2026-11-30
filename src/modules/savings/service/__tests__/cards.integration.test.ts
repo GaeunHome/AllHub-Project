@@ -80,6 +80,30 @@ describe("payCard（繳卡費）", () => {
     expect(await userError(payCard(me, pay(card.id, theirBank.id), NOW))).toBe(ACCOUNT_NOT_FOUND);
     expect((await transactions()).filter((t) => t.kind === "transfer")).toEqual([]);
   });
+
+  it("繳款日（10/12）早於卡開始記帳（10/15，起始未繳 6,340 存成 -6,340）_卡從 10/12 開始，起始變 -12,680（繳之前欠更多），目前未繳照舊 6,340；扣款帳戶早就開始記帳，照一般的少 6,340", async () => {
+    const living = await insertAccount({ name: "生活費帳戶", openingBalance: 80_000 });
+    const card = await insertAccount({ name: "新卡", kind: "credit", openingBalance: -6340, createdAt: NOW });
+
+    await payCard(me, pay(card.id, living.id, { date: "2026-10-12" }), NOW);
+
+    const balances = accountBalances(await listAccounts(me), await accountMonthFlows(me));
+    const [row] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, card.id));
+    expect(row).toMatchObject({ startDate: "2026-10-12", openingBalance: -12_680 });
+    expect(balances.get(card.id)?.owed).toBe(6340);
+    expect(balances.get(living.id)?.balance).toBe(73_660);
+  });
+
+  it("繳款日早於卡開始記帳、同時填 10/5 的帳單 12,680（卡 10/10 開始，起始未繳 6,340，10/08 繳了 6,340）_先把開始記帳日與起始餘額往前再算帳單：結帳日的未繳是 12,680，跟帳單一樣，不補記差額", async () => {
+    const living = await insertAccount({ name: "生活費帳戶", openingBalance: 80_000 });
+    const card = await insertAccount({ name: "新卡", kind: "credit", openingBalance: -6340, statementDay: 5, createdAt: new Date("2026-10-10T04:00:00Z") });
+
+    const result = await payCard(me, pay(card.id, living.id, { date: "2026-10-08", billAmount: "12,680", dueDate: "2026-10-20" }), NOW);
+
+    expect(result).toMatchObject({ difference: 0, bill: { statementDate: "2026-10-05", amount: 12_680 } });
+    expect(await reconciles()).toEqual([]);
+    expect((await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, card.id)))[0]).toMatchObject({ startDate: "2026-10-08", openingBalance: -12_680 });
+  });
 });
 
 describe("cardDailyFlows（信用卡每天的流量）", () => {

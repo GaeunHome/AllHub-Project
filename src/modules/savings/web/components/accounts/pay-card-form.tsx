@@ -29,7 +29,7 @@ export function PayCardForm({ draft, accounts, today, onDone, onCancel }: PayCar
       <AmountField name="amount" label="繳款金額（元）" defaultValue={draft.amount > 0 ? draft.amount : null} required autoFocus large />
       <div className="grid gap-4 sm:grid-cols-2">
         <AccountSelect name="fromAccountId" label="從哪個帳戶繳" accounts={accounts} defaultValue={pickAccount(accounts, draft.payFromAccountId)} />
-        <DateField defaultValue={today} today={today} min={draft.minDate} />
+        <DateField defaultValue={today} today={today} />
       </div>
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label="已繳" pendingLabel="記錄中…" />

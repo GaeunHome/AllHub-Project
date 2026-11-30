@@ -12,6 +12,7 @@ import {
   earliestFlowMonth,
   expenseSlices,
   monthTotals,
+  movedStart,
   shownFigure,
   suggestAllocation,
   targetProgress,
@@ -97,6 +98,85 @@ describe("accountStartDate（開始記帳的那天：起始餘額是那天的餘
 
   it("選了開始記帳日_就是那天，跟建立的時間無關（11/11 才建立、從 10/1 開始記帳）", () => {
     expect(accountStartDate({ startDate: "2026-10-01", createdAt: createdOn("2026-11-11") })).toBe("2026-10-01");
+  });
+});
+
+describe("movedStart（補記比開始記帳日早的紀錄：開始記帳日移到那天，起始餘額回推，目前的餘額與成本不變）", () => {
+  const OCT_14 = { startDate: "2026-10-14", createdAt: createdOn("2026-10-20") };
+  const expense = (accountId: number, amount: number) => ({ kind: "expense" as const, accountId, counterAccountId: null, amount });
+  const transfer = (accountId: number, counterAccountId: number, amount: number) => ({ kind: "transfer" as const, accountId, counterAccountId, amount });
+  const balanceAfter = (target: AccountLike, flows: ReturnType<typeof flow>[]) => accountBalances([target], flows).get(target.id);
+
+  it("起始 10,000、10/14 開始記帳，補記 10/11 的支出 500_起始變 10,500、從 10/11 開始；加上這筆後目前照舊 10,000", () => {
+    const bank = account({ id: 1, openingBalance: 10_000, ...OCT_14 });
+
+    const moved = movedStart(bank, "2026-10-11", [expense(1, 500)]);
+
+    expect(moved).toEqual({ startDate: "2026-10-11", openingBalance: 10_500, openingCost: null });
+    expect(balanceAfter({ ...bank, ...moved }, [flow(1, "2026-10", { expense: 500 })])?.balance).toBe(10_000);
+  });
+
+  it("日期就是開始記帳那天或更晚_不用動（null）；紀錄沒用到這個帳戶也不動", () => {
+    const bank = account({ id: 1, openingBalance: 10_000, ...OCT_14 });
+
+    expect(movedStart(bank, "2026-10-14", [expense(1, 500)])).toBeNull();
+    expect(movedStart(bank, "2026-10-15", [expense(1, 500)])).toBeNull();
+    expect(movedStart(bank, "2026-10-11", [expense(2, 500)])).toBeNull();
+  });
+
+  it("沒選開始記帳日的舊帳戶照建立的台北日期算（UTC 10/13 16:30 是台北 10/14）_10/13 的紀錄要往前", () => {
+    const legacy = account({ id: 1, openingBalance: 2000, startDate: null, createdAt: new Date("2026-10-13T16:30:00Z") });
+
+    expect(movedStart(legacy, "2026-10-13", [expense(1, 120)])).toEqual({ startDate: "2026-10-13", openingBalance: 2120, openingCost: null });
+  });
+
+  it("轉帳兩邊各算各的：轉出的起始加回 2,000，轉入的起始扣掉 2,000", () => {
+    const from = account({ id: 1, openingBalance: 10_000, ...OCT_14 });
+    const to = account({ id: 2, openingBalance: 3000, ...OCT_14 });
+    const move = [transfer(1, 2, 2000)];
+
+    expect(movedStart(from, "2026-10-10", move)?.openingBalance).toBe(12_000);
+    expect(movedStart(to, "2026-10-10", move)?.openingBalance).toBe(1000);
+  });
+
+  it("信用卡的餘額是負的（起始未繳 3,000 存成 -3,000）：補記刷卡 500_起始變 -2,500（起始未繳 2,500）、目前未繳照舊 3,000；補記繳款 1,000_起始變 -4,000", () => {
+    const card = account({ id: 1, kind: "credit", openingBalance: -3000, ...OCT_14 });
+
+    const charged = movedStart(card, "2026-10-12", [expense(1, 500)]);
+    expect(charged?.openingBalance).toBe(-2500);
+    expect(balanceAfter({ ...card, ...charged }, [flow(1, "2026-10", { expense: 500 })])?.owed).toBe(3000);
+    expect(movedStart(card, "2026-10-12", [transfer(9, 1, 1000)])?.openingBalance).toBe(-4000);
+  });
+
+  it("同一天好幾筆一起寫（發薪分配：收入 43,000、轉出 5,000）_合起來算一次：起始扣掉 38,000", () => {
+    const bank = account({ id: 1, openingBalance: 50_000, ...OCT_14 });
+
+    expect(movedStart(bank, "2026-10-05", [{ kind: "income", accountId: 1, counterAccountId: null, amount: 43_000 }, transfer(1, 2, 5000)])?.openingBalance).toBe(12_000);
+  });
+
+  it("證券帳戶（起始市值 20,000、起始成本 18,000）補記轉入 1,000_起始市值 19,000、起始成本 17,000，目前的市值與成本都不變", () => {
+    const broker = account({ id: 1, kind: "investment", openingBalance: 20_000, openingCost: 18_000, ...OCT_14 });
+
+    const moved = movedStart(broker, "2026-10-12", [transfer(2, 1, 1000)]);
+
+    expect(moved).toEqual({ startDate: "2026-10-12", openingBalance: 19_000, openingCost: 17_000 });
+    expect(balanceAfter({ ...broker, ...moved }, [flow(1, "2026-10", { transferIn: 1000 })])).toMatchObject({ balance: 20_000, cost: 18_000 });
+  });
+
+  it("證券帳戶沒填起始成本（跟市值一樣）、補記收入 300（例如股利）_起始成本寫成原本的 20,000，成本才不會跟著少 300", () => {
+    const broker = account({ id: 1, kind: "investment", openingBalance: 20_000, openingCost: null, ...OCT_14 });
+
+    const moved = movedStart(broker, "2026-10-12", [{ kind: "income", accountId: 1, counterAccountId: null, amount: 300 }]);
+
+    expect(moved).toEqual({ startDate: "2026-10-12", openingBalance: 19_700, openingCost: 20_000 });
+    expect(balanceAfter({ ...broker, ...moved }, [flow(1, "2026-10", { income: 300 })])).toMatchObject({ balance: 20_000, cost: 20_000 });
+  });
+
+  it("修改的是本來就在開始記帳日之前的舊紀錄（這條規則之前記的，已經算在目前餘額裡）_只把開始記帳日移過去，起始餘額不變", () => {
+    const bank = account({ id: 1, openingBalance: 52_000, ...OCT_14 });
+
+    expect(movedStart(bank, "2026-09-20", [expense(1, 350)], { ...expense(1, 350), date: "2026-09-20" })).toEqual({ startDate: "2026-09-20", openingBalance: 52_000, openingCost: null });
+    expect(movedStart(bank, "2026-09-20", [expense(1, 350)], { ...expense(1, 350), date: "2026-10-15" })?.openingBalance).toBe(52_350);
   });
 });
 

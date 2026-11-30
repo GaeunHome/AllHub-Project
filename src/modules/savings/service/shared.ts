@@ -5,11 +5,12 @@ import { valueOrThrow, type Parsed } from "@/core/parsed";
 import { savingsAccounts, savingsCategories, savingsHoldings, savingsTransactions } from "../data/schema";
 import type { DateKey } from "../lib/dates";
 import { accountsWithHoldings } from "../lib/holdings";
-import { accountIdsOf } from "../lib/ledger";
-import type { AccountKind, EntryKind, TransactionKind } from "../lib/kinds";
+import { accountIdsOf, movedStart, type AccountLike, type LedgerEntry } from "../lib/ledger";
+import type { EntryKind, TransactionKind } from "../lib/kinds";
+import { MAX_AMOUNT } from "../lib/money";
 import { moveInOrder, type Direction } from "../lib/order";
-import { NOT_FOUND, checkAccountStart } from "../lib/validation";
-import { CATEGORY_KIND_MISMATCH, HELD_INVESTMENT_TRANSFER, INACTIVE_ACCOUNT, SavingsUserError } from "./errors";
+import { NOT_FOUND } from "../lib/validation";
+import { BACKDATE_OUT_OF_RANGE, CATEGORY_KIND_MISMATCH, HELD_INVESTMENT_TRANSFER, INACTIVE_ACCOUNT, SavingsUserError } from "./errors";
 
 // userId 都是 Server Action 從 session 拿的登入者 別人的 id 一律當作不存在
 
@@ -68,16 +69,25 @@ export async function moveWithin(table: OrderedTable, scope: SQL, id: number, di
   });
 }
 
-export type AccountRef = { id: number; name: string; kind: AccountKind; active: boolean; createdAt: Date; startDate: DateKey | null };
+export type AccountRef = Pick<AccountLike, "id" | "name" | "kind" | "active" | "createdAt" | "startDate" | "openingBalance" | "openingCost">;
 
 /**
- * 只找自己的帳戶 別人的 id 不在結果裡
- * share 在交易裡擋住同時停用帳戶 不擋新增紀錄的外鍵檢查 照 id 的順序鎖
+ * 只找自己的帳戶 別人的 id 不在結果裡 照 id 的順序鎖
+ * share 在交易裡擋住同時停用帳戶 要寫紀錄的用 update 補記時才能接著改開始記帳日與起始餘額
  */
-export async function ownAccounts(executor: Executor, userId: string, ids: number[], lock?: "share"): Promise<Map<number, AccountRef>> {
+export async function ownAccounts(executor: Executor, userId: string, ids: number[], lock?: "share" | "update"): Promise<Map<number, AccountRef>> {
   if (ids.length === 0) return new Map();
   const query = executor
-    .select({ id: savingsAccounts.id, name: savingsAccounts.name, kind: savingsAccounts.kind, active: savingsAccounts.active, createdAt: savingsAccounts.createdAt, startDate: savingsAccounts.startDate })
+    .select({
+      id: savingsAccounts.id,
+      name: savingsAccounts.name,
+      kind: savingsAccounts.kind,
+      active: savingsAccounts.active,
+      createdAt: savingsAccounts.createdAt,
+      startDate: savingsAccounts.startDate,
+      openingBalance: savingsAccounts.openingBalance,
+      openingCost: savingsAccounts.openingCost,
+    })
     .from(savingsAccounts)
     .where(and(eq(savingsAccounts.userId, userId), inArray(savingsAccounts.id, [...new Set(ids)])))
     .orderBy(asc(savingsAccounts.id));
@@ -104,9 +114,32 @@ export async function requireCategory(executor: Executor, userId: string, id: nu
   if (category.kind !== kind) throw new SavingsUserError(CATEGORY_KIND_MISMATCH);
 }
 
-/** 起始餘額是開始記帳那天的 紀錄的日期不能更早 */
-export function requireStarted(account: AccountRef, date: DateKey): void {
-  valid(checkAccountStart(account, date));
+/**
+ * 紀錄比帳戶開始記帳的那天早時 同一個交易裡把開始記帳日移到那天並回推起始餘額 目前的餘額不變
+ * 帳戶要先照 updateAccount 的順序鎖好 先鎖使用者再用 for update 鎖帳戶 replaced 是修改前的那一筆
+ */
+export async function moveStartBack(
+  executor: Executor,
+  userId: string,
+  accounts: Map<number, AccountRef>,
+  date: DateKey,
+  entries: LedgerEntry[],
+  replaced?: Parameters<typeof movedStart>[3],
+): Promise<void> {
+  for (const id of new Set(entries.flatMap(accountIdsOf))) {
+    const account = accounts.get(id);
+    const moved = account && movedStart(account, date, entries, replaced);
+    if (!account || !moved) continue;
+    // 資料庫的 check 會擋 先換成看得懂的訊息
+    const cost = moved.openingCost;
+    if (Math.abs(moved.openingBalance) > MAX_AMOUNT || (cost !== null && (cost < 0 || cost > MAX_AMOUNT))) throw new SavingsUserError(BACKDATE_OUT_OF_RANGE(account.name));
+    await executor
+      .update(savingsAccounts)
+      .set(moved)
+      .where(and(eq(savingsAccounts.id, id), eq(savingsAccounts.userId, userId)));
+    // 同一個交易接著用的人看到的是移過的
+    accounts.set(id, { ...account, ...moved });
+  }
 }
 
 /** 有持股的投資帳戶市值照持股算 一般轉帳轉進轉出的錢會從總資產消失 */
@@ -124,22 +157,26 @@ export async function rejectHeldInvestments(executor: Executor, userId: string, 
   if ((await heldInvestmentIds(executor, userId, accountIds)).size > 0) throw new SavingsUserError(HELD_INVESTMENT_TRANSFER);
 }
 
-/** date 只有紀錄有 定期定額帶 holdingId 它的轉帳就是買進 */
-type EntryReferences = { kind: EntryKind; accountId: number; counterAccountId: number | null; categoryId: number | null; date?: DateKey; holdingId?: number | null };
+/** 定期定額帶 holdingId 它的轉帳就是買進 */
+type EntryReferences = { kind: EntryKind; accountId: number; counterAccountId: number | null; categoryId: number | null; holdingId?: number | null };
 
 /**
  * 新用到的帳戶要啟用中 原本就用著的停用帳戶不擋 例如改舊紀錄的備註
- * 紀錄的日期不能早於任一個帳戶開始記帳的那天
+ * 回傳用到的帳戶 要寫紀錄的在交易裡傳 update 鎖住
  */
-export async function checkEntryReferences(executor: Executor, userId: string, input: EntryReferences, alreadyUsed: (number | null)[] = []): Promise<void> {
+export async function checkEntryReferences(
+  executor: Executor,
+  userId: string,
+  input: EntryReferences,
+  alreadyUsed: (number | null)[] = [],
+  lock?: "update",
+): Promise<Map<number, AccountRef>> {
   const ids = accountIdsOf(input);
-  const accounts = await ownAccounts(executor, userId, ids);
-  for (const id of ids) {
-    const account = requireAccount(accounts, id, !alreadyUsed.includes(id));
-    if (input.date !== undefined) requireStarted(account, input.date);
-  }
+  const accounts = await ownAccounts(executor, userId, ids, lock);
+  for (const id of ids) requireAccount(accounts, id, !alreadyUsed.includes(id));
   if (input.categoryId !== null) await requireCategory(executor, userId, input.categoryId, input.kind);
   if (input.kind === "transfer" && !input.holdingId) await rejectHeldInvestments(executor, userId, ids);
+  return accounts;
 }
 
 const t = savingsTransactions;

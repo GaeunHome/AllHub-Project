@@ -16,7 +16,7 @@ import { NOT_CONFIRM_MODE, PAY_FROM_NOT_DEPOSIT, PERIOD_DONE, RECURRING_INACTIVE
 import { lockOwnHolding, recordBuy } from "./holdings";
 import { sendDueNotices } from "./notices";
 import { claimMonth, lockOwnRule, requireOldestPending } from "./periods";
-import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireStarted, valid } from "./shared";
+import { checkEntryReferences, heldInvestmentIds, moveStartBack, ownAccounts, rejectHeldInvestments, requireAccount, valid } from "./shared";
 
 /** 表單的原始字串 交給 lib 解析 定期定額送 regular 或帶 holdingId 的 transfer */
 export type RecurringFields = Record<RecurringFieldName, string>;
@@ -120,7 +120,7 @@ export async function confirmOccurrence(userId: string, fields: ConfirmFields, n
 
   return db().transaction(async (tx) => {
     await lockUserRow(tx, userId, "key share");
-    const accounts = await ownAccounts(tx, userId, accountIdsOf(parents), "share");
+    const accounts = await ownAccounts(tx, userId, accountIdsOf(parents), "update");
     if (parents.categoryId !== null) await lockCategory(tx, parents.categoryId);
     const holding = parents.holdingId === null ? null : await lockOwnHolding(tx, userId, parents.holdingId);
     const rule = await lockOwnRule(tx, userId, input.ruleId);
@@ -129,8 +129,10 @@ export async function confirmOccurrence(userId: string, fields: ConfirmFields, n
     if (rule.mode !== "confirm") throw new SavingsUserError(NOT_CONFIRM_MODE);
     if (!rule.active) throw new SavingsUserError(RECURRING_INACTIVE);
     requireOldestPending(rule, input.period, today);
-    for (const id of accountIdsOf(rule)) requireStarted(requireAccount(accounts, id, true), input.date);
+    for (const id of accountIdsOf(rule)) requireAccount(accounts, id, true);
     if (holding === null && rule.counterAccountId !== null) await rejectHeldInvestments(tx, userId, accountIdsOf(rule));
+    // 定期定額的買進也是從扣款帳戶轉到這一檔所在的投資帳戶
+    await moveStartBack(tx, userId, accounts, input.date, [{ kind: rule.kind, accountId: rule.accountId, counterAccountId: rule.counterAccountId, amount: input.amount }]);
 
     let transaction: SavingsTransaction;
     if (holding !== null) {

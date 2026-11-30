@@ -33,7 +33,7 @@ import {
 } from "./errors";
 import { revertTrade } from "./holdings";
 import { claimMonth, lockOwnRule, requireOldestPending } from "./periods";
-import { checkEntryReferences, flowsBy, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, requireStarted, valid } from "./shared";
+import { checkEntryReferences, flowsBy, heldInvestmentIds, moveStartBack, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, valid } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在 now 讓測試固定今天
 
@@ -75,14 +75,19 @@ const SALARY_NOTE = "發薪分配";
 
 const own = (userId: string, id: number) => and(eq(savingsTransactions.id, id), eq(savingsTransactions.userId, userId));
 
+/** 日期比帳戶開始記帳的那天早時 開始記帳日跟著往前 */
 export async function addTransaction(userId: string, fields: TransactionFields, now = new Date()): Promise<SavingsTransaction> {
   const input = valid(parseEntryFields(fields, taipeiToday(now)));
-  await checkEntryReferences(db(), userId, input);
-  const [transaction] = await db()
-    .insert(savingsTransactions)
-    .values({ ...input, userId })
-    .returning();
-  return transaction;
+  return db().transaction(async (tx) => {
+    await lockUserRow(tx, userId, "key share");
+    const accounts = await checkEntryReferences(tx, userId, input, [], "update");
+    await moveStartBack(tx, userId, accounts, input.date, [input]);
+    const [transaction] = await tx
+      .insert(savingsTransactions)
+      .values({ ...input, userId })
+      .returning();
+    return transaction;
+  });
 }
 
 /** 收支與轉帳之間可以互換 調整只能刪除不能修改 買賣只能改日期與備註 */
@@ -107,13 +112,17 @@ export async function updateTransaction(userId: string, id: number, fields: Tran
   if (existing.kind === "adjust") throw new SavingsUserError(ADJUST_NOT_EDITABLE);
   if (existing.shares !== null) return updateTrade(userId, id, existing, fields, now);
   const input = valid(parseEntryFields(fields, taipeiToday(now)));
-  await checkEntryReferences(db(), userId, input, [existing.accountId, existing.counterAccountId]);
-  const [transaction] = await db().update(savingsTransactions).set(input).where(own(userId, id)).returning();
-  if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
-  return transaction;
+  return db().transaction(async (tx) => {
+    await lockUserRow(tx, userId, "key share");
+    const accounts = await checkEntryReferences(tx, userId, input, [existing.accountId, existing.counterAccountId], "update");
+    await moveStartBack(tx, userId, accounts, input.date, [input], existing);
+    const [transaction] = await tx.update(savingsTransactions).set(input).where(own(userId, id)).returning();
+    if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
+    return transaction;
+  });
 }
 
-type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number };
+type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number; date: DateKey };
 
 /**
  * 金額 股數 帳戶跟持股的成本綁在一起 改了就對不上 只能改日期與備註
@@ -131,12 +140,15 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
   }
   const date = valid(parseEntryDate(fields.date, taipeiToday(now)));
   const note = valid(parseNote(fields.note));
-  // 停用的帳戶也可以改 但日期不能早於開始記帳的那天
-  const accounts = await ownAccounts(db(), userId, accountIdsOf(existing));
-  for (const account of accounts.values()) requireStarted(account, date);
-  const [transaction] = await db().update(savingsTransactions).set({ date, note }).where(own(userId, id)).returning();
-  if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
-  return transaction;
+  return db().transaction(async (tx) => {
+    // 停用的帳戶也可以改 日期比開始記帳的那天早時跟著往前
+    await lockUserRow(tx, userId, "key share");
+    const accounts = await ownAccounts(tx, userId, accountIdsOf(existing), "update");
+    await moveStartBack(tx, userId, accounts, date, [existing], existing);
+    const [transaction] = await tx.update(savingsTransactions).set({ date, note }).where(own(userId, id)).returning();
+    if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
+    return transaction;
+  });
 }
 
 /**
@@ -258,15 +270,13 @@ export async function allocateSalary(userId: string, fields: SalaryFields, now =
       tx,
       userId,
       [input.accountId, ...input.transfers.map((line) => line.accountId)],
-      "share",
+      "update",
     );
     const receiving = requireAccount(accounts, input.accountId, true);
     if (receiving.kind === "credit") throw new SavingsUserError(SALARY_INTO_CREDIT);
-    requireStarted(receiving, input.date);
     for (const line of input.transfers) {
       const destination = requireAccount(accounts, line.accountId, true);
       if (destination.kind === "credit") throw new SavingsUserError(SALARY_TO_CREDIT);
-      requireStarted(destination, input.date);
     }
     if (input.transfers.length > 0) await rejectHeldInvestments(tx, userId, [input.accountId, ...input.transfers.map((line) => line.accountId)]);
     if (input.categoryId !== null) await requireCategory(tx, userId, input.categoryId, "income", "key share");
@@ -278,6 +288,10 @@ export async function allocateSalary(userId: string, fields: SalaryFields, now =
       if (!rule.active) throw new SavingsUserError(RECURRING_INACTIVE);
       requireOldestPending(rule, input.recurring.period, today);
     }
+
+    const salary = { kind: "income" as const, accountId: input.accountId, counterAccountId: null, amount: input.amount };
+    const allocations = input.transfers.map((line) => ({ kind: "transfer" as const, accountId: input.accountId, counterAccountId: line.accountId, amount: line.amount }));
+    await moveStartBack(tx, userId, accounts, input.date, [salary, ...allocations]);
 
     // 轉帳也標上是哪一期 刪掉那一期的收入時才找得到一起刪
     const period = { recurringId: rule?.id ?? null, recurringPeriod: input.recurring === null ? null : monthToDate(input.recurring.period) };

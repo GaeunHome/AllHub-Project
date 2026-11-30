@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { insertTestUsers, logQueries, setupTestDb } from "@/dev/test-db";
-import { savingsRecurring, savingsTransactions } from "../../data/schema";
+import { savingsAccounts, savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import { confirmOccurrence, skipOccurrence, type ConfirmFields } from "../recurring";
@@ -76,13 +76,24 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
     expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
   });
 
-  it("日期照一般記帳：不能是未來、不能早於帳戶開始記帳的那天", async () => {
+  it("日期照一般記帳：不能是未來", async () => {
     const living = await insertAccount({ name: "生活費帳戶", createdAt: new Date("2026-10-10T04:00:00Z") });
     const rule = await insertRule({ accountId: living.id, dayOfMonth: 12, lastPostedMonth: "2026-09-01" });
 
     expect(await userError(confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-16" }), NOW))).toBe("不能記錄未來的日期");
-    expect(await userError(confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-09" }), NOW))).toBe("「生活費帳戶」從 10 月 10 日開始記帳，日期不能更早");
     expect(await transactions()).toEqual([]);
+  });
+
+  it("日期早於帳戶開始記帳的那天（10/09，帳戶 10/10 開始、起始 30,000）_照一般記帳：開始記帳日移到 10/09、起始加回這筆支出 1,652 變 31,652，紀錄照寫、游標照推", async () => {
+    const living = await insertAccount({ name: "生活費帳戶", openingBalance: 30_000, createdAt: new Date("2026-10-10T04:00:00Z") });
+    const rule = await insertRule({ accountId: living.id, dayOfMonth: 12, lastPostedMonth: "2026-09-01" });
+
+    await confirmOccurrence(me, confirmFields(rule.id, { date: "2026-10-09" }), NOW);
+
+    const [row] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, living.id));
+    expect(row).toMatchObject({ startDate: "2026-10-09", openingBalance: 31_652 });
+    expect(await transactions()).toMatchObject([{ accountId: living.id, amount: 1652, date: "2026-10-09" }]);
+    expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
   });
 
   it("自動記的、停用的固定收支、帳戶停用的_都不能確認，也不寫入", async () => {
@@ -166,7 +177,7 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
       const at = (pattern: RegExp) => statements.findIndex((sql) => pattern.test(sql));
       const order = [
         at(/from "core_users" where .* for key share$/i),
-        at(/from "savings_accounts" where .* for share$/i),
+        at(/from "savings_accounts" where .* for update$/i),
         at(/from "savings_holdings" where .* for update$/i),
         at(/from "savings_recurring" where .* for update$/i),
         at(/^insert into "savings_transactions"/i),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceHint, choosableAccounts, defaultIncomeCategory, salaryFormReducer, salaryPreview, salaryStartDate, suggestLines } from "../form-math";
+import { balanceHint, choosableAccounts, defaultIncomeCategory, salaryFormReducer, salaryPreview, suggestLines } from "../form-math";
 
 describe("更新餘額的說明", () => {
   it("輸入銀行 App 上的餘額：寫出要記的調整是實際減記錄的（12,000 → 11,650 是 -$350）", () => {
@@ -90,22 +90,6 @@ describe("發薪分配", () => {
       expect(salaryPreview(ACCOUNTS, 1, "", {})).toMatchObject({ remainder: null, blocked: false });
       expect(salaryPreview(ACCOUNTS, 1, "4.5", {}).remainder).toBeNull();
       expect(salaryPreview(ACCOUNTS, 1, "", { 2: "-1" }).blocked).toBe(true);
-    });
-  });
-
-  describe("salaryStartDate：日期欄位的下限", () => {
-    const DATED = ACCOUNTS.map((account) => ({ ...account, startDate: account.id === 4 ? "2026-10-10" : account.id === 5 ? "2026-10-12" : "2026-09-01" }));
-
-    it("入帳帳戶與要轉出去（金額大於 0）的帳戶裡最晚開始記帳的；金額是 0 的不算", () => {
-      const preview = salaryPreview(DATED, 1, "43000", {});
-
-      expect(preview.lines.find((line) => line.accountId === 5)?.amount).toBe(0);
-      expect(salaryStartDate(DATED, 1, preview.lines)).toBe("2026-10-10");
-    });
-
-    it("那一行清空或打錯_不算（不轉）", () => {
-      expect(salaryStartDate(DATED, 1, salaryPreview(DATED, 1, "43000", { 4: "" }).lines)).toBe("2026-09-01");
-      expect(salaryStartDate(DATED, 1, salaryPreview(DATED, 1, "43000", { 4: "1.5" }).lines)).toBe("2026-09-01");
     });
   });
 

@@ -51,7 +51,7 @@ describe("帳單紀錄（最近幾期）", () => {
 });
 
 describe("填帳單", () => {
-  const DRAFT: BillDraft = { cardId: 6, cardName: "國泰卡", estimate: 12480, statementDate: "2026-10-05", dueDate: "2026-10-20", payFromAccountId: 2, minDate: "2026-01-05" };
+  const DRAFT: BillDraft = { cardId: 6, cardName: "國泰卡", estimate: 12480, statementDate: "2026-10-05", dueDate: "2026-10-20", payFromAccountId: 2 };
   const CATEGORIES = [
     { id: 11, name: "餐飲", kind: "expense" as const },
     { id: 21, name: "薪水", kind: "income" as const },

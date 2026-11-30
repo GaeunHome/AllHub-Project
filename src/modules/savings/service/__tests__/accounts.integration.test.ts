@@ -421,12 +421,13 @@ describe("開始記帳日（使用者要的：可以選過去的日期，補記�
   const expense = (accountId: number, date: string): TransactionFields => ({ kind: "expense", accountId: String(accountId), counterAccountId: "", categoryId: "", amount: "120", date, note: "" });
   const startOf = async (id: number) => (await rowsOf(me)).find((a) => a.id === id)?.startDate;
 
-  it("新增時選過去的日期_存起來，那天起的支出可以補記、更早的不行", async () => {
+  it("新增時選過去的日期_存起來，那天起的支出照一般的補記；更早的也能記，開始記帳日跟著往前、起始加回 120", async () => {
     const account = await createAccount(me, fields({ startDate: "2026-10-01", openingBalance: "30000" }), NOW);
 
     expect(account.startDate).toBe("2026-10-01");
     expect(await addTransaction(me, expense(account.id, "2026-10-01"), NOW)).toMatchObject({ date: "2026-10-01" });
-    expect(await userError(addTransaction(me, expense(account.id, "2026-09-30"), NOW))).toBe("「國泰」從 10 月 1 日開始記帳，日期不能更早");
+    expect(await addTransaction(me, expense(account.id, "2026-09-30"), NOW)).toMatchObject({ date: "2026-09-30" });
+    expect((await rowsOf(me)).find((a) => a.id === account.id)).toMatchObject({ startDate: "2026-09-30", openingBalance: 30_120 });
   });
 
   it("新增時沒送開始記帳日（部署時還開著的舊畫面）_是今天的台北日期：UTC 11/10 16:30 是台北 11/11", async () => {

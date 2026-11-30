@@ -22,7 +22,7 @@ import {
   TRADE_ACCOUNT_NOT_DEPOSIT,
 } from "./errors";
 import { findQuote } from "./quotes";
-import { nextSortOrder, ownAccounts, requireAccount, requireStarted, valid, withUniqueName, type AccountRef } from "./shared";
+import { moveStartBack, nextSortOrder, ownAccounts, requireAccount, valid, withUniqueName, type AccountRef } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在
 // 鎖的順序跟刪除帳號 帳戶 持股的連帶刪除一樣 使用者 帳戶 持股 再寫紀錄
@@ -104,19 +104,20 @@ export async function lockOwnHolding(executor: Executor, userId: string, id: num
 
 /**
  * 買賣都在交易裡 先鎖使用者 再鎖存款與投資帳戶 最後鎖持股
- * 錢只在存款帳戶與這一檔所在的投資帳戶之間轉
+ * 錢只在存款帳戶與這一檔所在的投資帳戶之間轉 日期比開始記帳早時開始記帳日跟著往前
  */
-async function lockTrade(executor: Executor, userId: string, input: TradeInput): Promise<{ holding: SavingsHolding; cash: AccountRef; investment: AccountRef }> {
+async function lockTrade(executor: Executor, userId: string, input: TradeInput, side: "buy" | "sell"): Promise<{ holding: SavingsHolding; cash: AccountRef; investment: AccountRef }> {
   const [found] = await executor.select({ accountId: savingsHoldings.accountId }).from(savingsHoldings).where(own(userId, input.holdingId));
   if (!found) throw new SavingsUserError(NOT_FOUND.holding);
   await lockUserRow(executor, userId, "key share");
-  const accounts = await ownAccounts(executor, userId, [input.accountId, found.accountId], "share");
+  const accounts = await ownAccounts(executor, userId, [input.accountId, found.accountId], "update");
   const cash = requireAccount(accounts, input.accountId, true);
   if (cash.kind !== "deposit") throw new SavingsUserError(TRADE_ACCOUNT_NOT_DEPOSIT);
   const investment = requireAccount(accounts, found.accountId, true);
   const holding = await lockOwnHolding(executor, userId, input.holdingId);
-  requireStarted(cash, input.date);
-  requireStarted(investment, input.date);
+  // 買進從存款轉到投資 賣出反過來
+  const [from, to] = side === "buy" ? [cash.id, investment.id] : [investment.id, cash.id];
+  await moveStartBack(executor, userId, accounts, input.date, [{ kind: "transfer", accountId: from, counterAccountId: to, amount: input.amount }]);
   return { holding, cash, investment };
 }
 
@@ -156,7 +157,7 @@ export async function recordBuy(executor: Executor, userId: string, buy: BuyReco
 export async function buyHolding(userId: string, fields: BuyFields, now = new Date()): Promise<TradeResult> {
   const input = valid(parseTradeFields({ ...fields, accountId: fields.fromAccountId }, "buy", taipeiToday(now)));
   return db().transaction(async (tx) => {
-    const { holding, cash } = await lockTrade(tx, userId, input);
+    const { holding, cash } = await lockTrade(tx, userId, input, "buy");
     return recordBuy(tx, userId, { holding, cashAccountId: cash.id, shares: input.shares, amount: input.amount, date: input.date, note: input.note });
   });
 }
@@ -165,7 +166,7 @@ export async function buyHolding(userId: string, fields: BuyFields, now = new Da
 export async function sellHolding(userId: string, fields: SellFields, now = new Date()): Promise<TradeResult> {
   const input = valid(parseTradeFields({ ...fields, accountId: fields.toAccountId }, "sell", taipeiToday(now)));
   return db().transaction(async (tx) => {
-    const { holding, cash, investment } = await lockTrade(tx, userId, input);
+    const { holding, cash, investment } = await lockTrade(tx, userId, input, "sell");
     if (input.shares > holding.shares) throw new SavingsUserError(NOT_ENOUGH_SHARES(holding.shares));
     const removed = removedCost(holding, input.shares);
     const [transaction] = await tx
