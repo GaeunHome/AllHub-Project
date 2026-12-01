@@ -48,3 +48,6 @@ next-env.d.ts
 # Claude Code 的個人設定（共用的規則在 CLAUDE.md 與 .claude/rules/）
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Claude Code 的 agent 工作用的 worktree
+.claude/worktrees/
