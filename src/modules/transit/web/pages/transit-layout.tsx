@@ -33,7 +33,7 @@ export function TransitLayout({ info, children }: { info: ModuleInfo; children: 
         title={
           <span className="inline-flex items-center gap-1">
             交通
-            <InfoTip label="交通的說明">資料來自交通部 TDX，票價是成人全票，捷運總時間是估的</InfoTip>
+            <InfoTip label="交通的說明">資料來自交通部 TDX</InfoTip>
           </span>
         }
       />
