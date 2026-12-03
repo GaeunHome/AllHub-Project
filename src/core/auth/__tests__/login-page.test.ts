@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { captureErrorLog, textOf } from "@/dev/test-helpers";
+import { captureErrorLog, inputOf, textOf } from "@/dev/test-helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("../actions", () => ({ login: vi.fn() }));
@@ -11,6 +11,15 @@ vi.mock("../users", () => users);
 const { DeletedNotice, LoginGate } = await import("../login-page");
 
 const html = async () => renderToStaticMarkup((await LoginGate({ searchParams: Promise.resolve({}) })) as ReactElement);
+
+/** 對到這個輸入框 而且看得到的標籤文字 只給報讀器的 sr-only 不算 */
+function visibleLabelOf(markup: string, name: string): string | undefined {
+  const input = inputOf(markup, name);
+  const id = /\sid="([^"]+)"/.exec(input)?.[1];
+  const label = [...markup.matchAll(/<label([^>]*)>([\s\S]*?)<\/label>/g)].find(([, attributes, inner]) => (id && attributes.includes(`for="${id}"`)) || inner.includes(input));
+  if (!label || /\bsr-only\b/.test(label[1])) return undefined;
+  return textOf(label[2].replace(/<span[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>[\s\S]*?<\/span>/g, "").replace(/<input[^>]*>/g, "")).trim() || undefined;
+}
 
 beforeEach(() => {
   users.hasAnyUser.mockReset();
@@ -47,6 +56,16 @@ describe("登入頁", () => {
     expect(markup).toMatch(/autocomplete="username"/i);
     expect(markup).toContain('name="password"');
     expect(markup).not.toContain("npm run account create");
+  });
+
+  it("欄位標籤看得到（不只靠 placeholder 與欄位裡的圖示）：帳號、密碼、驗證碼各有一個對到輸入框的標籤", async () => {
+    users.hasAnyUser.mockResolvedValue(true);
+
+    const markup = await html();
+
+    expect(visibleLabelOf(markup, "username")).toBe("帳號");
+    expect(visibleLabelOf(markup, "password")).toBe("密碼");
+    expect(visibleLabelOf(markup, "captcha")).toBe("驗證碼");
   });
 
   it("查不到資料庫_照樣顯示登入表單（登入時再回錯誤）_log 只記錯誤種類", async () => {

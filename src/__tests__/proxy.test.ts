@@ -88,6 +88,16 @@ describe("proxy", () => {
     expect(needsLogin("/reset")).toBe(true);
   });
 
+  it("登入頁的照片不用登入（登入、註冊與重設密碼頁要載得到）_只排除這個資料夾，其他圖與名稱相近的路徑照樣要登入", () => {
+    expect(needsLogin("/auth-photos/taipei-dusk-wide.webp")).toBe(false);
+    expect(needsLogin("/auth-photos/LICENSE.md")).toBe(false);
+    expect(needsLogin("/auth-photosx/taipei-dusk-wide.webp")).toBe(true);
+    expect(needsLogin("/auth-photo/taipei-dusk-wide.webp")).toBe(true);
+    expect(needsLogin("/images/auth-photos/taipei-dusk-wide.webp")).toBe(true);
+    expect(needsLogin("/images/cities/taipei.webp")).toBe(true);
+    expect(needsLogin("/images/scenes/weather-clear-day.svg")).toBe(true);
+  });
+
   it("驗證碼圖片不用登入（登入與註冊頁要載得到）_名稱相近的路徑照樣要登入", () => {
     expect(needsLogin("/api/auth/captcha")).toBe(false);
     expect(needsLogin("/api/auth/captchax")).toBe(true);

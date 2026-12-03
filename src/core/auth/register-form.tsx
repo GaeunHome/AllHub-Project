@@ -17,7 +17,7 @@ export function RegisterForm({ code, expiresAt, captchaSrc }: { code: string; ex
   return (
     <form action={action} className="stack">
       <input type="hidden" name="code" value={code} />
-      <p className="text-center">這個邀請連結有效到 {expiresAt}</p>
+      <p>這個邀請連結有效到 {expiresAt}</p>
       <label className="field">
         <span className="field-label">帳號</span>
         {/* 送出後 React 會重設表單 用 key 讓帳號欄位帶回剛才輸入的值 */}

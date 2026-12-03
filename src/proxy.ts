@@ -27,5 +27,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // 整段比對 否則 /loginx 這類新路由會意外變成公開
   // 排除沒登入也要用的頁面與檔 以及外部呼叫的端點
-  matcher: ["/((?!(?:login|register|reset-password|terms|icons|robots\\.txt|manifest\\.webmanifest|sw\\.js|offline\\.html|api/auth/captcha|api/cron|api/twitch/eventsub|api/youtube/websub)(?:/|$)|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!(?:login|register|reset-password|terms|icons|auth-photos|robots\\.txt|manifest\\.webmanifest|sw\\.js|offline\\.html|api/auth/captcha|api/cron|api/twitch/eventsub|api/youtube/websub)(?:/|$)|_next/static|_next/image|favicon.ico).*)"],
 };

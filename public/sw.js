@@ -2,7 +2,7 @@
 // 換人登入時才不會看到上一個人的資料
 
 // 後面是 offline.html 的 sha256 前 8 碼 改了離線頁要跟著換 瀏覽器才會重新安裝
-const OFFLINE_CACHE = "allhub-offline-c622e83a";
+const OFFLINE_CACHE = "allhub-offline-3e60b839";
 const OFFLINE_URL = new URL("/offline.html", self.location.origin).href;
 
 self.addEventListener("install", (event) =>

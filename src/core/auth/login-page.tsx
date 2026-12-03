@@ -12,7 +12,7 @@ import { hasAnyUser } from "./users";
 
 export function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <AuthCard title="AllHub">
+    <AuthCard title="登入" footer={<LoginFooter />}>
       <Suspense fallback={null}>
         <DeletedNotice searchParams={searchParams} />
         <ResetDoneNotice searchParams={searchParams} />
@@ -20,7 +20,6 @@ export function LoginPage({ searchParams }: { searchParams: SearchParams }) {
       <Suspense fallback={<LoginFormSkeleton />}>
         <LoginGate searchParams={searchParams} />
       </Suspense>
-      <LoginFooter />
     </AuthCard>
   );
 }
@@ -39,12 +38,12 @@ export async function ResetDoneNotice({ searchParams }: { searchParams: SearchPa
 
 function LoginFooter() {
   return (
-    <p className="text-center leading-relaxed">
-      還沒有帳號？請向站長索取邀請連結。
+    <>
+      <span>沒有帳號或忘記密碼？請找站長。</span>
       <Link href="/terms" className="link whitespace-nowrap">
         使用聲明
       </Link>
-    </p>
+    </>
   );
 }
 
@@ -76,13 +75,16 @@ function NoAccountNotice() {
   );
 }
 
+/** 帳號 密碼 驗證碼三個欄位與登入鈕 跟表單一樣高 出現時才不會跳 */
 function LoginFormSkeleton() {
   return (
     <LoadingState className="stack">
-      <Skeleton className="h-11 rounded-lg" />
-      <Skeleton className="h-11 rounded-lg" />
-      <Skeleton className="h-[60px] w-[170px] rounded-xl" />
-      <Skeleton className="h-11 rounded-lg" />
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="field">
+          <Skeleton className="h-5 w-14 rounded" />
+          <Skeleton className="h-11 rounded-lg" />
+        </div>
+      ))}
       <Skeleton className="h-11 rounded-lg" />
     </LoadingState>
   );
