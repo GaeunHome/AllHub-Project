@@ -58,6 +58,8 @@ const nextConfig: NextConfig = {
       // 設定檔的標頭會蓋掉 route 自己設的同名標頭 頭像與驗證碼圖片的 route 有更嚴的 CSP 所以排除
       { source: "/:path((?!api/avatars/|api/auth/captcha(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }] },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+      // 登入頁的照片也不用登入 再打開登入頁時直接用瀏覽器裡的
+      { source: "/auth-photos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
     ];
   },
   turbopack: {
