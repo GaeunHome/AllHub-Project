@@ -129,7 +129,7 @@ export async function removeMemberAction(_prev: FormState, formData: FormData): 
   return runInTrip("移除成員", formId(formData, "tripId"), async (tripId) => {
     if (memberId === null) throw new TripNotFoundError();
     await removeMember(userId, tripId, memberId);
-    updateTags(travelTags.members);
+    updateTags(travelTags.members, travelTags.trips);
     return "已移除";
   });
 }

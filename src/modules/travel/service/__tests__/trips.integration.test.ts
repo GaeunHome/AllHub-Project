@@ -232,6 +232,53 @@ describe("群組連結", () => {
 
     await expect(joinTrip(other, id, joinToken(id, 0))).rejects.toThrow(`已滿 ${MEMBER_LIMIT} 人`);
   });
+
+  it("被移除的人用原本的連結回不來（站長的決定：移除就是真的移除）", async () => {
+    const id = await tripOf();
+    await join(id, other);
+
+    await removeMember(me, id, other);
+
+    expect(await tripDetail(other, id)).toBeNull();
+    expect(await joinPreview(other, id, joinToken(id, 0))).toBeNull();
+    await expect(joinTrip(other, id, joinToken(id, 0))).rejects.toBeInstanceOf(TripNotFoundError);
+    expect(await tripDetail(other, id)).toBeNull();
+  });
+
+  it("移除成員後建立的人畫面上換成新的連結，新的連結給其他人照樣能用", async () => {
+    const id = await tripOf();
+    await join(id, other);
+    const third = await insertTestUser(getDb(), "carol");
+    const before = (await tripDetail(me, id))!.joinPath;
+
+    await removeMember(me, id, other);
+
+    const after = (await tripDetail(me, id))!.joinPath;
+    expect(after).not.toBeNull();
+    expect(after).not.toBe(before);
+    const token = after!.split("/").at(-1)!;
+    await joinTrip(third, id, token);
+    expect((await tripDetail(third, id))!.memberCount).toBe(2);
+  });
+
+  it("用連結加入也算加入者自己的旅程上限", async () => {
+    const id = await tripOf();
+    await setJoinLink(me, id, true);
+    for (let i = 0; i < TRIP_LIMIT; i++) await tripOf(other);
+
+    await expect(joinTrip(other, id, joinToken(id, 0))).rejects.toThrow(`旅程已滿 ${TRIP_LIMIT} 趟`);
+    expect(await tripDetail(other, id)).toBeNull();
+  });
+
+  it("已經是成員再點一次：旅程數到上限也不會出錯", async () => {
+    const id = await tripOf();
+    await join(id, other);
+    for (let i = 1; i < TRIP_LIMIT; i++) await tripOf(other);
+
+    await joinTrip(other, id, joinToken(id, 0));
+
+    expect((await tripDetail(other, id))!.memberCount).toBe(2);
+  });
 });
 
 describe("排行程", () => {
