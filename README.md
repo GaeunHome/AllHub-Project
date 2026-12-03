@@ -149,6 +149,10 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 - 國外城市的一週預報：[Open-Meteo](https://open-meteo.com)（CC BY 4.0）。
 - 旅遊分帳的匯率：[exchange-api](https://github.com/fawazahmed0/exchange-api)（CC0，公眾領域）。
 - 交通：交通部的 [TDX](https://tdx.transportdata.tw) 運輸資料流通服務。
+- 韓文學習的詞庫（`src/modules/korean/lib/content/`，不在 MIT 範圍內，詳見 [LICENSE.md](src/modules/korean/lib/content/LICENSE.md)）：
+  - 國立國語院〈韓國語學習用詞彙目錄〉：公共누리（KOGL）第 1 類型，用來挑詞與排先後。
+  - 國立國語院〈韓國語基礎辭典〉（[krdict](https://krdict.korean.go.kr)）：[CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/legalcode)。中文對譯由 AI 轉成繁體與台灣用語，衍生的詞庫檔整份以同樣授權提供。
+  - [Tatoeba](https://tatoeba.org) 的例句：CC BY 2.0 FR，每句留著句子編號與作者帳號。
 - 股價：臺灣證券交易所與證券櫃檯買賣中心的 OpenAPI。
 - 假日：行政院人事行政總處的辦公日曆表（政府資料開放平臺）。
 - 自動兌換的兌換碼清單：社群整理的 [hoyo-codes](https://github.com/seriaati/hoyo-codes)。

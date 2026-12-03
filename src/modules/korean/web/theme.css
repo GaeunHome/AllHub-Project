@@ -1,0 +1,86 @@
+/* 由 globals.css 在 @layer 外面引入 跟全站的 :root 變數同一層 */
+
+/* 站長選的韓紙書房 淺色是米白的韓紙配墨色字 深色是暖的墨色 主色是丹青的青綠 點綴用朱紅 */
+/* 跟著全站的外觀切換 調色盤只放在 PageTheme 的外框上 導覽列維持全站的樣子 */
+.theme-korean {
+  /* 韓文大字用明朝體 系統沒有時退回系統的韓文字型 不載入外部字型 */
+  --kr-display: "AppleMyungjo", "Nanum Myeongjo", "NanumMyeongjo", "Noto Serif KR", "Batang", "BatangChe", serif;
+  /* 標題的中文用宋體 跟明朝體配 */
+  --kr-heading: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "AppleMyungjo", serif;
+  /* 字卡底下的原稿紙格線 */
+  --kr-grid: rgb(178 58 38 / 0.1);
+  --surface: #fffcf5;
+  --surface-solid: #fffcf5;
+  --surface-muted: #f4eddf;
+  --surface-sunken: #ebe2cf;
+  --line: #e3d8c3;
+  --line-strong: #c9b99a;
+  --ink: #221f1a;
+  --ink-soft: #3b352c;
+  --muted: #5a5246;
+  --placeholder: #6f6658;
+  --brand: #1f5f58;
+  --brand-hover: #174a45;
+  --brand-ink: #1f5f58;
+  --brand-soft: #e5efe9;
+  --brand-line: #b3cfc5;
+  --on-brand: #fffcf5;
+  --focus: #1f5f58;
+  --ring: rgb(31 95 88 / 0.24);
+  --success: #2f6b3a;
+  --success-soft: #eaf3e6;
+  --success-line: #bcd9b5;
+  --warning: #8a4b0b;
+  --warning-soft: #fbf1df;
+  --warning-line: #ebcd96;
+  --danger: #a1301f;
+  --danger-soft: #fbebe5;
+  --danger-line: #efc0b2;
+  --accent: #b23a26;
+  --accent-ink: #962f1e;
+  --accent-soft: #fbece6;
+  --accent-line: #efc2b5;
+  --elevation-card: 0 1px 0 rgb(80 60 20 / 0.06), 0 6px 18px -14px rgb(80 60 20 / 0.35);
+  --elevation-lift: 0 14px 32px -16px rgb(80 60 20 / 0.32);
+  --skeleton-base: #eee6d5;
+  --skeleton-shine: rgb(255 252 245 / 0.65);
+
+  @variant dark {
+    --kr-grid: rgb(240 139 114 / 0.1);
+    --surface: #1c1a17;
+    --surface-solid: #1f1d1a;
+    --surface-muted: #25221e;
+    --surface-sunken: #2d2a25;
+    --line: #36312a;
+    --line-strong: #4b443a;
+    --ink: #f1ebdd;
+    --ink-soft: #d8cfbd;
+    --muted: #b9af9d;
+    --placeholder: #8e8576;
+    --brand: #3d8b80;
+    --brand-hover: #48998d;
+    --brand-ink: #8fd0c4;
+    --brand-soft: rgb(95 180 165 / 0.14);
+    --brand-line: rgb(95 180 165 / 0.4);
+    --on-brand: #fffcf5;
+    --focus: #8fd0c4;
+    --ring: rgb(143 208 196 / 0.32);
+    --success: #9fd69a;
+    --success-soft: rgb(120 190 110 / 0.13);
+    --success-line: rgb(120 190 110 / 0.35);
+    --warning: #f0c477;
+    --warning-soft: rgb(240 180 90 / 0.12);
+    --warning-line: rgb(240 180 90 / 0.32);
+    --danger: #f3a08c;
+    --danger-soft: rgb(240 130 110 / 0.13);
+    --danger-line: rgb(240 130 110 / 0.36);
+    --accent: #f08b72;
+    --accent-ink: #f6a892;
+    --accent-soft: rgb(240 139 114 / 0.12);
+    --accent-line: rgb(240 139 114 / 0.35);
+    --elevation-card: none;
+    --elevation-lift: 0 14px 36px -14px rgb(0 0 0 / 0.7);
+    --skeleton-base: #2a2622;
+    --skeleton-shine: rgb(255 255 255 / 0.05);
+  }
+}
