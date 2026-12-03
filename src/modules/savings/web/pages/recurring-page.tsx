@@ -8,9 +8,10 @@ import { accountBalances } from "../../lib/ledger";
 import { quoteSymbols } from "../../lib/quotes";
 import { parseRowId } from "../../lib/validation";
 import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
-import { CARD_GRID } from "../components/dashboard/layout";
+import { KeyFiguresSkeleton } from "../components/dashboard/skeletons";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
 import { OtherRecurringList } from "../components/recurring/other-recurring-list";
+import { RecurringFigureRow } from "../components/recurring/recurring-figures";
 import { RegularBuyList } from "../components/recurring/regular-buy-list";
 import { SalarySection } from "../components/recurring/salary-section";
 import { SubscriptionList } from "../components/recurring/subscription-list";
@@ -25,7 +26,7 @@ function presetFrom(raw: string | string[] | undefined): RecurringPreset | null 
 }
 
 /**
- * 由上到下 薪水 定期定額 訂閱 其他固定收支 每一條一張卡
+ * 站長選的分區清單 最上面一排四格 下面薪水 定期定額 訂閱 其他固定收支各一張卡 一條一列
  * 網址的 edit 只認自己的固定收支 別人的或不存在的不打開
  */
 export async function RecurringSection({ searchParams }: { searchParams: SearchParams }) {
@@ -64,6 +65,7 @@ export async function RecurringSection({ searchParams }: { searchParams: SearchP
 
   return (
     <div className="page-stack">
+      <RecurringFigureRow figures={view.figures} />
       <SalarySection items={view.salaries} form={view.form} salaryAccounts={view.salaryAccounts} allocationAccounts={view.allocationAccounts} openAdd={add === "salary"} openEditId={openEditId} />
       <RegularBuyList items={view.regularBuys} form={view.form} openAdd={add === "regular-buy"} openEditId={openEditId} />
       <SubscriptionList items={view.subscriptions} monthly={view.subscriptionMonthly} form={view.form} openAdd={add === "subscription"} openEditId={openEditId} />
@@ -72,18 +74,22 @@ export async function RecurringSection({ searchParams }: { searchParams: SearchP
   );
 }
 
-function SectionSkeleton({ cards }: { cards: number }) {
+function SectionSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="stack">
-      <Skeleton className="h-7 w-24" />
-      <div className={CARD_GRID}>
-        {Array.from({ length: cards }, (_, i) => (
-          <div key={i} className="card stack">
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-8 shrink-0 rounded-full" />
+    <div className="card p-0">
+      <div className="card-row flex min-h-15 items-center justify-between gap-3 border-b border-line">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-9 w-20 rounded-lg" />
+      </div>
+      <div className="divide-y divide-line">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="card-row flex min-h-16 items-center gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className={`h-4 ${i % 2 === 0 ? "w-2/5" : "w-1/3"}`} />
+              <Skeleton className="h-3.5 w-1/4" />
             </div>
-            <Skeleton className="h-8 w-28" />
+            <Skeleton className="h-5 w-20" />
           </div>
         ))}
       </div>
@@ -95,10 +101,11 @@ function SectionSkeleton({ cards }: { cards: number }) {
 function RecurringSkeleton() {
   return (
     <LoadingState label="載入每月固定…" className="page-stack">
-      <SectionSkeleton cards={2} />
-      <SectionSkeleton cards={1} />
-      <SectionSkeleton cards={2} />
-      <SectionSkeleton cards={3} />
+      <KeyFiguresSkeleton label={null} />
+      <SectionSkeleton rows={1} />
+      <SectionSkeleton rows={1} />
+      <SectionSkeleton rows={3} />
+      <SectionSkeleton rows={3} />
     </LoadingState>
   );
 }

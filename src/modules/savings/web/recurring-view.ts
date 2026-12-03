@@ -6,7 +6,7 @@ import { accountIdsOf, bySortOrder, suggestAllocation, type AccountBalance, type
 import type { MonthKey } from "../lib/month";
 import { pendingItems, type PendingRecurring, type PendingRuleRow } from "../lib/pending";
 import type { Quote } from "../lib/quotes";
-import { nextRunDate, recurringNames, recurringTitle, scheduleDay, subscriptionMonthlyTotal } from "../lib/recurring";
+import { monthlyAverage, nextRunDate, recurringNames, recurringTitle, scheduleDay } from "../lib/recurring";
 import type { AccountChoice, CategoryOption, HoldingOption, RecurringDraft, SalaryAccountOption } from "./components/forms/options";
 import { categoryOptions, formExtras, salaryAccountOptions } from "./form-options";
 import { pendingEntries, type ConfirmDraft, type SalaryPrefill } from "./pending-view";
@@ -31,6 +31,8 @@ export type RecurringRowView = {
   title: string;
   /** 例如 每月 10 日 遇假日寫在括號裡 */
   when: string;
+  /** 從哪個帳戶 薪水寫入帳到哪裡 定期定額寫從哪裡扣 一般轉帳寫兩個帳戶 */
+  accountText: string;
   kind: EntryKind;
   amount: number;
   mode: RecurringMode;
@@ -61,7 +63,11 @@ export type AllocationAccount = { id: number; name: string; balance: number; mon
 
 export type RecurringFormOptions = { accounts: AccountChoice[]; categories: CategoryOption[]; holdings: HoldingOption[]; today: DateKey };
 
+/** 每月固定頁最上面一排 不是每月的照每月平均 停用的不算 */
+export type RecurringFigures = { income: number; expense: number; subscription: number; regularBuy: number };
+
 export type RecurringPageView = {
+  figures: RecurringFigures;
   salaries: SalaryView[];
   regularBuys: RegularBuyView[];
   subscriptions: RecurringRowView[];
@@ -142,6 +148,13 @@ export function recurringPageView(sources: RecurringSources): RecurringPageView 
     if (!rule.active) return "rule";
     return accountIdsOf(rule).some((id) => accountById.get(id)?.active === false) ? "account" : null;
   };
+  const accountName = (id: number | null) => (id === null ? undefined : names.accounts.get(id)) ?? "已刪除的帳戶";
+  const accountTextOf = (rule: PendingRuleRow): string => {
+    if (rule.holdingId !== null) return `從${accountName(rule.accountId)}扣`;
+    if (rule.kind === "transfer") return `${accountName(rule.accountId)} → ${accountName(rule.counterAccountId)}`;
+    if (rule.kind === "income") return `入帳到${accountName(rule.accountId)}`;
+    return accountName(rule.accountId);
+  };
   const iconOf = (rule: PendingRuleRow): UiIconName => {
     if (rule.holdingId !== null) return "chart-line";
     if (rule.kind === "transfer") return "arrow-left-right";
@@ -154,6 +167,7 @@ export function recurringPageView(sources: RecurringSources): RecurringPageView 
       id: rule.id,
       title: recurringTitle(rule, names),
       when: whenText(rule),
+      accountText: accountTextOf(rule),
       kind: rule.kind,
       amount: rule.amount,
       mode: rule.mode,
@@ -195,14 +209,23 @@ export function recurringPageView(sources: RecurringSources): RecurringPageView 
   });
 
   const subscriptions = ordered(rules.filter((rule) => rule.subscription));
+  // 跟訂閱的合計一樣 停用的規則與用到停用帳戶的都不算
+  const running = rules.filter((rule) => pausedOf(rule) === null);
+  const subscriptionMonthly = monthlyAverage(running.filter((rule) => rule.subscription));
 
   const active = accounts.filter((account) => account.active).sort(bySortOrder);
   const receivers = active.filter((account) => !withHoldings.has(account.id));
   return {
+    figures: {
+      income: monthlyAverage(running.filter((rule) => rule.kind === "income")),
+      expense: monthlyAverage(running.filter((rule) => rule.kind === "expense")),
+      subscription: subscriptionMonthly,
+      regularBuy: monthlyAverage(running.filter(isRegular)),
+    },
     salaries,
     regularBuys,
     subscriptions: subscriptions.map(({ row }) => row),
-    subscriptionMonthly: subscriptionMonthlyTotal(subscriptions.filter(({ row }) => row.paused === null).map(({ rule }) => rule)),
+    subscriptionMonthly,
     others: ordered(rules.filter((rule) => !isSalary(rule) && !isRegular(rule) && !rule.subscription)).map(({ row }) => row),
     form: recurringFormOptions(accounts, categories, holdings, today),
     salaryAccounts: salaryAccountOptions(accounts, balances, withHoldings),

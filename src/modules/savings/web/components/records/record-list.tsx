@@ -59,51 +59,47 @@ export function RecordList({ records, accounts, categories, today, monthSwitcher
   };
   // 側欄再點一次同一個分類就取消
   const pickCategory = (category: string) => setFilters({ ...filters, category: filters.category === category ? "" : category });
+  const panel = month !== undefined && records.length > 0;
 
   return (
     // 外框一直都在 刪掉最後一筆換成空狀態時焦點也有地方去
     <div {...FOCUS_FRAME} className="stack">
+      {/* 月份與篩選撐滿上面 下面的清單與本月合計才從同一條線開始 */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {monthSwitcher}
+        {records.length > 0 && <RecordFilterSelects filters={filters} onChange={change} accounts={accounts} categories={categories} firstRef={firstFilter} />}
+      </div>
+      {records.length > 0 && <RecordSummary shown={shown.length} total={records.length} totals={totals} filtered={filtered} onClear={clearFilters} beside={panel} />}
       {/* 寬螢幕旁邊固定放這個月的合計 右邊才不會空一大塊 */}
       <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
         <div className="stack min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            {monthSwitcher}
-            {records.length > 0 && (
-              <RecordFilterSelects filters={filters} onChange={change} accounts={accounts} categories={categories} firstRef={firstFilter} />
-            )}
-          </div>
           {records.length === 0 ? (
             <p className="text-ink">{monthLabel}還沒有紀錄。</p>
+          ) : shown.length === 0 ? (
+            <p className="text-ink">沒有符合篩選條件的紀錄。</p>
           ) : (
-            <>
-              <RecordSummary shown={shown.length} total={records.length} totals={totals} filtered={filtered} onClear={clearFilters} />
-              {shown.length === 0 ? (
-                <p className="text-ink">沒有符合篩選條件的紀錄。</p>
-              ) : (
-                <div className="card divide-y divide-line overflow-hidden p-0">
-                  {groupByDate(shown).map((group) => (
-                    <ListGroup
-                      key={group.date}
-                      id={`savings-day-${group.date}`}
-                      as="h2"
-                      title={
-                        <span className="flex items-center gap-2">
-                          {formatDay(group.date)}
-                          {group.date === today && <span className="font-normal text-ink-soft">今天</span>}
-                        </span>
-                      }
-                    >
-                      {group.records.map((record) => (
-                        <RecordRow key={record.id} record={record} accounts={accounts} categories={categories} today={today} />
-                      ))}
-                    </ListGroup>
+            <div className="card divide-y divide-line overflow-hidden p-0">
+              {groupByDate(shown).map((group) => (
+                <ListGroup
+                  key={group.date}
+                  id={`savings-day-${group.date}`}
+                  as="h2"
+                  title={
+                    <span className="flex items-center gap-2">
+                      {formatDay(group.date)}
+                      {group.date === today && <span className="font-normal">今天</span>}
+                    </span>
+                  }
+                >
+                  {group.records.map((record) => (
+                    <RecordRow key={record.id} record={record} accounts={accounts} categories={categories} today={today} />
                   ))}
-                </div>
-              )}
-            </>
+                </ListGroup>
+              ))}
+            </div>
           )}
         </div>
-        {month && records.length > 0 && <MonthPanel label={monthLabel} month={month} selected={filters.category} onSelect={pickCategory} />}
+        {month && panel && <MonthPanel label={monthLabel} month={month} selected={filters.category} onSelect={pickCategory} />}
       </div>
     </div>
   );
@@ -182,12 +178,23 @@ function RecordFilterSelects({ filters, onChange, accounts, categories, firstRef
   );
 }
 
-type RecordSummaryProps = { shown: number; total: number; totals: ReturnType<typeof recordTotals>; filtered: boolean; onClear: () => void };
+type RecordSummaryProps = {
+  shown: number;
+  total: number;
+  totals: ReturnType<typeof recordTotals>;
+  filtered: boolean;
+  onClear: () => void;
+  /** 寬螢幕旁邊有本月合計 沒篩選時這一行跟它重複 */
+  beside: boolean;
+};
 
-/** 篩選後幾筆與收入支出的合計 篩選時才有清除篩選 */
-function RecordSummary({ shown, total, totals, filtered, onClear }: RecordSummaryProps) {
+/**
+ * 篩選後幾筆與收入支出的合計 篩選時才有清除篩選
+ * 寬螢幕沒篩選時跟旁邊的本月合計一樣 不重複寫 手機沒有旁邊那一欄 照樣寫
+ */
+function RecordSummary({ shown, total, totals, filtered, onClear, beside }: RecordSummaryProps) {
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-x-6 gap-y-1 text-ink tabular-nums">
+    <div className={`flex min-h-9 flex-wrap items-center gap-x-6 gap-y-1 text-ink tabular-nums ${beside && !filtered ? "xl:hidden" : ""}`}>
       {filtered && (
         <p>
           篩選後 {shown} 筆（共 {total} 筆）
