@@ -30,7 +30,7 @@ beforeEach(() => {
   saved.keepVideo.mockReset().mockResolvedValue("saved");
   saved.removeSavedVideo.mockReset().mockResolvedValue(true);
   for (const fn of Object.values(translation)) fn.mockReset().mockResolvedValue(undefined);
-  translation.startTranslation.mockResolvedValue({ ok: true });
+  translation.startTranslation.mockResolvedValue({ ok: true, instance: "1-0" });
   translation.continueTranslation.mockResolvedValue(QUEUED);
   cachedVideoInfo.mockReset().mockResolvedValue({ title: "oEmbed 標題", channelName: "oEmbed 頻道", channelUrl: null });
 });
@@ -135,7 +135,7 @@ describe("按過翻譯的影片自動加進保留的影片", () => {
     const log = captureErrorLog();
     saved.keepVideo.mockRejectedValueOnce(new Error("secret-detail")).mockResolvedValueOnce("full");
 
-    expect(await actions.startTranslationAction(VIDEO)).toEqual({ ok: true });
+    expect(await actions.startTranslationAction(VIDEO)).toEqual({ ok: true, instance: "1-0" });
     expect(await actions.retryTranslationAction(VIDEO)).toEqual({});
     expect(loggedText(log)).not.toContain("secret-detail");
   });

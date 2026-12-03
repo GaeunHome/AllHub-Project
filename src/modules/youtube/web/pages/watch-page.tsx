@@ -40,7 +40,7 @@ export async function WatchLoader({ params, info }: { params: Promise<{ videoId:
       }
       // 伺服器端的翻譯狀態變了 翻譯面板就依這個值重新掛載 從新狀態開始
       translationKey={`${translation?.id ?? "none"}-${translation?.updatedAt.getTime() ?? 0}`}
-      translation={translation ? { ...progressOf(translation), cues: translation.sourceCues, sourceKind: translation.sourceKind } : null}
+      translation={translation ? { ...progressOf(translation), cues: translation.sourceCues, sourceKind: translation.sourceKind, instance: translation.instance } : null}
       apiKeyMissing={apiKeyMissing}
       // 還沒有翻譯時誰都能開始或上傳 已經有了就只有發起人或站長能蓋掉
       canManage={translation ? canManageTranslation(user, translation) : true}

@@ -163,6 +163,47 @@ describe("parseSubtitles：錯誤", () => {
   });
 });
 
+// 上傳的檔案任何成員都能送 最多 900 KB 會回溯的寫法這種大小要跑好幾分鐘 佔住整個函式
+describe("parseSubtitles：特製的大檔案也在合理時間內解析完", () => {
+  const N = 200_000;
+  /** 線性的寫法只要幾毫秒 上限放很寬 CI 再慢也不會不穩 */
+  const LIMIT_MS = 2_000;
+  const elapsed = (work: () => void) => {
+    const started = performance.now();
+    work();
+    return performance.now() - started;
+  };
+
+  it("20 萬個 < 沒有 >：照常讀出一句", () => {
+    let cues: ReturnType<typeof parseSubtitles> = [];
+    const ms = elapsed(() => (cues = parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n" + "<".repeat(N))));
+
+    expect(ms).toBeLessThan(LIMIT_MS);
+    expect(cues).toHaveLength(1);
+  });
+
+  it("時間行後面 20 萬個空白再接分行字元：照常判定格式錯誤", () => {
+    const ms = elapsed(() => expect(() => parseSubtitles("00:00:01.000 --> 00:00:02.000" + " ".repeat(N) + "a b")).toThrow(SubtitleParseError));
+
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it("cue 裡出現一樣的長行：當成文字，不會卡住", () => {
+    const ms = elapsed(() => parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n안녕\n00:00:01.000 --> 00:00:02.000" + " ".repeat(N) + "a b\n"));
+
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it("標籤照舊拿掉；只有 < 沒有 > 的留著", () => {
+    expect(parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n<<b>노래</b> <3\n")[0].text).toBe("<노래 <3");
+  });
+
+  it("時間行後面的 WebVTT 設定照舊接受；黏在時間後面的字不算時間行", () => {
+    expect(parseSubtitles("WEBVTT\n\n00:00:01.000 --> 00:00:02.000 align:start position:0%\n안녕\n")).toEqual([{ start: 1000, end: 2000, text: "안녕" }]);
+    expect(() => parseSubtitles("1\n00:00:01,000 --> 00:00:02,0001\n안녕\n")).toThrow(SubtitleParseError);
+  });
+});
+
 describe("toSrt / toVtt", () => {
   const cues = [
     { start: 1000, end: 2500, text: "你好\n大家" },

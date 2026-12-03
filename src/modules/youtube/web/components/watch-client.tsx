@@ -51,10 +51,10 @@ export function WatchClient({ videoId, title, channel, translationKey, translati
   const playerRef = useRef<PlayerHandle>(null);
   const playingRef = useRef(false);
   const autoAttemptedRef = useRef(false);
-  // 按過用我的 API Key 繼續翻譯 開始或重試後這一頁都接著翻 面板重新掛載也記得
-  // 記的是影片 id 換影片就要重新按
-  const [consentedVideo, setConsentedVideo] = useState<string | null>(null);
-  const consent = () => setConsentedVideo(videoId);
+  // 按過用我的 API Key 繼續翻譯 開始或重試後接著翻 面板重新掛載也記得
+  // 只算按的時候看到的那一份 站長的決定 換影片或發起人重新翻譯 換字幕都要重新按
+  const [consented, setConsented] = useState<{ videoId: string; instance: string } | null>(null);
+  const consent = (instance: string) => setConsented({ videoId, instance });
   // 續翻後伺服器把影片加進了保留清單 但續翻不重繪頁面
   // 頻道列的保留靠這個當場改成已保留
   const [autoSavedVideo, setAutoSavedVideo] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function WatchClient({ videoId, title, channel, translationKey, translati
     active: isActive(translation?.status),
     apiKeyMissing: apiKeyMissing !== null,
     startedByViewer,
-    consented: consentedVideo === videoId,
+    consented: consented !== null && consented.videoId === videoId && consented.instance === translation?.instance,
   });
   const { translated, translating, report } = useLiveTranslation(translationKey, translation?.translated, autoContinue);
 

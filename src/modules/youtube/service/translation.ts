@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, lt, or, sql } from "drizzle-orm";
+import { takeCooldown } from "@/core/cooldown";
 import { db } from "@/core/db";
 import type { UserRole } from "@/core/db/schema";
 import { groupDigits } from "@/core/number";
@@ -28,6 +29,9 @@ const LOCK_MS = AI_TIMEOUT_MS + 30_000;
 const CONTEXT_LINES = 3;
 /** 翻譯共用 接著翻的人要替整份字幕付費 太長多半是傳錯檔案 */
 const MAX_UPLOAD_CUES = 5000;
+/** 共用的翻譯永久保存 每人上傳要隔一段時間 不能一直塞新的列 */
+const UPLOAD_COOLDOWN_SCOPE = "youtube:upload";
+const UPLOAD_COOLDOWN_MS = 60_000;
 
 /** 操作翻譯的人 重新翻譯與換字幕要看他是不是發起人或站長 */
 export type TranslationActor = { id: string; role: UserRole };
@@ -54,10 +58,32 @@ export async function getTranslation(videoId: string): Promise<YoutubeTranslatio
   return row;
 }
 
-/** 追蹤中頻道的影片用清單上的標題 其他向 YouTube 查 讀不到存 null 不影響翻譯 */
-async function titleFor(videoId: string): Promise<string | null> {
-  return (await videoTitle(videoId)) ?? (await videoInfo(videoId))?.title ?? null;
+/**
+ * 追蹤中頻道的影片 或 YouTube 的 oEmbed 查得到 才算真的影片 順便拿標題
+ * 查不到回 null 標題本身可能是 null
+ */
+async function realVideo(videoId: string): Promise<{ title: string | null } | null> {
+  const followed = await videoTitle(videoId);
+  if (followed !== null) return { title: followed };
+  const info = await videoInfo(videoId);
+  return info ? { title: info.title } : null;
 }
+
+/** 開始翻譯時讀得到字幕就是真的影片 標題讀不到存 null 不影響翻譯 */
+async function titleFor(videoId: string): Promise<string | null> {
+  return (await realVideo(videoId))?.title ?? null;
+}
+
+/**
+ * 觀看者用自己的 Key 續翻的同意只涵蓋他看到的那一份 站長的決定
+ * created_at 是這一份開始的時間 重新翻譯與換字幕時換新 進度與重試不換
+ */
+export function translationInstance(row: Pick<YoutubeTranslation, "id" | "createdAt">): string {
+  return `${row.id}-${row.createdAt.getTime()}`;
+}
+
+/** 至少比上一份晚 1 毫秒 同一毫秒裡重新開始也看得出換了一份 */
+const newRound = sql`greatest(now(), ${youtubeTranslations.createdAt} + interval '1 millisecond')`;
 
 /** 能不能蓋掉已有的翻譯寫成 SQL 條件放進同一個寫入 中間發起人換了也不會蓋錯 */
 const manageableBy = (actor: TranslationActor) => (actor.role === "owner" ? undefined : eq(youtubeTranslations.requestedBy, actor.id));
@@ -66,7 +92,7 @@ const manageableBy = (actor: TranslationActor) => (actor.role === "owner" ? unde
  * 換上新的來源字幕從頭開始 userId 成為發起人
  * 給了 replaceAs 只有發起人或站長能蓋掉
  */
-async function resetSource(userId: string, videoId: string, sourceKind: YoutubeTranslation["sourceKind"], cues: Cue[], replaceAs?: TranslationActor): Promise<boolean> {
+async function resetSource(userId: string, videoId: string, title: string | null, sourceKind: YoutubeTranslation["sourceKind"], cues: Cue[], replaceAs?: TranslationActor): Promise<boolean> {
   const fresh = {
     requestedBy: userId,
     glossary: await glossaryOf(userId),
@@ -81,16 +107,17 @@ async function resetSource(userId: string, videoId: string, sourceKind: YoutubeT
   };
   const insert = db()
     .insert(youtubeTranslations)
-    .values({ videoId, title: await titleFor(videoId), ...fresh });
+    .values({ videoId, title, ...fresh });
   const written = replaceAs
-    ? await insert.onConflictDoUpdate({ target: youtubeTranslations.videoId, set: fresh, setWhere: manageableBy(replaceAs) }).returning({ id: youtubeTranslations.id })
+    ? await insert.onConflictDoUpdate({ target: youtubeTranslations.videoId, set: { ...fresh, createdAt: newRound }, setWhere: manageableBy(replaceAs) }).returning({ id: youtubeTranslations.id })
     : await insert.onConflictDoNothing({ target: youtubeTranslations.videoId }).returning({ id: youtubeTranslations.id });
   return written.length > 0;
 }
 
 const notManager = (action: string) => new TranslationUserError(`只有發起翻譯的人或站長可以${action}`);
 
-export type StartResult = { ok: true } | { ok: false; message: string; canUpload: true };
+/** instance 是開始後的那一份 觀看者按開始就是同意用自己的 Key 接著翻它 */
+export type StartResult = { ok: true; instance: string } | { ok: false; message: string; canUpload: true };
 
 /**
  * 觀看頁按播放或開始翻譯時呼叫 先確認有自己的金鑰再讀韓文字幕
@@ -99,18 +126,24 @@ export type StartResult = { ok: true } | { ok: false; message: string; canUpload
 export async function startTranslation(userId: string, input: string): Promise<StartResult> {
   const videoId = videoIdFromInput(input);
   await currentAi(userId);
-  if (await getTranslation(videoId)) return { ok: true };
+  const existing = await getTranslation(videoId);
+  if (existing) return { ok: true, instance: translationInstance(existing) };
 
   const captions = await fetchKoreanCaptions(videoId);
   if (!captions.ok) return { ok: false, message: captions.message, canUpload: true };
 
   // 讀字幕的期間別人先開始了就沿用他的
-  await resetSource(userId, videoId, captions.kind, captions.cues);
-  return { ok: true };
+  await resetSource(userId, videoId, await titleFor(videoId), captions.kind, captions.cues);
+  const started = await getTranslation(videoId);
+  if (!started) throw new TranslationUserError("這支影片還沒開始翻譯");
+  return { ok: true, instance: translationInstance(started) };
 }
 
-/** 還沒有翻譯時誰都能上傳並成為發起人 已經有了就會蓋掉大家看的 只有發起人或站長可以 */
-export async function uploadSubtitles(actor: TranslationActor, input: string, content: string): Promise<void> {
+/**
+ * 還沒有翻譯時誰都能上傳並成為發起人 已經有了就會蓋掉大家看的 只有發起人或站長可以
+ * 翻譯永久保存 新的一列要是真的影片 每人 60 秒一次 檔案格式不對不用掉冷卻
+ */
+export async function uploadSubtitles(actor: TranslationActor, input: string, content: string, now = new Date()): Promise<void> {
   const videoId = videoIdFromInput(input);
   let cues: Cue[];
   try {
@@ -122,7 +155,13 @@ export async function uploadSubtitles(actor: TranslationActor, input: string, co
   if (cues.length > MAX_UPLOAD_CUES) {
     throw new TranslationUserError(`字幕最多 ${groupDigits(MAX_UPLOAD_CUES)} 句（這個檔案有 ${groupDigits(cues.length)} 句），請確認是不是這支影片的字幕`);
   }
-  if (!(await resetSource(actor.id, videoId, "upload", cues, actor))) throw notManager("上傳字幕");
+  const wait = await takeCooldown(UPLOAD_COOLDOWN_SCOPE, actor.id, UPLOAD_COOLDOWN_MS, now);
+  if (wait > 0) throw new TranslationUserError(`上傳太頻繁，請 ${wait} 秒後再試`);
+  // 已經有翻譯的只是換掉那一列 不會多一列 不必再問 YouTube
+  const existing = await getTranslation(videoId);
+  const video = existing ? { title: existing.title } : await realVideo(videoId);
+  if (!video) throw new TranslationUserError("找不到這支影片，或暫時無法向 YouTube 確認，請確認網址後再試");
+  if (!(await resetSource(actor.id, videoId, video.title, "upload", cues, actor))) throw notManager("上傳字幕");
 }
 
 /** 失敗後保留已翻好的接著翻 要有自己的 API Key 才能按 之後續翻也用他的 */
@@ -150,6 +189,7 @@ export async function restartTranslation(actor: TranslationActor, input: string)
       updatedAt: new Date(),
       requestedBy: actor.id,
       glossary: await glossaryOf(actor.id),
+      createdAt: newRound,
     })
     .where(and(eq(youtubeTranslations.videoId, videoId), manageableBy(actor)))
     .returning({ id: youtubeTranslations.id });
@@ -166,13 +206,18 @@ export type Progress = {
   translated: (string | null)[];
   /** 別的請求正在處理 這次什麼都沒做 */
   busy?: boolean;
+  /** 不是觀看者同意的那一份了 發起人重新翻譯或換了字幕 這次沒有用他的 Key */
+  changed?: true;
 };
 
 /**
  * 觀看頁要用的欄位 不含翻譯鎖 AI 設定與發起人的名詞表 才能放進共用快取
  * 發起人用來判斷能不能重新翻譯
  */
-export type TranslationView = Pick<YoutubeTranslation, "id" | "title" | "status" | "sourceKind" | "sourceCues" | "translated" | "error" | "updatedAt" | "requestedBy">;
+export type TranslationView = Pick<YoutubeTranslation, "id" | "title" | "status" | "sourceKind" | "sourceCues" | "translated" | "error" | "updatedAt" | "requestedBy"> & {
+  /** 觀看者的續翻同意綁在這個值上 */
+  instance: string;
+};
 
 export function progressOf(row: Pick<YoutubeTranslation, "status" | "translated" | "sourceCues" | "error">, busy = false): Progress {
   // 觀看中會從播放位置跳著翻 已翻句數要直接數
@@ -206,6 +251,8 @@ export type ContinueOptions = {
   now?: () => number;
   /** 觀看中的播放位置 單位毫秒 從這裡優先翻 */
   positionMs?: number;
+  /** 觀看者同意的那一份 translationInstance 換了一份就不用他的 Key */
+  instance?: string;
 };
 
 /** 鎖已經被上傳 重新翻譯 重試或別的請求換掉 這次的結果不能再寫回 */
@@ -218,11 +265,15 @@ class LockLostError extends Error {}
 export async function continueTranslation(
   userId: string,
   input: string,
-  { budgetMs = DEFAULT_BUDGET_MS, now = Date.now, positionMs }: ContinueOptions = {},
+  { budgetMs = DEFAULT_BUDGET_MS, now = Date.now, positionMs, instance }: ContinueOptions = {},
 ): Promise<Progress> {
   const videoId = videoIdFromInput(input);
   const existing = await getTranslation(videoId);
   if (!existing) throw new TranslationUserError("這支影片還沒開始翻譯");
+  const isOther = (row: YoutubeTranslation) => instance !== undefined && translationInstance(row) !== instance;
+  /** 換了一份 回報目前狀態讓觀看頁重新讀取 再問一次要不要用他的 Key */
+  const changed = async (): Promise<Progress> => ({ ...progressOf((await getTranslation(videoId)) ?? existing), changed: true });
+  if (isOther(existing)) return changed();
   if (existing.status === "done" || existing.status === "failed") return progressOf(existing);
 
   const { ai, glossary: own } = await currentAi(userId);
@@ -255,6 +306,12 @@ export async function continueTranslation(
     const [kept] = await writeOwned(values).returning({ id: youtubeTranslations.id });
     if (!kept) throw new LockLostError();
   };
+
+  // 拿到鎖之前剛好換了一份 放掉鎖 不花觀看者的錢
+  if (isOther(row)) {
+    await writeOwned({ status: "queued", lockId: null });
+    return changed();
+  }
 
   // 誰接著翻都用發起時的名詞表 譯名才一致 舊程式寫的列沒有快照 用觀看者自己的
   const glossary = row.glossary ?? own;

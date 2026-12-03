@@ -6,7 +6,7 @@ import { getSettingsView, missingApiKeyMessage, type SettingsView } from "./ai-s
 import { youtubeTags } from "./cache-tags";
 import { listFollowedChannels } from "./channels";
 import { listSavedVideos, type SavedVideo } from "./saved-videos";
-import { getTranslation, type TranslationView } from "./translation";
+import { getTranslation, translationInstance, type TranslationView } from "./translation";
 import { followedVideo, recentVideos, type FollowedVideo } from "./video-list";
 import { channelAvatar, videoInfo } from "./visuals";
 
@@ -54,7 +54,7 @@ export async function cachedTranslation(videoId: string): Promise<TranslationVie
   const row = await getTranslation(videoId);
   if (!row) return null;
   const { id, title, status, sourceKind, sourceCues, translated, error, updatedAt, requestedBy } = row;
-  return { id, title, status, sourceKind, sourceCues, translated, error, updatedAt, requestedBy };
+  return { id, title, status, sourceKind, sourceCues, translated, error, updatedAt, requestedBy, instance: translationInstance(row) };
 }
 
 /** 清單頁 觀看頁的保留按鈕與列表頁的入口共用這一份 翻譯狀態跟著翻譯表變 */

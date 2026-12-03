@@ -31,6 +31,7 @@ const translationBy = (requestedBy: string | null, status: "queued" | "done" = "
   error: null,
   updatedAt: new Date("2026-10-08T00:00:00Z"),
   requestedBy,
+  instance: "1-1759881600000",
 });
 
 beforeEach(() => {
@@ -49,6 +50,13 @@ describe("觀看頁：翻譯共用，但只有發起人或站長能重新翻譯�
 
     expect(props.translation).toMatchObject({ status: "done", translated: ["你好"] });
     expect(props.canManage).toBe(false);
+  });
+
+  it("把這一份翻譯（instance）交給觀看頁：觀看者按「用我的 API Key 繼續翻譯」只算這一份", async () => {
+    requireSession.mockResolvedValue(OTHER_SESSION);
+    cached.cachedTranslation.mockResolvedValue(translationBy(TEST_SESSION.id, "queued"));
+
+    expect((await clientProps()).translation?.instance).toBe("1-1759881600000");
   });
 
   it("發起人自己_可以重新翻譯或上傳", async () => {

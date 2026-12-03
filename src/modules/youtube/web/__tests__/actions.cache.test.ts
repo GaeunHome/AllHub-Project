@@ -31,7 +31,7 @@ beforeEach(() => {
   channels.setChannelNotify.mockReset().mockResolvedValue(true);
   for (const fn of Object.values(translation)) fn.mockReset().mockResolvedValue(undefined);
   settings.saveSettings.mockReset().mockResolvedValue(undefined);
-  translation.startTranslation.mockResolvedValue({ ok: true });
+  translation.startTranslation.mockResolvedValue({ ok: true, instance: "1-0" });
   translation.continueTranslation.mockResolvedValue(QUEUED);
   saved.keepVideo.mockReset().mockResolvedValue("saved");
   saved.removeSavedVideo.mockReset().mockResolvedValue(true);
