@@ -6,7 +6,6 @@ import { Dialog, useDialog, useDialogForm } from "../ui/dialog";
 import { FormButtons } from "../ui/form-buttons";
 import { FormFeedback, FormMessage } from "../ui/form-message";
 import { Icon } from "../ui/icon";
-import { MoreMenu } from "../ui/more-menu";
 import { useToast } from "../ui/toast";
 import { createResetLinkAction, type ResetLinkFormState } from "./actions";
 import { announceOnce, forgetCreated, type CreatedInvite } from "./create-invite-form";
@@ -25,15 +24,16 @@ export function submitResetLink(onCreated: (created: CreatedInvite) => void) {
 }
 
 /**
- * 使用者那一列的 ⋮ 先在視窗裡說明會發生什麼再產生
- * 產生後另一個視窗跳出連結 關掉後從選單還能再看一次 換到別頁就忘掉
+ * 管理頁面板裡的按鈕 先在視窗裡說明會發生什麼再產生
+ * 產生後另一個視窗跳出連結 關掉後旁邊多一個再看一次 換人或換到別頁就忘掉
  */
-export function UserRowMenu({ userId, username }: { userId: string; username: string }) {
+export function ResetLinkButton({ userId, username, className }: { userId: string; username: string; className: string }) {
   const toast = useToast();
   const form = useDialog();
   const [created, setCreated] = useState<CreatedInvite | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const linkDialogId = useId();
+  const reopenRef = useRef<HTMLButtonElement>(null);
   const announced = useRef<string | undefined>(undefined);
   const shownLink = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -50,18 +50,16 @@ export function UserRowMenu({ userId, username }: { userId: string; username: st
 
   return (
     <>
-      <MoreMenu label={`「${username}」的選項`}>
-        <button {...form.triggerProps} className="menu-item">
-          <Icon name="key-round" className="size-4" />
-          產生重設密碼連結
+      <button {...form.triggerProps} className={className}>
+        <Icon name="key-round" className="size-4" />
+        產生重設密碼連結
+      </button>
+      {created && (
+        <button ref={reopenRef} type="button" aria-haspopup="dialog" aria-expanded={linkOpen} aria-controls={linkDialogId} onClick={() => setLinkOpen(true)} className={className}>
+          <Icon name="link" className="size-4" />
+          再看一次重設密碼連結
         </button>
-        {created && (
-          <button type="button" aria-haspopup="dialog" aria-expanded={linkOpen} aria-controls={linkDialogId} onClick={() => setLinkOpen(true)} className="menu-item">
-            <Icon name="link" className="size-4" />
-            再看一次重設密碼連結
-          </button>
-        )}
-      </MoreMenu>
+      )}
       <Dialog {...form.dialogProps} title="產生重設密碼連結" icon={<Icon name="key-round" />}>
         <form {...formProps} className="stack">
           <input type="hidden" name="userId" value={userId} />
@@ -80,6 +78,7 @@ export function UserRowMenu({ userId, username }: { userId: string; username: st
         open={linkOpen && created !== null}
         onClose={() => {
           setLinkOpen(false);
+          reopenRef.current?.focus();
           announceOnce(announced, created?.link, () => toast.success(`已產生「${username}」的重設密碼連結`));
         }}
         title="重設密碼連結"

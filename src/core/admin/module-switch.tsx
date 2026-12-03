@@ -1,15 +1,16 @@
 "use client";
 
-import { startTransition, useActionState, useOptimistic } from "react";
+import { startTransition, useActionState, useOptimistic, type ReactNode } from "react";
+import { BUSY_CLASS } from "../ui/action-button";
 import type { FormState } from "../ui/form-message";
 import { useToast } from "../ui/toast";
 import { withToast } from "../ui/toast-queue";
 import { setModuleAccessAction } from "./actions";
 
-type ModuleAccessBoxProps = { userId: string; moduleId: string; allowed: boolean; label: string };
+type ModuleSwitchProps = { userId: string; moduleId: string; allowed: boolean; label: string; children: ReactNode };
 
-/** 勾選即存 先改畫面再等伺服器 失敗時退回原本的狀態 錯誤用提示視窗 */
-export function ModuleAccessBox({ userId, moduleId, allowed, label }: ModuleAccessBoxProps) {
+/** 開關即存 先改畫面再等伺服器 失敗時退回原本的狀態 錯誤用提示視窗 */
+export function ModuleSwitch({ userId, moduleId, allowed, label, children }: ModuleSwitchProps) {
   const toast = useToast();
   const [shown, setShown] = useOptimistic(allowed);
   const [, formAction, pending] = useActionState<FormState, FormData>(withToast(toast, setModuleAccessAction), {});
@@ -28,9 +29,10 @@ export function ModuleAccessBox({ userId, moduleId, allowed, label }: ModuleAcce
   };
 
   return (
-    // 勾選框比手指小 外面包一層 44px 的 label
-    <label className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center align-middle">
-      <input type="checkbox" aria-label={label} aria-disabled={pending || undefined} checked={shown} onChange={(event) => save(event.target.checked)} className="size-4.5" />
+    // 整列都是 label 開關比手指小 點名稱也能切換
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      {children}
+      <input type="checkbox" role="switch" aria-label={label} aria-disabled={pending || undefined} checked={shown} onChange={(event) => save(event.target.checked)} className={`switch ${BUSY_CLASS}`} />
     </label>
   );
 }

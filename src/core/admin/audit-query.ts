@@ -1,6 +1,6 @@
 import { AUDIT_OUTCOMES, type AuditOutcome } from "../db/schema";
 import { MODULE_ID_PATTERN, USER_ID_PATTERN } from "../ids";
-import type { SearchParams } from "../module";
+import type { ModuleInfo, SearchParams } from "../module";
 
 export const AUDIT_PAGE_SIZE = 50;
 
@@ -33,4 +33,11 @@ export function auditHref(query: AuditQuery, changes: Partial<AuditQuery>): stri
   const params = Object.entries(merged).filter(([key, value]) => value !== undefined && !(key === "page" && value === 1));
   const search = new URLSearchParams(params.map(([key, value]) => [key, String(value)])).toString();
   return search ? `/admin/logs?${search}` : "/admin/logs";
+}
+
+const FIXED_MODULES: Record<string, string> = { auth: "帳號", admin: "管理" };
+
+/** 紀錄裡存的是模組 id 寫進資料庫時 core 不知道模組叫什麼 畫面上換成中文名稱 */
+export function auditModuleNames(modules: readonly Pick<ModuleInfo, "id" | "name">[]): Map<string, string> {
+  return new Map([...Object.entries(FIXED_MODULES), ...modules.map((module) => [module.id, module.name] as const)]);
 }

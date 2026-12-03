@@ -48,7 +48,7 @@ const { listAccounts } = await import("@/modules/starrail/service/accounts");
 const { reencryptCookies } = await import("@/modules/starrail/service/maintenance");
 const { setModuleAccess } = await import("@/core/admin/service");
 const { setModuleAccessAction } = await import("@/core/admin/actions");
-const { InviteSection, ModuleAccessSection, UserSection } = await import("@/core/admin/admin-page");
+const { AdminActions, AdminOverview, InviteSection, UserConsole } = await import("@/core/admin/admin-page");
 const { notify } = await import("@/core/notify");
 const { SESSION_COOKIE, signSession } = await import("@/core/auth/session");
 
@@ -136,11 +136,12 @@ describe("權限只有站長能改", () => {
     await expect(setModuleAccessAction({}, fields())).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 
-  it("成員打開 /admin_每一區都導回首頁，看不到權限表格", async () => {
+  it("成員打開 /admin_每一區都導回首頁，看不到任何人的功能開關", async () => {
     await loginAs(member);
 
-    await expect(ModuleAccessSection({ modules: [] })).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
-    await expect(UserSection()).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
+    await expect(UserConsole({ modules: [], searchParams: Promise.resolve({ user: member }) })).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
+    await expect(AdminOverview({ modules: [], tasks: [] })).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
+    await expect(AdminActions({ modules: [] })).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
     await expect(InviteSection({ modules: [] })).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
   });
 });

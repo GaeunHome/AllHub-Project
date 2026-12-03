@@ -59,7 +59,7 @@ export function forgetCreated({ announced, shownLink, setCreated, setLinkOpen }:
 }
 
 /**
- * 使用者選的 卡片裡是邀請連結的清單 標題旁的按鈕打開視窗填表單
+ * 管理頁頁首的按鈕打開視窗填表單 清單在下面的邀請連結卡片
  * 建立好了自動跳出連結 關掉後還能再看一次
  */
 export function CreateInvite({ modules }: { modules: Pick<ModuleInfo, "id" | "name" | "icon" | "accent">[] }) {
@@ -87,12 +87,12 @@ export function CreateInvite({ modules }: { modules: Pick<ModuleInfo, "id" | "na
     <>
       <div className="button-row">
         {created && (
-          <button ref={reopenRef} type="button" aria-haspopup="dialog" aria-expanded={linkOpen} aria-controls={linkDialogId} onClick={() => setLinkOpen(true)} className="btn-secondary btn-sm">
+          <button ref={reopenRef} type="button" aria-haspopup="dialog" aria-expanded={linkOpen} aria-controls={linkDialogId} onClick={() => setLinkOpen(true)} className="btn-secondary">
             <Icon name="link" className="size-4" />
             再看一次連結
           </button>
         )}
-        <button {...form.triggerProps} className="btn-primary btn-sm">
+        <button {...form.triggerProps} className="btn-primary">
           <Icon name="plus" className="size-4" />
           建立邀請連結
         </button>
@@ -118,7 +118,7 @@ export function CreateInvite({ modules }: { modules: Pick<ModuleInfo, "id" | "na
   );
 }
 
-/** 開放的功能一個都沒預設 要先決定才產生連結 之後要加再到模組權限勾 */
+/** 開放的功能一個都沒預設 要先決定才產生連結 之後要加再到那個人的面板打開 */
 function InviteFields({ modules }: { modules: Pick<ModuleInfo, "id" | "name" | "icon" | "accent">[] }) {
   return (
     <>
