@@ -98,6 +98,15 @@ describe("定期定額（投資頁與每月固定頁共用）", () => {
     expect(switchOf("006208 定期定額")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 31, active: "false" } });
   });
 
+  // 站長選的分區清單 新增改成標題列右邊的按鈕 不再用虛線的大格子
+  it("新增在標題列右邊：畫面寫「新增」，報讀器念「新增定期定額」，排在清單前面", () => {
+    const markup = list();
+    const button = markup.match(/<button[^>]*aria-label="新增定期定額"[^>]*>([\s\S]*?)<\/button>/);
+
+    expect(textOf(button?.[1] ?? "")).toBe("新增");
+    expect(markup.indexOf('aria-label="新增定期定額"')).toBeLessThan(markup.indexOf("<li"));
+  });
+
   it("新增定期定額不用選類型，直接選扣款帳戶與哪一檔", () => {
     const markup = list();
 
@@ -136,13 +145,15 @@ describe("其他固定收支", () => {
     expect(confirms()).toContainEqual(expect.stringContaining("紀錄會留著"));
   });
 
-  it("每一列：分類的圖示、名稱、排程與記帳方式在左邊，金額與下一期在右邊；自動記帳的不用處理，列上沒有按鈕", () => {
+  // 站長要少一點灰色的小字 這一區都是到期自動記帳 寫在標題旁的 i 圓圈一次就好
+  it("每一列：名稱與排程、從哪個帳戶、金額與下一期；記帳方式只在標題旁的 i 圓圈寫一次；自動記帳的不用處理，列上沒有按鈕", () => {
     const markup = list([NETFLIX]);
 
     const text = textOf(markup, { spaced: true });
 
-    expect(text).toContain("每月 12 日 自動記帳");
-    expect(text).toContain("$390 下一期 11/12");
+    expect(text).toContain("Netflix 每月 12 日 生活費帳戶 $390 下一期 11/12");
+    expect(textOf(markup.match(/<h2[\s\S]*?<\/h2>/)?.[0] ?? "")).toContain("到期那天自動記一筆");
+    expect(text).not.toContain("自動記帳");
     expect(buttonsOf(outsideMenus(markup)).filter((text) => text === "確認" || text === "略過")).toEqual([]);
   });
 
@@ -150,10 +161,10 @@ describe("其他固定收支", () => {
     expect(textOf(list([RENT]), { spaced: true })).toContain("$15,000 10/20 到期 還有 4 天");
   });
 
-  it("排程遇假日的寫在括號裡，記帳方式另外一行", () => {
+  it("排程遇假日的寫在括號裡，帳戶另外一行", () => {
     const shifted = rule(38, { name: "管理費", holidayRule: "after" });
 
-    expect(textOf(list([shifted]), { spaced: true })).toContain("每月 20 日（遇假日延後） 到期請我確認");
+    expect(textOf(list([shifted]), { spaced: true })).toContain("每月 20 日（遇假日延後） 生活費帳戶");
   });
 
   // 站長要的 停用收在 ⋮ 裡找不到 改成卡片上一眼看得到的開關
@@ -230,6 +241,15 @@ describe("薪水", () => {
       ["緊急預備金 A", "離目標 $10,000 只差這些 $1,500"],
       ["留在生活費帳戶", "$45,500"],
     ]);
+  });
+
+  it("修改分配在薪水這一區的標題列，不在每一列裡；分配寫在薪水那一列下面", () => {
+    const markup = section();
+    const row = markup.slice(markup.indexOf("<li"));
+
+    expect(buttonsOf(markup.slice(0, markup.indexOf("<li")))).toContain("修改分配");
+    expect(buttonsOf(row)).not.toContain("修改分配");
+    expect(textOf(row)).toContain("留在生活費帳戶$45,500");
   });
 
   it("修改分配：每個帳戶送 accountId、monthlyPlan:<id>、targetAmount:<id>，送到 updateAllocationAction；入帳帳戶不在裡面", () => {

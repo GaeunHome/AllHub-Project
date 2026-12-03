@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OTHER_SESSION, requireSession } from "@/dev/session-stub";
-import { markup, mocksOf } from "@/dev/test-helpers";
+import { markup, mocksOf, textOf } from "@/dev/test-helpers";
 import type { SavingsRecurring } from "../../../data/schema";
 import { accountRow, ruleRow } from "../../../dev/fixtures";
 
@@ -56,6 +56,14 @@ describe("每月固定頁", () => {
     expect((propsOf(SalarySection).items as { id: number }[]).map((item) => item.id)).toEqual([30]);
     expect(propsOf(RegularBuyList).items).toEqual([]);
     expect((propsOf(OtherRecurringList).items as { id: number }[]).map((item) => item.id)).toEqual([32]);
+  });
+
+  // 站長要的 訂閱那一格寫明含在固定支出裡 不用相加
+  it("最上面一排四格：每月固定收入、固定支出、其中訂閱、定期定額，照登入者自己的固定收支算", async () => {
+    // 薪水與房租都是預設的 15000 沒有訂閱與定期定額
+    const text = textOf(await visit());
+
+    expect(text).toContain("每月固定收入+$15,000每月固定支出$15,000其中訂閱（平均每月）$0定期定額$0");
   });
 
   it("沒有定期定額_不查股價", async () => {
