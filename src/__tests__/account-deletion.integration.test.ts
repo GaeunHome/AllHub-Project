@@ -80,6 +80,10 @@ async function seedEverything(userId: string, n: number) {
   await first(sql`insert into core_avatar_images (user_id, image) values (${userId}, '\xffd8ff'::bytea)`);
   await first(sql`insert into core_push_subscriptions (endpoint, user_id, p256dh, auth) values (${`https://push.example/${n}`}, ${userId}, 'key', 'auth')`);
   await first(sql`insert into reminders_items (user_id, title, date, notify_days_before) values (${userId}, '繳房屋稅', '2026-11-30', 7)`);
+  await first(sql`insert into korean_cards (user_id, card_id, state, due_at, last_reviewed_at) values (${userId}, 'w:17287', 1, ${new Date(Date.now() + 86_400_000).toISOString()}::timestamptz, ${new Date().toISOString()}::timestamptz)`);
+  await first(sql`insert into korean_progress (user_id, item_id, best_score) values (${userId}, 'lesson:g1-01', 80)`);
+  await first(sql`insert into korean_settings (user_id, daily_new) values (${userId}, 5)`);
+  await first(sql`insert into korean_days (user_id, day, reviews, new_cards) values (${userId}, '2026-12-03', 12, 5)`);
   await first(sql`insert into core_notifications (user_id, module, kind, title) values (${userId}, 'twitch', 'stream_online', '開台了')`);
   await first(sql`insert into core_module_denials (user_id, module_id) values (${userId}, 'savings')`);
   await first(sql`insert into core_invites (token_hash, created_by, expires_at, max_uses) values (${`hash${n}`}, ${userId}, ${new Date(Date.now() + 86_400_000).toISOString()}::timestamptz, 1)`);
