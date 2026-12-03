@@ -127,7 +127,10 @@ const statementsOf = (tag: string) =>
 
 // 部署時舊程式還在跑 刪表 刪欄位或改名會讓它出錯
 // 使用者同意直接收斂的照 migration 逐條列在這裡
-const ALLOWED_CONVERGENCE: Record<string, string[]> = {};
+const ALLOWED_CONVERGENCE: Record<string, string[]> = {
+  // v1.4.0 拿掉除權息提醒時先從 schema 拿掉 那一版起沒有程式讀寫
+  "0002_drop_dividend_notices": ['DROP TABLE "savings_dividend_notices";'],
+};
 
 describe("基準檔之後的 migration 都只擴充（明列的收斂例外除外）", () => {
   const pending = journal().entries.filter((entry) => entry.tag !== BASELINE);
@@ -214,6 +217,32 @@ describe("0001_savings_auto_recurring：一般固定收支改成自動記，逾�
       薪水: "confirm 2026-07-01",
       定期定額: "confirm 2026-07-01",
     });
+  });
+});
+
+// 站長的決定 v1.4.0 拿掉除權息提醒 下一版刪表與系統狀態裡剩下的列
+describe("0002_drop_dividend_notices：刪掉除權息的寄送紀錄與系統狀態裡剩下的兩列", { timeout: 30_000 }, () => {
+  it("從 v1.4.0 的資料庫套用：表不見了，系統狀態只刪 savings:dividends 的排程與服務，其他的留著", async () => {
+    const files = readMigrationFiles({ migrationsFolder: MIGRATIONS });
+    const index = journal().entries.findIndex((entry) => entry.tag === "0002_drop_dividend_notices");
+    for (const migration of files.slice(0, index)) for (const statement of migration.sql) await client.exec(statement);
+    const { boss } = USERS;
+    await insertUser(boss, "boss", "owner");
+    await client.query(`insert into "savings_dividend_notices" ("user_id", "symbol", "ex_date") values ($1, '006208', '2026-11-18')`, [boss]);
+    await client.exec(`
+      insert into "core_cron_status" ("task", "last_run_at", "duration_ms", "ok", "summary") values
+        ('savings:dividends', '2026-11-29T00:00:00Z', 120, true, '寄出 1 則'),
+        ('savings:recurring', '2026-12-01T08:00:00Z', 300, true, '記了 2 筆');
+      insert into "core_service_status" ("service", "last_ok_at") values
+        ('savings:dividends', '2026-11-29T00:00:00Z'),
+        ('savings:quotes', '2026-12-01T08:00:00Z');
+    `);
+
+    for (const statement of files[index].sql) await client.exec(statement);
+
+    expect(await one(`select to_regclass('public.savings_dividend_notices') as "table"`)).toEqual({ table: null });
+    expect((await client.query(`select "task" from "core_cron_status" order by 1`)).rows).toEqual([{ task: "savings:recurring" }]);
+    expect((await client.query(`select "service" from "core_service_status" order by 1`)).rows).toEqual([{ service: "savings:quotes" }]);
   });
 });
 
