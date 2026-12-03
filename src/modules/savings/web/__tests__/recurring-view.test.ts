@@ -117,6 +117,42 @@ describe("訂閱有自己一區", () => {
   });
 });
 
+describe("最上面一排四格（每個月固定的錢）", () => {
+  it("收入、支出（含訂閱）、訂閱、定期定額各自加總，不是每月的照每月平均；停用的與用到停用帳戶的不算，一般轉帳不算", () => {
+    const { figures } = recurringPageView({
+      ...SOURCES,
+      rules: [
+        ...SOURCES.rules,
+        rule(41, { name: "Netflix", amount: 390, subscription: true, mode: "auto" }),
+        rule(42, { name: "iCloud", amount: 1490, intervalMonths: 12, startMonth: "2027-03-01", subscription: true, mode: "auto" }),
+        rule(43, { name: "停用的訂閱", amount: 500, subscription: true, active: false }),
+        rule(44, { name: "停用帳戶扣的", amount: 800, accountId: 7 }),
+        rule(45, { kind: "income", name: "房租收入", categoryId: 21, amount: 6000, intervalMonths: 3, startMonth: "2026-09-01" }),
+      ],
+    });
+
+    // 收入是薪水 52000 加每季 6000 除以 3 支出是 15000 加 1200 除以 2 加兩條 390 加 599 加 1490 除以 12 約 17103.17
+    // 訂閱是 390 加 1490 除以 12 健身房 停用的訂閱 停用帳戶扣的不算 轉到停用帳戶的是一般轉帳也不算
+    expect(figures).toEqual({ income: 54000, expense: 17103, subscription: 514, regularBuy: 5000 });
+  });
+
+  it("什麼都還沒設定時四格都是 0", () => {
+    expect(recurringPageView({ ...SOURCES, rules: [] }).figures).toEqual({ income: 0, expense: 0, subscription: 0, regularBuy: 0 });
+  });
+});
+
+describe("每一列從哪個帳戶", () => {
+  it("薪水寫入帳到哪裡、定期定額寫從哪裡扣、支出寫帳戶名稱、一般轉帳寫從哪裡到哪裡", () => {
+    const { salaries, regularBuys, others } = view();
+    const accountOf = (id: number) => others.find((row) => row.id === id)?.accountText;
+
+    expect(salaries[0].accountText).toBe("入帳到生活費帳戶");
+    expect(regularBuys[0].accountText).toBe("從台銀扣");
+    expect(accountOf(32)).toBe("生活費帳戶");
+    expect(accountOf(36)).toBe("生活費帳戶 → 舊帳戶");
+  });
+});
+
 describe("到期（跟總覽的這個月要做的事同一期：到了或 7 天內會到）", () => {
   it("要確認的固定收支：7 天內會到的那一期可以確認，日期先填今天（不能記未來）", () => {
     const rent = view().others.find((row) => row.id === 32);

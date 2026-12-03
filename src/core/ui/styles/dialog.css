@@ -137,7 +137,9 @@ html:has(.dialog[open]) {
   background-color: var(--brand-ink);
   box-shadow: none;
 }
+/* 打開時圓鈕用表面色 淺色頁照舊是白的 深色與固定深色的頁換成深的 跟亮色的底才有對比 */
 [aria-checked="true"] > .switch-visual::before {
+  background-color: var(--surface-solid);
   transform: translate(1rem, -50%);
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { useDialog } from "@/core/ui/dialog";
-import { RECURRING_MODE_LABELS } from "../../../lib/kinds";
 import { plannedAmount } from "../../format";
 import { choosableAccounts } from "../../form-math";
 import { SAVINGS_PATHS } from "../../paths";
@@ -9,7 +8,7 @@ import type { RecurringFormOptions, RecurringRowView } from "../../recurring-vie
 import { RecurringForm } from "../forms/recurring-form";
 import { useLinkedTrigger } from "../settings/open-from-link";
 import { IconTile } from "../visuals";
-import { RecurringCard } from "./recurring-card";
+import { RecurringRow } from "./recurring-row";
 import { RecurringSection } from "./recurring-section";
 
 type OtherRecurringListProps = {
@@ -29,6 +28,7 @@ export function OtherRecurringList({ items, form, openAdd = false, openEditId = 
     <RecurringSection
       id="savings-other-recurring"
       title="其他固定收支"
+      tip="到期那天自動記一筆"
       add={add}
       addTrigger={accounts.length > 0 ? addTrigger : undefined}
       addLabel="新增固定收支"
@@ -41,12 +41,12 @@ export function OtherRecurringList({ items, form, openAdd = false, openEditId = 
       }
     >
       {items.map((item) => (
-        <RecurringCard
+        <RecurringRow
           key={item.id}
           row={item}
           leading={<IconTile name={item.icon} size="sm" />}
           title={item.title}
-          detail={[item.when, RECURRING_MODE_LABELS[item.mode]]}
+          schedule={[item.when]}
           amountText={plannedAmount(item.kind, item.amount)}
           form={form}
           skipOnRow
