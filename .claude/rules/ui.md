@@ -35,9 +35,9 @@ paths:
   - `next/image` 一律加 `unoptimized`（`architecture.test.ts` 檢查）。
 - 設計風格先問（使用者要的）：要改變畫面的風格或版面方向時（配色、字型、視覺語言、卡片與版面的排法、整頁改版、新頁面長什麼樣子），先把方向與選項拿給使用者看，確認後才動工，不要自己決定後做完再報告；Impeccable、ui-ux-pro-max 這類工具的建議也一樣，先給使用者看，不直接照改。只有跟著既有規則的小修正（對齊、間距、破版、對比、沿用現有元件）不用問。
 - 畫面風格：全站簡潔中性（`globals.css` 的 token：白／淡灰底、灰色細框、陰影很輕），主色只有一個深藍，只用在主要按鈕、連結與焦點框；模組的品牌色（`data-accent`：`blue`／`red`／`violet`／`gold`／`green`，型別是 `core/module.ts` 的 `ModuleAccent`）只用在圖示與小標籤。
-  - 場景圖（使用者要的：只有 icon 太陽春）：首頁、理財、管理、帳號與交通頁用自己畫的向量場景圖（天氣頁的大圖是真實照片，見 `src/modules/weather/CLAUDE.md`）（`public/images/scenes/`：天氣 8 張 `weather-<clear|cloudy|rain|storm>-<day|night>.svg`、橫幅 `banner-*.svg`、首頁入口 `module-*.svg`、交通查詢結果的標題 `transit-*.svg`）與交通的小圖（`public/images/transit/`），不是外部素材，也不放進資料庫。`public/images/` 在 `proxy.ts` 的 matcher 裡（要登入才讀得到），登入與註冊頁不能用。字疊在圖上時用 `Scene`（`core/ui/scene.tsx`）：字色用 `text-white` 這類寫死的白色，不換 `.scene` 的 CSS 變數，不然裡面打開的 `<dialog>` 也跟著變白；只有不含視窗的區塊才換變數（`.scene-facts`、`.card-art`）。`.scene-scrim` 左深右淺，右邊留給圖；圖上的小按鈕用 `.scene-button`。
+  - 場景圖（使用者要的：只有 icon 太陽春）：首頁、管理、帳號與交通頁用自己畫的向量場景圖（`public/images/scenes/`：天氣 8 張 `weather-<clear|cloudy|rain|storm>-<day|night>.svg`、橫幅 `banner-*.svg`（`banner-finance-vault.svg` 只剩首頁的理財卡片用）、首頁入口 `module-*.svg`、交通查詢結果的標題 `transit-*.svg`）與交通的小圖（`public/images/transit/`），不是外部素材，也不放進資料庫。真實照片只有天氣頁的大圖（見 `src/modules/weather/CLAUDE.md`）與理財六頁的橫幅（台北黃昏，`public/images/finance/`，見 `src/modules/savings/CLAUDE.md`），作者與授權寫在同一個資料夾的 `LICENSE.md`、README 的〈第三方聲明〉也列一行。`public/images/` 在 `proxy.ts` 的 matcher 裡（要登入才讀得到），登入與註冊頁不能用。字疊在圖上時用 `Scene`（`core/ui/scene.tsx`）：字色用 `text-white` 這類寫死的白色，不換 `.scene` 的 CSS 變數，不然裡面打開的 `<dialog>` 也跟著變白；只有不含視窗的區塊才換變數（`.scene-facts`、`.card-art`）。`.scene-scrim` 左深右淺，右邊留給圖；圖上的小按鈕用 `.scene-button`。
   - 重要提示（使用者要的：不一定要用卡片）：要一眼看到、但不用馬上打斷的事用 `NoticeStrip`＋`NoticeItem`：貼著頁面的一條細線，一件接一件，手機上一件一行；裡面都沒有項目時 `:has()` 整條藏起來。
-    - 首頁是「今天要注意」、理財總覽是「要先處理」、管理頁是鎖定的帳號。
+    - 首頁是「今天要注意」、管理頁是鎖定的帳號；理財總覽的要先處理改成一排重點數字裡的一格（寫幾件與幾件逾期，見 `src/modules/savings/CLAUDE.md`）。
     - 帶傘與特報留在天氣卡片的圖上（圖加白字，不用小標籤）；刪除帳號這類不能復原的動作用 `.danger-zone`（左邊一條紅線，平常收在 `<details>`）。
   - 主題頁：Twitch 頁用 `.theme-twitch`、星穹鐵道頁用 `.theme-starrail`（兩頁固定深色），YouTube 頁用 `.theme-youtube`（照 YouTube 網站的淺色與深色，跟著外觀切換，紅色只用在標誌與進度條），理財六頁用 `.theme-savings`（使用者選的黑卡私人銀行：淺色米白、深色深海軍藍，都配香檳金，跟著外觀切換，使用者要的；見 `src/modules/savings/CLAUDE.md`）：只換 CSS 變數，共用的 class（`card`、`chip`、按鈕、`input`…）自動跟著換色，不要另外複製一套元件。
     - 四種都是整頁主題：整頁底色鋪滿全寬與整個高度（`:root:has(.theme-…:not([data-activity-hidden]))`），內容直接放在 AppShell 的外框裡（不再包一張圓角大卡片）。
@@ -52,9 +52,9 @@ paths:
 - 間距與對齊（主題頁也照這套，只換配色）：
   - 距離交給父層的 gap，子元素不加零散的 margin（例外：`details` 的展開內容、絕對定位、對齊用的負邊距）。頁面的區塊之間 `page-stack`（gap-8）；卡片與區段裡、表單的欄位之間 `stack`（gap-4）；欄位是 `field`＋`field-label`（標籤與輸入框 gap-1.5）；一排按鈕 `button-row`（gap-2）。
   - 卡片內距一律 `card`（p-5／sm:p-6）；卡片裡撐滿左右的清單用 `card-list`＋`card-row`（列的左右內距跟卡片一樣，文字對齊卡片內容），只有清單的卡片是 `card p-0`＋`card-row`；卡片裡再小一級的區塊用 `panel`（p-4）。標題放在卡片裡用 `CardHeader`，頁首、區段標題、卡片對齊同一條左邊線；主要頁面都在 AppShell 的外框裡（`app-header.tsx` 的 `SHELL_FRAME`：幾乎滿版的 `max-w-[120rem]`＋`shell-frame`（`core/ui/styles/layout.css`：左右內距手機 16px、sm 24px、lg 32px，手機橫放時至少讓開瀏海的 safe area），導覽列與內容共用、左右邊線對齊，超寬螢幕才置中；`app-shell.test.ts` 檢查），登入與註冊共用 `AuthCard`（max-w-md；背景是三團慢慢飄的柔光 `.auth-glow`，使用者選的，只動 transform，減少動態時停住）。
-  - 寬螢幕：清單與格線在 xl／2xl 加欄（YouTube 的影片 2→3→4 欄）；表單類的頁面（理財的設定、通知、帳號、管理、翻譯設定）在 xl 改成兩欄或三欄，Twitch 頁的輸入框限寬 `max-w-2xl`，不把輸入框拉到整個畫面寬；Twitch 頁在 2xl 把開台紀錄移到右邊一欄，直播卡片用 auto-fit（人少時撐滿這一欄，不空下一兩欄），首頁「正在直播」只有一兩位時改成橫的卡片；觀看頁的播放器寬度依視窗高度封頂（照 YouTube，播放器大小優先，一行標題與頻道列留在畫面裡），多的寬度給「接下來播放」；劇院模式時播放器撐滿兩欄；理財總覽（`dashboard/layout.ts`）總資產在橫幅裡，「我要…」一排六個，下面在 xl 分兩欄（左邊這個月要做的事、右邊本月收支與每月收支），2xl 拆成三欄；帳戶、投資、每月固定與設定的卡片用同一個 `CARD_GRID` 照寬度加欄，紀錄頁在 xl 旁邊固定放這個月的合計。
+  - 寬螢幕：清單與格線在 xl／2xl 加欄（YouTube 的影片 2→3→4 欄）；表單類的頁面（理財的設定、通知、帳號、管理、翻譯設定）在 xl 改成兩欄或三欄，Twitch 頁的輸入框限寬 `max-w-2xl`，不把輸入框拉到整個畫面寬；Twitch 頁在 2xl 把開台紀錄移到右邊一欄，直播卡片用 auto-fit（人少時撐滿這一欄，不空下一兩欄），首頁「正在直播」只有一兩位時改成橫的卡片；觀看頁的播放器寬度依視窗高度封頂（照 YouTube，播放器大小優先，一行標題與頻道列留在畫面裡），多的寬度給「接下來播放」；劇院模式時播放器撐滿兩欄；理財總覽（`dashboard/layout.ts`）總資產與常用動作（記一筆、轉帳、更多）在照片橫幅裡，下面一排四格重點數字（手機上兩欄兩列），再下面在 lg 分兩欄（左寬右窄大約 1.6 : 1：左邊資產走勢、本月分類支出、每月收支，右邊這個月要做的事與帳戶；手機單欄時待辦在圖表前面，站長選的，文件順序就是這樣，寬螢幕由兩欄各自的 `lg:col-start-*` 放回原位）；帳戶、投資、每月固定與設定的卡片用同一個 `CARD_GRID` 照寬度加欄，紀錄頁在 xl 旁邊固定放這個月的合計。
     - 排欄（`col-span`、`row-span`）寫在元素自己身上，或把同一欄的卡片包成一個 `page-stack`，不從外框用 `[&>:first-child]`、`[&>:nth-child()]`、`*:first:` 挑第幾個（永遠排第一個的 `PageHeader` 例外；`architecture.test.ts` 檢查）：Server Action 的表單開頭有 React 加的隱藏 input，串流中的 Suspense 也會在原地多一個 `<template>`，第幾個會算錯。
-    - 同一個元件在不同地方寬度不同的（首頁卡片外框、理財的這個月要做的事、快捷按鈕、信用卡卡面與帳單紀錄、星穹鐵道角色詳情的右欄）用 `@container`，裡面用容器查詢（例如 `@sm:`、`@md:`、`@3xl:`）依所在的寬度排欄，不用螢幕寬度；Twitch 的直播卡片改用 auto-fit 的格線（見上面）。
+    - 同一個元件在不同地方寬度不同的（首頁卡片外框、理財的這個月要做的事與本月分類支出、信用卡卡面與帳單紀錄、星穹鐵道角色詳情的右欄）用 `@container`，裡面用容器查詢（例如 `@sm:`、`@md:`、`@3xl:`）依所在的寬度排欄，不用螢幕寬度；Twitch 的直播卡片改用 auto-fit 的格線（見上面）。
   - 高度：按鈕、輸入框、下拉選單、分段選擇、YouTube 的膠囊按鈕（`yt-pill`）與搜尋列都是 44px；下拉選單（`select.input`，`appearance: none`，箭頭是 CSS 畫的，離右邊框跟文字離左邊框一樣遠，使用者覺得原生的太貼右邊）同樣 44px；清單列與工具列裡的次要按鈕（`btn-sm`）、導覽膠囊、YouTube 的篩選膠囊（`yt-chip`）與 `yt-pill-sm`、⋮、場景圖上的小按鈕（`scene-button`）是 36px，觸控裝置一律放大到 44px（`globals.css` 最後的 `pointer: coarse`，首頁「今天要注意」有連結的那幾項也在裡面；模組的 class 寫在自己的檔，例如交通側邊欄的收起鈕），太小的元素用透明的偽元素把點擊範圍撐到 44px（旅遊的工具列與兩站之間的交通連結）；只有圖示的按鈕是正方形（`btn-icon`、`icon-button`）；chip 一律 22px（`src/__tests__/touch-targets.test.ts` 檢查）。
   - 輸入框（`.input`）是 15px，觸控裝置上是 16px：iPhone 聚焦小於 16px 的欄位會放大整個畫面。欄位上直接寫的 `text-sm`、`text-xs` 在 utilities 層，`globals.css` 另外在 `@layer` 外面蓋回 16px；不要用 `text-[13px]` 這類寫死的小字級（`touch-targets.test.ts` 掃 TSX 檢查）。
   - 同一列的卡片用 grid 等寬等高、清單的列一樣高；頭像只用 `Avatar` 的五種大小（`xl` 是名牌的大頭像）；圖示與文字垂直置中；金額與數字靠右加 `tabular-nums`，同一欄用固定欄寬對齊。
@@ -75,7 +75,7 @@ paths:
 - `home-page.tsx`＋`home-card.tsx`（首頁的排版與卡片外框；`HomeSlot` 的 `shown` 給平常不出現的卡片，回 false 時跟被關掉一樣，不算格子也不留外框，判斷時出錯只藏那一張；`HomeCard` 的 `variant` 是 `card`、`plain`（沒有外框，直接放在頁面上）或 `bare`（標題列也由內容自己畫），`art` 是標題列的背景圖）
 - `card-error-boundary.tsx`（`next/error` 的 `catchError`，畫面只說讀不到、可以重試，不顯示錯誤內容；`QuietErrorBoundary` 出錯時什麼都不畫，給提示列的項目用）
 - `scene.tsx`（`Scene`、`SceneImage`：字疊在場景圖上的區塊，見上面的畫面風格）
-- `page-banner.tsx`（`PageBanner`：有場景圖的頁首，理財、管理、帳號共用，`children` 放標題下面的內容）
+- `page-banner.tsx`（`PageBanner`：有場景圖的頁首，管理、帳號共用，`children` 放標題下面的內容；理財的照片橫幅版面不同，直接用 `Scene`）
 - `notice-strip.tsx`（`NoticeStrip`＋`NoticeItem`：重要提示，見上面的畫面風格）
 - `user-avatar.tsx`（`UserAvatar`：站內帳號的頭像，選了範例頭像就畫圖，沒選或認不得時是文字頭像，顏色由帳號名稱決定，暱稱改了也不變）
 - `drag-scroll.ts`＋`drag-scroll-root.tsx`（`DRAG_SCROLL`：橫向列加上這個標記，放不下時滑鼠按住就能拖，使用者要的；整站一組監聽掛在 `AppShell`，手指本來就能滑所以只管滑鼠，超過 6px 才算拖曳（`DRAG_PX`，交通選站的路線圖也用），拖過放開時擋掉那一次 click；旅遊看板不加，它有自己的拖曳）

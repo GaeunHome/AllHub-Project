@@ -4,7 +4,8 @@ import type { HoldingLike } from "../../lib/holdings";
 import type { CategoryLike, CategoryMonthTotal } from "../../lib/ledger";
 import type { Quote } from "../../lib/quotes";
 import { accountsState, type AccountsInput, type OverviewAccount } from "../accounts-state";
-import { checklistRows, checklistSummary, heroView, monthView, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
+import { expenseRows } from "../expense-rows";
+import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, keyFigures, monthView, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
 import type { PendingEntry } from "../pending-view";
 
 const CREATED = new Date("2026-01-05T02:00:00Z");
@@ -55,6 +56,38 @@ describe("總資產大卡（合計的算法在 lib/ledger 的 assetSummary）", 
 
   it("沒有那一類帳戶就不寫那一段", () => {
     expect(heroOf({ accounts: ACCOUNTS.filter((item) => item.kind === "deposit"), holdings: [] })).toEqual({ total: 132300, deposit: 132300, investment: null, cardOwed: null });
+  });
+});
+
+describe("總覽的帳戶小卡", () => {
+  const tilesOf = (overrides: Partial<AccountsInput> = {}) => {
+    const data = input(overrides);
+    return accountTiles(data, accountsState(data));
+  };
+
+  it("只列啟用中的帳戶：銀行帳戶、證券帳戶、信用卡依序排；銀行寫餘額，證券寫市值（有持股的照收盤價），信用卡寫未繳", () => {
+    // 生活費帳戶 86,000 + 43,000 - 5,000 臺銀證券 100 × 195.00 + 1,000 × 106.50
+    // 國泰卡 10/5 結帳的 12,480 還沒繳 10/10 刷的是未出帳 台新卡從沒結帳過
+    expect(tilesOf().map((tile) => [tile.name, tile.kind, tile.amount])).toEqual([
+      ["台銀", "deposit", 8300],
+      ["生活費帳戶", "deposit", 124000],
+      ["臺銀證券", "investment", 126000],
+      ["元大證券", "investment", 50000],
+      ["國泰卡", "credit", 12480],
+      ["台新卡", "credit", 0],
+    ]);
+  });
+
+  it("信用卡用自己選的卡面顏色，跟帳戶頁那張卡一樣；銀行與證券帳戶沒有卡面", () => {
+    const accounts = ACCOUNTS.map((item) => (item.id === 6 ? { ...item, cardStyle: "black" as const } : item));
+    const tiles = tilesOf({ accounts });
+
+    expect(tiles.find((tile) => tile.name === "國泰卡")?.cardStyle).toBe("black");
+    expect(tiles.filter((tile) => tile.kind !== "credit").every((tile) => tile.cardStyle === null)).toBe(true);
+  });
+
+  it("股價讀不到：有持股的證券帳戶先照成本寫", () => {
+    expect(tilesOf({ quotes: null }).find((tile) => tile.name === "臺銀證券")?.amount).toBe(113000);
   });
 });
 
@@ -161,6 +194,19 @@ describe("這個月要做的事", () => {
     expect(summary.next?.key).toBe("recurring:3:2026-09");
     expect(checklistSummary(ITEMS.filter((it) => it.state === "done"))).toEqual({ remaining: 0, next: null });
   });
+
+  // 站長同意的樣稿 一排四格 第四格是要先處理幾件 有逾期時另外寫幾件逾期
+  it("一排重點數字：本月收支照分類的合計；要先處理的是逾期與待填帳單（上個月的電費與國泰卡），其中逾期 1 件", () => {
+    const figures = keyFigures({ income: 43000, expense: 12000, saved: 31000 }, urgentRows(rows));
+
+    expect(figures).toEqual({ income: 43000, expense: 12000, saved: 31000, urgent: 2, overdue: 1 });
+  });
+
+  it("沒有逾期也沒有待填帳單：要先處理是 0 件", () => {
+    const done = checklistRows({ items: ITEMS.filter((it) => it.state !== "overdue" && it.cardStage !== "needs-bill"), entries: ENTRIES, today: TODAY, incomeRules: new Set() });
+
+    expect(keyFigures({ income: 0, expense: 0, saved: 0 }, urgentRows(done))).toMatchObject({ urgent: 0, overdue: 0 });
+  });
 });
 
 describe("本月收支", () => {
@@ -176,6 +222,27 @@ describe("本月收支", () => {
       ["餐飲", 6500, "utensils"],
       ["交通", 5500, "bus"],
     ]);
+  });
+});
+
+describe("本月分類支出的橫條", () => {
+  const category = (id: number, name: string, monthlyBudget: number | null): CategoryLike => ({ id, name, kind: "expense", monthlyBudget });
+  const spent = (categoryId: number | null, amount: number): CategoryMonthTotal => ({ categoryId, kind: "expense", month: "2026-10", amount });
+  const CATEGORIES = [category(2, "餐飲", 6000), category(3, "交通", null), category(4, "娛樂", 4000), category(5, "帳單", 3000)];
+  const bars = categoryBars(expenseRows(CATEGORIES, [spent(2, 6500), spent(3, 2500), spent(4, 1000)], "2026-10"));
+
+  it("有預算的畫已用多少（超過的畫滿、標成超過），沒有預算的畫佔本月支出的比例；設了預算還沒花的是 0", () => {
+    // 本月支出 6,500 + 2,500 + 1,000 = 10,000 交通 2,500 佔 25%
+    expect(bars.map((bar) => [bar.name, bar.percent, bar.overBudget])).toEqual([
+      ["餐飲", 100, true],
+      ["交通", 25, false],
+      ["娛樂", 25, false],
+      ["帳單", 0, false],
+    ]);
+  });
+
+  it("這個月還沒有支出：沒有預算的也不會除以 0", () => {
+    expect(categoryBars(expenseRows(CATEGORIES, [], "2026-10")).map((bar) => bar.percent)).toEqual([0, 0, 0]);
   });
 });
 

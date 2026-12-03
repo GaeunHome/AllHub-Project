@@ -16,7 +16,7 @@
   - `MOCK_TDX_PER_MINUTE`：假 TDX 每分鐘的上限，超過回 429 與 `Retry-After`，平常不擋。改交通的讀取時設成 5（免費會員的上限），重開 `next dev` 清掉快取，看第一次打開會不會讀不到。
 - **重設本機資料**：資料存在 `.pglite/`（不進版控）。要重來就停掉 `db:local`、刪掉這個資料夾，再跑一次 `db:migrate` 與 `account create`。
 - **播放器**：觀看頁的 YouTube 播放器是瀏覽器直接向 youtube.com 載入的，不經過假伺服器。
-- **場景圖**：首頁、理財、管理、帳號的背景圖是 `public/images/scenes/` 的靜態 SVG，自己畫的，開發時也是真的圖；`public/images/` 要登入才讀得到，直接開網址會被導到登入頁。
+- **場景圖**：首頁、管理、帳號的背景圖是 `public/images/scenes/` 的靜態 SVG，自己畫的；理財的橫幅是 `public/images/finance/` 的照片（WebP）。開發時也是真的圖；`public/images/` 要登入才讀得到，直接開網址會被導到登入頁。
 - **圖片**：頭像、縮圖、直播預覽與角色圖的網址會經 `externalAssetUrl()` 改寫到假伺服器，由各模組的 `dev/mock.mjs` 回傳產生的 SVG 佔位圖；正式環境原樣輸出、由瀏覽器向平台的 CDN 載入。YouTube 的影片縮圖補到跟真的縮圖差不多大（約 12 KB）：Chrome 的 LCP 不算每像素資訊量太低的圖，只有幾百 bytes 的佔位圖放大成卡片縮圖會被略過，量到的 LCP 與 next/image 的 LCP 警告會不準；其他模組的大圖（例如 Twitch 的直播預覽）還是幾百 bytes，量 LCP 時要記得這點。星穹鐵道的元素、命途與屬性小圖示是內建的靜態檔（`public/icons/starrail/`），開發時也是真的遊戲圖示，不經過假伺服器。
 
 ## 假伺服器的特殊輸入

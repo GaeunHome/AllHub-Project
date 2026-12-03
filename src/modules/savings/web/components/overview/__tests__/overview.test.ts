@@ -1,5 +1,6 @@
 import { Fragment, createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { menuOf, outsideMenus } from "@/dev/more-menu-stub";
 import { markup as render, textOf, valueOf } from "@/dev/test-helpers";
 import { toasts } from "@/dev/toast-stub";
 import type { BillDraft, HoldingView } from "../../../account-details";
@@ -166,16 +167,42 @@ const VIEW: QuickActionsView = {
 };
 const body = (action: Parameters<typeof QuickActionBody>[0]["action"], view: Partial<QuickActionsView> = {}) => render(createElement(QuickActionBody, { action, view: { ...VIEW, ...view }, onDone: vi.fn(), onCancel: vi.fn() }));
 
-describe("我要…", () => {
-  it("六個按鈕照順序：記支出、記收入、轉帳、信用卡、買賣股票、更新餘額，按了都打開視窗", () => {
-    const markup = render(createElement(QuickActions, { view: VIEW }));
-    const buttons = [...markup.matchAll(/<button[^>]*class="fin-action"[^>]*>(.*?)<\/button>/g)];
+describe("橫幅上的常用動作", () => {
+  const SALARY_ACCOUNTS = [
+    { id: 1, name: "台銀", kind: "deposit" as const, balance: 8300, monthlyPlan: null, targetAmount: null, sortOrder: 1 },
+    { id: 6, name: "國泰卡", kind: "credit" as const, balance: -7000, monthlyPlan: null, targetAmount: null, sortOrder: 6 },
+  ];
+  const salary = { accounts: SALARY_ACCOUNTS, categories: [{ id: 21, name: "薪水", kind: "income" as const }], today: TODAY };
+  // 只看按鈕 視窗的內容另外測
+  const actionsOf = (props: Partial<Parameters<typeof QuickActions>[0]> = {}) => {
+    vi.mocked(dialog.Dialog).mockImplementation(() => createElement(Fragment));
+    return render(createElement(QuickActions, { view: VIEW, salary, ...props }));
+  };
+  const buttonsOf = (markup: string) => [...markup.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => ({ text: textOf(m[1]), dialog: m[0].includes('aria-haspopup="dialog"') }));
 
-    expect(buttons.map((m) => textOf(m[1]))).toEqual(["記支出", "記收入", "轉帳", "信用卡", "買賣股票", "更新餘額"]);
-    expect(buttons.every((m) => m[0].includes('aria-haspopup="dialog"'))).toBe(true);
+  // 站長同意的樣稿 原本的六顆收成三顆 功能一個都不少
+  it("直接看得到的只有記一筆與轉帳（都打開視窗），其他收在「更多」：信用卡、買賣股票、更新餘額、薪水入帳並分配", () => {
+    const markup = actionsOf();
+
+    expect(buttonsOf(outsideMenus(markup))).toEqual([
+      { text: "記一筆", dialog: true },
+      { text: "轉帳", dialog: true },
+    ]);
+    expect(buttonsOf(menuOf(markup, "更多動作"))).toEqual([
+      { text: "信用卡", dialog: true },
+      { text: "買賣股票", dialog: true },
+      { text: "更新餘額", dialog: true },
+      { text: "薪水入帳並分配", dialog: true },
+    ]);
   });
 
-  it("記支出、記收入、轉帳打開記一筆，類型先選好", () => {
+  it("只有信用卡（薪水沒有地方入帳）：更多裡沒有薪水入帳並分配", () => {
+    const markup = actionsOf({ salary: { ...salary, accounts: [SALARY_ACCOUNTS[1]] } });
+
+    expect(buttonsOf(menuOf(markup, "更多動作")).map((button) => button.text)).toEqual(["信用卡", "買賣股票", "更新餘額"]);
+  });
+
+  it("記一筆打開支出（收入在視窗裡切換），轉帳打開轉帳；記收入也一樣是記一筆", () => {
     for (const [action, label] of [
       ["expense", "支出"],
       ["income", "收入"],

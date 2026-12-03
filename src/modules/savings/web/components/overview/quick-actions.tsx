@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Dialog, useDialog } from "@/core/ui/dialog";
 import { Icon, type UiIconName } from "@/core/ui/icon";
-import { InfoTip } from "@/core/ui/info-tip";
-import { CardHeader } from "@/core/ui/page-header";
+import { MoreMenu } from "@/core/ui/more-menu";
 import { SegmentedControl } from "@/core/ui/segmented-control";
 import type { EntryKind } from "../../../lib/kinds";
 import { formatTwd } from "../../../lib/money";
@@ -15,66 +14,75 @@ import type { BalanceTarget, CardTarget, HoldingTarget, QuickActionsView } from 
 import { SAVINGS_PATHS, addAccountPath } from "../../paths";
 import { BillForm } from "../accounts/card-bill";
 import { PayCardForm } from "../accounts/pay-card-form";
+import { BANNER_ACTIONS } from "../dashboard/layout";
 import { EntryForm } from "../forms/entry-form";
+import { SalaryDialog, canReceiveSalary, type SalaryProps } from "../forms/salary-dialog";
 import { UpdateBalanceForm } from "../forms/update-balance";
 import { Illustration, type IllustrationName } from "../illustration";
 import { BuySellForm } from "../investments/holding-forms";
+import { DialogMenuItem } from "../row-controls";
 import { Lines, Ticker } from "../visuals";
 
 export type ActionId = EntryKind | "card" | "trade" | "balance";
 
-const ACTIONS: { id: ActionId; label: string; icon: UiIconName; title: string }[] = [
-  { id: "expense", label: "記支出", icon: "circle-minus", title: "記一筆" },
-  { id: "income", label: "記收入", icon: "circle-plus", title: "記一筆" },
-  { id: "transfer", label: "轉帳", icon: "arrow-left-right", title: "記一筆" },
-  { id: "card", label: "信用卡", icon: "credit-card", title: "信用卡" },
-  { id: "trade", label: "買賣股票", icon: "chart-line", title: "買賣股票" },
-  { id: "balance", label: "更新餘額", icon: "scale", title: "更新餘額" },
+const TITLES: Record<ActionId, string> = { expense: "記一筆", income: "記一筆", transfer: "記一筆", card: "信用卡", trade: "買賣股票", balance: "更新餘額" };
+
+/** 不常用的收在更多 薪水入帳並分配另外一個視窗 */
+const MORE: { id: "card" | "trade" | "balance"; label: string; icon: UiIconName }[] = [
+  { id: "card", label: "信用卡", icon: "credit-card" },
+  { id: "trade", label: "買賣股票", icon: "chart-line" },
+  { id: "balance", label: "更新餘額", icon: "scale" },
 ];
 
 type Done = { onDone: (message?: string) => void; onCancel: () => void };
 
 /**
- * 常用的動作一按就打開視窗 要先選對象的在視窗裡先選
- * 六個按鈕共用一個視窗 結果用提示視窗
+ * 站長同意的樣稿 橫幅上只留記一筆 轉帳與更多 原本的六顆一個都沒少
+ * 記一筆在視窗裡選支出或收入 信用卡 股票與餘額共用一個視窗 薪水另外一個 結果都用提示視窗
  */
-export function QuickActions({ view, menu }: { view: QuickActionsView; menu?: ReactNode }) {
+export function QuickActions({ view, salary }: { view: QuickActionsView; salary: SalaryProps }) {
   const dialog = useDialog();
+  const salaryDialog = useDialog();
   const [active, setActive] = useState<ActionId>("expense");
-  const headingId = useId();
-  const current = ACTIONS.find((action) => action.id === active) ?? ACTIONS[0];
+  const opens = (id: ActionId) => ({
+    ...dialog.triggerProps,
+    "aria-expanded": dialog.open && active === id,
+    onClick: () => {
+      setActive(id);
+      dialog.triggerProps.onClick();
+    },
+  });
 
   return (
-    <section aria-labelledby={headingId} className="stack @container min-w-0">
-      <CardHeader id={headingId} actions={menu}>
-        <span className="inline-flex items-center gap-1">
-          我要…
-          <InfoTip label="平常怎麼用">隨手記一筆，或月底按更新餘額對齊</InfoTip>
-        </span>
-      </CardHeader>
-      <div className="grid grid-cols-3 gap-2 @2xl:grid-cols-6 @2xl:gap-3">
-        {ACTIONS.map((action) => (
-          <button
-            key={action.id}
-            {...dialog.triggerProps}
-            aria-expanded={dialog.open && active === action.id}
-            onClick={() => {
-              setActive(action.id);
-              dialog.triggerProps.onClick();
-            }}
-            className="fin-action"
-          >
-            <span className="fin-action-icon">
-              <Icon name={action.icon} />
-            </span>
-            {action.label}
-          </button>
+    <div className={BANNER_ACTIONS}>
+      <button {...opens("expense")} className="btn-primary fin-banner-button">
+        <Icon name="plus" className="size-4" />
+        記一筆
+      </button>
+      <button {...opens("transfer")} className="btn-secondary fin-glass">
+        <Icon name="arrow-left-right" className="size-4" />
+        轉帳
+      </button>
+      <MoreMenu
+        label="更多動作"
+        triggerClassName="btn-secondary fin-glass w-full"
+        trigger={
+          <>
+            更多
+            <Icon name="chevron-down" className="size-4" />
+          </>
+        }
+      >
+        {MORE.map((item) => (
+          <DialogMenuItem key={item.id} trigger={opens(item.id)} icon={item.icon} label={item.label} />
         ))}
-      </div>
-      <Dialog {...dialog.dialogProps} title={current.title}>
+        {canReceiveSalary(salary.accounts) && <DialogMenuItem trigger={salaryDialog.triggerProps} icon="banknote" label="薪水入帳並分配" />}
+      </MoreMenu>
+      <Dialog {...dialog.dialogProps} title={TITLES[active]}>
         <QuickActionBody action={active} view={view} onDone={dialog.done} onCancel={dialog.close} />
       </Dialog>
-    </section>
+      <SalaryDialog dialog={salaryDialog} {...salary} />
+    </div>
   );
 }
 

@@ -132,6 +132,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 - 範例頭像與天氣圖：[Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT，授權全文在 `public/images/avatars/LICENSE.md`、`public/images/weather/LICENSE.md`）。
 - 國旗：[circle-flags](https://github.com/HatScripts/circle-flags)（MIT，授權全文在 `public/images/flags/LICENSE.md`）。
 - 天氣頁的城市照片：[Wikimedia Commons](https://commons.wikimedia.org) 的 44 張照片（CC0、公有領域、CC BY、CC BY-SA，每張的作者與授權見 [public/images/cities/LICENSE.md](public/images/cities/LICENSE.md)）。
+- 理財頁橫幅的照片：[Wikimedia Commons](https://commons.wikimedia.org) 的〈Taipei Sunset Skyline 20230824〉，Martin Butler，公有領域（見 [public/images/finance/LICENSE.md](public/images/finance/LICENSE.md)）。
 - 理財頁的插圖：[unDraw](https://undraw.co)（unDraw License，可以商用與修改，見 [public/illustrations/LICENSE.md](public/illustrations/LICENSE.md)）。
 
 **遊戲素材**（著作權屬於 HoYoverse（COGNOSPHERE），不在本專案的授權範圍內，詳見 [public/icons/LICENSE.md](public/icons/LICENSE.md)）

@@ -101,8 +101,19 @@ beforeEach(() => {
 
 /** 每一區載入完的樣子 */
 const wholePage = async () =>
-  (await Promise.all([sections.HeroSection(), sections.QuickActionsSection(), sections.ChecklistSection(), sections.MonthSection(), sections.TrendSection()].map(render))).join("") +
-  (await render(SavingsOverview()));
+  (
+    await Promise.all(
+      [
+        sections.HeroSection(),
+        sections.QuickActionsSection(),
+        sections.KeyFiguresSection(),
+        sections.CategorySpendSection(),
+        sections.TrendSection(),
+        sections.ChecklistSection(),
+        sections.AccountsSection(),
+      ].map(render),
+    )
+  ).join("") + (await render(SavingsOverview()));
 
 describe("理財的總覽頁", () => {
   it("頁首是理財，分頁列照順序是總覽、紀錄、帳戶、投資、每月固定、設定，總覽是目前這一頁", () => {
@@ -121,21 +132,44 @@ describe("理財的總覽頁", () => {
     expect(textOf(markup)).toContain("載入總覽…");
   });
 
+  it("橫幅是照片：標題下面是總資產，右邊是常用動作", () => {
+    const markup = renderNode(createElement(SavingsPage, { info: SAVINGS_INFO }));
+    const banner = markup.slice(0, markup.indexOf('aria-label="理財的頁面"'));
+
+    expect(banner).toMatch(/<img[^>]*src="\/images\/finance\/taipei-dusk\.webp"/);
+    expect(textOf(banner)).toContain("載入總資產…");
+    expect(textOf(banner)).toContain("載入常用的動作…");
+  });
+
+  it("橫幅的標題旁寫現在的年月（台北時間）", async () => {
+    expect(textOf(await render(sections.BannerMonth()))).toBe("2026 年 10 月");
+  });
+
   it("這個月要做的事處理完那一列的按鈕會不見：焦點交給一直都在的整頁外框（訊息改用提示視窗）", () => {
     const markup = renderNode(createElement(SavingsPage, { info: SAVINGS_INFO }));
 
     expect(markup).toMatch(/^(?:<link[^>]*>)*<div[^>]*class="theme-savings"[^>]*><div[^>]*data-focus-frame=""[^>]*tabindex="-1"[^>]*>[\s\S]*載入總覽…/);
   });
 
-  it("由上而下：開始設定、我要…（平常怎麼用寫在它的 i 圓圈）、這個月要做的事、本月收支、每月收支", async () => {
+  // 站長同意的樣稿 左欄資產走勢與本月分類支出 右欄這個月要做的事與帳戶 每月收支留在左欄最下面
+  // 站長選的 手機單欄時待辦在圖表前面 不用滑過三張圖 文件順序也是報讀器與 Tab 的順序
+  it("由上而下：開始設定、一排重點數字、這個月要做的事、帳戶，接著資產走勢、本月分類支出、每月收支（寬螢幕再把待辦排到右欄）", async () => {
     // 還沒設定每月固定支出 開始設定才會出現
     cached.cachedRecurring.mockResolvedValue(RULES.filter((item) => item.name !== "Netflix"));
 
     const markup = await render(SavingsOverview());
-    const order = ["開始設定", "載入常用的動作…", "載入這個月要做的事…", "載入本月收支…", "載入每月收支…"].map((label) => markup.indexOf(label));
+    const order = ["開始設定", "載入本月重點…", "載入這個月要做的事…", "載入帳戶…", "載入資產走勢…", "載入本月分類支出…", "載入每月收支…"].map((label) => markup.indexOf(label));
 
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  // 重點數字已經寫了幾件 這個月要做的事也列出逾期的 不再多一條提示列
+  it("要先處理不再另外一條提示列；常用動作在橫幅裡，不在內容裡", async () => {
+    const markup = await render(SavingsOverview());
+
+    expect(markup).not.toContain("notice-strip");
+    expect(markup).not.toContain("載入常用的動作…");
   });
 
   it("每一區都用登入者的 id 讀", async () => {
@@ -185,7 +219,7 @@ describe("總資產", () => {
     // 信用卡未繳只算國泰卡 10/5 結帳的 12,480 結帳後刷的 7,000 是未出帳 使用者要的
     expect(factsOf(markup)).toEqual([
       ["存款", "$132,300"],
-      ["投資", "$126,000"],
+      ["投資市值", "$126,000"],
       ["損益（10/14 收盤）", "+$13,000"],
       ["信用卡未繳", "$12,480"],
     ]);
@@ -239,26 +273,78 @@ describe("這個月要做的事", () => {
   });
 });
 
-describe("本月收支", () => {
-  it("收入、支出與存下各一列；支出分類照金額排，有預算的寫已用與預算，點一列到紀錄頁篩好那個分類", async () => {
-    const markup = await render(sections.MonthSection());
-    const rows = [...markup.matchAll(/<li><a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a><\/li>/g)].map((m) => [m[1], textOf(m[2])]);
+describe("一排重點數字", () => {
+  it("本月收入、本月支出、本月結餘照分類的合計；要先處理是逾期與待填帳單的件數（國泰卡 10/5 結帳還沒填帳單）", async () => {
+    const markup = await render(sections.KeyFiguresSection());
 
     expect(factsOf(markup)).toEqual([
-      ["收入", "+$43,000"],
-      ["支出", "$12,000"],
-      ["存下", "$31,000"],
+      ["本月收入", "+$43,000"],
+      ["本月支出", "$12,000"],
+      ["本月結餘", "+$31,000"],
+      ["要先處理", "1 件"],
     ]);
+    expect(textOf(markup)).not.toContain("逾期");
+  });
+
+  it("有逾期的：要先處理旁邊多一個「N 件逾期」的標籤", async () => {
+    const view = await overviewData.loadChecklist(OTHER_SESSION.id, NOW);
+    overviewData.loadChecklist.mockResolvedValue({
+      ...view,
+      items: [
+        checklistItem({ key: "card:6:2026-09-05", title: "國泰卡", kind: "card", date: "2026-10-01", state: "overdue", amount: 12480, cardId: 6, cardStage: "unpaid" }),
+        checklistItem({ key: "card:6:2026-10-05", title: "國泰卡", kind: "card", date: "2026-10-05", state: "todo", amount: 7000, estimated: true, cardId: 6, actionable: true, cardStage: "needs-bill" }),
+      ],
+    });
+
+    const markup = await render(sections.KeyFiguresSection());
+
+    expect(factsOf(markup)).toContainEqual(["要先處理", "2 件"]);
+    expect(markup).toMatch(/class="chip chip-danger[^"]*"[^>]*>(?:(?!<\/span>).)*<\/span>1 件逾期<\/span>/);
+  });
+
+  it("這個月花的比賺的多：寫「本月多花」多少，不寫負的結餘", async () => {
+    cached.cachedCategoryTotals.mockResolvedValue([total(1, "income", 3000), total(2, "expense", 12110)]);
+
+    expect(factsOf(await render(sections.KeyFiguresSection()))).toContainEqual(["本月多花", "$9,110"]);
+  });
+});
+
+describe("本月分類支出", () => {
+  it("支出分類照金額排，有預算的寫已用與預算、超過的寫超過多少，點一列到紀錄頁篩好那個分類", async () => {
+    const markup = await render(sections.CategorySpendSection());
+    const rows = [...markup.matchAll(/<li><a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a><\/li>/g)].map((m) => [m[1], textOf(m[2])]);
+
     expect(rows).toEqual([
       ["/savings/records?category=2", "餐飲超過 $500$6,500 / $6,000"],
       ["/savings/records?category=3", "交通$5,500"],
     ]);
   });
 
-  it("這個月花的比賺的多：寫「多花」多少，不寫負的存下", async () => {
-    cached.cachedCategoryTotals.mockResolvedValue([total(1, "income", 3000), total(2, "expense", 12110)]);
+  it("超過預算的橫條標成超過（畫成紅色），其他的不標", async () => {
+    const markup = await render(sections.CategorySpendSection());
+    const meters = [...markup.matchAll(/<li>(.*?)<\/li>/g)].map((m) => [textOf(m[1]).slice(0, 2), /class="fin-meter[^"]*"[^>]*data-over=""/.test(m[1])]);
 
-    expect(factsOf(await render(sections.MonthSection()))).toContainEqual(["多花", "$9,110"]);
+    expect(meters).toEqual([
+      ["餐飲", true],
+      ["交通", false],
+    ]);
+  });
+
+  it("這個月還沒有支出也沒有設預算：寫一句話，不畫空的圖", async () => {
+    cached.cachedCategories.mockResolvedValue(CATEGORIES.map((item) => ({ ...item, monthlyBudget: null })));
+    cached.cachedCategoryTotals.mockResolvedValue([total(1, "income", 3000)]);
+
+    expect(textOf(await render(sections.CategorySpendSection()))).toContain("本月還沒有支出");
+  });
+});
+
+describe("帳戶", () => {
+  it("啟用中的帳戶各一張小卡：銀行帳戶寫餘額、證券帳戶寫市值、信用卡寫未繳；標題旁的「全部」連到帳戶頁", async () => {
+    const markup = await render(sections.AccountsSection());
+    const tiles = [...markup.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => textOf(m[1], { spaced: true }).trim());
+
+    expect(tiles).toEqual(["台銀 $8,300", "生活費帳戶 $124,000", "臺銀證券 $126,000", "國泰卡 未繳 $12,480"]);
+    expect(markup).toMatch(/<a [^>]*href="\/savings\/accounts"[^>]*>(?:(?!<\/a>).)*全部/);
   });
 });
 

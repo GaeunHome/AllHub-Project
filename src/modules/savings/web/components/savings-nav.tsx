@@ -17,17 +17,20 @@ const SECTIONS: { id: SavingsSection; href: string; label: string }[] = [
   { id: "settings", href: SAVINGS_PATHS.settings, label: "設定" },
 ];
 
-/** 手機放不下六個分頁時橫向捲動 目前的分頁捲進畫面 右緣淡出提示還能滑 */
+/**
+ * 站長同意的樣稿 底線式的分頁 目前這一頁是香檳金的底線
+ * 手機放不下六個分頁時橫向捲動 目前的分頁捲進畫面 右緣淡出提示還能滑
+ */
 export function SavingsNav({ current }: { current: SavingsSection }) {
   const listRef = useRef<HTMLUListElement>(null);
   useRevealCurrent(listRef, current);
 
   return (
     <nav {...DRAG_SCROLL} aria-label="理財的頁面" className="nav-scroll no-scrollbar -m-1 overflow-x-auto p-1">
-      <ul ref={listRef} className="flex w-max gap-2">
+      <ul ref={listRef} className="fin-tabs flex w-max min-w-full">
         {SECTIONS.map((section) => (
           <li key={section.id} className="shrink-0">
-            <Link href={section.href} aria-current={section.id === current ? "page" : undefined} className="nav-pill">
+            <Link href={section.href} aria-current={section.id === current ? "page" : undefined} className="fin-tab">
               {section.label}
             </Link>
           </li>

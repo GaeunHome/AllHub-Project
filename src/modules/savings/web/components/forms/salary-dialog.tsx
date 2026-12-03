@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useId, useReducer } from "react";
-import { Dialog, useDialog, useDialogForm } from "@/core/ui/dialog";
+import { Dialog, useDialogForm, type useDialog } from "@/core/ui/dialog";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
 import { Icon } from "@/core/ui/icon";
-import { MoreMenu } from "@/core/ui/more-menu";
 import { formatTwd } from "../../../lib/money";
 import { allocateSalaryAction } from "../../actions-records";
 import { UNCATEGORIZED_LABEL } from "../../entry-display";
@@ -14,7 +13,6 @@ import { confirmDate, defaultIncomeCategory, salaryFormReducer, salaryPreview, t
 import { lastSalaryAccountPref, pickAccount } from "../../last-used";
 import { SAVINGS_PATHS } from "../../paths";
 import type { SalaryPrefill } from "../../pending-view";
-import { DialogMenuItem } from "../row-controls";
 import { AccountSelect, AmountField, DateField, NoteField } from "./fields";
 import type { CategoryOption, SalaryAccountOption } from "./options";
 
@@ -23,20 +21,16 @@ export type SalaryProps = { accounts: SalaryAccountOption[]; categories: Categor
 /** 薪水只能進存款或投資帳戶 */
 export const canReceiveSalary = (accounts: readonly SalaryAccountOption[]) => accounts.some((account) => account.kind !== "credit");
 
-/** 常用動作卡片標題列 ⋮ 裡的薪水入帳並分配 給臨時發的獎金這類不在固定收支裡的 */
-export function SalaryMenu({ accounts, categories, today }: SalaryProps) {
-  const dialog = useDialog();
+/**
+ * 總覽橫幅更多裡的薪水入帳並分配 給臨時發的獎金這類不在固定收支裡的
+ * 選單項目由橫幅畫 視窗放在選單外面 選單收起時才不會跟著卸載
+ */
+export function SalaryDialog({ dialog, accounts, categories, today }: SalaryProps & { dialog: ReturnType<typeof useDialog> }) {
   if (!canReceiveSalary(accounts)) return null;
-
   return (
-    <>
-      <MoreMenu label="更多記帳方式">
-        <DialogMenuItem trigger={dialog.triggerProps} icon="banknote" label="薪水入帳並分配" />
-      </MoreMenu>
-      <Dialog {...dialog.dialogProps} title="薪水入帳並分配" size="lg">
-        <SalaryForm accounts={accounts} categories={categories} today={today} onDone={dialog.done} onCancel={dialog.close} />
-      </Dialog>
-    </>
+    <Dialog {...dialog.dialogProps} title="薪水入帳並分配" size="lg">
+      <SalaryForm accounts={accounts} categories={categories} today={today} onDone={dialog.done} onCancel={dialog.close} />
+    </Dialog>
   );
 }
 
