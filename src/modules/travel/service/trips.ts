@@ -148,11 +148,14 @@ export async function leaveTrip(userId: string, tripId: number): Promise<{ title
   });
 }
 
+/** 站長的決定 移除就是真的移除 連結換一代 被移除的人拿舊連結回不來 建立的人畫面上換成新的連結 */
 export async function removeMember(userId: string, tripId: number, memberId: string): Promise<void> {
   await inMemberTrip(userId, tripId, async (tx) => {
     await assertManager(tx, tripId, userId);
     if (memberId === userId) throw new TravelUserError("要離開請用「離開旅程」");
-    await tx.delete(travelMembers).where(and(eq(travelMembers.tripId, tripId), eq(travelMembers.userId, memberId)));
+    const removed = await tx.delete(travelMembers).where(and(eq(travelMembers.tripId, tripId), eq(travelMembers.userId, memberId))).returning({ userId: travelMembers.userId });
+    if (removed.length === 0) return;
+    await tx.update(travelTrips).set({ joinGeneration: sql`${travelTrips.joinGeneration} + 1` }).where(eq(travelTrips.id, tripId));
   });
 }
 
@@ -182,10 +185,19 @@ export async function joinPreview(userId: string, tripId: number, token: string)
 
 export async function joinTrip(userId: string, tripId: number, token: string): Promise<{ title: string }> {
   return db().transaction(async (tx) => {
+    // 跟新增旅程一樣先鎖使用者再數 同時加入好幾趟也不會超過自己的上限
+    await lockUserRow(tx, userId, "no key update");
     const [trip] = await tx.select().from(travelTrips).where(eq(travelTrips.id, tripId)).for("update");
     if (!trip?.joinOpen || !isJoinToken(tripId, trip.joinGeneration, token)) throw new TripNotFoundError();
+    const [already] = await tx
+      .select({ userId: travelMembers.userId })
+      .from(travelMembers)
+      .where(and(eq(travelMembers.tripId, tripId), eq(travelMembers.userId, userId)));
+    if (already) return { title: trip.title };
     const [{ members }] = await tx.select({ members: count() }).from(travelMembers).where(eq(travelMembers.tripId, tripId));
     if (members >= MEMBER_LIMIT) throw new TravelUserError(`這趟旅程已滿 ${MEMBER_LIMIT} 人`);
+    const [{ trips }] = await tx.select({ trips: count() }).from(travelMembers).where(eq(travelMembers.userId, userId));
+    if (trips >= TRIP_LIMIT) throw new TravelUserError(`旅程已滿 ${TRIP_LIMIT} 趟，請先刪除一趟`);
     await tx.insert(travelMembers).values({ tripId, userId }).onConflictDoNothing();
     return { title: trip.title };
   });
