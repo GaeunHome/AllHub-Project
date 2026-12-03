@@ -10,6 +10,9 @@ on:
         required: true
         default: "starrail:stamina"
 
+# 只呼叫網站 用不到 GITHUB_TOKEN
+permissions: {}
+
 jobs:
   call:
     runs-on: ubuntu-latest
@@ -25,6 +28,12 @@ jobs:
             echo "尚未設定 HUB_URL／CRON_SECRET，略過"
             exit 0
           fi
-          curl --fail-with-body -sS -m 120 \
+          # 公開 repo 的 Actions log 誰都看得到 回應的排程摘要不印出來 只印狀態碼
+          status=$(curl -sS -m 120 -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$HUB_URL/api/cron/$TASK"
+            "$HUB_URL/api/cron/$TASK")
+          echo "HTTP $status"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::排程回應 HTTP $status，到網站的系統狀態頁或 Vercel 的 log 看原因"
+            exit 1
+          fi
