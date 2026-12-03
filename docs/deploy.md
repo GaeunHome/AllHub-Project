@@ -282,6 +282,15 @@ fork 這個 repo 部署的，照版本標籤升級：
 - 不要選 **All Deployments**：正式網址也會要求登入，Twitch、YouTube 的推送與排程都會被擋下。
 - 確認方法：用無痕視窗打開某個部署的專屬網址，應該會被導到 Vercel 的登入頁。官方說明：[Deployment Protection](https://vercel.com/docs/deployment-protection)。
 
+### GitHub Actions 的保護
+
+- **action 釘在 commit SHA**：workflow 的 `uses:` 都寫成完整的 commit SHA，後面註解版本（例如 `actions/checkout@<sha> # v7.0.1`）。標籤可以被 action 的作者（或盜用他帳號的人）改指到別的程式碼，SHA 不行；db-migrate 拿得到正式資料庫的連線字串，不能讓別人換掉它跑的程式。
+- **要求一律釘 SHA**：到 GitHub repo → **Settings** → **Actions** → **General** → **Actions permissions**，勾選 **Require actions to be pinned to a full-length commit SHA**，按 **Save**。之後沒釘 SHA 的 workflow 會直接失敗，不會不小心用到標籤。
+- **升級 action**：用 `gh api repos/actions/checkout/git/ref/tags/v7` 查標籤指到哪裡。`object.type` 是 `commit` 就用它的 `sha`；是 `tag`（annotated tag）的話，再用 `gh api repos/actions/checkout/git/tags/<那個 sha>` 查到 commit 的 SHA。改完 `uses:` 也改後面的版本註解。
+- **db-migrate 不跑安裝腳本**：安裝套件用 `npm ci --ignore-scripts`，套件的安裝腳本在拿得到連線字串的機器上不會執行；drizzle-kit 不需要安裝腳本也能套用 migration。
+- **`MIGRATION_DATABASE_URL` 照舊是 repo 層級的 secret**：站長的決定，只有站長能推分支，風險可以接受，不另外建 environment。
+- **手動排程只印狀態碼**：`cron.yml` 不給 `GITHUB_TOKEN` 任何權限，log 只印 HTTP 狀態碼；不是 2xx 時 workflow 失敗，排程本身成功或失敗看網站的系統狀態頁。
+
 ### Supabase 的 Data API 建議關閉
 
 - 網站用 Postgres 連線字串直接連資料庫，用不到 Supabase 的 Data API（PostgREST）。
@@ -434,5 +443,5 @@ npm run account list            # 列出帳號、角色（站長／成員）與�
 6. **YouTube 頻道**，兩種做法：
    - **不動**：`youtube:renew` 會在租約剩不到 2 天時改用新網址續訂，最慢約 3–4 天全部換好。頻道列表上的到期日更新了，就代表那個頻道換好了。在那之前，舊訂閱仍然送到 vercel.app，所以這段期間不要讓 vercel.app 轉址。
    - **想立刻換**：追蹤這個頻道的每個人都取消追蹤再加回來（最後一個人取消時才會取消舊的訂閱）。通知開關會變回開啟，要再設定一次。
-7. **確認手動執行排程**：到 GitHub → Actions → **cron** → Run workflow，確認 log 裡有 `{"results":…}`（GitHub Secrets 的 `HUB_URL` 只用在這裡）。如果 `HUB_URL` 是會轉址的網址，這個 workflow 會顯示成功，但排程其實沒有執行。
+7. **確認手動執行排程**：到 GitHub → Actions → **cron** → Run workflow，確認 log 裡是 `HTTP 200`（GitHub Secrets 的 `HUB_URL` 只用在這裡），再到網站的系統狀態頁看那個排程剛跑完的結果（公開 repo 的 log 誰都看得到，所以只印狀態碼、不印回應內容）。如果 `HUB_URL` 是會轉址的網址，log 會印出 `HTTP 307`、`HTTP 308` 這類狀態碼，workflow 失敗，排程沒有執行。
 8. **（選用）轉址舊網域**：確認全部換好之後，才在 Vercel 把 vercel.app 轉址到新網域。

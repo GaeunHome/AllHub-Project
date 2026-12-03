@@ -149,7 +149,7 @@ src/
 
 **GitHub Actions**
 
-- `cron.yml` 只用來手動執行：在 Actions 頁面按 Run workflow，可以指定任何排程（例如補跑、換金鑰後立刻重新加密）。它需要 GitHub Secrets 的 `HUB_URL` 與 `CRON_SECRET`。
+- `cron.yml` 只用來手動執行：在 Actions 頁面按 Run workflow，可以指定任何排程（例如補跑、換金鑰後立刻重新加密）。它需要 GitHub Secrets 的 `HUB_URL` 與 `CRON_SECRET`。公開 repo 的 Actions log 誰都看得到，所以只印 HTTP 狀態碼、不印回應內容；不是 2xx 時 workflow 失敗，排程本身的結果看系統狀態頁。
 - 為什麼不用 GitHub 的定時排程：`starrail:stamina` 以前由 `cron.yml` 每 30 分鐘呼叫，但 GitHub 常常略過，實際一天只跑 4–5 次、間隔 3–8 小時，開拓力提醒晚了好幾個小時才到。
 - 其他 workflow：
   - `ci.yml`：在 PR 與 main 上跑兩個同時進行的工作：一個跑測試，另一個依序跑 lint、建置、型別檢查（各自最多 30 分鐘）。
