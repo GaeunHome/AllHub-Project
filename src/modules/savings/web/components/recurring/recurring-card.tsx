@@ -14,7 +14,7 @@ import type { SalaryAccountOption } from "../forms/options";
 import { RecurringForm } from "../forms/recurring-form";
 import { SalaryForm } from "../forms/salary-dialog";
 import { ConfirmForm } from "../pending/confirm-form";
-import { ActiveMenuItem, DialogMenuItem, SkipButton } from "../row-controls";
+import { ActiveSwitch, DialogMenuItem, SkipButton } from "../row-controls";
 import { useLinkedTrigger } from "../settings/open-from-link";
 import { Lines } from "../visuals";
 
@@ -37,7 +37,7 @@ type RecurringCardProps = {
   children?: ReactNode;
 };
 
-/** 點名稱修改 到期的動作直接放在卡片上 停用與刪除收在 ⋮ */
+/** 點名稱修改 到期的動作與啟用開關直接放在卡片上 刪除收在 ⋮ */
 export function RecurringCard({ row, leading, title, detail, amountText, form, salaryAccounts = [], skipOnRow = false, openFromLink = false, children }: RecurringCardProps) {
   const edit = useDialog();
   const settle = useDialog();
@@ -67,10 +67,10 @@ export function RecurringCard({ row, leading, title, detail, amountText, form, s
             </span>
           </span>
         </button>
+        <ActiveSwitch action={setRecurringActiveAction} id={row.id} active={draft.active} name={name} pausedHint="停用後不會再記帳或提醒，已經記好的紀錄會留著" />
         <MoreMenu label={`「${name}」的選項`}>
           <DialogMenuItem trigger={edit.triggerProps} icon="pencil" label="修改" />
           {due && !skipOnRow && <SkipButton name={name} ruleId={row.id} period={due.period} inMenu />}
-          <ActiveMenuItem action={setRecurringActiveAction} id={row.id} active={draft.active} pausedHint="停用後不會再記帳或提醒，已經記好的紀錄會留著" />
           <DeleteMenuItem
             action={deleteRecurringAction}
             fields={{ id: row.id }}
@@ -80,8 +80,8 @@ export function RecurringCard({ row, leading, title, detail, amountText, form, s
           />
         </MoreMenu>
       </div>
-      {/* 左邊是多少錢 右邊是什麼時候 */}
-      <div className="flex flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      {/* 左邊是多少錢 右邊是什麼時候 停用的淡一點 開關與按鈕不跟著變淡 */}
+      <div className={`flex flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1 ${row.paused ? "opacity-60" : ""}`}>
         <p className="text-2xl font-bold tracking-tight text-ink tabular-nums">{amountText}</p>
         {next.length > 0 && (
           <span className="text-right text-sm text-ink-soft tabular-nums">
