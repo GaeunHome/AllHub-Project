@@ -116,6 +116,8 @@ html:has(.dialog[open]) {
   height: 1.25rem;
   border-radius: 9999px;
   background-color: var(--surface-sunken);
+  /* 關著時跟 .switch 一樣有框 放在米白的卡片上才看得到 */
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   transition: background-color 150ms ease;
 }
 .switch-visual::before {
@@ -133,6 +135,7 @@ html:has(.dialog[open]) {
 }
 [aria-checked="true"] > .switch-visual {
   background-color: var(--brand-ink);
+  box-shadow: none;
 }
 [aria-checked="true"] > .switch-visual::before {
   transform: translate(1rem, -50%);

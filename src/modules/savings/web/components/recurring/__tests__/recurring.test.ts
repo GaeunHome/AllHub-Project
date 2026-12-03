@@ -62,6 +62,7 @@ const viewOf = (rules: PendingRuleRow[]) => recurringPageView({ accounts: ACCOUN
 const menuItems = (markup: string, label: string) => buttonsOf(menuOf(markup, label));
 const dialogActions = () => vi.mocked(dialog.useDialogForm).mock.calls.map(([action]) => action);
 const confirms = () => vi.mocked(ActionButton).mock.calls.map(([props]) => props.confirmMessage);
+const switchOf = (name: string) => vi.mocked(ActionButton).mock.calls.map(([props]) => props).find((props) => props.role === "switch" && props["aria-label"] === `啟用「${name}」`);
 
 beforeEach(() => {
   vi.mocked(dialog.useDialogForm).mockClear();
@@ -92,8 +93,9 @@ describe("定期定額（投資頁與每月固定頁共用）", () => {
     expect(dialogActions()).toContain(actions.confirmOccurrenceAction);
   });
 
-  it("⋮ 只放不常用的：修改、略過這一期（到期時）、停用、刪除", () => {
-    expect(menuItems(list(), "「006208 定期定額」的選項")).toEqual(["修改", "略過這一期", "停用", "刪除"]);
+  it("⋮ 只放不常用的：修改、略過這一期（到期時）、刪除；停用是卡片上的開關", () => {
+    expect(menuItems(list(), "「006208 定期定額」的選項")).toEqual(["修改", "略過這一期", "刪除"]);
+    expect(switchOf("006208 定期定額")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 31, active: "false" } });
   });
 
   it("新增定期定額不用選類型，直接選扣款帳戶與哪一檔", () => {
@@ -127,10 +129,10 @@ describe("其他固定收支", () => {
     expect(vi.mocked(ActionButton).mock.calls.find(([props]) => props.fields.period === "2026-10")?.[0].confirmMessage).toBeTruthy();
   });
 
-  it("⋮：修改、停用、刪除（刪除先確認，已經記好的紀錄會留著）", () => {
+  it("⋮：修改、刪除（刪除先確認，已經記好的紀錄會留著）", () => {
     const markup = list([NETFLIX]);
 
-    expect(menuItems(markup, "「Netflix」的選項")).toEqual(["修改", "停用", "刪除"]);
+    expect(menuItems(markup, "「Netflix」的選項")).toEqual(["修改", "刪除"]);
     expect(confirms()).toContainEqual(expect.stringContaining("紀錄會留著"));
   });
 
@@ -154,11 +156,20 @@ describe("其他固定收支", () => {
     expect(textOf(list([shifted]), { spaced: true })).toContain("每月 20 日（遇假日延後） 到期請我確認");
   });
 
-  it("停用的標「已停用」，可以從 ⋮ 恢復", () => {
+  // 站長要的 停用收在 ⋮ 裡找不到 改成卡片上一眼看得到的開關
+  it("啟用與停用是卡片上的開關，不在 ⋮ 裡：開著的按了送出停用", () => {
+    const markup = list([NETFLIX]);
+
+    expect(outsideMenus(markup)).toContain('aria-label="啟用「Netflix」"');
+    expect(switchOf("Netflix")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 34, active: "false" }, "aria-checked": true });
+  });
+
+  it("停用的標「已停用」，開關是關的，按了恢復", () => {
     const markup = list([GYM]);
 
     expect(markup).toMatch(/<span class="chip">已停用<\/span>/);
-    expect(menuItems(markup, "「健身房」的選項")).toContain("恢復");
+    expect(switchOf("健身房")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 35, active: "true" }, "aria-checked": false });
+    expect(menuItems(markup, "「健身房」的選項")).toEqual(["修改", "刪除"]);
   });
 
   it("點名稱就是修改；從別頁的修改連過來（edit=id）只打開那一條", () => {
