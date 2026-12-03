@@ -135,10 +135,13 @@ export function ActiveMenuItem({ action, id, active, pausedHint, changedMessage 
 
 type ActiveSwitchProps = { action: RowAction; id: number; active: boolean; name: string; pausedHint: string };
 
-/** 卡片上的啟用開關 站長說收在 ⋮ 裡找不到 停用後資料都留著 隨時可以恢復 */
+/**
+ * 列上的啟用開關 站長說收在 ⋮ 裡找不到 停用後資料都留著 隨時可以恢復
+ * 左右只留一點內距 手機一列放得下名稱 金額 開關與 ⋮ 點擊範圍照樣有 44px
+ */
 export function ActiveSwitch({ action, id, active, name, pausedHint }: ActiveSwitchProps) {
   return (
-    <ActionButton action={action} fields={{ id, active: String(!active) }} role="switch" aria-checked={active} aria-label={`啟用「${name}」`} title={active ? pausedHint : undefined} className="btn-ghost btn-sm">
+    <ActionButton action={action} fields={{ id, active: String(!active) }} role="switch" aria-checked={active} aria-label={`啟用「${name}」`} title={active ? pausedHint : undefined} className="btn-ghost btn-sm px-1">
       <span aria-hidden className="switch-visual" />
     </ActionButton>
   );

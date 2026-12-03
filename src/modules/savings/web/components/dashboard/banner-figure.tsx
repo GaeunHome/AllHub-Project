@@ -13,7 +13,7 @@ export function BannerFigure({ id, label, amount, facts }: { id: string; label: 
         <h2 id={id} className="font-medium text-white/90">
           {label}
         </h2>
-        <p className="fin-figure text-4xl font-bold tracking-tight tabular-nums sm:text-6xl">{formatTwd(amount)}</p>
+        <p className="text-4xl font-bold tracking-tight text-white tabular-nums sm:text-6xl">{formatTwd(amount)}</p>
       </div>
       {facts && <dl className={BANNER_FACTS}>{facts}</dl>}
     </section>

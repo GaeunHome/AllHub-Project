@@ -10,7 +10,7 @@ const point = (day: string, deposit: number, investment: number, atCost = false)
 const POINTS = [point("2026-08-31", 12_000, 0), point("2026-09-01", 8_000, 4_000, true), point("2026-09-02", 39_000, 5_200)];
 const render = (points = POINTS, today = "2026-09-02") => markup(createElement(AssetTrendChart, { points, today }));
 
-describe("資產走勢：使用者選的近 30 天每天一根疊起來的長條", () => {
+describe("資產走勢：使用者選的近 60 天每天一根疊起來的長條", () => {
   it("刻度從 0 到總資產最高的那天之上：44,200 用 2 萬一格到 6 萬，那根高 73.67%，兩段照存款與投資的金額分", () => {
     const chart = assetChart(POINTS);
 
@@ -37,12 +37,12 @@ describe("資產走勢：使用者選的近 30 天每天一根疊起來的長條
     ]);
   });
 
-  it("30 根時底下不是每天都寫日期：從今天往回每 7 天寫一個", () => {
-    const month = Array.from({ length: 30 }, (_, i) => point(addDays("2026-08-22", i), 1_000, 0));
+  it("60 根時底下不是每天都寫日期：從今天往回每 14 天寫一個", () => {
+    const month = Array.from({ length: 60 }, (_, i) => point(addDays("2026-07-23", i), 1_000, 0));
     const page = render(month, "2026-09-20");
     const axis = page.match(/<ol class="fin-chart-months" aria-hidden="true"[^>]*>(.*?)<\/ol>/)![1];
 
-    expect(textOf(axis, { spaced: true }).trim().split(" ")).toEqual(["8/23", "8/30", "9/6", "9/13", "9/20"]);
+    expect(textOf(axis, { spaced: true }).trim().split(" ")).toEqual(["7/26", "8/9", "8/23", "9/6", "9/20"]);
   });
 
   it("沒有表格檢視（使用者要的：拿掉；每天的金額滑過或用鍵盤移到那天就看得到）", () => {

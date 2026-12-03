@@ -89,12 +89,12 @@
   --accent-teal-soft: #effcf9;
   --accent-teal-line: #99e6da;
 
-  /* 每月收支的收入與支出用青與橘 色盲也分得開 */
-  --fin-income: #06a2ae;
-  --fin-expense: #e95c12;
-  /* 資產走勢的存款與投資用藍與金 色盲也分得開 */
-  --fin-deposit: #3a7bd5;
-  --fin-investment: #d99a1e;
+  /* 站長選的藍綠 每月收支的收入是綠 支出是橘 首頁卡片也用 */
+  --fin-income: #059669;
+  --fin-expense: #f97316;
+  /* 資產走勢的存款是藍 投資是綠 */
+  --fin-deposit: #3b6fe0;
+  --fin-investment: #10b981;
 }
 
 :root {
@@ -171,10 +171,10 @@
     --accent-teal-line: rgb(45 212 191 / 0.34);
 
     /* 同樣的色相換成深色底用的亮度 */
-    --fin-income: #18a2b8;
-    --fin-expense: #c14315;
-    --fin-deposit: #4c8ff0;
-    --fin-investment: #e3a83a;
+    --fin-income: #34d399;
+    --fin-expense: #fb923c;
+    --fin-deposit: #60a5fa;
+    --fin-investment: #34d399;
   }
 }
 

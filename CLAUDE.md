@@ -31,7 +31,7 @@ AllHub Project：個人整合系統。
 
 ## 指令
 
-- 檢查：`npm test`（vitest，整合測試用記憶體 PGlite；`vitest.config.mts` 用 `threads`、固定 `maxWorkers: 4`，機器忙時才不會逾時）、`npm run lint`、`npm run build`、`npm run typecheck`（TypeScript 7 的 `tsc`；要用 build 產生的 `.next/types`，放最後；增量資訊寫在 `.next/cache/tsconfig.tsbuildinfo`，根目錄不會有 `tsconfig.tsbuildinfo`）。
+- 檢查：`npm test`（vitest，整合測試用記憶體 PGlite；`vitest.config.mts` 用 `threads`、固定 `maxWorkers: 4`，機器忙時才不會逾時；CI 的 `ci.yml` 另外加 `--pool=forks`：threads 的多個 worker 同時跑 PGlite 的 WebAssembly 時 Node 24 的 V8 偶爾當掉（exit 133），本機照舊 threads 比較快）、`npm run lint`、`npm run build`、`npm run typecheck`（TypeScript 7 的 `tsc`；要用 build 產生的 `.next/types`，放最後；增量資訊寫在 `.next/cache/tsconfig.tsbuildinfo`，根目錄不會有 `tsconfig.tsbuildinfo`）。
 - 套件：全部用最新版、`npm audit` 要是 0；TypeScript 6 與 7 共存、`overrides` 與幾個例外見 `.claude/rules/deploy.md`。
 - 改 `core/db/schema.ts` 或模組的 `data/schema.ts` 後：`npm run db:generate`，migration 產生在 `src/core/db/migrations/` 並一起 commit；一個版本最多一個 migration（PR 合併以前可以刪掉重新產生；合併後已經套用到正式資料庫，同一版再改資料表要先發版），不要從本機對正式資料庫 migrate。
 - 本機：`npm run db:local`（PGlite，要設 `DATABASE_POOL_MAX=1`）、`npm run mock:external`（假外部服務，搭配 `DEV_EXTERNAL_ORIGIN=http://127.0.0.1:4010`）。

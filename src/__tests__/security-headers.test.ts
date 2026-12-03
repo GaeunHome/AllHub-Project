@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { buildCustomRoute } from "next/dist/lib/build-custom-route";
+import { hasLocalMatch } from "next/dist/shared/lib/match-local-pattern";
 import { describe, expect, it } from "vitest";
 
 // 設定檔在 src 外面 用網址載入
@@ -89,5 +90,23 @@ describe("全站安全標頭", () => {
     expect((await headersFor("/auth-photos/taipei-dusk-wide.webp")).get("cache-control")).toMatch(/^public, max-age=604800/);
     // 要登入的圖由 proxy 驗過才加 設定檔不能給
     expect((await headersFor("/images/cities/taipei.webp")).has("cache-control")).toBe(false);
+  });
+});
+
+describe("圖片最佳化", () => {
+  // 設定檔沒關的話 /_next/image 不用登入 誰都能叫 Vercel 轉換公開的圖 用掉額度
+  it("整個關掉：全站的 next/image 本來就加 unoptimized，/_next/image 留著只會被別人拿來轉換圖片", () => {
+    expect(nextConfig.images?.unoptimized).toBe(true);
+  });
+
+  // 正式站實測 Vercel 的圖片服務在 unoptimized 之後照樣轉換 而且在 proxy 之前就接走 只能靠允許清單擋
+  it("Vercel 的圖片服務一張都不能轉：public 底下的每個檔都不在允許轉換的清單裡", async () => {
+    const { readdirSync } = await import("node:fs");
+    const files = readdirSync(new URL("../../public", import.meta.url), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `${entry.parentPath.split("/public").pop() ?? ""}/${entry.name}`.replace(/^\/+/, "/"));
+
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter((file) => hasLocalMatch(nextConfig.images?.localPatterns, file) || hasLocalMatch(nextConfig.images?.localPatterns, `${file}?v=1`))).toEqual([]);
   });
 });

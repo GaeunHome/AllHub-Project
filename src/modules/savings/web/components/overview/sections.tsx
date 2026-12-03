@@ -117,7 +117,7 @@ export async function ChecklistSection() {
 
   return (
     <section aria-labelledby="fin-checklist" className="card stack @container min-w-0">
-      <CardHeader id="fin-checklist" actions={view.configured && <span className="text-sm font-medium text-ink-soft">{remaining > 0 ? `還有 ${remaining} 件要做` : "都做完了"}</span>}>
+      <CardHeader id="fin-checklist" actions={view.configured && <span className="text-sm font-medium text-ink">{remaining > 0 ? `還有 ${remaining} 件要做` : "都做完了"}</span>}>
         這個月要做的事
       </CardHeader>
       {!view.configured ? (
@@ -184,7 +184,7 @@ export async function TrendSection() {
 }
 
 /**
- * 使用者選的近 30 天每天記一筆 今天用總覽上面的總資產
+ * 使用者選的近 60 天每天記一筆 今天用總覽上面的總資產
  * 沒有啟用中的存款或投資帳戶時整張不出現
  */
 export async function AssetTrendSection() {

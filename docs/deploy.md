@@ -29,7 +29,7 @@
 ## 1. Supabase：建專案、取得兩個連線字串
 
 1. 到 [supabase.com](https://supabase.com) 建專案，Region 選 Tokyo（Northeast Asia），記下資料庫密碼。
-2. 在專案頁上方按 **Connect**，複製下面兩個連線字串並填入密碼。密碼裡的 `@`、`#`、`?` 等字元要做百分比編碼。
+2. 在專案頁上方按 **Connect**，複製下面兩個連線字串並填入密碼。密碼裡的 `@`、`#`、`?` 等字元要做百分比編碼。不用加 `sslmode`：連 Supabase 一律加密並驗證憑證（見〈[資料庫連線的加密](#資料庫連線的加密)〉）。
 
 | 連線字串 | 用途 | 填到 |
 |---|---|---|
@@ -139,6 +139,7 @@ fork 這個 repo 部署的，照版本標籤升級：
 - 合併到 main 時，Vercel 部署與 db-migrate 是同時進行的。所以 migration 要跟線上還在跑的舊程式相容：一律先擴充（新欄位可為 null 或有預設值、新表直接加，不刪也不改舊欄位），等舊程式不再上線之後的版本才收斂（刪舊欄位、改成 NOT NULL）。唯一的例外是 v0.1.8（直接刪了舊欄位，說明在 `v0.1.8` 標籤的 `docs/deploy.md`）。
 - PR 的 Preview 部署沒有環境變數（密鑰只設在 Production），只用來確認能建置。
 - 一般的部署不會讓登入失效。只有換 `SESSION_SECRET`、改密碼或重建資料庫才會。
+- **v1.5.0 之後的下一版起，連資料庫一律加密並驗證 Supabase 的憑證**：網站、db-migrate 與 `npm run account` 都一樣，連線字串不用改（加過 `?sslmode=require` 的也不用拿掉）。部署後打開網站點幾個頁面、到 Actions 確認 db-migrate 成功（沒有 migration 時手動跑一次，分支選 main），再到 Supabase 打開強制加密（步驟見〈[資料庫連線的加密](#資料庫連線的加密)〉）。用的不是 Supabase 的，先看那一段確認連得上。
 - 部署後伺服器的快取會清空，交通的車站清單要重新向 TDX 讀。部署完打開交通頁，把高鐵、台鐵、捷運各點一次（捷運要讀三個系統，比較久），之後的人就不用等。
 - 每一版改了什麼見 [更新紀錄](../CHANGELOG.md)；下面是升級時要注意的事。
 - **v1.3.0 起，同一個 major 版裡可以直接升到最新**：`src/core/db/migrations/` 留基準檔 `0000_baseline`（之前的 migration 合併成的）與這個 major 版累積的 migration，開新的 major 版時才併進基準檔。基準檔的時間戳記等於正式資料庫最後套用的那一個，db-migrate 會略過它，只套新的。已經在 v1.3.0 裡的 migration 不影響直接跳版，可以提早併：v1.3.0 的 `0001_user_last_seen` 在下一版併進基準檔，v1.3.0 以後的資料庫都套用過它，升級時 db-migrate 會跑但不套用任何東西。所以：
@@ -281,6 +282,15 @@ fork 這個 repo 部署的，照版本標籤升級：
 - 不要選 **All Deployments**：正式網址也會要求登入，Twitch、YouTube 的推送與排程都會被擋下。
 - 確認方法：用無痕視窗打開某個部署的專屬網址，應該會被導到 Vercel 的登入頁。官方說明：[Deployment Protection](https://vercel.com/docs/deployment-protection)。
 
+### GitHub Actions 的保護
+
+- **action 釘在 commit SHA**：workflow 的 `uses:` 都寫成完整的 commit SHA，後面註解版本（例如 `actions/checkout@<sha> # v7.0.1`）。標籤可以被 action 的作者（或盜用他帳號的人）改指到別的程式碼，SHA 不行；db-migrate 拿得到正式資料庫的連線字串，不能讓別人換掉它跑的程式。
+- **要求一律釘 SHA**：到 GitHub repo → **Settings** → **Actions** → **General** → **Actions permissions**，勾選 **Require actions to be pinned to a full-length commit SHA**，按 **Save**。之後沒釘 SHA 的 workflow 會直接失敗，不會不小心用到標籤。
+- **升級 action**：用 `gh api repos/actions/checkout/git/ref/tags/v7` 查標籤指到哪裡。`object.type` 是 `commit` 就用它的 `sha`；是 `tag`（annotated tag）的話，再用 `gh api repos/actions/checkout/git/tags/<那個 sha>` 查到 commit 的 SHA。改完 `uses:` 也改後面的版本註解。
+- **db-migrate 不跑安裝腳本**：安裝套件用 `npm ci --ignore-scripts`，套件的安裝腳本在拿得到連線字串的機器上不會執行；drizzle-kit 不需要安裝腳本也能套用 migration。
+- **`MIGRATION_DATABASE_URL` 照舊是 repo 層級的 secret**：站長的決定，只有站長能推分支，風險可以接受，不另外建 environment。
+- **手動排程只印狀態碼**：`cron.yml` 不給 `GITHUB_TOKEN` 任何權限，log 只印 HTTP 狀態碼；不是 2xx 時 workflow 失敗，排程本身成功或失敗看網站的系統狀態頁。
+
 ### Supabase 的 Data API 建議關閉
 
 - 網站用 Postgres 連線字串直接連資料庫，用不到 Supabase 的 Data API（PostgREST）。
@@ -290,6 +300,15 @@ fork 這個 repo 部署的，照版本標籤升級：
   - **Settings** 分頁：在 **Exposed schemas** 取消勾選 `public`，按 **Save**。
 - 關掉之後網站照常運作（不影響連線字串）。畫面跟這裡不一樣時，以官方說明為準：[Securing your API › Disable the Data API](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)。
 - 確認：Supabase 的專案 → **Advisors** → **Security Advisor**，沒有 `rls_disabled_in_public` 就好（升級到 v0.1.4 之後才會消失）。
+
+### 資料庫連線的加密
+
+- **一律加密並驗證憑證**：網站、db-migrate 與 `npm run account` 連 Supabase 時一律用 TLS，並驗證伺服器的憑證是 Supabase 的根憑證（Supabase Root 2021 CA，放在 `src/core/db/supabase-ca.ts`）簽的、主機名稱也對得上。有人在中間冒充資料庫時，連線會在送出帳號密碼之前中斷。
+- **連線字串不用加 `sslmode`**：程式的設定會蓋過網址的 `sslmode`。只寫 `?sslmode=require` 的話 postgres 套件只加密、不驗證憑證，這就是以前的情形。
+- **本機不加密**：主機是 `localhost`、`127.0.0.1`、`::1` 時不加密（本機的 PGlite 與 E2E）。
+- **自架時用的不是 Supabase**：其他主機一律加密並用系統內建的 CA 驗證（`verify-full`）。伺服器的憑證是公開的 CA 簽的（例如 Let's Encrypt）就照常能連；用自己的 CA 的服務（例如 AWS RDS）、自己簽的憑證或用 IP 位址連線的會連不上，要在 `src/core/db/tls.ts` 帶上那個 CA 的根憑證。
+- **打開 Supabase 的強制加密（建議）**：升級到有這項檢查的版本（v1.5.0 之後的下一版）、確認網站與 db-migrate 都正常之後，到 Supabase 的專案 → **Database** → **Settings** → **SSL Configuration**，打開 **Enforce SSL on incoming connections**。之後資料庫拒絕所有沒加密的連線。打開後再點幾個頁面、手動跑一次 db-migrate 確認。畫面跟這裡不一樣時，以官方說明為準：[SSL Enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement)。
+- **根憑證 2031-04-26 到期**：要在那之前換成 Supabase 新的根憑證（同一頁的 **Download certificate**），換掉 `src/core/db/supabase-ca.ts`，`src/core/db/__tests__/tls.test.ts` 的指紋與到期日也一起改成新憑證的。沒換的話到期後網站與 db-migrate 都連不上資料庫。
 
 ## 防機器人與被攻擊時
 
@@ -424,5 +443,5 @@ npm run account list            # 列出帳號、角色（站長／成員）與�
 6. **YouTube 頻道**，兩種做法：
    - **不動**：`youtube:renew` 會在租約剩不到 2 天時改用新網址續訂，最慢約 3–4 天全部換好。頻道列表上的到期日更新了，就代表那個頻道換好了。在那之前，舊訂閱仍然送到 vercel.app，所以這段期間不要讓 vercel.app 轉址。
    - **想立刻換**：追蹤這個頻道的每個人都取消追蹤再加回來（最後一個人取消時才會取消舊的訂閱）。通知開關會變回開啟，要再設定一次。
-7. **確認手動執行排程**：到 GitHub → Actions → **cron** → Run workflow，確認 log 裡有 `{"results":…}`（GitHub Secrets 的 `HUB_URL` 只用在這裡）。如果 `HUB_URL` 是會轉址的網址，這個 workflow 會顯示成功，但排程其實沒有執行。
+7. **確認手動執行排程**：到 GitHub → Actions → **cron** → Run workflow，確認 log 裡是 `HTTP 200`（GitHub Secrets 的 `HUB_URL` 只用在這裡），再到網站的系統狀態頁看那個排程剛跑完的結果（公開 repo 的 log 誰都看得到，所以只印狀態碼、不印回應內容）。如果 `HUB_URL` 是會轉址的網址，log 會印出 `HTTP 307`、`HTTP 308` 這類狀態碼，workflow 失敗，排程沒有執行。
 8. **（選用）轉址舊網域**：確認全部換好之後，才在 Vercel 把 vercel.app 轉址到新網域。

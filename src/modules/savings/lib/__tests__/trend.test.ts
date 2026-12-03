@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { accountRow, dayFlowRow, flowRow } from "../../dev/fixtures";
 import { assetTrend } from "../trend";
 
-// 使用者選的近 30 天每天記一筆 存款照紀錄從今天往回扣 投資有記下市值的日子用市值 沒有的用買進成本
+// 使用者選的近 60 天每天記一筆 v1.5.0 以前是 30 天 存款照紀錄從今天往回扣 投資有記下市值的日子用市值 沒有的用買進成本
 
-// 存款 8/1 建立 證券帳戶台北時間 9/10 建立 今天是 9/20
-const SAVINGS = accountRow({ id: 1, name: "薪轉", kind: "deposit", openingBalance: 10_000, createdAt: new Date("2026-08-01T02:00:00Z") });
+// 存款 6/1 建立 證券帳戶台北時間 9/10 建立 今天是 9/20
+const SAVINGS = accountRow({ id: 1, name: "薪轉", kind: "deposit", openingBalance: 10_000, createdAt: new Date("2026-06-01T02:00:00Z") });
 const BROKER = accountRow({ id: 2, name: "證券", kind: "investment", openingBalance: 0, openingCost: 0, createdAt: new Date("2026-09-10T02:00:00Z") });
-const CARD = accountRow({ id: 3, name: "信用卡", kind: "credit", openingBalance: -5_000, createdAt: new Date("2026-08-01T02:00:00Z") });
-const CLOSED = accountRow({ id: 4, name: "舊帳戶", kind: "deposit", openingBalance: 50_000, active: false, createdAt: new Date("2026-08-01T02:00:00Z") });
+const CARD = accountRow({ id: 3, name: "信用卡", kind: "credit", openingBalance: -5_000, createdAt: new Date("2026-06-01T02:00:00Z") });
+const CLOSED = accountRow({ id: 4, name: "舊帳戶", kind: "deposit", openingBalance: 50_000, active: false, createdAt: new Date("2026-06-01T02:00:00Z") });
 
-// 8/5 的薪水在 30 天之前 只在每月的流量裡
+// 6/5 的薪水在 60 天之前 只在每月的流量裡
 const FLOWS = [
-  flowRow(1, "2026-08", { income: 5_000 }),
+  flowRow(1, "2026-06", { income: 5_000 }),
   flowRow(1, "2026-09", { expense: 1_000, transferOut: 4_000 }),
   flowRow(2, "2026-09", { transferIn: 4_000 }),
   flowRow(3, "2026-09", { expense: 3_000 }),
@@ -37,14 +37,14 @@ const input = (snapshots: { day: string; investment: number }[] = []) => ({
 
 const rows = (points: ReturnType<typeof assetTrend>) => new Map(points.map(({ day, deposit, investment, total }) => [day, [deposit, investment, total]]));
 
-describe("assetTrend：近 30 天每天的存款與投資", () => {
-  it("最多 30 天，從 8/22 到今天 9/20；存款是現在的餘額扣回那天之後的紀錄，證券帳戶建立前不算；信用卡與停用的帳戶不算", () => {
+describe("assetTrend：近 60 天每天的存款與投資", () => {
+  it("最多 60 天，從 7/23 到今天 9/20；存款是現在的餘額扣回那天之後的紀錄，證券帳戶建立前不算；信用卡與停用的帳戶不算", () => {
     const points = assetTrend(input());
     const byDay = rows(points);
 
-    expect(points).toHaveLength(30);
-    expect([points[0].day, points.at(-1)?.day]).toEqual(["2026-08-22", "2026-09-20"]);
-    expect(byDay.get("2026-08-22")).toEqual([15_000, 0, 15_000]);
+    expect(points).toHaveLength(60);
+    expect([points[0].day, points.at(-1)?.day]).toEqual(["2026-07-23", "2026-09-20"]);
+    expect(byDay.get("2026-07-23")).toEqual([15_000, 0, 15_000]);
     expect(byDay.get("2026-09-11")).toEqual([15_000, 0, 15_000]);
     expect(byDay.get("2026-09-12")).toEqual([14_000, 0, 14_000]);
     expect(byDay.get("2026-09-14")).toEqual([14_000, 0, 14_000]);
