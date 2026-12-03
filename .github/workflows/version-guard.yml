@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 3
     steps:
       # PR 的 merge commit 第一個 parent 是 main 抓兩層才比得到
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
