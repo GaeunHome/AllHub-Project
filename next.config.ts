@@ -16,6 +16,8 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // 全站的 next/image 都加 unoptimized 用不到 /_next/image 開著只會讓人不用登入就叫 Vercel 轉換圖片
+  images: { unoptimized: true },
   // 快取效期 規則見 CLAUDE.md 的快取
   // stale 是瀏覽器端保留的時間 低於 5 分鐘才不會被放進預先抓取的 App Shell
   cacheLife: {
