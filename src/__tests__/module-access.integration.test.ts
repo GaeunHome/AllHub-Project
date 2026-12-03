@@ -10,6 +10,8 @@ import { fakeFetch } from "@/dev/fake-fetch";
 import { insertTestUsers, setupTestDb } from "@/dev/test-db";
 import { TEST_CORE_ENV, stubAllEnv } from "@/dev/test-env";
 import { form, mocksOf } from "@/dev/test-helpers";
+import { koreanCards } from "@/modules/korean/data/schema";
+import { VOCAB_ORDER } from "@/modules/korean/lib/vocab-index";
 import { remindersItems } from "@/modules/reminders/data/schema";
 import { savingsAccounts, savingsRecurring, savingsTransactions } from "@/modules/savings/data/schema";
 import { starrailAccounts } from "@/modules/starrail/data/schema";
@@ -106,6 +108,29 @@ describe("被關掉模組的人直接 POST Server Action", () => {
     await allow(member, "reminders");
     expect((await createReminderAction({}, fields)).error).toBeUndefined();
     expect((await getDb().select().from(remindersItems)).map((item) => item.userId)).toEqual([member]);
+  });
+});
+
+describe("被關掉模組的人直接打 Route Handler", () => {
+  it("韓文學習：POST /api/korean/sync 回 403、什麼都沒寫入；恢復後同一批照常存檔", async () => {
+    const { POST } = await import("@/modules/korean/web/routes/sync");
+    const sync = () =>
+      POST(
+        new Request("https://hub.example.com/api/korean/sync", {
+          method: "POST",
+          headers: { origin: "https://hub.example.com", host: "hub.example.com", "content-type": "application/json" },
+          body: JSON.stringify({ answers: [{ card: VOCAB_ORDER[0], rating: 3, at: new Date(Date.now() - 60_000).toISOString() }] }),
+        }),
+      );
+    await deny(member, "korean");
+    await loginAs(member);
+
+    expect((await sync()).status).toBe(403);
+    expect(await getDb().select().from(koreanCards)).toEqual([]);
+
+    await allow(member, "korean");
+    expect((await sync()).status).toBe(200);
+    expect((await getDb().select().from(koreanCards)).map((card) => card.userId)).toEqual([member]);
   });
 });
 

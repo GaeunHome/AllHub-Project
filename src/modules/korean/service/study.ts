@@ -1,0 +1,81 @@
+import "server-only";
+import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
+import { db } from "@/core/db";
+import { addDaysToKey } from "@/core/time";
+import { koreanCards, koreanDays, koreanSettings } from "../data/schema";
+import { DEFAULT_DAILY_NEW, type DailyNew, type Streak } from "../lib/rules";
+import type { CardStage } from "../lib/srs";
+import type { SyncedCard } from "./sync";
+
+// userId 一律是登入者 每個讀取都只看自己的列
+// 今天是哪一天由呼叫端決定 快取裡不讀現在的時間
+
+export type StudyDay = { day: string; reviews: number; newCards: number; lessons: number };
+
+export type StudySummary = {
+  /** 還沒標已經會了的卡 照到期的台北日期分組 */
+  dueByDay: Record<string, number>;
+  /** 最近 14 天有紀錄的日子 新的在前 */
+  days: StudyDay[];
+  learned: number;
+  dailyNew: DailyNew;
+  streak: Streak;
+};
+
+const RECENT_DAYS = 14;
+
+const taipeiDayOf = sql<string>`to_char(${koreanCards.dueAt} at time zone 'Asia/Taipei', 'YYYY-MM-DD')`;
+
+export async function readSummary(userId: string): Promise<StudySummary> {
+  const [groups, days, [settings], [{ learned }]] = await Promise.all([
+    db()
+      .select({ day: taipeiDayOf, count: count() })
+      .from(koreanCards)
+      .where(and(eq(koreanCards.userId, userId), eq(koreanCards.known, false)))
+      .groupBy(taipeiDayOf),
+    db()
+      .select({ day: koreanDays.day, reviews: koreanDays.reviews, newCards: koreanDays.newCards, lessons: koreanDays.lessons })
+      .from(koreanDays)
+      .where(eq(koreanDays.userId, userId))
+      .orderBy(desc(koreanDays.day))
+      .limit(RECENT_DAYS),
+    db()
+      .select({ dailyNew: koreanSettings.dailyNew, days: koreanSettings.streakDays, best: koreanSettings.bestStreak, last: koreanSettings.lastStudyOn })
+      .from(koreanSettings)
+      .where(eq(koreanSettings.userId, userId)),
+    db().select({ learned: count() }).from(koreanCards).where(eq(koreanCards.userId, userId)),
+  ]);
+  return {
+    dueByDay: Object.fromEntries(groups.map((group) => [group.day, group.count])),
+    days,
+    learned,
+    dailyNew: (settings?.dailyNew ?? DEFAULT_DAILY_NEW) as DailyNew,
+    streak: settings ? { days: settings.days, best: settings.best, last: settings.last } : { days: 0, best: 0, last: null },
+  };
+}
+
+/** 到期日在 today 當天或更早的卡 照到期時間排 學習中的卡今天稍晚到期的也算 */
+export async function listDueCards(userId: string, today: string): Promise<SyncedCard[]> {
+  const tomorrow = new Date(`${addDaysToKey(today, 1)}T00:00:00+08:00`);
+  const rows = await db()
+    .select({
+      card: koreanCards.cardId,
+      state: koreanCards.state,
+      step: koreanCards.step,
+      intervalDays: koreanCards.intervalDays,
+      ease: koreanCards.ease,
+      reps: koreanCards.reps,
+      lapses: koreanCards.lapses,
+      dueAt: koreanCards.dueAt,
+    })
+    .from(koreanCards)
+    .where(and(eq(koreanCards.userId, userId), eq(koreanCards.known, false), lt(koreanCards.dueAt, tomorrow)))
+    .orderBy(asc(koreanCards.dueAt), asc(koreanCards.cardId));
+  return rows.map((row) => ({ ...row, state: row.state as CardStage, dueAt: row.dueAt.toISOString() }));
+}
+
+/** 這個人學過的卡 挑新單字時跳過 */
+export async function listLearnedIds(userId: string): Promise<string[]> {
+  const rows = await db().select({ card: koreanCards.cardId }).from(koreanCards).where(eq(koreanCards.userId, userId));
+  return rows.map((row) => row.card);
+}
