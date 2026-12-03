@@ -133,6 +133,17 @@ export function ActiveMenuItem({ action, id, active, pausedHint, changedMessage 
   );
 }
 
+type ActiveSwitchProps = { action: RowAction; id: number; active: boolean; name: string; pausedHint: string };
+
+/** 卡片上的啟用開關 站長說收在 ⋮ 裡找不到 停用後資料都留著 隨時可以恢復 */
+export function ActiveSwitch({ action, id, active, name, pausedHint }: ActiveSwitchProps) {
+  return (
+    <ActionButton action={action} fields={{ id, active: String(!active) }} role="switch" aria-checked={active} aria-label={`啟用「${name}」`} title={active ? pausedHint : undefined} className="btn-ghost btn-sm">
+      <span aria-hidden className="switch-visual" />
+    </ActionButton>
+  );
+}
+
 /** 打開視窗的選單項目 選單看到 aria-haspopup 就收起 焦點先回到 ⋮ 視窗要放在選單外面 */
 export function DialogMenuItem({ trigger, icon, label }: { trigger: DialogTrigger; icon: UiIconName; label: string }) {
   return (
