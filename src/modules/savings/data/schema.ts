@@ -264,7 +264,7 @@ export const savingsTransactions = pgTable(
 ).enableRLS();
 
 /**
- * 資產走勢 每人每天一列 排程每天記下前一天的投資市值 只留 30 天
+ * 資產走勢 每人每天一列 排程每天記下前一天的投資市值 只留 60 天
  * 存款照紀錄回推 不存 合計可能超過 integer 所以用 bigint
  */
 export const savingsAssetDays = pgTable(

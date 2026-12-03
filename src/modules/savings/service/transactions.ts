@@ -346,7 +346,7 @@ export async function earliestRecordMonth(userId: string): Promise<MonthKey | nu
 }
 
 /**
- * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 30 天
+ * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 60 天
  * 開始記帳以前的也在裡面 用法是從目前的餘額往回扣 那天以前的日子才扣得回去
  */
 export async function accountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {

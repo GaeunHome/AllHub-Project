@@ -9,8 +9,8 @@ import { monthRecordsHref } from "../../paths";
 import { assetChart } from "./asset-trend-model";
 import { BarChart, type ChartAxis } from "./bar-chart";
 
-// 30 根時每一欄很窄 底下的日期從今天往回每 7 天寫一個
-const LABEL_EVERY = 7;
+// 60 根時每一欄很窄 底下的日期從今天往回每 14 天寫一個
+const LABEL_EVERY = 14;
 
 /** 點一天到紀錄頁看那天的那個月 紀錄頁照月份篩 */
 const dayAxis = (today: DateKey): ChartAxis<AssetTrendPoint> => ({
@@ -22,13 +22,13 @@ const dayAxis = (today: DateKey): ChartAxis<AssetTrendPoint> => ({
 
 const investmentText = (point: AssetTrendPoint) => `${formatTwd(point.investment)}${point.atCost ? "（照成本）" : ""}`;
 
-/** 使用者選的近 30 天每天一根疊起來的長條 下面是存款 上面是投資 頂端就是總資產 使用者要的沒有表格檢視 */
+/** 使用者選的近 60 天每天一根疊起來的長條 下面是存款 上面是投資 頂端就是總資產 使用者要的沒有表格檢視 */
 export function AssetTrendChart({ points, today }: { points: AssetTrendPoint[]; today: DateKey }) {
   const chart = assetChart(points);
   return (
     <BarChart
       title="資產走勢"
-      actions={<InfoTip label="資產走勢的說明">近 30 天每天一根，存款照紀錄回推，投資沒記到市值的日子用買進成本</InfoTip>}
+      actions={<InfoTip label="資產走勢的說明">近 60 天每天一根，存款照紀錄回推，投資沒記到市值的日子用買進成本</InfoTip>}
       points={points}
       axis={dayAxis(today)}
       scale={chart.scale}
