@@ -23,7 +23,7 @@ export function ResetPasswordForm({ token, username }: { token: string; username
       <input type="hidden" name="token" value={token} />
       {/* 讓密碼管理工具知道是哪個帳號的密碼 */}
       <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
-      <p className="text-center">
+      <p>
         幫帳號 <strong className="break-all">{username}</strong> 設定新密碼
       </p>
       {/* 密碼欄位裡有按鈕 label 不能包住它 改用 htmlFor 對應 */}

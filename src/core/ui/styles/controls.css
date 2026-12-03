@@ -1,4 +1,4 @@
-/* core 的元件樣式 小面板 按鈕 輸入框 下拉選單 連結與回上一層 */
+/* core 的元件樣式 小面板 按鈕 輸入框 下拉選單 連結 欄位標籤旁的文字按鈕與回上一層 */
 
 /* 卡片裡再小一級的區塊 例如統計面板與數字方塊 */
 .panel {
@@ -129,6 +129,26 @@ select.input {
 /* 自己一行的文字連結 觸控裝置上點擊範圍放大到 44px */
 .link-block {
   @apply inline-flex items-center self-start;
+}
+
+/* 欄位標籤右邊的文字按鈕 例如驗證碼的換一張 不撐高標籤那一行 */
+/* 點擊範圍用透明的偽元素撐到 44px 往下只蓋到右邊的驗證碼圖 */
+.field-action {
+  @apply relative inline-flex cursor-pointer items-center gap-1 text-sm font-medium;
+  color: var(--brand-ink);
+}
+.field-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.field-action::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -0.5rem;
+  left: -0.5rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
 }
 
 /* 左邊用負邊距抵掉內距 箭頭對齊頁面左邊線 滑過時底色往外多一點 */

@@ -1,4 +1,4 @@
-/* core 的元件樣式 圖示 標誌 登入頁的背景 捲軸與拖曳捲動 */
+/* core 的元件樣式 圖示 標誌 捲軸與拖曳捲動 */
 
 .icon {
   display: inline-block;
@@ -34,58 +34,6 @@
   border-radius: 0.625rem;
   color: var(--on-brand);
   background-color: var(--brand);
-}
-
-/* 登入與註冊頁的背景 三團柔光慢慢飄 只動 transform 模糊不必每格重算 */
-.auth-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.auth-glow-blob {
-  position: absolute;
-  width: 46vmax;
-  height: 46vmax;
-  border-radius: 9999px;
-  filter: blur(72px);
-  opacity: 0.38;
-}
-.auth-glow-a {
-  top: -14vmax;
-  left: -12vmax;
-  background: var(--accent-blue);
-}
-.auth-glow-b {
-  top: 18%;
-  right: -16vmax;
-  background: var(--accent-violet);
-}
-.auth-glow-c {
-  bottom: -18vmax;
-  left: 22%;
-  background: var(--accent-green);
-}
-@variant dark {
-  .auth-glow-blob {
-    opacity: 0.22;
-  }
-}
-/* 設了減少動態就停在原位 背景分頁瀏覽器本來就會暫停 */
-@media (prefers-reduced-motion: no-preference) {
-  .auth-glow-blob {
-    will-change: transform;
-    animation: auth-drift 24s ease-in-out infinite alternate;
-  }
-  .auth-glow-b {
-    animation-duration: 30s;
-    animation-delay: -8s;
-  }
-  .auth-glow-c {
-    animation-duration: 36s;
-    animation-delay: -16s;
-  }
 }
 
 .no-scrollbar {

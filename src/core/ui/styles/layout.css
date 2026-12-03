@@ -1,4 +1,4 @@
-/* core 的元件樣式 版面的外框 卡片 頁面與欄位的間距 卡片裡的清單 */
+/* core 的元件樣式 版面的外框 卡片 登入頁的版型 頁面與欄位的間距 卡片裡的清單 */
 
 /* 導覽列與內容共用的左右內距 手機 16px 平板 24px 寬螢幕 32px */
 /* 手機橫放時瀏海那一邊的 safe area 比較寬 至少讓開它 */
@@ -23,6 +23,60 @@
   border: 1px solid var(--line);
   background-color: var(--surface);
   box-shadow: var(--elevation-card);
+}
+
+/* 登入 註冊與重設密碼共用的版型 core/auth/auth-card.tsx */
+/* 寬螢幕左邊照片右邊表單 1.15 比 1 手機的照片是上面的橫幅 表單卡片往上疊 32px */
+.auth-layout {
+  @apply flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)];
+}
+/* 字疊在照片上 字色寫死成白的 手機橫放時讓開瀏海 */
+.auth-photo {
+  @apply relative isolate flex min-h-75 flex-col justify-end gap-4 overflow-hidden pt-6 pb-14;
+  padding-left: max(1.25rem, env(safe-area-inset-left));
+  padding-right: max(1.25rem, env(safe-area-inset-right));
+  color: #fff;
+  background-color: #1c2740;
+}
+/* 淺色與深色各一層 藏起來的那一層裡的照片不會下載 */
+.auth-photo-layer {
+  @apply absolute inset-0;
+  z-index: -2;
+}
+/* 下半部壓暗 字放在左下角 天空亮的時候也讀得到 */
+.auth-photo-scrim {
+  @apply pointer-events-none absolute inset-0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(8 12 28 / 0.05) 30%, rgb(8 12 28 / 0.72) 100%);
+}
+/* 表單下面還有手機版的署名 上下排 */
+.auth-pane {
+  @apply relative -mt-8 flex flex-col items-center gap-3 pb-8;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+/* 手機上是疊在照片上的卡片 陰影深一點才分得出來 寬螢幕直接放在頁面上 */
+.auth-panel {
+  @apply flex w-full max-w-100 flex-col gap-6;
+  box-shadow: var(--elevation-lift);
+}
+@media (min-width: 64rem) {
+  .auth-photo {
+    gap: 1.5rem;
+    padding: 2.75rem;
+  }
+  .auth-pane {
+    justify-content: center;
+    margin-top: 0;
+    padding: 2.5rem;
+  }
+  .auth-panel {
+    padding: 0;
+    border-color: transparent;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
 }
 
 /* 版面的間距 規則見 .claude/rules/ui.md 的間距與對齊 距離交給父層的 gap 子元素不加 margin */
