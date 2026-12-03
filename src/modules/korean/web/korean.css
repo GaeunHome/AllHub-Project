@@ -1,0 +1,258 @@
+/* 韓文學習的元件 由 globals.css 在 @layer components 裡引入 顏色都用 theme.css 的變數 */
+
+/* 韓文大字的明朝體 標題的宋體 */
+.kr-display {
+  font-family: var(--kr-display);
+}
+.kr-heading {
+  font-family: var(--kr-heading);
+  @apply font-bold tracking-normal;
+}
+
+/* 學習首頁的橫幅 韓紙 遠山 朱紅的太陽與屋簷 自己畫的向量圖 */
+/* 手機上圖只佔下面七成 標題在上面 才不會壓到屋簷 */
+.kr-banner {
+  @apply relative flex min-h-32 flex-wrap items-start justify-between gap-4 overflow-hidden rounded-2xl p-5 sm:min-h-36 sm:items-end sm:p-7;
+  border: 1px solid var(--line);
+  background-color: #efe7d6;
+
+  @variant dark {
+    background-color: #221f1b;
+  }
+}
+.kr-banner > :not(.kr-art) {
+  position: relative;
+}
+.kr-art {
+  @apply absolute right-0 bottom-0 h-[72%] w-full sm:h-full;
+}
+.kr-art-paper {
+  fill: #efe7d6;
+
+  @variant dark {
+    fill: #221f1b;
+  }
+}
+.kr-art-peak {
+  fill: #2f6f66;
+  opacity: 0.22;
+
+  @variant dark {
+    fill: #5fb4a5;
+    opacity: 0.2;
+  }
+}
+.kr-art-sun {
+  fill: #c0412b;
+  opacity: 0.8;
+
+  @variant dark {
+    fill: #e0745c;
+    opacity: 0.75;
+  }
+}
+.kr-art-roof {
+  fill: #2a2620;
+  opacity: 0.82;
+
+  @variant dark {
+    fill: #0c0b0a;
+    opacity: 0.9;
+  }
+}
+.kr-art-wall {
+  fill: #2a2620;
+  opacity: 0.12;
+
+  @variant dark {
+    fill: #000;
+    opacity: 0.3;
+  }
+}
+.kr-art-line {
+  stroke: #2a2620;
+  stroke-width: 4;
+  opacity: 0.3;
+
+  @variant dark {
+    stroke: #000;
+  }
+}
+
+/* 學習首頁 寬螢幕左寬右窄 手機單欄 */
+.kr-columns {
+  @apply grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)];
+}
+
+/* 今日複習的三格數字 */
+.kr-today {
+  @apply grid grid-cols-3 gap-3;
+}
+.kr-today-cell {
+  @apply flex min-w-0 flex-col gap-0.5 rounded-xl px-4 py-3.5;
+  background-color: var(--surface-muted);
+}
+.kr-today-cell b {
+  @apply text-[1.75rem] leading-tight tabular-nums;
+}
+.kr-today-cell span {
+  @apply text-sm font-semibold;
+}
+
+/* 這週七天的圓圈 做過的是朱紅打勾 今天是虛線 */
+.kr-week {
+  @apply grid grid-cols-7 gap-1.5;
+}
+.kr-week-day {
+  @apply flex flex-col items-center gap-1 text-xs text-ink-soft;
+}
+.kr-dot {
+  @apply inline-flex size-7 items-center justify-center rounded-full;
+  border: 2px solid var(--line-strong);
+}
+.kr-dot[data-done] {
+  color: #fffcf5;
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+.kr-dot[data-today]:not([data-done]) {
+  border-style: dashed;
+  border-color: var(--brand);
+}
+
+/* 課程地圖 一段一列 */
+.kr-stage {
+  @apply grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3.5;
+}
+.kr-stage-no {
+  @apply inline-flex size-9 items-center justify-center rounded-full font-bold;
+  font-family: var(--kr-heading);
+  border: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+.kr-stage[data-now] .kr-stage-no {
+  color: #fffcf5;
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+
+/* 細長的進度條 */
+.kr-meter {
+  @apply h-2 overflow-hidden rounded-full;
+  background-color: var(--surface-sunken);
+}
+.kr-meter > span {
+  @apply block h-full rounded-full;
+  background-color: var(--brand);
+}
+
+/* 複習頁 置中一欄 */
+.kr-review {
+  @apply mx-auto flex w-full max-w-[42.5rem] flex-col gap-5;
+}
+
+/* 字卡 原稿紙的格線 右上角是朱紅的印章 寫詞性的第一個字 */
+.kr-card {
+  @apply relative flex min-h-[19rem] flex-col gap-4 rounded-[1.25rem] p-5 sm:min-h-[21rem] sm:p-7;
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-card);
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--kr-grid) 1px, transparent 1px), linear-gradient(90deg, var(--kr-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+.kr-seal {
+  @apply absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-md text-[1.0625rem] font-bold sm:top-5 sm:right-5;
+  font-family: var(--kr-heading);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  transform: rotate(4deg);
+  opacity: 0.88;
+}
+.kr-card-center {
+  @apply flex flex-1 flex-col items-center justify-center gap-3 text-center;
+}
+.kr-word {
+  @apply text-[3.25rem] leading-tight font-semibold sm:text-[4rem];
+  font-family: var(--kr-display);
+}
+.kr-meaning {
+  @apply text-[1.625rem] leading-snug font-bold sm:text-[1.875rem];
+}
+.kr-pron {
+  @apply flex flex-wrap items-center justify-center gap-2 text-lg;
+}
+.kr-hanja {
+  font-family: var(--kr-heading);
+}
+.kr-example {
+  @apply flex items-start gap-3 rounded-xl px-4 py-3.5;
+  background-color: var(--surface-muted);
+}
+.kr-example-ko {
+  @apply text-lg font-semibold;
+  font-family: var(--kr-display);
+}
+
+/* 四個評分 再一次是紅 困難是黃 記得是主色 簡單是綠 */
+.kr-rate {
+  @apply grid grid-cols-4 gap-2;
+}
+.kr-rate-button {
+  @apply flex min-h-15 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[0.9375rem] font-bold;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background-color: var(--surface-solid);
+}
+.kr-rate-button > span {
+  @apply text-xs font-semibold tabular-nums;
+}
+.kr-rate-button[data-rating="1"] {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
+.kr-rate-button[data-rating="2"] {
+  color: var(--warning);
+  border-color: var(--warning-line);
+  background-color: var(--warning-soft);
+}
+.kr-rate-button[data-rating="3"] {
+  color: var(--on-brand);
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+.kr-rate-button[data-rating="4"] {
+  color: var(--success);
+  border-color: var(--success-line);
+  background-color: var(--success-soft);
+}
+.kr-rate-button:hover {
+  filter: brightness(0.97);
+}
+
+/* 電腦上的快捷鍵提示 手指點的裝置不顯示 */
+.kr-kbd {
+  @apply inline-flex h-5 min-w-5 items-center justify-center rounded-[0.3125rem] px-1 font-mono text-[0.6875rem] font-semibold;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  background-color: var(--surface-solid);
+}
+@media (pointer: coarse) {
+  .kr-kbd {
+    display: none;
+  }
+}
+
+/* 今天複習完了的勾 */
+.kr-done-mark {
+  @apply inline-flex size-11 items-center justify-center rounded-full;
+  color: var(--success);
+  border: 1px solid var(--success-line);
+  background-color: var(--success-soft);
+}
+
+/* 首頁卡片的大數字 */
+.kr-big {
+  @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;
+}

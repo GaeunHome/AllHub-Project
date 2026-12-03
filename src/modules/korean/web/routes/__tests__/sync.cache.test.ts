@@ -1,0 +1,41 @@
+import { updateTag } from "next/cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expiredTags, mocksOf } from "@/dev/test-helpers";
+
+vi.mock("@/core/auth", () => import("@/dev/session-stub"));
+vi.mock("../../../service/sync", { spy: true });
+
+const service = mocksOf(await import("../../../service/sync"), "syncAnswers");
+const { POST } = await import("../sync");
+
+const request = () =>
+  new Request("https://hub.example.com/api/korean/sync", {
+    method: "POST",
+    headers: { host: "hub.example.com", origin: "https://hub.example.com", "content-type": "application/json" },
+    body: JSON.stringify({ answers: [{ card: "w:1", rating: 3, at: new Date().toISOString() }] }),
+  });
+
+const result = (saved: number) => ({ saved, skipped: 0, rejected: 0, cards: [], serverTime: new Date().toISOString() });
+
+beforeEach(() => {
+  service.syncAnswers.mockReset();
+});
+
+describe("作答同步的 Route Handler：用 expireTags 讓對應的 tag 失效", () => {
+  it("有寫入：卡片、每天的量與設定（連續天數）", async () => {
+    service.syncAnswers.mockResolvedValue(result(2));
+
+    expect((await POST(request())).status).toBe(200);
+
+    expect(expiredTags()).toEqual(["korean:cards", "korean:days", "korean:settings"]);
+    expect(vi.mocked(updateTag)).not.toHaveBeenCalled();
+  });
+
+  it("都是重送或丟掉的：不失效", async () => {
+    service.syncAnswers.mockResolvedValue(result(0));
+
+    await POST(request());
+
+    expect(expiredTags()).toEqual([]);
+  });
+});

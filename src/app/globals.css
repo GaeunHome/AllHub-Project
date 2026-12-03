@@ -84,6 +84,10 @@
   --accent-green-ink: #047857;
   --accent-green-soft: #ecfdf5;
   --accent-green-line: #a7f3d0;
+  --accent-teal: #0f766e;
+  --accent-teal-ink: #115e59;
+  --accent-teal-soft: #effcf9;
+  --accent-teal-line: #99e6da;
 
   /* 每月收支的收入與支出用青與橘 色盲也分得開 */
   --fin-income: #06a2ae;
@@ -161,6 +165,10 @@
     --accent-green-ink: #6ee7b7;
     --accent-green-soft: rgb(52 211 153 / 0.12);
     --accent-green-line: rgb(52 211 153 / 0.34);
+    --accent-teal: #2dd4bf;
+    --accent-teal-ink: #5eead4;
+    --accent-teal-soft: rgb(45 212 191 / 0.12);
+    --accent-teal-line: rgb(45 212 191 / 0.34);
 
     /* 同樣的色相換成深色底用的亮度 */
     --fin-income: #18a2b8;
@@ -202,6 +210,12 @@
   --accent-soft: var(--accent-green-soft);
   --accent-line: var(--accent-green-line);
 }
+[data-accent="teal"] {
+  --accent: var(--accent-teal);
+  --accent-ink: var(--accent-teal-ink);
+  --accent-soft: var(--accent-teal-soft);
+  --accent-line: var(--accent-teal-line);
+}
 
 /* 四個主題頁的調色盤與整頁底色放在各模組的 web/ 照這個順序引入 */
 /* Twitch 與星穹鐵道共用的兩條留在這裡 */
@@ -234,6 +248,10 @@
   --accent-green-ink: #6ee7b7;
   --accent-green-soft: rgb(52 211 153 / 0.12);
   --accent-green-line: rgb(52 211 153 / 0.34);
+  --accent-teal: #2dd4bf;
+  --accent-teal-ink: #5eead4;
+  --accent-teal-soft: rgb(45 212 191 / 0.12);
+  --accent-teal-line: rgb(45 212 191 / 0.34);
 }
 
 @import "../modules/twitch/web/page-background.css";
@@ -250,6 +268,8 @@
 @import "../modules/youtube/web/page-background.css";
 @import "../modules/savings/web/theme.css";
 @import "../modules/savings/web/page-background.css";
+@import "../modules/korean/web/theme.css";
+@import "../modules/korean/web/page-background.css";
 
 @theme inline {
   --color-ink: var(--ink);
@@ -349,6 +369,7 @@
   @import "../modules/transit/web/transit-map.css";
   @import "../modules/weather/web/weather.css";
   @import "../modules/youtube/web/player.css";
+  @import "../modules/korean/web/korean.css";
 
   /* 只有沒要求減少動態時才加上閃動 滑入 搖動與浮起 */
   @media (prefers-reduced-motion: no-preference) {

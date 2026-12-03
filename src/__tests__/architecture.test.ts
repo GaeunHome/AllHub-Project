@@ -665,7 +665,8 @@ describe("架構規則", () => {
 
   // 模組 CSS 的 class 前綴 新增有樣式的模組時登記一列 前綴不能跟別的模組重疊
   const MODULE_CSS_PREFIXES: Record<string, string[]> = {
-    savings: ["fin-"],
+    korean: ["kr-"],
+  savings: ["fin-"],
     transit: ["trn-"],
     starrail: ["sr-"],
     travel: ["trv-"],

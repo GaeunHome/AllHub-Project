@@ -1,0 +1,60 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+// 朗讀用瀏覽器內建的 speechSynthesis 不連任何服務
+// 優先挑在裝置上念的語音 Chrome 的 Google 語音是雲端的 句子會送到 Google
+
+export type VoiceLike = Pick<SpeechSynthesisVoice, "lang" | "localService" | "name">;
+
+/** Chrome Android 的語言可能寫成 ko_KR */
+const isKorean = (voice: VoiceLike) => voice.lang.replace("_", "-").toLowerCase().startsWith("ko");
+
+export function pickKoreanVoice<T extends VoiceLike>(voices: readonly T[]): T | null {
+  const korean = voices.filter(isKorean);
+  return korean.find((voice) => voice.localService) ?? korean[0] ?? null;
+}
+
+/** getVoices 一開始可能是空的 等 voiceschanged 再多等一下 還沒有才算沒有 */
+const WAIT_MS = 1500;
+
+export type KoreanVoice = { status: "loading" | "ready" | "missing"; speak: (text: string) => boolean };
+
+export function useKoreanVoice(): KoreanVoice {
+  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
+  const [waited, setWaited] = useState(false);
+
+  useEffect(() => {
+    const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
+    if (!synth) {
+      const timer = window.setTimeout(() => setWaited(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const update = () => setVoice(pickKoreanVoice(synth.getVoices()));
+    update();
+    synth.addEventListener("voiceschanged", update);
+    const timer = window.setTimeout(() => setWaited(true), WAIT_MS);
+    return () => {
+      synth.removeEventListener("voiceschanged", update);
+      window.clearTimeout(timer);
+      synth.cancel();
+    };
+  }, []);
+
+  const speak = useCallback(
+    (text: string) => {
+      const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
+      if (!synth || !voice) return false;
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = voice.lang.replace("_", "-");
+      utterance.rate = 0.9;
+      synth.speak(utterance);
+      return true;
+    },
+    [voice],
+  );
+
+  return { status: voice ? "ready" : waited ? "missing" : "loading", speak };
+}

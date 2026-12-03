@@ -1,5 +1,7 @@
 import { HomePage } from "@/core/ui/home-page";
 import { modules } from "@/modules";
+import { koreanInfo } from "@/modules/korean/info";
+import { KoreanHomeCard } from "@/modules/korean/web/pages/home-card";
 import { remindersInfo } from "@/modules/reminders/info";
 import { RemindersHomeCard } from "@/modules/reminders/web/pages/home-card";
 import { RemindersNotices } from "@/modules/reminders/web/pages/home-notices";
@@ -39,6 +41,7 @@ export default function Page() {
       compact={[
         { id: savingsInfo.id, card: <SavingsHomeCard info={savingsInfo} /> },
         { id: travelInfo.id, card: <TravelHomeCard info={travelInfo} />, shown: travelCardShown },
+        { id: koreanInfo.id, card: <KoreanHomeCard info={koreanInfo} /> },
       ]}
     />
   );

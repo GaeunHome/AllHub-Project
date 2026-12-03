@@ -1,0 +1,20 @@
+/* 排除 Activity 藏起來的頁面 底色才不會漏到別頁 導覽列維持全站的樣子 */
+/* html 給底色 body 的背景才不會被當成畫布背景 */
+:root:has(.theme-korean:not([data-activity-hidden])) {
+  background-color: #f3eee3;
+
+  @variant dark {
+    background-color: #141311;
+  }
+}
+/* 韓紙的米白 上面淡淡一層暖光 高 48rem 長頁面不跟著拉大 */
+:root:has(.theme-korean:not([data-activity-hidden])) body {
+  background-color: #f3eee3;
+  background-image: radial-gradient(52rem 30rem at 85% -4rem, rgb(178 58 38 / 0.06), transparent 70%), linear-gradient(180deg, #f6f2e8 0%, #f3eee3 48rem);
+  background-repeat: no-repeat;
+
+  @variant dark {
+    background-color: #141311;
+    background-image: radial-gradient(52rem 30rem at 85% -4rem, rgb(95 180 165 / 0.07), transparent 70%), linear-gradient(180deg, #181613 0%, #141311 48rem);
+  }
+}

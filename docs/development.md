@@ -130,6 +130,7 @@ curl -X POST http://localhost:3000/api/youtube/websub -H "Content-Type: applicat
 | `npm run db:local` | 本機 PGlite 資料庫（port 5433） |
 | `npm run mock:external` | 本機假外部服務（port 4010） |
 | `npm run account …` | 帳號管理（見 [帳號管理](deploy.md#帳號管理)） |
+| `node --max-old-space-size=4096 src/dev/korean-content.ts extract …`、`build …`、`check` | 整理韓文學習的詞庫：`extract <詞表 txt> <辭典 json 資料夾> <Tatoeba 資料夾> <工作檔>` 讀 repo 外面下載好的原始檔（只讀不執行，不進 repo），`build <工作檔> <中文檔>` 寫進 `src/modules/korean/lib/content/`（詞庫、`ids.lock`、`loaders.ts`），`check` 檢查格式、id 與簡體字（測試也跑同一套）。中文由 AI 轉繁體、另一個 AI 盲審，流程見 `src/modules/korean/CLAUDE.md` |
 | `node src/dev/relic-weights.ts` | 星穹鐵道推出新角色後，從 hsr-optimizer 重新產生遺器評分的權重表（`src/modules/starrail/lib/relic-weights.ts`，後面可以接 commit；會連到 GitHub） |
 
 ## 測試
