@@ -49,7 +49,7 @@ export async function refreshCookie(account: RefreshTarget, cookie: string, chan
  * 只在標記從沒失效變成失效時寄 重新登入前不會再寄
  */
 export async function markLoginExpired(account: Pick<StarrailAccount, "id" | "userId" | "uid" | "nickname">, changes?: AccountChanges): Promise<void> {
-  if (!(await setCookieInvalid(account.id, true, changes))) return;
+  if (!(await setCookieInvalid(account, true, changes))) return;
   try {
     await notifyOwner(account.userId, {
       kind: "login_expired",

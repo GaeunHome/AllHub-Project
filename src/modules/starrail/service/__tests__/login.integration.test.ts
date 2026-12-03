@@ -108,20 +108,76 @@ describe("loginAccount：用 HoYoverse 帳號密碼連結", () => {
     expect(hoyolab.verifyEmailCode).not.toHaveBeenCalled();
   });
 
-  it("第一步每人每小時最多 5 次（猜密碼沒有意義）；之後的圖形驗證與 email 驗證不算次數", async () => {
+  it("每人每小時最多 5 次：每一次送到 HoYoverse 的登入或 email 驗證都算（猜密碼、猜驗證碼都沒有意義）", async () => {
     hoyolab.appLogin.mockResolvedValue({ kind: "error", retcode: -3208, message: "帳號或密碼錯誤" });
     const now = new Date("2026-11-12T04:00:00Z");
 
     for (let i = 0; i < 5; i += 1) await loginAccount(me, FIELDS, now);
     const blocked = await loginAccount(me, FIELDS, now);
-    await loginAccount(me, { ...FIELDS, verify: VERIFY, code: "123456" }, now);
+    const blockedVerify = await loginAccount(me, { ...FIELDS, verify: VERIFY, code: "123456" }, now);
 
     expect(blocked).toMatchObject({ ok: false, error: expect.stringContaining("太多次") });
+    expect(blockedVerify).toMatchObject({ ok: false, error: expect.stringContaining("太多次") });
     expect(hoyolab.appLogin).toHaveBeenCalledTimes(5);
-    expect(hoyolab.verifyEmailCode).toHaveBeenCalledOnce();
+    expect(hoyolab.verifyEmailCode).not.toHaveBeenCalled();
     // 別人不受影響
     await loginAccount(other, FIELDS, now);
     expect(hoyolab.appLogin).toHaveBeenCalledTimes(6);
+  });
+
+  it("用完 5 次後自己填的圖形驗證結果（aigis）不能略過計數：帳號密碼不再送到 HoYoverse", async () => {
+    hoyolab.appLogin.mockResolvedValue({ kind: "error", retcode: -3208, message: "帳號或密碼錯誤" });
+    const now = new Date("2026-11-12T04:00:00Z");
+    const forged = JSON.stringify({ sessionId: "forged", captcha_id: "a", lot_number: "b", pass_token: "c", gen_time: "d", captcha_output: "e" });
+
+    for (let i = 0; i < 5; i += 1) await loginAccount(me, FIELDS, now);
+    const results = [];
+    for (let i = 0; i < 20; i += 1) results.push(await loginAccount(me, { ...FIELDS, password: `guess${i}`, aigis: forged }, now));
+
+    expect(results.every((result) => "error" in result && result.error.includes("太多次"))).toBe(true);
+    expect(hoyolab.appLogin).toHaveBeenCalledTimes(5);
+    expect(hoyolab.appLogin.mock.calls.some(([input]) => String(input.password).startsWith("guess"))).toBe(false);
+  });
+
+  it("用完 5 次後自己填的 email 驗證（verify）不能略過計數：驗證碼不再送到 HoYoverse", async () => {
+    hoyolab.appLogin.mockResolvedValue({ kind: "error", retcode: -3208, message: "帳號或密碼錯誤" });
+    hoyolab.verifyEmailCode.mockResolvedValue({ ok: false, message: "email 驗證碼錯了或過期了，請重新輸入" });
+    const now = new Date("2026-11-12T04:00:00Z");
+
+    for (let i = 0; i < 5; i += 1) await loginAccount(me, FIELDS, now);
+    for (let i = 0; i < 20; i += 1) await loginAccount(me, { ...FIELDS, verify: VERIFY, code: String(100000 + i) }, now);
+
+    expect(hoyolab.verifyEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("正常的兩步驟流程不會被誤擋：打錯一次密碼、圖形驗證、email 驗證碼打錯一次，第五次照樣完成連結", async () => {
+    const captcha = { sessionId: "session-1", captchaId: "captcha-1", riskType: "slide" };
+    const solved = JSON.stringify({ sessionId: "session-1", captcha_id: "captcha-1", lot_number: "lot", pass_token: "pass", gen_time: "1700000000", captcha_output: "out" });
+    hoyolab.appLogin
+      .mockResolvedValueOnce({ kind: "error", retcode: -3208, message: "帳號或密碼錯誤" })
+      .mockResolvedValueOnce({ kind: "captcha", captcha })
+      .mockResolvedValueOnce({ kind: "email", verify: VERIFY })
+      .mockResolvedValueOnce({ kind: "ok", stoken: "v2_stoken", mid: "mid_x", aid: "42" });
+    hoyolab.verifyEmailCode.mockResolvedValueOnce({ ok: false, message: "email 驗證碼錯了或過期了，請重新輸入" }).mockResolvedValueOnce({ ok: true });
+    const now = new Date("2026-11-12T04:00:00Z");
+
+    expect(await loginAccount(me, { ...FIELDS, password: "typo" }, now)).toMatchObject({ ok: false, error: "帳號或密碼錯誤" });
+    expect(await loginAccount(me, FIELDS, now)).toMatchObject({ step: "captcha" });
+    expect(await loginAccount(me, { ...FIELDS, aigis: solved }, now)).toMatchObject({ step: "email" });
+    expect(await loginAccount(me, { ...FIELDS, verify: VERIFY, code: "000000" }, now)).toMatchObject({ ok: false, error: expect.stringContaining("驗證碼錯了") });
+    const linked = await loginAccount(me, { ...FIELDS, verify: VERIFY, code: "123456" }, now);
+
+    expect(linked).toMatchObject({ ok: true, accountId: (await accountRow()).id });
+  });
+
+  it("欄位不齊的圖形驗證結果在送出前就擋下：不算次數", async () => {
+    hoyolab.appLogin.mockResolvedValue({ kind: "error", retcode: -3208, message: "帳號或密碼錯誤" });
+    const now = new Date("2026-11-12T04:00:00Z");
+
+    for (let i = 0; i < 3; i += 1) await loginAccount(me, { ...FIELDS, aigis: "{}" }, now);
+    for (let i = 0; i < 5; i += 1) await loginAccount(me, FIELDS, now);
+
+    expect(hoyolab.appLogin).toHaveBeenCalledTimes(5);
   });
 
   it("出錯時的 log 不寫帳號與密碼", async () => {

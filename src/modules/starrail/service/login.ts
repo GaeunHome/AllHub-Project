@@ -25,7 +25,10 @@ export type LoginOutcome =
   | { step: "roles"; roles: RoleChoice[]; cookie: string }
   | Outcome<{ message: string; warning?: string; accountId: number }>;
 
-/** 只算第一步 每人每小時 5 次 之後的驗證不算 */
+/**
+ * 每人每小時 5 次 每一次送到 HoYoverse 的登入或 email 驗證都算
+ * 正常的流程 第一步 圖形驗證 email 驗證碼 是 3 次 打錯一兩次還夠
+ */
 const LOGIN_SCOPE = "starrail:login";
 const LOGIN_MAX = 5;
 const DEVICE_ID = /^[a-z0-9]{16}$/;
@@ -59,19 +62,19 @@ function aigisOf(raw: string): string | null {
 export async function loginAccount(userId: string, fields: LoginFields, now = new Date()): Promise<LoginOutcome> {
   const problem = fieldProblem(fields);
   if (problem) return { ok: false, error: problem };
-  if (!fields.verify && !fields.aigis) {
-    const gate = await recordAttempt({ scope: LOGIN_SCOPE, max: LOGIN_MAX, windowMs: HOUR_MS }, createHash("sha256").update(userId).digest("hex"), now);
-    if (!gate.allowed) return { ok: false, error: `登入嘗試太多次，請 ${Math.ceil(gate.retryAfterMs / 60_000)} 分鐘後再試` };
-  }
+  const ticket = fields.verify ? verifyTicketOf(fields.verify) : undefined;
+  if (ticket === null) return { ok: false, error: "email 驗證的資料不完整，請重新登入" };
+  const aigis = fields.aigis ? aigisOf(fields.aigis) : undefined;
+  if (aigis === null) return { ok: false, error: "圖形驗證的結果不完整，請重新登入" };
 
-  if (fields.verify) {
-    const ticket = verifyTicketOf(fields.verify);
-    if (!ticket) return { ok: false, error: "email 驗證的資料不完整，請重新登入" };
+  // aigis 與 verify 是瀏覽器自己填的 不能拿來分是不是後面的步驟 每一步都算一次
+  const gate = await recordAttempt({ scope: LOGIN_SCOPE, max: LOGIN_MAX, windowMs: HOUR_MS }, createHash("sha256").update(userId).digest("hex"), now);
+  if (!gate.allowed) return { ok: false, error: `登入嘗試太多次，請 ${Math.ceil(gate.retryAfterMs / 60_000)} 分鐘後再試` };
+
+  if (ticket) {
     const verified = await verifyEmailCode(ticket, fields.code ?? "");
     if (!verified?.ok) return { ok: false, error: verified?.message ?? "email 驗證失敗，請重新登入" };
   }
-  const aigis = fields.aigis ? aigisOf(fields.aigis) : undefined;
-  if (aigis === null) return { ok: false, error: "圖形驗證的結果不完整，請重新登入" };
 
   const step = await appLogin({
     account: fields.account.trim(),

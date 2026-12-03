@@ -425,6 +425,16 @@ describe("每個人的帳號各自一份", () => {
     expect((await getDb().select().from(starrailAccounts))[0]).toMatchObject({ id: mine.id, staminaAlertThreshold: null, cookieInvalid: false, gameReminders: true });
   });
 
+  it("cookie 失效標記只改帳號 id 與擁有者都對得上的那一列（寫在同一個條件裡）", async () => {
+    await linkAccount(COOKIE);
+    const [mine] = await getDb().select().from(starrailAccounts);
+
+    expect(await accounts.setCookieInvalid({ id: mine.id, userId: other }, true)).toBe(false);
+    expect((await getDb().select().from(starrailAccounts))[0].cookieInvalid).toBe(false);
+    expect(await accounts.setCookieInvalid({ id: mine.id, userId: me }, true)).toBe(true);
+    expect((await getDb().select().from(starrailAccounts))[0].cookieInvalid).toBe(true);
+  });
+
   it("自己的帳號_設門檻、關掉與打開提醒都回 true、移除後就沒了", async () => {
     await linkAccount(COOKIE);
     const [mine] = await getDb().select().from(starrailAccounts);
@@ -505,6 +515,22 @@ describe("排程照常處理所有人的帳號，通知送給帳號的擁有者"
     await getDb().update(coreUsers).set({ disabledAt: null }).where(eq(coreUsers.id, other));
     await checkStaminaAll(NOON);
     expect(cookiesUsed().some((cookie) => cookie.includes("v2_42"))).toBe(true);
+  });
+
+  it("checkinAll_別人先連結了同一個 ltuid（cookie 自填的值）：我的帳號照樣用我的 cookie 簽到、寫紀錄，通知是我自己的結果", async () => {
+    hoyolab.fetchGameRoles.mockResolvedValue(ok([twoRoles[1]]));
+    await link.linkAccount(other, "ltoken_v2=v2_attacker; ltuid_v2=42; ltmid_v2=mid_attacker", "all");
+    hoyolab.fetchGameRoles.mockResolvedValue(ok([twoRoles[0]]));
+    await link.linkAccount(me, "ltoken_v2=v2_victim; ltuid_v2=42", "all");
+    hoyolab.fetchCheckinInfo.mockImplementation(async (cookie: string) => ok({ isSigned: cookie.includes("v2_attacker"), totalSignDay: 3 }));
+    hoyolab.signIn.mockResolvedValue({ result: "success", message: "簽到成功", cookieInvalid: false, retcode: 0 });
+    const [mine] = await getDb().select().from(starrailAccounts).where(eq(starrailAccounts.userId, me));
+
+    await checkinAll();
+
+    expect(hoyolab.signIn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("v2_victim"));
+    expect(await getDb().select().from(starrailCheckinLogs).where(eq(starrailCheckinLogs.accountId, mine.id))).toHaveLength(1);
+    expect(notify.mock.calls.map(([input]) => [input.recipients, input.body])).toEqual([[[me], "A：簽到成功"]]);
   });
 
   it("checkStaminaAll_開拓力提醒只送給那個帳號的擁有者", async () => {
