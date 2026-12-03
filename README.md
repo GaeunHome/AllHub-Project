@@ -131,6 +131,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 - YouTube、Twitch 標誌：[Simple Icons](https://simpleicons.org)（CC0 1.0）。
 - 範例頭像與天氣圖：[Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT，授權全文在 `public/images/avatars/LICENSE.md`、`public/images/weather/LICENSE.md`）。
 - 國旗：[circle-flags](https://github.com/HatScripts/circle-flags)（MIT，授權全文在 `public/images/flags/LICENSE.md`）。
+- 登入頁的照片：[Wikimedia Commons](https://commons.wikimedia.org) 上 Ken Marshall 拍的台北黃昏（CC BY 4.0）與夜景（CC BY 2.0），縮小並轉成 WebP，見 [public/auth-photos/LICENSE.md](public/auth-photos/LICENSE.md)。
 - 天氣頁的城市照片：[Wikimedia Commons](https://commons.wikimedia.org) 的 44 張照片（CC0、公有領域、CC BY、CC BY-SA，每張的作者與授權見 [public/images/cities/LICENSE.md](public/images/cities/LICENSE.md)）。
 - 理財頁橫幅的照片：[Wikimedia Commons](https://commons.wikimedia.org) 的〈Taipei Sunset Skyline 20230824〉，Martin Butler，公有領域（見 [public/images/finance/LICENSE.md](public/images/finance/LICENSE.md)）。
 - 理財頁的插圖：[unDraw](https://undraw.co)（unDraw License，可以商用與修改，見 [public/illustrations/LICENSE.md](public/illustrations/LICENSE.md)）。
