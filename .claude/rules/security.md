@@ -10,6 +10,7 @@ paths:
   - "src/core/audit/**"
   - "src/core/admin/**"
   - "src/core/crypto.ts"
+  - "src/core/db/tls.ts"
   - "src/core/push/**"
   - "src/core/robots.ts"
   - "src/**/web/actions*.ts"
@@ -47,4 +48,5 @@ paths:
 - 防機器人：`/robots.txt`（實作在 `core/robots.ts`，`src/app/robots.ts` 只轉接）對所有爬蟲 `Disallow: /`，根版面的 metadata 帶 `NO_INDEX`（noindex、nofollow）；`robots.txt` 在 `proxy.ts` matcher 的排除清單裡，沒登入的爬蟲才讀得到。登入與註冊次數的 Vercel Firewall 規則（同一條規則用 OR 涵蓋 POST `/login`、POST `/register` 與 `/api/auth/captcha`）與 Attack Mode 寫在 `docs/deploy.md`。
 - 手機通知的 `endpoint` 是瀏覽器送來的網址，只收推送服務的網域（`core/push/rules.ts` 的 `isPushEndpoint()`），不然等於讓人指定伺服器去 POST 哪裡；`/api/push` 檢查同源與 JSON。
 - 第三方憑證（HoYoLAB cookie、AI API Key）用 `core/crypto` 的 `encryptSecret` 加密後才存（HoYoLAB 用帳號密碼登入時拿到的 `stoken` 放在同一個 cookie 欄位，一起加密；它能換出新的 cookie，權限比 cookie 大）；HoYoverse 的帳號密碼只在登入那一個請求經過伺服器，用 HoYoverse 的公鑰加密後轉給 HoYoverse，不存、不記 log、不進操作紀錄；畫面與 log 不出現原文（AI Key 只顯示前 8 碼：讀設定時解密後取，回傳值只有這 8 碼，資料庫不另外存）。新增加密欄位要加進該模組的 `reencrypt` 排程（逐筆換金鑰用 `core/crypto` 的 `reencryptEach()`）。
+- 資料庫連線（`core/db/tls.ts`，網站的 `core/db/index.ts`、`drizzle.config.ts` 與 `src/dev/account.ts` 共用）：postgres 套件預設不加密，網址的 `sslmode=require` 也只加密不驗證憑證，所以 `databaseSsl(連線字串)` 一律算出 `ssl` 選項傳給 postgres（選項蓋過網址的 `sslmode`）：本機（`localhost`、`127.0.0.1`、`::1`）`false`，`*.supabase.com`、`*.supabase.co` 只信任 `supabase-ca.ts` 的 Supabase Root 2021 CA（`rejectUnauthorized: true`，用主機名稱連線時 postgres 帶 `servername`，主機名稱也驗證），其他主機 `verify-full`（系統的 CA）。主機照 postgres 套件拆網址的方式取（最後一個 `@` 之後、`?host=` 優先），判斷的才會是實際連上的那一台。drizzle-kit 只有拆開的 `dbCredentials`（`drizzleCredentials()`）能帶 `ssl`，網址的寫法照 `sslmode` 不驗證。`tls-handshake.test.ts` 用 openssl 簽的假憑證在本機起一個只做 TLS 握手的伺服器，確認假的憑證、主機名稱不符都在送出登入資料前被擋下。根憑證 2031-04-26 到期，換法與 Supabase 的強制加密見 `docs/deploy.md`。
 - 原始碼與部署設定不放任何密碼或密鑰；正式環境的密鑰只存在 Vercel 環境變數與 GitHub Secrets，本機不保存。

@@ -6,6 +6,7 @@ import { DrizzleQueryError, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { verifyPassword } from "../../core/auth/credentials";
 import { coreUsers } from "../../core/db/schema";
+import { SUPABASE_ROOT_CA } from "../../core/db/supabase-ca";
 import { cli, openFromEnvironment, resolveDatabaseUrl, type AccountDeps, type Connect, type Prompter } from "../account";
 import { setupTestDb } from "../test-db";
 
@@ -533,6 +534,30 @@ describe("openFromEnvironment（npm run account 實際的連線方式）", () =>
   });
 });
 
+describe("連線加密", () => {
+  // postgres 建立時不連線 第一次查詢才連 所以這裡只看它最後採用的設定
+  const sslOf = (db: unknown) => (db as { $client: { options: { ssl: unknown } } }).$client.options.ssl;
+
+  it("Supabase 的 Session pooler_加密並只信任 Supabase 的根憑證，網址帶 sslmode=require 也照樣驗證", async () => {
+    const { prompter } = fakeTerminal();
+    const opened = await openFromEnvironment(
+      { DATABASE_URL: "postgresql://postgres.abcdefghijklmnop:s3cr3t@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require" },
+      prompter,
+    );
+
+    expect(sslOf(opened.db)).toEqual({ ca: SUPABASE_ROOT_CA, rejectUnauthorized: true });
+    await opened.close();
+  });
+
+  it("本機的 PGlite_不加密", async () => {
+    const { prompter } = fakeTerminal();
+    const opened = await openFromEnvironment({ DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5433/postgres" }, prompter);
+
+    expect(sslOf(opened.db)).toBe(false);
+    await opened.close();
+  });
+});
+
 describe("連線字串不完整（複製時中間斷行）", () => {
   const FIRST_LINE = "postgresql://postgres.ref:s3cr3t-pass@aws-0-ap-northeast-1";
   const REST = ".pooler.supabase.com:5432/postgres";
@@ -619,6 +644,8 @@ describe("用 Node 直接執行", () => {
       "src/core/auth/password-rules.ts",
       "src/core/db/schema.ts",
       "src/core/errors.ts",
+      "src/core/db/tls.ts",
+      "src/core/db/supabase-ca.ts",
     ]) {
       const source = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
       const specs = [...source.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((m) => m[1]);
