@@ -104,7 +104,7 @@ function RecordsSkeleton() {
         <Skeleton className="h-11 w-64 rounded-lg" />
         <Skeleton className="h-11 w-full rounded-lg lg:w-96" />
       </div>
-      <Skeleton className="h-5 w-56" />
+      <Skeleton className="h-5 w-56 xl:hidden" />
       <div className="card divide-y divide-line p-0">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="card-row flex min-h-14 items-center gap-3">
