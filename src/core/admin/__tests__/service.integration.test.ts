@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { setupTestDb } from "@/dev/test-db";
 import { stubCoreEnv } from "@/dev/test-env";
 import { hashPassword } from "../../auth/credentials";
-import { coreInvites, coreModuleDenials, coreUsers } from "../../db/schema";
+import { coreAuditLogs, coreInvites, coreModuleDenials, coreUsers } from "../../db/schema";
 
 // 重設密碼連結的金鑰從 SESSION_SECRET 衍生
 stubCoreEnv();
 
-const { AdminUserError, deleteUser, issuePasswordReset, listLastSeen, listLockedUsers, listModuleDenials, listUsers, setModuleAccess, setUserDisabled, unlockUser } = await import("../service");
+const { AdminUserError, deleteUser, issuePasswordReset, listLastSeen, listLockedUsers, listModuleDenials, listRecentAuditLogs, listUsers, setModuleAccess, setUserDisabled, unlockUser } = await import("../service");
 const { authenticate, findSessionUser } = await import("../../auth/users");
 const { readResetToken } = await import("../../auth/password-reset");
 
@@ -233,5 +233,38 @@ describe("模組權限", () => {
   it("帳號已經不在_回 false，不寫入", async () => {
     expect(await setModuleAccess("6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f", "savings", false)).toBe(false);
     expect(await denials()).toEqual([]);
+  });
+});
+
+describe("listRecentAuditLogs：管理頁面板裡那個人最近的操作", () => {
+  const BATCH = "6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f";
+  const log = (actorId: string | null, actorName: string, action: string, minute: number) => ({
+    batchId: BATCH,
+    actorId,
+    actorName,
+    ip: "203.0.113.5",
+    module: "auth",
+    action,
+    outcome: "success" as const,
+    createdAt: new Date(NOW.getTime() + minute * 60_000),
+  });
+
+  it("只列這個帳號自己做的，新的在前面，最多幾筆照呼叫的人給的", async () => {
+    const bob = await createUser("bob");
+    const carol = await createUser("carol");
+    await getDb()
+      .insert(coreAuditLogs)
+      .values([log(bob.id, "bob", "登入成功", 1), log(carol.id, "carol", "登入成功", 2), log(bob.id, "bob", "開放模組", 3), log(bob.id, "bob", "登出", 4), log(null, "（未登入）", "登入失敗", 5)]);
+
+    const rows = await listRecentAuditLogs(bob.id, 2);
+
+    expect(rows.map((row) => row.action)).toEqual(["登出", "開放模組"]);
+    expect(rows.every((row) => row.actorId === bob.id)).toBe(true);
+  });
+
+  it("沒有紀錄_空陣列", async () => {
+    const bob = await createUser("bob");
+
+    expect(await listRecentAuditLogs(bob.id, 5)).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ import { SectionTitle } from "../ui/page-header";
 import { ListSkeleton } from "../ui/skeleton";
 import { cronViews, serviceViews, statusSummary, type CronView, type ServiceView } from "./status-view";
 
-type StatusPageProps = { modules: ModuleInfo[]; tasks: string[]; cronLabels?: Record<string, string> };
+export type StatusPageProps = { modules: ModuleInfo[]; tasks: string[]; cronLabels?: Record<string, string> };
 
 // 使用者要的 正常是綠色圓圈 異常是紅色圓圈 旁邊一定有字 不能只靠顏色
 // 太久沒跑是黃色的提醒 上次的結果可能還是成功的
@@ -62,12 +62,19 @@ export function StatusPage(props: StatusPageProps) {
   );
 }
 
-export async function StatusSections({ modules, tasks, cronLabels = {} }: StatusPageProps) {
-  await requireOwner();
+/** 系統狀態頁與管理頁最上面的格子共用 每次直接讀不走快取 呼叫前要先確認是站長 */
+export async function loadStatusViews({ modules, tasks, cronLabels = {} }: StatusPageProps, now: Date): Promise<{ services: ServiceView[]; crons: CronView[] }> {
   const { cron, services } = await listStatus();
-  const serviceList = serviceViews(modules, services);
   const hours = Object.fromEntries(Object.entries(cronPlans(modules)).map(([task, plan]) => [task, plan.hours]));
-  const cronList = cronViews([...tasks, ...Object.keys(coreCronLabels)], cron, { ...cronLabels, ...coreCronLabels }, { hours, now: new Date() });
+  return {
+    services: serviceViews(modules, services),
+    crons: cronViews([...tasks, ...Object.keys(coreCronLabels)], cron, { ...cronLabels, ...coreCronLabels }, { hours, now }),
+  };
+}
+
+export async function StatusSections(props: StatusPageProps) {
+  await requireOwner();
+  const { services: serviceList, crons: cronList } = await loadStatusViews(props, new Date());
   return (
     <>
       <Summary {...statusSummary(serviceList, cronList)} />

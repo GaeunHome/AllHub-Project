@@ -105,6 +105,14 @@ export async function listAuditLogs({ actor, module, outcome, ip, batch, page }:
   return { rows, total };
 }
 
+/**
+ * 管理頁面板裡那個人自己做的最近幾筆 照帳號 id 比對
+ * 帳號刪掉後有人用同一個名稱註冊也不會混在一起
+ */
+export async function listRecentAuditLogs(actorId: string, limit: number): Promise<AuditLogRow[]> {
+  return db().select().from(coreAuditLogs).where(eq(coreAuditLogs.actorId, actorId)).orderBy(desc(coreAuditLogs.createdAt), desc(coreAuditLogs.id)).limit(limit);
+}
+
 /** 篩選的下拉選單 只列紀錄裡真的有的人 */
 export async function listAuditActors(): Promise<string[]> {
   const rows = await db().selectDistinct({ name: coreAuditLogs.actorName }).from(coreAuditLogs).orderBy(coreAuditLogs.actorName);
