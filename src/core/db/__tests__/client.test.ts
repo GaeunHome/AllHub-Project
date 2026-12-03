@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCoreEnv } from "@/dev/test-env";
+import { SUPABASE_ROOT_CA } from "../supabase-ca";
 
 // 只看建立連線時給 postgres 的設定 不真的連線
 vi.mock("postgres", () => ({ default: vi.fn(() => ({})) }));
 vi.mock("drizzle-orm/postgres-js", () => ({ drizzle: vi.fn(() => ({})) }));
 
-stubCoreEnv();
+// 正式站的連線字串 有些人會照網路上的說明加 sslmode=require
+stubCoreEnv({ DATABASE_URL: "postgresql://postgres.abcdefghijklmnop:pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?sslmode=require" });
 const postgres = vi.mocked((await import("postgres")).default);
 const { db } = await import("../index");
 
@@ -20,6 +22,13 @@ describe("資料庫連線", () => {
 
     expect(postgres).toHaveBeenCalledOnce();
     expect(postgres.mock.calls[0]?.[1]).toMatchObject({ prepare: false, max_pipeline: 1 });
+  });
+
+  // postgres 套件預設不加密 網址的 sslmode=require 也只加密不驗證憑證
+  it("連 Supabase 一律加密並驗證憑證：只信任 Supabase 的根憑證，網址帶 sslmode=require 也一樣", () => {
+    db();
+
+    expect(postgres.mock.calls[0]?.[1]).toMatchObject({ ssl: { ca: SUPABASE_ROOT_CA, rejectUnauthorized: true } });
   });
 
   it("連線池不回應時查詢有時限：時間到就報錯並重新連線，頁面與登出不會一直轉圈", () => {

@@ -8,6 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { PASSWORD_CASE_RULE, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, hashPassword, newPasswordProblem, normalizeUsername, usernameProblem } from "../core/auth/credentials.ts";
 import { ROLE_LABELS, coreUsers } from "../core/db/schema.ts";
+import { databaseSsl } from "../core/db/tls.ts";
 import { errorKind } from "../core/errors.ts";
 
 export type AccountDb = PgDatabase<PgQueryResultHKT>;
@@ -280,7 +281,7 @@ export async function openFromEnvironment(env: Readonly<Record<string, string | 
 
 function connectPostgres(url: string): Omit<OpenedDatabase, "target"> {
   // 關掉 prepare 才能接 Supabase 的 transaction pooler CLI 只要一條連線
-  const client = postgres(url, { prepare: false, max: 1, connect_timeout: 15, onnotice: () => {} });
+  const client = postgres(url, { prepare: false, max: 1, connect_timeout: 15, onnotice: () => {}, ssl: databaseSsl(url) });
   return { db: drizzle(client), close: () => client.end({ timeout: 5 }) };
 }
 

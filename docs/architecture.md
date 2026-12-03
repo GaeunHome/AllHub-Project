@@ -264,6 +264,7 @@ src/
   - YouTube WebSub：推送驗 HMAC-SHA1 簽章，訂閱確認要帶跟頻道綁定的驗證碼。
   - 排程：要帶 `CRON_SECRET`。
 - **加密欄位**：HoYoLAB cookie 與 AI API Key 用 AES-256-GCM 加密後才存，畫面與 log 都不顯示原文。
+- **資料庫連線**：網站、db-migrate 與 `npm run account` 連 Supabase 一律加密，只信任 Supabase 的根憑證並驗證主機名稱（`core/db/tls.ts`），連線字串不用加 `sslmode`；本機（`localhost`、`127.0.0.1`、`::1`）不加密，其他主機用系統的 CA 驗證。打開 Supabase 的強制加密與根憑證到期見 [部署 › 資料庫連線的加密](deploy.md#資料庫連線的加密)。
 - **資料庫的 RLS**：每張資料表都開了 RLS、沒有 policy。網站與 db-migrate 用資料表的擁有者（Supabase 的 `postgres`）連線，不受 RLS 限制；Supabase 的 Data API 用的 anon、authenticated 角色就算拿到專案的 anon key，也一列都讀寫不到。新增資料表時在 `pgTable(...)` 後面加 `.enableRLS()`，不加 policy、不用 FORCE（`migrations.integration.test.ts` 檢查）。Data API 網站用不到，建議關掉（見 [部署 › Supabase 的 Data API 建議關閉](deploy.md#supabase-的-data-api-建議關閉)）。
 - **core 的資料表**：`core_users`（帳號、角色、停用、登入失敗次數）、`core_avatar_images`（上傳的頭像）、`core_invites`（邀請，只存雜湊）、`core_rate_limits`（註冊與邀請碼的嘗試次數、用過的驗證碼 nonce 的雜湊、手動同步與續訂的冷卻時間、提醒發過了沒的雜湊）、`core_notifications`（網站通知，依收件人）；各模組的表見〈資料表〉。
 - **不把密鑰放進 repo**：
