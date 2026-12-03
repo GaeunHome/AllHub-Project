@@ -22,7 +22,7 @@ node -e "for(const[n,f]of[['SESSION_SECRET','base64'],['ENCRYPTION_KEY','base64'
 
 | 名稱 | 是什麼、去哪裡拿 | 貼到哪裡 |
 |---|---|---|
-| `DATABASE_URL` | Supabase → **Connect** → **Transaction pooler**（port 6543）的連線字串，填入資料庫密碼 | Vercel |
+| `DATABASE_URL` | Supabase → **Connect** → **Transaction pooler**（port 6543）的連線字串，填入資料庫密碼；不用加 `sslmode`（見下方〈常見錯誤〉） | Vercel |
 | `MIGRATION_DATABASE_URL` | Supabase → **Connect** → **Session pooler**（port 5432）的連線字串 | GitHub Secrets（db-migrate 用）；`npm run account` 提示輸入連線字串時也貼這個 |
 | `SESSION_SECRET` | 登入 cookie 的簽章密鑰；也用來替註冊次數限制的 IP 雜湊加料，並衍生圖形驗證碼的 HMAC 金鑰。用上面的指令產生 | Vercel |
 | `ENCRYPTION_KEY` | 加密 HoYoLAB cookie 與 AI API Key 的金鑰，用上面的指令產生 | Vercel（不要勾 Sensitive，見下方） |
@@ -109,6 +109,7 @@ node -e "for(const[n,f]of[['SESSION_SECRET','base64'],['ENCRYPTION_KEY','base64'
 - **兩個連線字串放反**：`DATABASE_URL` 要用 Transaction pooler（6543），`MIGRATION_DATABASE_URL` 要用 Session pooler（5432）。
 - **用了 Direct connection**：主機是 `db.<專案>.supabase.co` 的是 Direct connection（IPv6）。GitHub Actions 只有 IPv4 連不到，`MIGRATION_DATABASE_URL` 要改用 Session pooler。
 - **連線字串格式不對**：要用 `postgresql://` 開頭。密碼裡的 `@`、`#`、`?`、`/`、`:`、`$` 等特殊字元要先做百分比編碼，例如 `@` 寫成 `%40`。
+- **不用加 `sslmode`**：兩個連線字串照 Supabase 給的貼上就好。網站、db-migrate 與 `npm run account` 連 Supabase 時一律加密，並驗證伺服器的憑證是 Supabase 的根憑證簽的；網址裡的 `sslmode` 會被忽略，加了 `?sslmode=require` 也一樣驗證（見 [部署 › 資料庫連線的加密](deploy.md#資料庫連線的加密)）。
 - **混進奇怪的字元**：這些值都只有英數與半形符號。出現全形符號、中文，或前後多了空白、換行，多半是複製時多帶了東西。網站只會自動去掉 `TWITCH_CLIENT_ID`、`TWITCH_CLIENT_SECRET`、`CWA_API_KEY`、`MOENV_API_KEY` 前後的空白與換行，其他的要自己刪掉。
 - **`PUBLIC_BASE_URL` 的寫法**：要用 `https://` 開頭，結尾不要 `/`。GitHub 的 `HUB_URL` 也一樣。
 - **長度不對**：網站用到時會檢查，不符合會報錯（訊息只列名稱與原因，不含值）。用上面的指令產生的值都符合：

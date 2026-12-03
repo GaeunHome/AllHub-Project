@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { coreEnv } from "../env";
+import { databaseSsl } from "./tls";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -16,7 +17,14 @@ function createDb() {
   // prepare false 才能接 Supabase 的 transaction pooler 6543 port
   // 它在 Supavisor 2.10 以前收到管線化的查詢不會回應 所以一條連線一次只送一個
   const { DATABASE_URL, DATABASE_POOL_MAX } = coreEnv();
-  const client = postgres(DATABASE_URL, { prepare: false, max: DATABASE_POOL_MAX, max_pipeline: 1, query_timeout: QUERY_TIMEOUT_SECONDS });
+  const client = postgres(DATABASE_URL, {
+    prepare: false,
+    max: DATABASE_POOL_MAX,
+    max_pipeline: 1,
+    query_timeout: QUERY_TIMEOUT_SECONDS,
+    // 預設不加密 網址的 sslmode=require 也不驗憑證 中間的人能冒充資料庫
+    ssl: databaseSsl(DATABASE_URL),
+  });
   return drizzle(client);
 }
 
