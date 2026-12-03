@@ -15,6 +15,13 @@
       "when": 1796009929404,
       "tag": "0001_savings_auto_recurring",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796301482133,
+      "tag": "0002_drop_dividend_notices",
+      "breakpoints": true
     }
   ]
 }
