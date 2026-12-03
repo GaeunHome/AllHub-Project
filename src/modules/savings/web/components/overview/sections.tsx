@@ -184,7 +184,7 @@ export async function TrendSection() {
 }
 
 /**
- * 使用者選的近 30 天每天記一筆 今天用總覽上面的總資產
+ * 使用者選的近 60 天每天記一筆 今天用總覽上面的總資產
  * 沒有啟用中的存款或投資帳戶時整張不出現
  */
 export async function AssetTrendSection() {
