@@ -11,15 +11,18 @@ import { ResetPasswordForm } from "./reset-password-form";
 /** 公開頁面 proxy 不擋 連結有效才顯示表單 送出時 resetPasswordAction 會再檢查 */
 export function ResetPasswordPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <AuthCard title="重設密碼" subtitle="用站長給你的連結設定新密碼">
-      <Suspense fallback={<ResetSkeleton />}>
-        <ResetGate searchParams={searchParams} />
-      </Suspense>
-      <p className="text-center">
+    <AuthCard
+      title="重設密碼"
+      subtitle="用站長給你的連結設定新密碼"
+      footer={
         <Link href="/login" className="link">
           回到登入頁
         </Link>
-      </p>
+      }
+    >
+      <Suspense fallback={<ResetSkeleton />}>
+        <ResetGate searchParams={searchParams} />
+      </Suspense>
     </AuthCard>
   );
 }

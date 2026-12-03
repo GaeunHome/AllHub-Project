@@ -59,13 +59,22 @@ describe("離線頁（public/offline.html）", () => {
     expect([...pageDark.keys()].sort()).toEqual([...pageLight.keys()].filter((name) => siteDark.has(name)).sort());
   });
 
-  it("背景跟登入頁一樣是三團慢慢飄的柔光：動畫跟 globals.css 的 auth-drift 一樣，減少動態時停住", () => {
-    const drift = (css: string) => blockAfter(css, /@keyframes auth-drift \{/).replace(/\s+/g, " ").trim();
+  // 登入頁在 v1.5.0 改成照片 柔光只留在這裡 沒有網站的樣式可以比對 改成比對還在的 token
+  it("背景是站長在 v1.4.0 選的三團慢慢飄的柔光：顏色用上面比對過的 token，動畫只動 transform，減少動態時停住", () => {
+    const pageLight = tokensIn(blockAfter(style, /:root \{/));
+    const colorOf = (blob: string) => /background:\s*var\((--[\w-]+)\)\s*;/.exec(blockAfter(style, new RegExp(`\\.auth-glow-${blob} \\{`)))?.[1];
+    const drift = blockAfter(style, /@keyframes auth-drift \{/);
     const calm = blockAfter(style, /@media \(prefers-reduced-motion: no-preference\) \{/);
 
     expect(html.match(/class="auth-glow-blob\b/g)).toHaveLength(3);
-    expect(drift(style)).toBe(drift(readStylesheet()));
-    expect(calm).toContain("animation");
+    for (const blob of ["a", "b", "c"]) {
+      const token = colorOf(blob);
+      expect(token, blob).toMatch(/^--accent-/);
+      expect(pageLight.has(token ?? ""), blob).toBe(true);
+    }
+    expect(drift).toMatch(/transform\s*:/);
+    expect([...drift.matchAll(/([\w-]+)\s*:/g)].map(([, property]) => property).filter((property) => property !== "transform")).toEqual([]);
+    expect(calm).toMatch(/animation\s*:\s*auth-drift\b/);
     expect(style.replace(calm, "")).not.toMatch(/animation\s*:/);
   });
 

@@ -84,4 +84,10 @@ describe("全站安全標頭", () => {
     expect((await headersFor("/icons/app/192.png")).get("cache-control")).toMatch(/^public, max-age=604800/);
     expect((await headersFor("/login")).has("cache-control")).toBe(false);
   });
+
+  it("登入頁的照片跟圖示一樣快取一週：不用登入的公開檔，再打開登入頁時不用重新下載", async () => {
+    expect((await headersFor("/auth-photos/taipei-dusk-wide.webp")).get("cache-control")).toMatch(/^public, max-age=604800/);
+    // 要登入的圖由 proxy 驗過才加 設定檔不能給
+    expect((await headersFor("/images/cities/taipei.webp")).has("cache-control")).toBe(false);
+  });
 });

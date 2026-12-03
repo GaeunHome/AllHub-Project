@@ -20,22 +20,27 @@ import { INVITE_INVALID_MESSAGE } from "./registration";
 /** 公開頁面 proxy 不擋 有效邀請碼才顯示表單 送出時 registerAction 會再檢查 */
 export function RegisterPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <AuthCard title="加入 AllHub" subtitle="用站長給你的邀請連結建立帳號">
+    <AuthCard title="加入 AllHub" subtitle="用站長給你的邀請連結建立帳號" footer={<RegisterFooter />}>
       <Suspense fallback={<RegisterSkeleton />}>
         <RegisterGate searchParams={searchParams} />
       </Suspense>
-      <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 leading-relaxed">
-        <span>
-          已經有帳號了？
-          <Link href="/login" className="link">
-            登入
-          </Link>
-        </span>
-        <Link href="/terms" className="link">
-          使用聲明
-        </Link>
-      </p>
     </AuthCard>
+  );
+}
+
+function RegisterFooter() {
+  return (
+    <>
+      <span>
+        已經有帳號了？
+        <Link href="/login" className="link">
+          登入
+        </Link>
+      </span>
+      <Link href="/terms" className="link">
+        使用聲明
+      </Link>
+    </>
   );
 }
 
