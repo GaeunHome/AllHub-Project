@@ -9,6 +9,7 @@ import { starrailAccounts, starrailCheckinLogs, type StarrailAccount } from "../
 import {
   byHoyolabAccount,
   cookieOf,
+  hoyolabAccountKey,
   CRON_BUDGET_MS,
   eachGroupBefore,
   isolate,
@@ -46,7 +47,7 @@ export async function checkin(account: StarrailAccount, changes?: AccountChanges
   }
   const { result: info, expired, cookie } = await readWithRefresh(account, stored, fetchCheckinInfo, changes);
   if (expired) await markLoginExpired(account, changes);
-  if (info.ok) await setCookieInvalid(account.id, false, changes);
+  if (info.ok) await setCookieInvalid(account, false, changes);
 
   let result: "success" | "already" | "failed";
   let message: string;
@@ -62,7 +63,7 @@ export async function checkin(account: StarrailAccount, changes?: AccountChanges
     // 原始回應可能帶有帳號資料 只記 retcode
     if (outcome.result === "failed") console.error("[starrail] 簽到失敗", account.uid, `retcode ${outcome.retcode}`);
     if (!outcome.cookieInvalid) await reportService("starrail:checkin", outcome.result === "failed" ? message : null);
-    await setCookieInvalid(account.id, outcome.cookieInvalid, changes);
+    await setCookieInvalid(account, outcome.cookieInvalid, changes);
   }
 
   await db().insert(starrailCheckinLogs).values({ accountId: account.id, result, message, totalSignDay });
@@ -84,18 +85,19 @@ export async function checkinAll(): Promise<string> {
   const deadline = Date.now() + CRON_BUDGET_MS;
   const groups = byHoyolabAccount(accounts);
 
-  const seenLtuid = new Map<string, CheckinResult>();
+  const seen = new Map<string, CheckinResult>();
   await trackingAccountChanges((changes) =>
     eachGroupBefore(deadline, groups, async (account) => {
-      // 同一個 HoYoLAB 帳號只送一次簽到 其餘角色沿用結果
-      if (!seenLtuid.has(account.ltuid)) seenLtuid.set(account.ltuid, await isolate(account, () => checkin(account, changes)));
+      // 同一個人同一個 HoYoLAB 帳號只送一次簽到 其餘角色沿用結果
+      const key = hoyolabAccountKey(account);
+      if (!seen.has(key)) seen.set(key, await isolate(account, () => checkin(account, changes)));
     }),
   );
 
   // 照角色的順序列 沒輪到的不列
   const byOwner = new Map<string, { lines: string[]; results: CheckinResult[] }>();
   for (const account of accounts) {
-    const result = seenLtuid.get(account.ltuid);
+    const result = seen.get(hoyolabAccountKey(account));
     if (!result) continue;
     const owner = byOwner.get(account.userId) ?? { lines: [], results: [] };
     owner.lines.push(`${account.nickname ?? account.uid}：${result.ok ? result.message : `失敗 — ${result.error}`}`);
@@ -115,10 +117,10 @@ export async function checkinAll(): Promise<string> {
   }
   // 摘要會顯示在站長的系統狀態頁 不寫成員的遊戲暱稱
   // 簽到一天一次 沒輪到的今天就沒簽 系統狀態頁看到失敗才標成要注意
-  const failed = [...seenLtuid.values()].filter((result) => !result.ok).length;
-  const left = groups.length - seenLtuid.size;
+  const failed = [...seen.values()].filter((result) => !result.ok).length;
+  const left = groups.length - seen.size;
   return [
-    `處理 ${seenLtuid.size} 個 HoYoLAB 帳號`,
+    `處理 ${seen.size} 個 HoYoLAB 帳號`,
     failed > 0 ? `${failed} 個失敗` : null,
     left > 0 ? `超過時間，剩 ${left} 個 HoYoLAB 帳號沒輪到，今天簽到失敗` : null,
   ]
