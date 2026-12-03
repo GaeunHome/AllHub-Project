@@ -7,7 +7,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { PASSWORD_CASE_RULE, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, hashPassword, newPasswordProblem, normalizeUsername, usernameProblem } from "../core/auth/credentials.ts";
-import { ROLE_LABELS, coreUsers } from "../core/db/schema.ts";
+import { ROLE_LABELS, corePushSubscriptions, coreUsers } from "../core/db/schema.ts";
 import { databaseSsl } from "../core/db/tls.ts";
 import { errorKind } from "../core/errors.ts";
 
@@ -65,7 +65,7 @@ const OWNER_IF_FIRST = sql`(case when exists (select 1 from ${coreUsers}) then '
 
 const USAGE = `用法：
   npm run account -- create          建立帳號：依提示輸入帳號與密碼（密碼不顯示、要輸入兩次）
-  npm run account -- passwd <帳號>   重設密碼並解除登入鎖定，這個帳號在所有裝置上的登入都會失效
+  npm run account -- passwd <帳號>   重設密碼並解除登入鎖定，這個帳號在所有裝置上的登入與手機通知都會失效
   npm run account -- unlock <帳號>   只解除登入鎖定（失敗次數歸零），不改密碼；站長自己被鎖住時用這個
   npm run account -- list            列出所有帳號與角色
 
@@ -185,13 +185,18 @@ async function passwd(db: AccountDb, username: string, deps: AccountDeps): Promi
   if (!user) throw new CliError(`找不到這個帳號（${LIST_HINT}）`);
 
   const password = await askNewPassword(deps.prompter, "新密碼");
-  await db
-    .update(coreUsers)
-    // session 版本在資料庫裡加一 同時執行也不會少加 舊 cookie 一定失效
-    // 也順便解除鎖定 停用要由站長在管理頁恢復
-    .set({ passwordHash: await hashPassword(password), sessionVersion: sql`${coreUsers.sessionVersion} + 1`, failedLogins: 0, lockedUntil: null, updatedAt: new Date() })
-    .where(eq(coreUsers.id, user.id));
-  deps.stdout(`已重設 ${user.username} 的密碼；這個帳號在所有裝置上的登入都已失效，請用新密碼重新登入。`);
+  const passwordHash = await hashPassword(password);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(coreUsers)
+      // session 版本在資料庫裡加一 同時執行也不會少加 舊 cookie 一定失效
+      // 也順便解除鎖定 停用要由站長在管理頁恢復
+      .set({ passwordHash, sessionVersion: sql`${coreUsers.sessionVersion} + 1`, failedLogins: 0, lockedUntil: null, updatedAt: new Date() })
+      .where(eq(coreUsers.id, user.id));
+    // 站長的決定 手機通知跟舊的登入一起收回 純 node 載入不能用 push/service 直接刪
+    await tx.delete(corePushSubscriptions).where(eq(corePushSubscriptions.userId, user.id));
+  });
+  deps.stdout(`已重設 ${user.username} 的密碼；這個帳號在所有裝置上的登入都已失效，手機通知也已關閉，請用新密碼重新登入，再到通知頁重新開啟手機通知。`);
   return 0;
 }
 

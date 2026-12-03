@@ -5,6 +5,7 @@ import { coreAuditLogs, coreModuleDenials, coreUsers, type UserRole } from "../d
 import { userAvatar, userLastSeen } from "../db/users";
 import { UserError } from "../form";
 import { createResetToken } from "../auth/password-reset";
+import { removeOtherSubscriptions } from "../push/service";
 import { AUDIT_PAGE_SIZE, type AuditQuery } from "./audit-query";
 
 /** 管理頁的使用者清單 不含密碼雜湊與登入失敗紀錄 */
@@ -38,6 +39,9 @@ export async function setUserDisabled(actorId: string, userId: string, disabled:
     .set({ disabledAt: disabled ? now : null, updatedAt: now, ...sessionVersion })
     .where(eq(coreUsers.id, userId))
     .returning({ id: coreUsers.id });
+  // 站長的決定 手機通知跟舊的登入一起收回 恢復後要在手機上重新開啟
+  // 版本先加一再刪 外洩的 cookie 已經不能再登記新的手機
+  if (disabled && rows.length > 0) await removeOtherSubscriptions(userId, null);
   return rows.length > 0;
 }
 
