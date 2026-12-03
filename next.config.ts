@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // 全站的 next/image 都加 unoptimized 用不到 /_next/image 開著只會讓人不用登入就叫 Vercel 轉換圖片
-  images: { unoptimized: true },
+  // Vercel 的圖片服務不看 unoptimized 也在 proxy 之前接走 只好讓允許清單只對到不存在的路徑
+  images: { unoptimized: true, localPatterns: [{ pathname: "/no-image-optimization/**", search: "" }] },
   // 快取效期 規則見 CLAUDE.md 的快取
   // stale 是瀏覽器端保留的時間 低於 5 分鐘才不會被放進預先抓取的 App Shell
   cacheLife: {
