@@ -47,6 +47,13 @@ paths:
   - 合併只用 squash，PR 標題就是 main 上的 commit：`<type>(<scope>): <繁體中文簡述>`（`pr-title.yml` 檢查，標題經 `env` 傳進去避免指令注入）。要通過的檢查：`test (1)`、`test (2)`、`test (3)`、`check`、`pr-title`、`version-guard`。站長自己的 PR 用 `gh pr merge --auto --squash`。
   - 合併到 main 就部署正式站並套用 migration，收不回來：外部的 PR 逐行看 `src/core/db/migrations/`、`package.json` 與 `package-lock.json`（新套件、換來源、install script）、`.github/workflows/`（誰拿得到 secret、什麼時候跑）。workflow 不用 `pull_request_target`，PR 的工作拿不到 secret。
   - 一版最多一個 migration：改資料表的 PR 合併之後，下一個改資料表的 PR 合併以前要先發版；兩個 PR 同時產生同一個編號時，後面那個等發版後對齊 main 重新產生。
+  - GitHub 與 Vercel 的設定（站長在網頁上設的，改了要跟這裡一起改）：
+    - Settings → General：合併只開 squash（標題用 PR 標題），開著自動合併、建議更新分支、合併後自動刪分支；Wiki 關掉（文件都在 `docs/`），Discussions 開著（部署與使用的問題放這裡，Issue 只留問題回報與功能建議，`.github/ISSUE_TEMPLATE/config.yml` 連到它）。
+    - Actions：外部貢獻者的 fork PR 一律要站長核准才跑（Require approval for all external contributors），workflow 權限維持唯讀。
+    - Advanced Security：Private vulnerability reporting（`SECURITY.md` 連到它）、Dependabot alerts、secret scanning 與 push protection 開著；Dependabot 只開警報，套件照舊由站長一起升到最新。
+    - Labels：預設的之外多 `資料庫`（會改資料表）與 `待討論`（站長還沒決定要不要做）。
+    - Rulesets：`main`（預設分支：禁止刪除與 force push；要 PR、0 個核准、討論要解決、只能 squash；上面六個檢查要過、分支要是最新的；Bypass 不放人，緊急時把這個 ruleset 暫時改成 Disabled，修完改回來）、`branch-names`（所有分支排除 main 與上面的白名單前綴，禁止建立；改白名單時兩邊一起改）、`tags`（`v*` 禁止建立、更新與刪除，Bypass 是 Repository admin，所以站長推標籤時 GitHub 會顯示 Bypassed rule violations）。狀態檢查要先在某個 PR 跑過一次，Ruleset 才選得到。
+    - Vercel 的 Settings → Git：Git Fork Protection 開著（fork 的 PR 要站長核准才建預覽，不會拿到環境變數）。
 - 發版（站長決定時機，累積幾個 PR 就發）：
   - 版本號只由站長升（使用者要的：一律經過站長的整合才升版）：`package.json`、`package-lock.json` 的版本與 `CHANGELOG.md` 只在站長本人從這個 repo 的 `release/vX.Y.Z` 分支開的 PR 裡改，版本要跟分支名稱一樣；其他 PR（包括站長自己的功能 PR）改到就被 `version-guard.yml` 擋下。標籤 `v*` 由 Ruleset 限定只有站長能建。
   1. 開 `release/vX.Y.Z`：`npm version X.Y.Z --no-git-tag-version`（`package.json` 與 `package-lock.json` 一起改）；`CHANGELOG.md` 從上一個標籤以後合併的 PR 整理（`gh pr list --state merged --base main --search "merged:>=<上一版的日期>"`，PR 模板的「使用者看得到的改變」）；升級時要注意的事寫進 `docs/deploy.md` 的〈之後的部署〉（PR 模板的「自架的人要做的事」）。
