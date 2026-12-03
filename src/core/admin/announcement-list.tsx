@@ -87,33 +87,32 @@ function AnnouncementRow({ row, now }: { row: CoreAnnouncement; now: Date }) {
   );
 }
 
+/** 管理頁頁首的按鈕 打開跟修改同一個表單 */
+export function NewAnnouncementButton() {
+  return (
+    <DialogButton
+      label={
+        <>
+          <Icon name="megaphone" className="size-4" />
+          發布公告
+        </>
+      }
+      title="發布公告"
+      size="md"
+    >
+      {({ done, close }) => <AnnouncementForm onDone={done} onCancel={close} />}
+    </DialogButton>
+  );
+}
+
 /** 清單有快取 有沒有結束要用這次請求的時間 所以 now 由頁面傳進來 */
 export function AnnouncementList({ rows, now }: { rows: CoreAnnouncement[]; now: Date }) {
+  if (rows.length === 0) return <EmptyState compact icon="bell" title="還沒有公告" />;
   return (
-    <>
-      <div className="button-row">
-        <DialogButton
-          label={
-            <>
-              <Icon name="plus" className="size-4" />
-              發布公告
-            </>
-          }
-          title="發布公告"
-          size="md"
-        >
-          {({ done, close }) => <AnnouncementForm onDone={done} onCancel={close} />}
-        </DialogButton>
-      </div>
-      {rows.length === 0 ? (
-        <EmptyState compact icon="bell" title="還沒有公告" />
-      ) : (
-        <ul aria-label="已發布的公告" className="card-list">
-          {rows.map((row) => (
-            <AnnouncementRow key={row.id} row={row} now={now} />
-          ))}
-        </ul>
-      )}
-    </>
+    <ul aria-label="已發布的公告" className="card-list">
+      {rows.map((row) => (
+        <AnnouncementRow key={row.id} row={row} now={now} />
+      ))}
+    </ul>
   );
 }

@@ -19,9 +19,16 @@ export function NoticeStrip({ label, className, children }: { label: string; cla
   );
 }
 
-type NoticeItemProps = { tone: NoticeTone; title: string; detail?: string | null; href?: string };
+type NoticeItemProps = {
+  tone: NoticeTone;
+  title: string;
+  detail?: string | null;
+  href?: string;
+  /** 接在說明後面的按鈕 例如管理頁的解除鎖定 放不下時換到下一行 */
+  action?: ReactNode;
+};
 
-export function NoticeItem({ tone, title, detail, href }: NoticeItemProps): ReactNode {
+export function NoticeItem({ tone, title, detail, href, action }: NoticeItemProps): ReactNode {
   const body = (
     <>
       <Icon name={TONE_ICONS[tone]} className="size-4 shrink-0" />
@@ -29,15 +36,23 @@ export function NoticeItem({ tone, title, detail, href }: NoticeItemProps): Reac
       {detail && <span className="text-ink-soft tabular-nums">{detail}</span>}
     </>
   );
+  const item = href ? (
+    <Link href={href} className="notice-item-body notice-item-link">
+      {body}
+      <Icon name="chevron-right" className="size-4 shrink-0 text-ink-soft" />
+    </Link>
+  ) : (
+    <span className="notice-item-body">{body}</span>
+  );
   return (
     <li data-tone={tone} className="notice-item">
-      {href ? (
-        <Link href={href} className="notice-item-body notice-item-link">
-          {body}
-          <Icon name="chevron-right" className="size-4 shrink-0 text-ink-soft" />
-        </Link>
+      {action ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {item}
+          {action}
+        </div>
       ) : (
-        <span className="notice-item-body">{body}</span>
+        item
       )}
     </li>
   );

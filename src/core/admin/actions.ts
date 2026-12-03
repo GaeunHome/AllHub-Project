@@ -192,7 +192,7 @@ export async function setModuleAccessAction(_prev: FormState, formData: FormData
   if (userId === null || !MODULE_ID_PATTERN.test(moduleId) || allowed === null) return { error: INVALID_FORM_MESSAGE };
   return runAction({ module: "admin", action: allowed ? "開放模組" : "關閉模組", target: await usernameOf(userId), detail: moduleId }, async () => {
     const found = await setModuleAccess(userId, moduleId, allowed);
-    // 權限每次都讀最新 沒有快取可以失效 只要重新算繪表格
+    // 權限每次都讀最新 沒有快取可以失效 只要重新算繪面板與使用者表格
     refresh();
     return found ? undefined : { error: USER_GONE };
   });

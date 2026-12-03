@@ -9,7 +9,7 @@ import { Icon } from "../ui/icon";
 import { InfoTip } from "../ui/info-tip";
 import { PageBanner } from "../ui/page-banner";
 import { ListSkeleton } from "../ui/skeleton";
-import { AUDIT_PAGE_SIZE, auditHref, parseAuditQuery, type AuditQuery } from "./audit-query";
+import { AUDIT_PAGE_SIZE, auditHref, auditModuleNames, parseAuditQuery, type AuditQuery } from "./audit-query";
 import { listAuditActors, listAuditLogs, type AuditLogRow } from "./service";
 
 type AuditPageProps = { modules: ModuleInfo[]; searchParams: SearchParams };
@@ -40,13 +40,11 @@ export function AuditLogPage({ modules, searchParams }: AuditPageProps) {
   );
 }
 
-const FIXED_MODULES: Record<string, string> = { auth: "帳號", admin: "管理" };
-
 export async function AuditLogSection({ modules, searchParams }: AuditPageProps) {
   await requireOwner();
   const query = parseAuditQuery(await searchParams);
   const [{ rows, total }, actors] = await Promise.all([listAuditLogs(query), listAuditActors()]);
-  const names = new Map([...Object.entries(FIXED_MODULES), ...modules.map((module) => [module.id, module.name] as const)]);
+  const names = auditModuleNames(modules);
   return (
     <>
       <AuditFilters query={query} actors={actors} names={names} />

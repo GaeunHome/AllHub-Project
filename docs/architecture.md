@@ -10,7 +10,7 @@
 src/
 ├─ app/              Next.js 路由，只轉接到 core 或模組
 ├─ core/             共用基礎（不依賴任何模組）
-│  ├─ admin/         管理頁（只有站長）：使用者清單、邀請連結
+│  ├─ admin/         管理頁（只有站長）：系統健康、使用者表格與面板、邀請連結、公告
 │  ├─ auth/          帳號、登入／註冊／帳號頁、邀請、次數限制、session
 │  ├─ db/            資料庫連線、core 的資料表、migrations
 │  ├─ notifications/ 通知中心：鈴鐺、提示卡片、通知頁、輪詢 API
