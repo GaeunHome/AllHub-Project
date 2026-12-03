@@ -91,3 +91,10 @@ describe("全站安全標頭", () => {
     expect((await headersFor("/images/cities/taipei.webp")).has("cache-control")).toBe(false);
   });
 });
+
+describe("圖片最佳化", () => {
+  // 設定檔沒關的話 /_next/image 不用登入 誰都能叫 Vercel 轉換公開的圖 用掉額度
+  it("整個關掉：全站的 next/image 本來就加 unoptimized，/_next/image 留著只會被別人拿來轉換圖片", () => {
+    expect(nextConfig.images?.unoptimized).toBe(true);
+  });
+});
