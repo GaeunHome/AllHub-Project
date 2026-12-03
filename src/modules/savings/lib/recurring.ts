@@ -108,8 +108,8 @@ export function nextRunDate(rule: RecurringLike, today: DateKey): DateKey {
   }
 }
 
-/** 訂閱每個月平均花多少 先加總再四捨五入 不然每一項各捨一次會差好幾元 */
-export function subscriptionMonthlyTotal(rules: readonly { amount: number; intervalMonths: number }[]): number {
+/** 每個月平均多少 訂閱與每月固定頁的四格共用 先加總再四捨五入 不然每一項各捨一次會差好幾元 */
+export function monthlyAverage(rules: readonly { amount: number; intervalMonths: number }[]): number {
   return Math.round(rules.reduce((sum, rule) => sum + rule.amount / rule.intervalMonths, 0));
 }
 

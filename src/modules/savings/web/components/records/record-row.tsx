@@ -22,7 +22,7 @@ type RecordRowProps = {
   today: string;
 };
 
-// 手機兩行 帳戶靠左備註靠右 寬螢幕排成一行 名稱與帳戶固定寬 每一列才對齊
+// 手機兩行 第二行左邊是備註 帳戶在右邊金額下面 寬螢幕排成一行 名稱與帳戶固定寬 每一列才對齊
 const ROW_GRID =
   "grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 pr-2 pl-5 text-left sm:pl-6 lg:grid-cols-[auto_minmax(0,14rem)_minmax(0,10rem)_minmax(0,1fr)_auto]";
 
@@ -58,12 +58,9 @@ export function RecordRow({ record, accounts, categories, today }: RecordRowProp
       <span className="col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 font-medium text-ink">
         {trade && record.holdingSymbol ? <TradeTitle shares={record.shares ?? 0} symbol={record.holdingSymbol} /> : <span className="truncate">{title}</span>}
       </span>
-      {(account || note) && (
-        <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 justify-between gap-3 text-sm text-ink-soft lg:contents">
-          {account && <span className="min-w-0 truncate lg:col-start-3 lg:row-start-1">{account}</span>}
-          {note && <span className="min-w-0 truncate text-right lg:col-start-4 lg:row-start-1 lg:text-left">{note}</span>}
-        </span>
-      )}
+      {/* 兩個以前擠在同一行都被截斷 備註撐滿左邊 手機上最多兩行 帳戶名稱短 放在金額下面 */}
+      {account && <span className="col-start-3 row-start-2 max-w-36 self-start truncate text-right text-sm text-ink-soft lg:col-start-3 lg:row-start-1 lg:max-w-none lg:self-center lg:text-left">{account}</span>}
+      {note && <span className={`row-start-2 line-clamp-2 min-w-0 text-sm wrap-anywhere text-ink-soft lg:col-[4/5] lg:row-start-1 lg:line-clamp-1 ${account ? "col-[2/3]" : "col-[2/4]"}`}>{note}</span>}
       <span className="col-start-3 row-start-1 text-right font-medium text-ink tabular-nums lg:col-start-5">{amount}</span>
     </>
   );

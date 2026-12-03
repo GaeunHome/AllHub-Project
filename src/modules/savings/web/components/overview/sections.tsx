@@ -117,7 +117,7 @@ export async function ChecklistSection() {
 
   return (
     <section aria-labelledby="fin-checklist" className="card stack @container min-w-0">
-      <CardHeader id="fin-checklist" actions={view.configured && <span className="text-sm font-medium text-ink-soft">{remaining > 0 ? `還有 ${remaining} 件要做` : "都做完了"}</span>}>
+      <CardHeader id="fin-checklist" actions={view.configured && <span className="text-sm font-medium text-ink">{remaining > 0 ? `還有 ${remaining} 件要做` : "都做完了"}</span>}>
         這個月要做的事
       </CardHeader>
       {!view.configured ? (

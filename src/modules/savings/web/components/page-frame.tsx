@@ -22,7 +22,7 @@ type SavingsPageFrameProps = {
 };
 
 /**
- * 使用者選的黑卡私人銀行 六頁共用同一張照片橫幅與分頁列
+ * 站長選的藍綠配色 六頁共用同一張照片橫幅與分頁列
  * 整頁的外框一直都在 按鈕或那一列不見而附近沒有外框時焦點落在這裡
  */
 export function SavingsPageFrame({ info, current, actions, eyebrow, hero, children }: SavingsPageFrameProps) {

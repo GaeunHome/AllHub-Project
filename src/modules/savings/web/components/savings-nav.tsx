@@ -18,7 +18,7 @@ const SECTIONS: { id: SavingsSection; href: string; label: string }[] = [
 ];
 
 /**
- * 站長同意的樣稿 底線式的分頁 目前這一頁是香檳金的底線
+ * 站長同意的樣稿 底線式的分頁 目前這一頁是強調色的底線
  * 手機放不下六個分頁時橫向捲動 目前的分頁捲進畫面 右緣淡出提示還能滑
  */
 export function SavingsNav({ current }: { current: SavingsSection }) {

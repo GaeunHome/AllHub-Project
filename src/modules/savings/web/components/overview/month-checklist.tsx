@@ -73,7 +73,8 @@ function ChecklistItemRow({ row, next, payFromAccounts, salaryAccounts, categori
       {/* 日期與狀態各一欄 每一列才對齊 太窄時上下排 窄的時候逾期的標籤放在狀態這一欄 */}
       <span className="col-start-2 row-start-2 grid gap-x-3 gap-y-0.5 text-sm text-ink-soft @md:grid-cols-[9rem_minmax(0,1fr)]">
         <span className="tabular-nums">{row.date}</span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* 還沒做的狀態是要看的 用深色 做完的跟名稱一起淡一點 */}
+        <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${finished ? "" : "text-ink"}`}>
           {row.note}
           {row.badge && <StatusChip badge={row.badge} className="@xl:hidden" />}
         </span>
