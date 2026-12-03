@@ -2,16 +2,35 @@ import { requireModule } from "@/core/auth";
 import type { ModuleInfo } from "@/core/module";
 import { remainingSteps } from "../../lib/setup";
 import { cachedAccounts, cachedCategories, cachedRecurring } from "../../service/cached";
-import { OVERVIEW_COLUMNS, OVERVIEW_LEFT, OVERVIEW_RIGHT } from "../components/dashboard/layout";
-import { ChecklistSkeleton, HeroSkeleton, MonthSkeleton, OverviewSkeleton, QuickActionsSkeleton, TrendSkeleton } from "../components/dashboard/skeletons";
+import { OVERVIEW_CHARTS, OVERVIEW_COLUMNS, OVERVIEW_TODO } from "../components/dashboard/layout";
+import {
+  AccountsSkeleton,
+  CategorySkeleton,
+  ChecklistSkeleton,
+  HeroSkeleton,
+  KeyFiguresSkeleton,
+  OverviewSkeleton,
+  QuickActionsSkeleton,
+  TrendSkeleton,
+} from "../components/dashboard/skeletons";
 import { OverviewPrefsSync } from "../components/overview/overview-prefs-sync";
-import { AssetTrendSection, ChecklistSection, HeroSection, MonthSection, QuickActionsSection, TrendSection, UrgentSection } from "../components/overview/sections";
+import {
+  AccountsSection,
+  AssetTrendSection,
+  BannerMonth,
+  CategorySpendSection,
+  ChecklistSection,
+  HeroSection,
+  KeyFiguresSection,
+  QuickActionsSection,
+  TrendSection,
+} from "../components/overview/sections";
 import { SetupChecklist } from "../components/overview/setup-checklist";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
 import { setupView } from "../overview-view";
 
 /**
- * 只看現在 月份切換在紀錄頁
+ * 只看現在 月份切換在紀錄頁 總資產與常用動作在橫幅裡
  * web 層不能 import 模組根目錄 所以 info 由 src/app 傳進來
  */
 export function SavingsPage({ info }: { info: ModuleInfo }) {
@@ -19,9 +38,19 @@ export function SavingsPage({ info }: { info: ModuleInfo }) {
     <SavingsPageFrame
       info={info}
       current="overview"
+      eyebrow={
+        <StreamSection fallback={null}>
+          <BannerMonth />
+        </StreamSection>
+      }
       hero={
         <StreamSection fallback={<HeroSkeleton />}>
           <HeroSection />
+        </StreamSection>
+      }
+      actions={
+        <StreamSection fallback={<QuickActionsSkeleton />}>
+          <QuickActionsSection />
         </StreamSection>
       }
     >
@@ -33,8 +62,8 @@ export function SavingsPage({ info }: { info: ModuleInfo }) {
 }
 
 /**
- * 由上到下 開始設定 要先處理的事 常用動作 這個月要做的事 本月收支 每月收支
- * 總資產在橫幅裡 還沒有帳戶時只有開始設定
+ * 站長同意的樣稿 開始設定 一排重點數字 這個月要做的事與帳戶 再來是三張圖
+ * 寬螢幕待辦在右欄 圖表在左欄 還沒有帳戶時只有開始設定
  */
 export async function SavingsOverview() {
   const user = await requireModule("savings");
@@ -49,26 +78,27 @@ export async function SavingsOverview() {
     <>
       <OverviewPrefsSync pending={pending} />
       {pending.length > 0 && <SetupChecklist view={setup} />}
-      <StreamSection fallback={null}>
-        <UrgentSection />
-      </StreamSection>
-      <StreamSection fallback={<QuickActionsSkeleton />}>
-        <QuickActionsSection />
+      <StreamSection fallback={<KeyFiguresSkeleton />}>
+        <KeyFiguresSection />
       </StreamSection>
       <div className={OVERVIEW_COLUMNS}>
-        <div className={OVERVIEW_LEFT}>
+        {/* 站長選的 手機上待辦在圖表前面 文件順序也是報讀器與 Tab 的順序 寬螢幕由 grid 放回右欄 */}
+        <div className={OVERVIEW_TODO}>
           <StreamSection fallback={<ChecklistSkeleton />}>
             <ChecklistSection />
           </StreamSection>
-          {/* 使用者選的放在左欄 這一欄比較寬 兩欄也差不多高 */}
+          <StreamSection fallback={<AccountsSkeleton />}>
+            <AccountsSection />
+          </StreamSection>
+        </div>
+        <div className={OVERVIEW_CHARTS}>
           <StreamSection fallback={<TrendSkeleton label="載入資產走勢…" />}>
             <AssetTrendSection />
           </StreamSection>
-        </div>
-        <div className={OVERVIEW_RIGHT}>
-          <StreamSection fallback={<MonthSkeleton />}>
-            <MonthSection />
+          <StreamSection fallback={<CategorySkeleton />}>
+            <CategorySpendSection />
           </StreamSection>
+          {/* 樣稿沒有 但點一個月到紀錄頁只有這裡有 留在圖表最下面 */}
           <StreamSection fallback={<TrendSkeleton />}>
             <TrendSection />
           </StreamSection>

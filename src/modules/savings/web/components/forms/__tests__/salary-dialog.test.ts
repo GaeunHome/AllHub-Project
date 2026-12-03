@@ -16,7 +16,7 @@ const dialog = await import("@/core/ui/dialog");
 const actions = { ...(await import("../../../actions-records")) };
 const { lastSalaryAccountPref } = await import("../../../last-used");
 const { salaryFormReducer } = await import("../../../form-math");
-const { SalaryForm, SalaryMenu } = await import("../salary-dialog");
+const { SalaryDialog, SalaryForm } = await import("../salary-dialog");
 const { useReducer: realUseReducer } = await vi.importActual<typeof import("react")>("react");
 
 const TODAY = "2026-10-14";
@@ -39,7 +39,9 @@ const describedHint = (markup: string, name: string) => {
   return describedBy ? textOf(markup.match(new RegExp(`<p id="${describedBy}"[^>]*>([\\s\\S]*?)</p>`))?.[1] ?? "") : "";
 };
 const done = { onDone: vi.fn(), onCancel: vi.fn() };
-const menu = () => render(createElement(SalaryMenu, { accounts: ACCOUNTS, categories: CATEGORIES, today: TODAY }));
+// 視窗的開關由總覽橫幅的更多管 這裡用真的 useDialog 接起來
+const salaryDialog = (accounts = ACCOUNTS) => render(createElement(() => createElement(SalaryDialog, { dialog: dialog.useDialog(), accounts, categories: CATEGORIES, today: TODAY })));
+const menu = () => salaryDialog();
 const form = (prefill?: SalaryPrefill) => render(createElement(SalaryForm, { accounts: ACCOUNTS, categories: CATEGORIES, today: TODAY, prefill, ...done }));
 
 beforeEach(() => {
@@ -49,9 +51,9 @@ beforeEach(() => {
   lastSalaryAccountPref.save(0);
 });
 
-describe("頁首 ⋮ 裡的薪水入帳並分配", () => {
-  it("只有信用卡（薪水沒有地方入帳）_⋮ 選單不出現", () => {
-    expect(render(createElement(SalaryMenu, { accounts: [ACCOUNTS[4]], categories: CATEGORIES, today: TODAY }))).toBe("");
+describe("總覽橫幅「更多」裡的薪水入帳並分配", () => {
+  it("只有信用卡（薪水沒有地方入帳）：沒有這個視窗", () => {
+    expect(salaryDialog([ACCOUNTS[4]])).toBe("");
   });
 
   it("入帳帳戶只列存款與投資，預設是上次用的；分類預設「薪水」；送到 allocateSalaryAction", () => {

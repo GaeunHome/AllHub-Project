@@ -2,34 +2,41 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireModule } from "@/core/auth";
 import { taipeiMonthKey } from "@/core/time";
-import { Fact, FactList } from "@/core/ui/fact-list";
 import { Icon } from "@/core/ui/icon";
-import { NoticeItem, NoticeStrip } from "@/core/ui/notice-strip";
+import { InfoTip } from "@/core/ui/info-tip";
 import { CardHeader } from "@/core/ui/page-header";
 import { formatSlashDate, taipeiToday } from "../../../lib/dates";
-import { accountStartDate } from "../../../lib/ledger";
+import { accountStartDate, monthTotals } from "../../../lib/ledger";
 import { formatSignedTwd, formatTwd } from "../../../lib/money";
-import { dateToMonth } from "../../../lib/month";
+import { dateToMonth, formatMonth } from "../../../lib/month";
 import { assetTrend, trendStart } from "../../../lib/trend";
 import { cachedAccountDayFlows, cachedAccounts, cachedAssetDays, cachedCategories, cachedCategoryTotals, cachedRecurring } from "../../../service/cached";
+import { expenseRows } from "../../expense-rows";
 import { categoryOptions, salaryAccountOptions } from "../../form-options";
 import { loadAccounts, loadChecklist } from "../../overview-data";
-import { checklistRows, checklistSummary, heroView, monthView, quickActionsView, urgentRows, type HeroView } from "../../overview-view";
+import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, keyFigures, quickActionsView, urgentRows, type HeroView } from "../../overview-view";
 import { SAVINGS_PATHS, recordsHref } from "../../paths";
 import { AssetTrendChart } from "../dashboard/asset-trend-chart";
-import { BannerFigure } from "../dashboard/banner-figure";
-import { ExpenseList } from "../dashboard/expense-list";
+import { BannerFact, BannerFigure } from "../dashboard/banner-figure";
+import { CategoryBarList } from "../dashboard/category-bars";
 import { TrendChart } from "../dashboard/trend-chart";
 import { flowSeries } from "../dashboard/trend-model";
-import { SalaryMenu } from "../forms/salary-dialog";
 import { Illustration } from "../illustration";
+import { AccountTileGrid } from "./account-tiles";
+import { KeyFigureRow } from "./key-figures";
 import { MonthChecklist } from "./month-checklist";
 import { QuickActions } from "./quick-actions";
 
 // 每一區各自讀資料與串流 慢或出錯只影響那一區
 // 都先 requireModule 再讀 重複的快取讀取會合併 不會多查資料庫
 
-/** 一頁只有一個大數字 旁邊是各類帳戶的合計 各一列 */
+/** 橫幅標題旁的年月 讀了登入才是動態的 不會被放進靜態的外框 */
+export async function BannerMonth() {
+  await requireModule("savings");
+  return <span className="text-sm font-semibold tracking-wide text-white/90">{formatMonth(taipeiMonthKey(new Date()))}</span>;
+}
+
+/** 一頁只有一個大數字 下面一排小格是各類帳戶的合計 */
 export async function HeroSection() {
   const user = await requireModule("savings");
   const { input, state } = await loadAccounts(user.id, new Date());
@@ -42,47 +49,63 @@ function HeroFacts({ hero: { deposit, investment, cardOwed } }: { hero: HeroView
   if (deposit === null && investment === null && cardOwed === null) return null;
   return (
     <>
-      {deposit !== null && <Fact label="存款">{money(formatTwd(deposit))}</Fact>}
-      {investment !== null && <Fact label="投資">{money(formatTwd(investment.value))}</Fact>}
+      {deposit !== null && (
+        <BannerFact label="存款">
+          {formatTwd(deposit)}
+        </BannerFact>
+      )}
+      {investment !== null && (
+        <BannerFact label="投資市值">
+          {formatTwd(investment.value)}
+        </BannerFact>
+      )}
       {investment !== null && <ProfitFact investment={investment} />}
-      {cardOwed !== null && <Fact label="信用卡未繳">{money(formatTwd(cardOwed))}</Fact>}
+      {cardOwed !== null && (
+        <BannerFact label="信用卡未繳">
+          {formatTwd(cardOwed)}
+        </BannerFact>
+      )}
     </>
   );
 }
 
 /** 讀不到股價時市值是先用成本算的 不寫損益 */
 function ProfitFact({ investment }: { investment: NonNullable<HeroView["investment"]> }) {
-  if (!investment.priced) return <Fact label="股價">暫時無法讀取</Fact>;
+  if (!investment.priced) {
+    return (
+      <BannerFact label="股價">
+        暫時無法讀取
+      </BannerFact>
+    );
+  }
   const label = investment.quoteDate === null ? "損益" : `損益（${formatSlashDate(investment.quoteDate)} 收盤）`;
-  return <Fact label={label}>{money(formatSignedTwd(investment.profit))}</Fact>;
+  return (
+    <BannerFact label={label}>
+      {formatSignedTwd(investment.profit)}
+    </BannerFact>
+  );
 }
 
-const money = (text: string) => <span className="font-semibold text-ink tabular-nums">{text}</span>;
-
-/** 常用的動作 臨時的獎金這類不在每月固定裡的薪水收在 ⋮ */
+/** 橫幅右邊的常用動作 還沒有帳戶時沒有地方可以記 開始設定就是整個總覽 */
 export async function QuickActionsSection() {
   const user = await requireModule("savings");
   const [{ input, state }, categories, rules] = await Promise.all([loadAccounts(user.id, new Date()), cachedCategories(user.id), cachedRecurring(user.id)]);
+  if (input.accounts.length === 0) return null;
   return (
     <QuickActions
       view={quickActionsView(input, state, categories, rules)}
-      menu={<SalaryMenu accounts={salaryAccountOptions(input.accounts, state.balances, state.withHoldings)} categories={categoryOptions(categories)} today={input.today} />}
+      salary={{ accounts: salaryAccountOptions(input.accounts, state.balances, state.withHoldings), categories: categoryOptions(categories), today: input.today }}
     />
   );
 }
 
-/** 逾期與等著填的帳單放在最前面 沒有就整條不出現 */
-export async function UrgentSection() {
+/** 一排四格 收支照分類的合計 要先處理的件數跟這個月要做的事同一份 */
+export async function KeyFiguresSection() {
   const user = await requireModule("savings");
-  const urgent = urgentRows(checklistRows(await loadChecklist(user.id, new Date())));
-  if (urgent.length === 0) return null;
-  return (
-    <NoticeStrip label="要先處理">
-      {urgent.map((row) => (
-        <NoticeItem key={row.key} tone={row.tone} title={row.title} detail={row.detail} />
-      ))}
-    </NoticeStrip>
-  );
+  const now = new Date();
+  const [totals, checklist] = await Promise.all([cachedCategoryTotals(user.id), loadChecklist(user.id, now)]);
+  const figures = keyFigures(monthTotals(totals, taipeiMonthKey(now)), urgentRows(checklistRows(checklist)));
+  return <KeyFigureRow figures={figures} />;
 }
 
 /** 做完的打勾留著 沒有任何固定收支與信用卡時先請他去設定 */
@@ -126,15 +149,15 @@ function IllustratedNote({ illustration, text, children }: { illustration: "no-r
   );
 }
 
-/** 收入支出與存下各一列 支出分類照金額排 點一列到紀錄頁篩好那個分類 */
-export async function MonthSection() {
+/** 支出分類照金額排 有預算的畫已用多少 超過的是紅色 點一列到紀錄頁篩好那個分類 */
+export async function CategorySpendSection() {
   const user = await requireModule("savings");
   const [categories, totals] = await Promise.all([cachedCategories(user.id), cachedCategoryTotals(user.id)]);
-  const month = monthView(categories, totals, taipeiMonthKey(new Date()));
+  const bars = categoryBars(expenseRows(categories, totals, taipeiMonthKey(new Date())));
   return (
-    <section aria-labelledby="fin-month" className="card stack min-w-0 overflow-hidden">
+    <section aria-labelledby="fin-categories" className="card stack min-w-0 overflow-hidden">
       <CardHeader
-        id="fin-month"
+        id="fin-categories"
         actions={
           <Link href={recordsHref()} className="card-header-link">
             全部紀錄
@@ -142,15 +165,12 @@ export async function MonthSection() {
           </Link>
         }
       >
-        本月收支
+        <span className="inline-flex items-center gap-1">
+          本月分類支出
+          <InfoTip label="橫條怎麼看">有預算的畫已用多少，沒有預算的畫佔本月支出的比例</InfoTip>
+        </span>
       </CardHeader>
-      <FactList>
-        <Fact label="收入">{money(formatSignedTwd(month.income))}</Fact>
-        <Fact label="支出">{money(formatTwd(month.expense))}</Fact>
-        {/* 存下是負的就是花得比賺得多 寫成多花才不會看成少了負號 */}
-        <Fact label={month.saved < 0 ? "多花" : "存下"}>{money(formatTwd(Math.abs(month.saved)))}</Fact>
-      </FactList>
-      {month.rows.length === 0 ? <p className="text-ink-soft">本月還沒有支出</p> : <ExpenseList rows={month.rows} />}
+      {bars.length === 0 ? <p className="text-ink">本月還沒有支出</p> : <CategoryBarList bars={bars} />}
     </section>
   );
 }
@@ -175,4 +195,28 @@ export async function AssetTrendSection() {
   const live = { deposit: state.summary.deposit, investment: state.summary.investment.value };
   const points = assetTrend({ accounts: input.accounts, flows: input.flows, days, snapshots, today: input.today, live });
   return points.length === 0 ? null : <AssetTrendChart points={points} today={input.today} />;
+}
+
+/** 啟用中的帳戶各一張小卡 帳戶頁不用市值 這裡要 跟總資產同一份 */
+export async function AccountsSection() {
+  const user = await requireModule("savings");
+  const { input, state } = await loadAccounts(user.id, new Date());
+  const tiles = accountTiles(input, state);
+  if (tiles.length === 0) return null;
+  return (
+    <section aria-labelledby="fin-accounts" className="card stack min-w-0">
+      <CardHeader
+        id="fin-accounts"
+        actions={
+          <Link href={SAVINGS_PATHS.accounts} className="card-header-link">
+            全部
+            <Icon name="chevron-right" className="size-4" />
+          </Link>
+        }
+      >
+        帳戶
+      </CardHeader>
+      <AccountTileGrid tiles={tiles} />
+    </section>
+  );
 }

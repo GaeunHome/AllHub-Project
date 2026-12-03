@@ -34,7 +34,6 @@ export const UI_ICON_NAMES = [
   "circle-check",
   "circle-dot",
   "circle-minus",
-  "circle-plus",
   "circle-user-round",
   "clapperboard",
   "clock",

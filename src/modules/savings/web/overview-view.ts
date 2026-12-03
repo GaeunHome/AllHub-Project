@@ -1,6 +1,7 @@
+import { cardTotals } from "../lib/cards";
 import type { ChecklistItem, ChecklistState } from "../lib/checklist";
 import { daysBetween, dueText, formatSlashDate, latestOf, type DateKey } from "../lib/dates";
-import { categoryIconOf, type AccountKind, type CategoryIcon, type EntryKind } from "../lib/kinds";
+import { categoryIconOf, type AccountKind, type CardStyle, type CategoryIcon, type EntryKind } from "../lib/kinds";
 import { UNCATEGORIZED_KEY, monthTotals, type CategoryLike, type CategoryMonthTotal, type MonthTotals } from "../lib/ledger";
 import { formatTwd } from "../lib/money";
 import type { MonthKey } from "../lib/month";
@@ -8,7 +9,7 @@ import { PENDING_LOOKAHEAD_DAYS } from "../lib/recurring";
 import { setupStatus, type SetupStatus } from "../lib/setup";
 import { accountDetails, settlementAccounts, type BillDraft, type CreditDetail, type HoldingView, type PayCardDraft } from "./account-details";
 import type { AccountsInput, AccountsState } from "./accounts-state";
-import { cardStatusView } from "./accounts-view";
+import { cardStatusView, cardStyles } from "./accounts-view";
 import type { AccountOption, CategoryOption, EntryFormOptions } from "./components/forms/options";
 import type { BalanceAccount } from "./components/forms/update-balance";
 import { expenseRows, type ExpenseRow } from "./expense-rows";
@@ -50,6 +51,33 @@ export function heroView({ accounts }: Pick<AccountsInput, "accounts">, { summar
       : null,
     cardOwed: has("credit") ? cards.due : null,
   };
+}
+
+/** 總覽右欄的帳戶小卡 信用卡寫未繳 cardStyle 只有信用卡有 */
+export type AccountTile = { id: number; name: string; kind: AccountKind; amount: number; cardStyle: CardStyle | null };
+
+const TILE_ORDER: readonly AccountKind[] = ["deposit", "investment", "credit"];
+
+/**
+ * 跟總資產同一套算法 證券帳戶有持股的用市值 信用卡未繳只算帳單
+ * 卡面顏色跟帳戶頁那張卡一樣
+ */
+export function accountTiles({ accounts }: Pick<AccountsInput, "accounts">, { balances, investments, bills }: Pick<AccountsState, "balances" | "investments" | "bills">): AccountTile[] {
+  const styles = cardStyles(accounts);
+  const amountOf = (account: AccountsInput["accounts"][number]): number => {
+    const balance = balances.get(account.id)?.balance ?? 0;
+    if (account.kind === "investment") return investments.get(account.id)?.value ?? balance;
+    if (account.kind === "credit") {
+      const bill = bills.get(account.id);
+      return bill ? cardTotals([bill]).due : 0;
+    }
+    return balance;
+  };
+  return TILE_ORDER.flatMap((kind) =>
+    accounts
+      .filter((account) => account.active && account.kind === kind)
+      .map((account) => ({ id: account.id, name: account.name, kind, amount: amountOf(account), cardStyle: kind === "credit" ? (styles.get(account.id) ?? null) : null })),
+  );
 }
 
 /** status 是帳戶頁那張卡的狀態 一項一行 */
@@ -195,6 +223,13 @@ export function urgentRows(rows: readonly ChecklistRow[]): UrgentRow[] {
   });
 }
 
+/** 總覽一排四格的重點數字 收支照分類的合計 要先處理的跟首頁的今天要注意同一份 */
+export type KeyFigures = MonthTotals & { urgent: number; overdue: number };
+
+export function keyFigures(month: MonthTotals, urgent: readonly UrgentRow[]): KeyFigures {
+  return { income: month.income, expense: month.expense, saved: month.saved, urgent: urgent.length, overdue: urgent.filter((row) => row.tone === "danger").length };
+}
+
 /** 首頁卡片與總覽的標題列 還有幾件與最近要做的那一件 */
 export function checklistSummary(items: readonly ChecklistItem[]): { remaining: number; next: ChecklistItem | null } {
   const toDo = items.filter(isToDo);
@@ -213,4 +248,17 @@ export function monthView(categories: (CategoryLike & { icon: string | null })[]
     return { ...row, icon: category ? categoryIconOf(category.icon, "expense") : ("circle-dot" as const) };
   });
   return { ...monthTotals(totals, month), rows };
+}
+
+/** percent 是橫條畫多長 overBudget 是超過預算 畫成紅色 */
+export type CategoryBar = ExpenseRow & { percent: number; overBudget: boolean };
+
+/** 有預算的畫已用多少 沒有預算的畫佔本月支出的比例 */
+export function categoryBars(rows: readonly ExpenseRow[]): CategoryBar[] {
+  const total = rows.reduce((sum, row) => sum + row.spent, 0);
+  return rows.map((row) => ({
+    ...row,
+    percent: row.budget !== null ? (row.barPercent ?? 0) : total > 0 ? Math.round((row.spent / total) * 1000) / 10 : 0,
+    overBudget: row.over > 0,
+  }));
 }
