@@ -34,7 +34,7 @@ export function Members({ tripId, members, managerId, userId, joinPath }: { trip
               <span className="min-w-0 flex-1 break-words text-ink">{member.name}</span>
               {member.id === managerId && <span className="chip chip-brand">建立者</span>}
               {isManager && member.id !== userId && (
-                <ActionButton action={removeMemberAction} fields={{ tripId, memberId: member.id }} confirmMessage={`確定把「${member.name}」移出這趟旅程？`} className="btn-ghost btn-sm">
+                <ActionButton action={removeMemberAction} fields={{ tripId, memberId: member.id }} confirmMessage={`確定把「${member.name}」移出這趟旅程？之前分享的群組連結會失效，要邀請別人時再複製新的。`} className="btn-ghost btn-sm">
                   移除
                 </ActionButton>
               )}
