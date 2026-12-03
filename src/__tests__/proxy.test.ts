@@ -98,6 +98,13 @@ describe("proxy", () => {
     expect(needsLogin("/images/scenes/weather-clear-day.svg")).toBe(true);
   });
 
+  // 全站都用 unoptimized 用不到這個端點 正式站實測 Vercel 平台在 unoptimized 之後照樣會轉換
+  it("圖片轉換端點 /_next/image 要登入（網站用不到它，開著會讓外人不用登入就用掉轉換額度）_打包好的靜態檔照樣不用登入", () => {
+    expect(needsLogin("/_next/image")).toBe(true);
+    expect(needsLogin("/_next/static/chunks/main.js")).toBe(false);
+    expect(needsLogin("/favicon.ico")).toBe(false);
+  });
+
   it("驗證碼圖片不用登入（登入與註冊頁要載得到）_名稱相近的路徑照樣要登入", () => {
     expect(needsLogin("/api/auth/captcha")).toBe(false);
     expect(needsLogin("/api/auth/captchax")).toBe(true);
