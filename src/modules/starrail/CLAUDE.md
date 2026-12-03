@@ -19,9 +19,11 @@
   - `stoken` 跟 cookie 放在同一個加密欄位（`KEPT_KEYS` 的最後一個），送給其他介面時 `requestCookie()` 拿掉；換新只帶 `stoken` 與 `mid`（`ltmid_v2`）。
   - 換新（`service/refresh.ts`）：排程（開拓力、簽到）讀到登入過期（`lib/retcodes.ts` 的 `isLoginExpired()`）時 `readWithRefresh()` 換新再讀一次；自動兌換有新的碼時先換新（`cookie_token_v2` 最常被換掉）；頁面讀到時結果帶 `loginExpired`、畫面寫「正在自動換新」，`web/cookie-flag.ts` 的 `refreshLoginAfter()` 在 `after()` 換新並讓 `starrail:accounts` 失效（一分鐘內只換一次，已標失效的頁面不換，等排程試）。同一個 HoYoLAB 帳號連結的每個角色一起換，換好清掉 cookie 失效標記。
   - 換新被拒（例如改了密碼）標 cookie 失效，標記從沒失效變成失效時寄一次 `login_expired` 通知請擁有者重新登入；連不上這類暫時的不算。
-  - 次數限制與密碼不存見 `.claude/rules/security.md`。
-- 帳號每人一份（`starrail_accounts.user_id`）；UID 全站唯一，別人已經連結的 UID 拒絕。排程（簽到、開拓力與提醒、自動兌換）處理擁有者沒停用的帳號，同一個 HoYoLAB 帳號只簽到一次，每個擁有者只收到自己帳號的結果。
-  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個 HoYoLAB 帳號（同一個 `ltuid`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()`、`eachGroupBefore()`，照 YouTube 清理 Shorts 的寫法），簽到照舊只送一次、其他角色沿用結果。
+  - 次數限制與密碼不存見 `.claude/rules/security.md`：每一次送到 HoYoverse 的登入或 email 驗證都算一次（每人每小時 5 次），不看瀏覽器送來的 `aigis`、`verify` 判斷是不是後面的步驟（以前只算第一步，自己填一個 `aigis` 就能略過，稽核找到的）。正常的兩步驟流程在額度內，`login.integration.test.ts` 檢查。
+- 帳號每人一份（`starrail_accounts.user_id`）；UID 全站唯一，別人已經連結的 UID 拒絕。排程（簽到、開拓力與提醒、自動兌換）處理擁有者沒停用的帳號，同一個人同一個 HoYoLAB 帳號只簽到一次，每個擁有者只收到自己帳號的結果。
+  - `ltuid` 是貼上的 cookie 自填的 `ltuid_v2`，沒有向 HoYoLAB 確認過，所以排程的分組、簽到去重、自動兌換的冷卻與失敗傳遞一律用 `accounts.ts` 的 `hoyolabAccountKey()`（擁有者加 `ltuid`），不只用 `ltuid`：別人填了跟我一樣的值，也不會讓我的帳號不簽到、被跳過兌換或收到別人的結果（`accounts.integration.test.ts`、`auto-redeem.integration.test.ts` 有兩個人連結同一個 ltuid 的測試）。兩個人真的共用同一個 HoYoLAB 帳號時各簽一次，第二次是「今天已經簽到過了」。
+  - `setCookieInvalid()` 收帳號（id 與擁有者），兩個都寫在同一個 WHERE 裡。
+  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個人同一個 HoYoLAB 帳號（`hoyolabAccountKey()`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()`、`eachGroupBefore()`，照 YouTube 清理 Shorts 的寫法），簽到照舊只送一次、其他角色沿用結果。
   - 開始 180 秒後（`CRON_BUDGET_MS`）不開始新的帳號，已經送出的照常做完：最慢的一個帳號約 60 秒（例如便箋、換新、重讀與活動日曆各等 15 秒），做完還在 300 秒內，來得及寄通知與記下排程狀態。
   - 沒輪到的留給下一輪，摘要寫出剩幾個：開拓力是「超過時間，剩 N 個帳號沒輪到，這一輪讀不到便箋」；簽到一天只跑一次，沒輪到等於今天沒簽，寫「超過時間，剩 N 個 HoYoLAB 帳號沒輪到，今天簽到失敗」（站長可以用 `cron.yml` 手動補跑，已簽過的只會是「今天已經簽到過了」），擁有者的簽到通知不列沒輪到的角色。兩種都帶系統狀態頁認得的字（`core/admin/status-view.ts` 的 `PARTIAL_FAILURE`），標成要注意。每次都照帳號 id 的順序，`cron-budget.integration.test.ts` 檢查。
 - service 依用途分檔：
