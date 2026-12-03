@@ -50,7 +50,10 @@ export async function setPushMute(userId: string, endpoint: string, moduleId: st
   });
 }
 
-/** 改密碼時其他裝置跟舊的登入一起失效 keep 是這支手機 在電腦上改的是 null */
+/**
+ * 改密碼時其他裝置跟舊的登入一起失效 keep 是這支手機 在電腦上改的是 null
+ * 站長停用帳號時 keep 是 null 他所有的手機一起收回
+ */
 export async function removeOtherSubscriptions(userId: string, keep: string | null): Promise<void> {
   await db()
     .delete(corePushSubscriptions)

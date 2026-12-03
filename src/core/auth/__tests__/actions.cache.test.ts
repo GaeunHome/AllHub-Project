@@ -28,7 +28,7 @@ vi.mock("../users", { spy: true });
 vi.mock("../captcha", { spy: true });
 
 const registration = mocksOf(await import("../registration"), "registerMember");
-const attempts = mocksOf(await import("../attempts"), "checkAttempts", "recordAttempt");
+const attempts = mocksOf(await import("../attempts"), "checkAttempts", "recordAttempt", "clearAttempts");
 const users = mocksOf(await import("../users"), "deleteOwnAccount", "findSessionRow", "updateAvatar", "updateNickname");
 const captcha = mocksOf(await import("../captcha"), "takeCaptchaToken", "verifyCaptcha");
 const { deleteAccountAction, registerAction, updateAvatarAction, updateNicknameAction } = await import("../actions");
@@ -42,6 +42,7 @@ beforeEach(async () => {
   jar.set(SESSION_COOKIE, await signSession({ userId: USER_ID, version: 1 }, SECRET));
   attempts.checkAttempts.mockReset().mockResolvedValue({ allowed: true });
   attempts.recordAttempt.mockReset().mockResolvedValue({ allowed: true });
+  attempts.clearAttempts.mockReset().mockResolvedValue(undefined);
   registration.registerMember.mockReset().mockResolvedValue({ ok: true, id: USER_ID, sessionVersion: 1, deniedModules: [] });
   users.findSessionRow.mockReset().mockResolvedValue({ user: { id: USER_ID, username: "alice", nickname: null, avatar: null, role: "member" }, lastSeenAt: new Date() });
   users.deleteOwnAccount.mockReset().mockResolvedValue({ ok: true });

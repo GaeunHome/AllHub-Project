@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { DrizzleQueryError, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { verifyPassword } from "../../core/auth/credentials";
-import { coreUsers } from "../../core/db/schema";
+import { corePushSubscriptions, coreUsers } from "../../core/db/schema";
 import { SUPABASE_ROOT_CA } from "../../core/db/supabase-ca";
 import { cli, openFromEnvironment, resolveDatabaseUrl, type AccountDeps, type Connect, type Prompter } from "../account";
 import { setupTestDb } from "../test-db";
@@ -170,6 +170,19 @@ describe("account passwd", () => {
     expect(t.asked.every((a) => a.secret)).toBe(true);
     expect(t.printed()).toContain("已重設 alice 的密碼");
     expect(t.printed()).not.toContain(NEW_PASSWORD);
+  });
+
+  it("重設密碼時收回這個帳號所有手機的推播訂閱（站長的決定：之後要在手機上重新開啟）；別人的手機不動", async () => {
+    await createAccount();
+    await createAccount("bob");
+    const [alice, bob] = await users();
+    const device = (userId: string, n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, userId, p256dh: "p256dh", auth: "auth" });
+    await getDb().insert(corePushSubscriptions).values([device(alice.id, 1), device(alice.id, 2), device(bob.id, 3)]);
+
+    expect(await harness([NEW_PASSWORD, NEW_PASSWORD]).run("passwd", "alice")).toBe(0);
+
+    const left = await getDb().select().from(corePushSubscriptions);
+    expect(left.map((row) => row.endpoint)).toEqual([device(bob.id, 3).endpoint]);
   });
 
   it("重設密碼也解除登入鎖定（失敗次數歸零），但不會恢復被站長停用的帳號", async () => {
