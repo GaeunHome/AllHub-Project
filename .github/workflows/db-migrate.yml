@@ -41,16 +41,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           # 這個工作拿得到正式資料庫的連線字串 不用套件快取免得快取被污染
           package-manager-cache: false
+      # 這個工作拿得到正式資料庫的連線字串 套件的安裝腳本不跑
+      # drizzle-kit 不需要安裝腳本 esbuild 用平台的套件
       - name: 安裝套件
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: 套用 migration
         env:
           # GitHub 的機器只有 IPv4 Supabase 的 Direct connection 是 IPv6
