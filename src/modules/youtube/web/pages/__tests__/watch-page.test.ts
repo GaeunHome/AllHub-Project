@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleInfo } from "@/core/module";
 import { OTHER_SESSION, TEST_SESSION, requireSession } from "@/dev/session-stub";
 import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
-import { mocksOf } from "@/dev/test-helpers";
+import { escapeRegExp, mocksOf } from "@/dev/test-helpers";
 import type { WatchClient } from "../../components/watch-client";
 
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
@@ -136,7 +136,7 @@ describe("觀看頁的版面：播放器大小優先", () => {
   function columns(width: number, height: number) {
     const className = gridClass();
     const formula = (prefix: string) => {
-      const escaped = prefix.replace(/[[\]()]/g, "\\$&");
+      const escaped = escapeRegExp(prefix);
       const m = new RegExp(`(?:^|\\s)${escaped}grid-cols-\\[minmax\\(0,max\\((\\d+)%,calc\\(\\(100dvh-([\\d.]+)rem\\)\\*16/9\\)\\)\\)_minmax\\(22rem,1fr\\)\\]`).exec(className);
       return m ? { percent: Number(m[1]), reserve: Number(m[2]) * 16 } : null;
     };

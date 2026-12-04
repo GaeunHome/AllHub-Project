@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type DependencyList, type EffectCallback } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readStylesheet } from "@/dev/stylesheet";
+import { escapeRegExp } from "@/dev/test-helpers";
 
 // effect 只在瀏覽器跑 直接呼叫元件 state 給初始值
 // effect 跑完再跑清除就是卸載或 Activity 藏起頁面
@@ -191,7 +192,7 @@ describe("播放器卸載或被 Activity 藏起來（例如按上一頁）", () 
 
 describe("播放器加在 html 上的規則（web/player.css）", () => {
   const css = readStylesheet();
-  const rule = (selector: string) => new RegExp(`^\\s*${selector.replace(/[.()[\]]/g, "\\$&")} \\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
+  const rule = (selector: string) => new RegExp(`^\\s*${escapeRegExp(selector)} \\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
 
   it("頁內全螢幕的捲動鎖在 html 的屬性上：Activity 藏起來的頁面還留在文件裡，用 :has 比對播放器的 data-fullscreen 會連它一起算，按上一頁後下一頁就捲不動", () => {
     expect(css).not.toMatch(/:has\([^)]*player-frame\[data-fullscreen/);

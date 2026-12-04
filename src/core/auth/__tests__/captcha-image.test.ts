@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stripTags } from "@/dev/test-helpers";
 import { CAPTCHA_GLYPH_CHARS, generateCaptchaCode, renderCaptchaSvg } from "../captcha-image";
 import { CAPTCHA_ALPHABET, CAPTCHA_LENGTH } from "../messages";
 
@@ -25,7 +26,7 @@ describe("驗證碼圖片（SVG）", () => {
     expect(svg.startsWith("<svg")).toBe(true);
     expect(svg).toContain("<path");
     expect(svg).not.toMatch(/<text|<tspan|<title|<desc|font/i);
-    expect(svg.replace(/<[^>]*>/g, "").trim()).toBe("");
+    expect(stripTags(svg).trim()).toBe("");
   });
 
   it("原始碼裡找不到驗證碼（試 200 組亂數驗證碼，大小寫都找）", () => {

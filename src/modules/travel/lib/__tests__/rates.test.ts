@@ -31,6 +31,15 @@ describe("ratesUrls", () => {
       "https://2026-10-01.currency-api.pages.dev/v1/currencies/twd.json",
     ]);
   });
+
+  it("日期會放進網域：不是日期的值也組不出別的網域（解析失敗就連不出去）", () => {
+    for (const day of ["evil.example/x?", "evil.example#", "user@evil.example:443/"]) {
+      for (const url of ratesUrls(day)) {
+        const host = URL.parse(url)?.hostname;
+        expect(host === undefined || host === "cdn.jsdelivr.net" || host.endsWith(".currency-api.pages.dev"), url).toBe(true);
+      }
+    }
+  });
 });
 
 describe("rateDay（使用者選的：每一筆都帶那筆日期的匯率）", () => {
