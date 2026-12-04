@@ -17,7 +17,7 @@
 | 天氣 | 選的縣市、下雨通知與警特報通知的開關 | — |
 | 提醒與倒數 | 標題、日期、通知時間、重複方式（不重複的日期過了自動刪除） | — |
 | 旅遊 | 留言 | 旅程、行程、清單與分帳（同行的人都看得到） |
-| 韓文學習 | 學過的單字與下次複習的時間、課的分數、每天學了多少、連續天數、每日新單字的設定 | 詞庫與課程（跟著程式碼放的靜態檔） |
+| 韓文學習 | 學過的單字與下次複習的時間、課的分數、跟讀的自評、每天學了多少、連續天數、每日新單字的設定 | 詞庫與課程（跟著程式碼放的靜態檔） |
 | 網站通知 | 全部（只收到自己追蹤的、自己帳號的通知），手機通知的開關每支手機分開 | — |
 
 - 刪除帳號時，自己那一份會一起刪除；共用的翻譯留下但不再連到你（見網站上的使用聲明 `/terms` 第六節）。
@@ -49,7 +49,7 @@
 | 天氣 | 整張是跟著天氣與日夜換的場景圖：選的縣市現在這個時段的溫度（旁邊是天氣圖）、天氣與舒適度，有天氣特報或警報時列在上面，下面是要不要帶傘，寬的時候右邊是接下來 6 小時；最下面一條四格是降雨機率、下一段、再下一段、空氣品質（AQI 與等級），每格左邊是大數字，右邊一張大圖。在卡片的「設定」換縣市、開關下雨與警特報通知，一週與其他城市在天氣頁（見〈天氣〉） | 「選擇縣市」；站長還沒設定授權碼時說明要設定 |
 | 資產與要做的事（理財） | 總資產（含持股的市值）、本月支出、這個月還有幾件要做（寫出最近那一件的名稱與日期）；跟理財的總覽算法一樣 | 「還沒有帳戶」與「開始設定」 |
 | 提醒與倒數 | 最近的 5 個提醒與還有幾天，其他的收在「還有 N 個」裡 | 「新增提醒」按鈕 |
-| 韓文學習 | 今天要複習幾張、連續天數、新單字幾個、大約幾分鐘、這週七天的圓圈與「開始複習」；做完了寫明天要複習幾張與「再學 5 個新單字」 | 第一次打開時就有今天的新單字，直接「開始複習」 |
+| 韓文學習 | 今天要複習幾張、連續天數、新單字幾個、大約幾分鐘、這週七天的圓圈、「開始複習」與「今天的跟讀」；做完了寫明天要複習幾張與「再學 5 個新單字」 | 第一次打開時就有今天的新單字，直接「開始複習」 |
 | 未讀通知 | 最新 3 則未讀，點了標成已讀並打開連結；更多的寫「還有 N 則未讀」 | 「沒有未讀通知」 |
 
 **公告**在首頁最下面，站長在管理頁發布，沒有公告時整張不出現。每一則左邊是種類的圖示（停止服務紅色、不停機維護黃色、一般公告藍色），寫標題、種類與時間，點一則進到那則公告的頁面。停止服務排最前面，左邊多一條紅線。寫了結束時間的，時間到了自動不顯示，結束一個月（30 天）後自動刪掉；沒寫結束時間的會一直留著，到站長刪除為止。發布不會發通知。
@@ -525,7 +525,7 @@ yt-dlp --write-subs --write-auto-subs --sub-langs ko --skip-download "影片網�
 
 ## 韓文學習
 
-每天複習韓文單字、學字母與發音規則的模組（文法課與跟讀之後開放，規劃在 [docs/plans/korean.md](plans/korean.md)）。整頁是自己的主題「韓紙書房」：淺色是米白紙配墨色字、深色是暖的墨色，主色是丹青的青綠、點綴朱紅，跟著全站的淺色深色切換；導覽列維持全站的樣子。
+每天複習韓文單字、學字母、發音規則與文法，再跟著示範跟讀的模組。整頁是自己的主題「韓紙書房」：淺色是米白紙配墨色字、深色是暖的墨色，主色是丹青的青綠、點綴朱紅，跟著全站的淺色深色切換；導覽列維持全站的樣子。
 
 - **詞庫**：國立國語院〈韓國語學習用詞彙目錄〉的 A 級（初級）單字，對到韓國語基礎辭典（中文意思、發音、漢字詞的原文、例句）。辭典的中文是簡體，由 AI 轉成繁體與台灣用語、另一個 AI 盲審；辭典沒有中文的詞先不收。例句是 Tatoeba（人翻的中文）或辭典的例句（中文由 AI 翻譯），來源寫在例句旁的 i 圓圈。詞庫跟著程式碼放成靜態檔，不佔資料庫；資料來源與授權見學習首頁「單字庫」最下面的連結（`src/modules/korean/lib/content/LICENSE.md`）。
 - **學習首頁**（`/korean`）：
@@ -533,6 +533,7 @@ yt-dlp --write-subs --write-auto-subs --sub-langs ko --skip-download "影片網�
   - 連續天數（最長紀錄）與這週七天的圓圈：那一天（台北日期）至少複習一張或上完一課就算，昨天沒做就從頭算。
   - 課程地圖：第一段「韓文字母」5 課（基本母音、基本子音、激音與硬音、複合母音、組字）、第二段「收音與發音規則」10 課（代表音、雙收音、連音、硬音化、鼻音化、流音化、口蓋音化、激音化、ㅎ脫落、ㄴ添加），第三段「文法 1 級：基本句型」12 課（-입니다/-입니까、-이에요/예요、은/는、이/가、이/가 아니에요、이것/그것/저것、있어요/없어요、에、을/를、-아요/어요、-ㅂ니다/습니다、에서）、第四段「文法 1 級：時間與否定」12 課（도、하고/와/과、의、안/-지 않다、못、-았/었어요、-(으)ㄹ 거예요、-고 싶다、-(으)세요、-고、-지만、부터/까지），文法 2 級還寫「之後開放」；文法課的膠囊只寫文法形式。每一課是一顆膠囊，點了進到那一課；課不鎖順序（站長的決定），及格的打勾，照順序第一個還沒及格的是建議的下一課（主色），那一段的編號是朱紅；每一段寫完成了幾課。
   - 韓文字母表的入口（打開到字母表）。
+  - 今天的跟讀：今天練哪一組、那一組的第一句與中文，「開始」到跟讀頁；今天練過了寫「今天練過了」。下面每一組一顆膠囊（練過的打勾、今天的那組是主色），點了練那一組。
   - 單字庫：學了幾個（例如 120 / 962）、每天新單字 5／10／15 個（預設 10，按了就存）。
 - **複習**（`/korean/review`）：正面是韓文與念出來的按鈕，按「看答案」、點卡片或按空白鍵翻面；背面是中文意思、發音、漢字、詞性與例句。四個評分（再一次、困難、記得、簡單）下面寫下次多久後再出現，電腦上也可以按 1–4。
   - 間隔是 SM-2：新卡 1 分鐘、10 分鐘兩步，記得就 1 天後、簡單 4 天後；之後每次記得間隔乘上熟練度（2.5 起），困難乘 1.2、簡單再乘 1.3；忘記的回到重新學習，10 分鐘後再出、記得後從 1 天重來。「再一次」與還在學的卡排到這一輪的最後再出一次。
@@ -540,11 +541,134 @@ yt-dlp --write-subs --write-auto-subs --sub-langs ko --skip-download "影片網�
   - 作答先存在這個瀏覽器，一輪結束、按「結束」、累積 50 題或切到別的分頁時整批存檔；送不出去就留著，下次打開時再送。存檔時伺服器照作答的時間重算，同一批重送或兩台裝置交錯送出都不會算兩次。
 - **韓文字母表**（`/korean/hangul`）：子音 19（基本 14、雙子音 5）、母音 21（基本 10、複合 11）、收音、組字四個分頁（分頁在網址上，`?tab=vowels`、`finals`、`build`）。每格寫字母、羅馬拼音與名稱，點了念出來：單獨念字母時語音會念成名稱（ㄱ 念成 기역），所以子音念配 ㅏ 的字（가）、母音念配 ㅇ 的字（아）。收音分頁是七種代表音與各自的寫法、雙收音念哪一個，點了念 아 加上那個收音。組字分頁：點初聲、中聲、終聲的格子，從下面的字母裡選，組成一個字並念出來（寫羅馬拼音）；旁邊輸入一個字可以拆開，寫出終聲單獨念時念什麼（例如 닭 的雙收音 ㄺ 念 [ㄱ]，念 [닥]）。字母表本身不算進度。
 - **課**（`/korean/lessons/<課 id>`）：左邊是說明（字母課有可以點來念的字表，發音規則課有示意與例詞，例詞寫寫法與念法），右邊是練習：字母課是「聽音選字」（按大的喇叭聽，四選一，可以切 0.75 倍或 1 倍），發音規則課是「這個詞怎麼念」（四個念法選一個，答完可以「念念看」）。第一次答錯的題目排到這一課最後再出一次；分數是第一次就答對的比例，80 分以上算完成，在課程地圖上打勾。分數先存在這個瀏覽器、做完馬上送出，送不出去下次打開韓文學習時再送；記的是最高分、上了幾次與第一次及格的時間，上完一課那天也算有學（連續天數與這週的圓圈）。
-  - **文法課**（第三、四段）：左邊是「怎麼接」（說明與變化表，變化後的那一欄是主色）與例句（韓文、中文、這一課的形式用主色淡底標出來、可以念；例句旁的 i 圓圈寫來源：Tatoeba 的寫句子編號與作者，自己寫的寫「例句由 AI 撰寫」），右邊是練習，有三種：選擇題（看中文選韓文）、填空（句子裡的空格從四個選項選一個，不用打字）、排序（點詞塊排成句子，排完按「檢查」；韓文語序可以換的題目，換過的順序也算對）。分數與完成跟上面一樣，文法練習第一版不進間隔複習。說明與題目由 AI 撰寫、經另一個 AI 盲審三輪（紀錄在 `grammar.json` 各課的 `review`），寫在標題旁的 i 圓圈；內容有錯時直接告訴站長（不做回報功能，站長的決定）。
+  - **文法課**（第三、四段）：左邊是「怎麼接」（說明與變化表，變化後的那一欄是主色）與例句（韓文、中文、這一課的形式用主色淡底標出來、可以念；例句旁的 i 圓圈寫來源：Tatoeba 的寫「Tatoeba #<句子編號> <作者> CC BY 2.0 FR」（韓文照原句、中文是本站翻的，寫在資料來源與授權的 `LICENSE.md`），自己寫的寫「例句由 AI 撰寫」），右邊是練習，有三種：選擇題（看中文選韓文）、填空（句子裡的空格從四個選項選一個，不用打字）、排序（點詞塊排成句子，排完按「檢查」；韓文語序可以換的題目，換過的順序也算對）。分數與完成跟上面一樣，文法練習第一版不進間隔複習。說明與題目由 AI 撰寫、經另一個 AI 盲審三輪（紀錄在 `grammar.json` 各課的 `review`），寫在標題旁的 i 圓圈；內容有錯時直接告訴站長（不做回報功能，站長的決定）。
   - 字母與發音規則的說明與題目由 AI 撰寫，題目經另一個 AI 盲審（每一輪是新的一個、只看題目與選項，三輪，紀錄在 `lessons.json` 各課的 `review`），例詞與題目的念法照韓國語基礎辭典的發音欄位核對（`node src/dev/korean-content.ts verify-pron`），寫在標題旁的 i 圓圈。怎麼念的選項都是音標形式，照韓文讀法念出來只有一個是答案。
-- **首頁卡片**：今天要複習幾張（大數字）、連續天數、新單字幾個、大約幾分鐘、這週七天的圓圈與「開始複習」；今天的都做完了改寫「今天複習完了」與明天要複習幾張。
+- **跟讀**（`/korean/shadowing`，帶 `?set=set-03` 練指定的一組，沒帶是今天的那一組）：一次一句，句子（韓文大字、念法、中文，句子旁的 i 圓圈寫來源，跟文法課的例句一樣）→「聽示範」（0.75 倍或 1 倍）→ 按紅色的按鈕錄自己的聲音、再按一次停止（最長 15 秒）→「重播比對」：示範與自己的錄音各一個播放鈕，「交替播放」示範、自己、示範、自己輪流放兩次；示範那一條一個字畫一條，自己的那一條是錄音的波形，兩條照念了幾秒畫長短，看得出語速 → 自己評「再練一次／差不多／很像」→「下一句」，最後一句是「看結果」。
+  - 句子：11 組、每組 6 到 8 句，幾乎都從文法課盲審過的例句挑（只有一句是另外加的），照文法課的順序由淺到深，每一組只用到前面教過的文法：自我介紹、這是什麼不是什麼、有沒有在哪裡、去哪裡做什麼、正式的說法、在哪裡做與也、和與的、不與不能、過去式與打算、想要與 -(으)세요、然後但是從…到…。組內也是由淺到深。句子與念法經另一個 AI 盲審兩輪。念法由 AI 照標準發音法寫成連著念的樣子（收音只寫 7 個代表音，寫出連音、硬音化、鼻音化，例如 [한구거는 재미이써요]、[여기 읻씀니다]）；兩種都標準的另外寫「也可以念 […]」（例如 한국의 [한구게]／[한구긔]、회사 [회사]／[훼사]），要特別注意的念法下面寫一句說明（例如 무슨 일 的 ㄴ 添加、밥 먹었어요 的 [밤]、갈 거예요 的 [꺼]）。
+  - 今天的那一組：照順序第一組在今天以前還沒練完的，今天練完了也不換（一整天都是同一組）；每組都練過之後照日期一天換一組。
+  - 存的是每組一列：最近一次的自評（每句再練一次 0、差不多 50、很像 100 的平均）、練了幾次、第一次練完的時間；每句都評完按「看結果」才存，先存在這個瀏覽器再送出，跟課一樣。練完一組那天也算有學（連續天數與這週的圓圈）。
+  - 語音與隱私：要用麥克風，第一次按錄音時瀏覽器才會問。錄音只留在這個分頁的記憶體，不上傳也不存檔，換句、離開頁面就清掉，麥克風錄完馬上關。語音辨識只在瀏覽器保證只在裝置上辨識時才出現：看瀏覽器有沒有提供「只在裝置上辨識」的功能判斷（規範的 `processLocally`），不看瀏覽器的名字；實測桌面版 Chrome 158 有，Safari 與 iOS 上的瀏覽器沒有這個功能，Chrome Android 會回報不能在裝置上辨識，都不會出現開關（Edge 與 Firefox 沒有實測，有提供才出現）。預設關、開關記在這台裝置，第一次打開要下載韓文的語言包；打開後錄音時一起辨識，跟原句照韓文字母比，沒對上的字用紅色波浪底線標出來。聲音不送到雲端，辨識結果也不存。
+- **首頁卡片**：今天要複習幾張（大數字）、連續天數、新單字幾個、大約幾分鐘、這週七天的圓圈、「開始複習」與「今天的跟讀」；今天的都做完了改寫「今天複習完了」與明天要複習幾張。
 - **朗讀**：用瀏覽器或裝置內建的韓文語音（`speechSynthesis`），優先挑在裝置上念的；Chrome 的 Google 語音是線上的，要念的字會送到 Google（只有詞與例句）。裝置沒有韓文語音時按下去寫「這台裝置沒有韓文語音」，到系統設定加入韓文語音後重新整理就能用（Linux 常常沒有）。
-- 不發通知、沒有排程、不連任何外部服務。存的資料是學過的單字與下次複習的時間、課的最高分與次數、每天學了多少（留 400 天）、連續天數與每日新單字的設定，只有自己看得到，刪除帳號時一起刪除。
+- 不發通知、沒有排程、不連任何外部服務。存的資料是學過的單字與下次複習的時間、課的最高分與次數、跟讀最近一次的自評與次數、每天學了多少（留 400 天）、連續天數與每日新單字的設定，只有自己看得到，刪除帳號時一起刪除；跟讀的錄音不存。
+
+### 資料來源與授權的查證（2026-12-03）
+
+查詢日期 2026-12-03。下面的數量是來源頁面寫的，標「未確認」的是頁面上查不到或沒有親眼看到檔案內容的。網站執行時不連這些來源：全部在開發時下載、整理成靜態檔。
+
+**結論**：詞庫的主體用韓國語基礎辭典的整包下載（有中文對譯、發音、漢字詞的原文與例句），分級與先後照國立國語院的〈韓國語學習用詞彙目錄〉；例句加上 Tatoeba；文法課綱照〈國際通用韓國語標準教育課程〉附的等級清單；發音規則照〈標準發音法〉自己改寫。這幾份都可以改作，辭典是 CC BY-SA（衍生的詞庫檔整份要用同樣的授權），其他只要標出處。
+
+#### 會用的
+
+| 來源 | 授權 | 改作、放進 MIT 的 repo | 下載 | 數量 | 用在哪裡 |
+|---|---|---|---|---|---|
+| 國立國語院〈한국어 학습용 어휘 목록〉（2003） | 公共누리（KOGL）第 1 類型：標出處就能用，可以商用、改作 | 可以：`LICENSE.md` 照 KOGL 的範例句型標出處，寫明不代表機關背書；違反條件授權自動終止 | 國立國語院網站「기타 자료」直接下載 xls／txt／hwp，免登入 | 5,965 詞：A 982、B 2,111、C 2,872；欄位有頻率順位、詞、詞性、簡短解釋、等級 | 單字的分級與先後順序（初級 A → B → C） |
+| 韓國語基礎辭典 krdict | 文字是 CC BY-SA 2.0 KR；圖片、影片、聲音、發音檔「個別設定」，不在這個授權裡 | 可以改作與商用，**衍生的詞庫 JSON 整份要用 CC BY-SA 2.0 KR**（或照授權第 4 條第 2 款改用之後的版本，例如 4.0），跟 MIT 的程式碼分開放、附授權檔；不收音檔與圖片；自己寫的課文不跟辭典內容混在同一個檔 | 整包 JSON／XML／Excel 三個 zip（2026-11-19 版，63–85 MB），免登入；Open API 要用 email 申請金鑰（每天 50,000 次），用不到：開發時用整包 | 53,671 個詞目（單字 51,555、片語 1,120、文法與表現 996）、73,635 個義項；初級 2,546、中級 9,068、高級 37,024；例句總數未確認 | 詞卡的主體：中文對譯（**是簡體**，要轉繁體）、發音（`[학꾜]`）、漢字詞的原文（`學校`，對台灣的學習者很有用）、例句；`target_code` 當 card id；「文法與表現」條目當文法課的參考 |
+| Tatoeba 的韓文句子 | CC BY 2.0 FR（韓文沒有 CC0 的句子）；音檔各自授權，不用 | 可以改作，沒有同樣方式分享的要求；每句保留句子 id 與作者帳號，標 CC BY 2.0 FR | 每週六更新的分語言檔（`kor_sentences_detailed`、`kor-cmn_links` 等，幾百 KB），不用帳號 | 韓文 16,028 句（母語者寫的 11,012 句）；直接跟中文對譯的 2,617 句，抽樣約六成是繁體（約 1,600 句），其他要轉繁體 | 例句、跟讀的句子 |
+| 〈국제 통용 한국어 표준 교육과정 적용 연구（4단계）〉（2017）附的「詞彙、文法等級清單」xlsx | 報告頁標公共누리第 1 類型（出處標示） | 可以，拿來當課綱；說明與例句自己寫 | 國立國語院報告頁點附件下載（直接請求下載網址會被擋，要從頁面點） | 文法 336 項（1–6 級：45、45、67、67、56、56）、詞彙 10,635 個（2018 年〈새국어생활〉的表）；xlsx 實際筆數未確認（2024 年的一篇論文用 309 項） | 文法課的課綱與分級 |
+| 〈표준 발음법〉（標準語規定第 2 部，文化體育觀光部告示 2017-13 號）、〈국어의 로마자 표기법〉（告示 2014-42 號） | 告示：韓國著作權法第 7 條第 2 款，國家的告示、公告、訓令不受保護；公共資料入口網的結構化版本標公共누리第 1 類型 | 條文可以自由引用、改寫；仍註明出處 | 國立國語院〈韓國語語文規範〉網站；公共資料入口網的 CSV（含用例） | 條文數未確認 | 收音與發音規則的課、字母表的羅馬拼音 |
+| 〈한국어 표준 교육과정〉（2020，文化體育觀光部告示 2020-54 號） | 告示（同上），文化部頁面標公共누리第 1 類型 | 可以 | 文化部網站的附件 PDF（40 頁） | 1–6 級的目標與內容體系，沒有文法或詞彙清單 | 各級要學到什麼的描述 |
+
+#### 有條件可以用（先不用）
+
+| 來源 | 授權與條件 | 為什麼先不用 |
+|---|---|---|
+| 우리말샘（opendict） | CC BY-SA 2.0 KR，但標了出處的用例著作權屬於原作者，不能收 | 125 萬個詞目，給母語者用的，對學習者太多；整包下載方式未確認 |
+| 標準國語大辭典 | 同上；登入會員後才能整包下載（Excel） | 只拿來核對發音與標準詞形時再考慮 |
+| Wiktionary／kaikki.org | CC BY-SA 4.0＋GFDL | 只有英文釋義；Wiktionary 的「Korean 5800」頻率表是抄國立國語院的清單，直接用原始檔 |
+| KERIS「모두의 한국어」單字表（公共資料入口網） | 標「이용허락범위 제한 없음」 | 1,885 筆，釋義與例句的原始來源未確認 |
+| Unicode Unihan（`kHangul` 欄位） | Unicode License V3，附授權聲明即可 | 辭典已經有漢字詞的原文，需要漢字逐字對照時再用 |
+| Mozilla Common Voice 韓文 | CC0（從資料頁的摘錄，頁面沒有直接讀到） | 驗證過的錄音只有約 2.5 小時，跟讀照計畫用瀏覽器的語音 |
+| Universal Dependencies 韓文樹庫 | CC BY-SA 3.0／4.0，部分原句的權利不明 | 不適合當例句 |
+| kengdic | README 與資料檔寫的授權不一致（MPL 2.0 或 LGPL／CC BY-SA 3.0） | 授權不清、只有韓英，不用 |
+| Wikidata 的韓文詞位 | CC0 | 只有約 1,300 個，幾乎沒有中文 |
+
+#### 不能用的
+
+| 來源 | 原因 |
+|---|---|
+| TOPIK 考古題（國立國際教育院） | 找不到任何開放授權，題目有著作權 |
+| 商業教材（Korean Grammar in Use、Talk To Me In Korean、How to Study Korean 等） | 保留所有權利；文法點的名稱是語言事實可以用，說明與例句一定要自己寫，不能照抄或改寫它們的內容 |
+| 모두의 말뭉치、세종 말뭉치 | 申請制、要審核與約定書，使用期限受原始資料限制，頁面公告目前暫停申請；不能再散布 |
+| AI Hub 的資料集 | 使用政策禁止提供、讓與、出借、販售，帶出國外要另外協議、只能用在學習 |
+| 標公共누리第 4 類型的報告與教材（標準教育課程的其他幾份研究報告、韓國語教授學習샘터的詞彙資料、世宗學堂財團的教材詞彙） | 禁止商業利用與改作，不能整理成我們的格式 |
+| GitHub 上沒寫授權的 TOPIK 單字表 | 授權不明；唯一標 MIT 的是重新整理國立國語院的清單，不能改變原資料的授權，直接用原始來源 |
+
+#### 中文意思要處理的事
+
+- 辭典的中文對譯是簡體，轉成繁體算改作，要在 `LICENSE.md` 寫出來。兩種不用新套件的做法：開發時用 macOS 內建的 ICU 轉換（`Hans-Hant`，只能逐字轉），再由 AI 改成台灣用語並抽查；或直接由 AI 轉寫、另一個 AI 盲審。自動檢查擋簡體字（`src/dev/korean-content.ts` 的 `check`）。
+- 辭典沒有中文的詞（有多少未確認，要看整包的內容）：站長決定先不收。
+
+#### 引用網址（查詢日期 2026-12-03）
+
+- 學習用詞彙目錄：https://www.korean.go.kr/front/etcData/etcDataView.do?mn_id=46&etc_seq=71
+- 韓國語基礎辭典：著作權政策 https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo 、整包下載 https://krdict.korean.go.kr/download/downloadPopup 、Open API https://krdict.korean.go.kr/kor/openApi/openApiInfo 、統計 https://krdict.korean.go.kr/statistic/dicStat 、CC BY-SA 2.0 KR 全文 https://creativecommons.org/licenses/by-sa/2.0/kr/legalcode
+- Tatoeba：下載 https://tatoeba.org/en/downloads 、使用條款 https://tatoeba.org/en/terms_of_use 、各語言統計 https://tatoeba.org/en/stats/sentences_by_language 、分語言檔 https://downloads.tatoeba.org/exports/per_language/kor/
+- 標準教育課程：2017 第 4 階段 https://www.korean.go.kr/front/reportData/reportDataView.do?mn_id=207&report_seq=932 、2018〈새국어생활〉的表 https://www.korean.go.kr/nkview/nklife/2018_2/28_0203.pdf 、2020 告示 https://www.mcst.go.kr/site/s_notice/press/pressView.jsp?pSeq=18482
+- 語文規範：標準語規定 https://korean.go.kr/kornorms/regltn/regltnView.do?regltn_code=0002&regltn_no=225 、羅馬字表記法 https://korean.go.kr/kornorms/regltn/regltnView.do?regltn_code=0004 、結構化資料 https://www.data.go.kr/data/15122678/fileData.do 、著作權法第 7 條 https://korea.legal/wiki/저작권법-제7조/ 、KOGL 第 1 類型 https://www.kogl.or.kr/info/licenseType1.do
+- 우리말샘與標準國語大辭典的著作權政策：https://kdict.korean.go.kr/info/copyright
+- Wiktionary／kaikki：https://kaikki.org/dictionary/Korean/index.html 、https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+- KERIS 單字表 https://www.data.go.kr/data/15133656/fileData.do 、Unihan https://www.unicode.org/license.txt 、Common Voice https://github.com/common-voice/cv-dataset 、kengdic https://github.com/garfieldnate/kengdic 、UD https://github.com/UniversalDependencies/UD_Korean-GSD
+- 不能用的：TOPIK https://www.topik.go.kr/ 、How to Study Korean https://howtostudykorean.com/ 、모두의 말뭉치 https://kli.korean.go.kr/main/requestMain.do?lang=en 、AI Hub https://www.aihub.or.kr/intrcn/guid/usagepolicy.do 、韓國語教授學習샘터 https://klp.korean.go.kr/kcenter/licensePolicy.do 、世宗學堂財團的資料 https://www.data.go.kr/biz/dcat/metadata/15159387.do 、第 4 類型的報告 https://www.korean.go.kr/front/reportData/reportDataView.do?mn_id=207&report_seq=581
+
+### 跟讀的瀏覽器查證（2026-12-03）
+
+查證日期 2026-12-03，來源列在這一節最後。Chrome 的部分是讀原始碼得出的，沒有在瀏覽器裡實測，動工時要在真的裝置上確認。
+
+#### 錄音與重播（不送任何地方）
+
+- 按錄音時才 `getUserMedia({ audio: true })`（使用者手勢裡，不在打開頁面時要權限），`MediaRecorder` 錄成 Blob，`URL.createObjectURL()` 交給 `<audio>` 重播；換句、離開頁面、Activity 把頁面藏起來時 `stop()` 麥克風的 track 並 `revokeObjectURL()`。
+- 格式交給瀏覽器（Chrome `audio/webm;codecs=opus`、Safari `audio/mp4`、Firefox `audio/ogg;codecs=opus`），只在同一個瀏覽器重播，不用轉檔。Safari／iOS 14.3、macOS Safari 14.1 起支援。
+- 波形：錄完用 `decodeAudioData` 解碼畫成一條（Web Audio，不用套件）。示範是 `speechSynthesis` 念的，**它的聲音拿不到**（沒有 API 能把朗讀導進 Web Audio），所以示範那一條只能畫成「示範的長度」或不畫；語速可以用朗讀的開始與結束時間，跟錄音去掉頭尾靜音後的長度粗略比。
+- 自評三個按鈕（再練一次／差不多／很像），結果存在 `korean_progress`。
+- iOS 的限制：念句子與播放都要在點擊的處理函式裡開始；麥克風開著時播放常被切到聽筒、音量變小（WebKit bug 218012），所以重播前先停掉麥克風的 track。
+- **不存錄音**：不上傳、不進資料庫或 Storage、不放 IndexedDB；關掉分頁就沒了。存錄音要多一個儲存服務、多一份要保護的個人資料（聲音），額度也會明顯變多。
+
+#### 語音辨識
+
+各瀏覽器的 `SpeechRecognition` 實際把聲音送到哪：
+
+| 瀏覽器 | 聲音送到哪 | 能不能要求只在裝置上辨識 |
+|---|---|---|
+| Chrome 桌面版 | 沒有裝置上的語言包時送 Google（`www.google.com/speech-api/full-duplex/v1`） | 139 起可以：`processLocally = true`，`SpeechRecognition.available()`／`install()`（使用者點按時下載約 60 MB 的語言包），原始碼的語言清單有 ko-KR；Linux 要 SSE4.1、Intel Mac 要 AVX |
+| Chrome Android | 交給 Android 上 Google 的系統辨識服務，會不會上雲端從網頁看不出來（未確認） | 不行：`available()` 一律回 unavailable |
+| Edge 桌面版 | Microsoft Azure（官方隱私白皮書寫明聲音會離開電腦，錄音不保存） | 正式版未確認（只有 Canary／Dev 開 flag） |
+| Safari macOS／iOS | Apple 的語音辨識（跟聽寫同一套）；WebKit 在系統支援時要求裝置上辨識，但有實測回報會提示送 Apple、離線不能用，算「可能送 Apple」 | 沒有 `processLocally` |
+| iOS 上的其他瀏覽器 | 有 `webkitSpeechRecognition` 物件，但 App 沒宣告用途時權限提示不會出現，可能不能用 | 沒有 |
+| Firefox 桌面版 160 起 | 只在裝置上辨識，不支援雲端；韓文要下載約 785 MB 的多語模型（下載前會問） | 一律在裝置上 |
+| Firefox Android | 不支援 | — |
+
+- 規範與各家都沒有替網站把隱私顧好：Chrome 在 `processLocally = false`（預設）時，有語言包就在裝置上、沒有就送 Google，網頁分不出這次是哪一種，要保證不送雲端就一定要明確設 `true`。
+- 站長的決定：只在 `processLocally` 可用時提供裝置上的辨識（實作見上面〈跟讀〉），預設關、存成這台裝置的偏好（`allhub:korean:asr`），拿不到裝置上的就不提供、不退回雲端；沒有做雲端辨識。
+- 辨識結果只在瀏覽器裡跟原句比對（照韓文字母拆開比，`lib/hangul.ts`），標出少念或念錯的字；文字與分數都不送伺服器，只存自評。
+
+#### 朗讀（speechSynthesis）也要注意的
+
+- 大部分平台的韓文語音在裝置上（macOS／iOS 的 Yuna 等、Windows 的 Heami、Android 的系統引擎）。**Chrome 桌面版的「Google 한국의」是雲端語音**（`localService` 是 false），要念的句子放在網址裡送到 Google；Edge 名稱有「Online (Natural)」的語音會送 Microsoft。送出去的只有課文，沒有使用者的資料，但對方看得到 IP。
+- 做法：優先挑 `localService` 為 true 的 ko 語音，只有雲端語音時照樣能用；使用聲明寫了線上語音會把要念的字送出去。
+- 偵測：`getVoices()` 一開始可能是空的，先呼叫一次、聽 `voiceschanged`、再等 1–2 秒，還是沒有 ko 開頭的語音（Chrome Android 可能是 `ko_KR`，先把底線換成連字號）就寫「這台裝置沒有韓文語音」，並說明怎麼在系統設定加；Linux 常常沒有。
+
+#### Permissions-Policy
+
+- `next.config.ts` 全站 `microphone=(self)`（站長同意），`src/__tests__/security-headers.test.ts` 檢查。
+- **為什麼是全站 `(self)`**：同源的頂層頁面可以要求麥克風（仍要使用者同意），跨網域的 iframe（YouTube 播放器、Geetest）一律拿不到，就算 iframe 寫了 `allow="microphone"` 也一樣；明寫 `(self)` 比整個不寫還嚴。
+- **為什麼不能只開 `/korean/*`**：policy 跟著文件走，是載入那一頁時從回應標頭算出來的；App Router 用 `<Link>` 換頁不會建立新文件，從首頁點進 `/korean` 時沿用的是首頁那份 `microphone=()`，`getUserMedia` 會丟 `NotAllowedError`。只有直接開網址或重新整理才會生效，很容易被之後新增的一個連結弄壞。
+- `SpeechRecognition` 的 `start()` 也受 `microphone` 管；另一個 policy `on-device-speech-recognition`（只管 `available()`／`install()`）預設就是 `self`，不用寫，也不要加進 `()`。
+- 只有 Chromium 系（Chrome、Edge、Samsung Internet）看這個標頭，Safari 與 Firefox 不支援，兩邊都不受影響。
+
+#### 來源（查詢日期 2026-12-03）
+
+- Web Speech API 規範（隱私、`processLocally`、`start()` 要求 microphone 權限）：https://webaudio.github.io/web-speech-api/
+- MDN：https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API 、https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally
+- Chrome 的裝置上辨識：https://groups.google.com/a/chromium.org/g/chrome-ai-dev-preview-discuss/c/Rlyc2uAsFCY 、雲端端點 https://chromium.googlesource.com/chromium/src/+/HEAD/content/browser/speech/network_speech_recognition_engine_impl.cc 、Android 不支援 https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/browser/speech/on_device_speech_recognition_impl.cc 、語言清單 https://chromium.googlesource.com/chromium/src/+/HEAD/components/soda/soda_installer.cc
+- Chrome 的 Google 雲端語音：https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/browser/resources/network_speech_synthesis/mv3/manifest.json
+- Edge：https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper 、https://learn.microsoft.com/en-us/microsoft-edge/web-platform/speech-recognition-api
+- Safari：https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/speech/cocoa/WebSpeechRecognizerTask.mm 、https://blog.addpipe.com/apple-speechanalyzer-api/ 、https://bugs.webkit.org/show_bug.cgi?id=239816
+- Firefox 160：https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/160
+- MediaRecorder：https://webkit.org/blog/11353/mediarecorder-api/ 、iOS 音量 https://bugs.webkit.org/show_bug.cgi?id=218012
+- 朗讀的聲音拿不到：https://lists.w3.org/Archives/Public/public-speech-api/2017Jun/0001.html
+- Permissions Policy 規範（policy 跟著文件）：https://w3c.github.io/webappsec-permissions-policy/ 、瀏覽器支援 https://github.com/mdn/browser-compat-data/blob/main/http/headers/Permissions-Policy.json
+- Next.js 站內換頁不重新載入：https://nextjs.org/docs/app/getting-started/linking-and-navigating#client-side-transitions
 
 ## 網站通知
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkLessons, checkVocab, phoneticProblems, pronClaims, readIndex, readLessonLock, readLessons, readLock, readVocabFiles, simplifiedIn } from "@/dev/korean-content";
-import type { LessonContent, PronItem } from "../lesson-rules";
+import { checkLessons, checkShadowing, checkVocab, phoneticProblems, pronClaims, pronProblems, readIndex, readLessonLock, readLessons, readLock, readShadowing, readVocabFiles, simplifiedIn } from "@/dev/korean-content";
+import { sourceNote, type LessonContent, type PronItem } from "../lesson-rules";
+import type { ShadowContent, ShadowSet } from "../shadowing-rules";
 import { VOCAB_LOADERS } from "../content/vocab/loaders";
 import type { VocabEntry, VocabIndex } from "../vocab";
 
@@ -100,9 +101,10 @@ describe("字母課與發音規則課的內容", () => {
     expect(sentences.filter((sentence) => !(/^tatoeba:\d+$/.test(sentence.src) && sentence.by) && sentence.src !== "ai")).toEqual([]);
   });
 
-  it("lessons.lock 只增不減：發過的課都還在，或標了 retired", () => {
-    const items = new Set(content.lessons.map((lesson) => `lesson:${lesson.id}`));
-    const retired = new Set(content.retired.map((id) => `lesson:${id}`));
+  it("lessons.lock 只增不減：發過的課與跟讀的組都還在，或標了 retired", () => {
+    const shadowing = readShadowing();
+    const items = new Set([...content.lessons.map((lesson) => `lesson:${lesson.id}`), ...shadowing.sets.map((set) => `shadow:${set.id}`)]);
+    const retired = new Set([...content.retired.map((id) => `lesson:${id}`), ...shadowing.retired.map((id) => `shadow:${id}`)]);
 
     expect(lessonLock.filter((item) => !items.has(item) && !retired.has(item))).toEqual([]);
     expect([...items].filter((item) => !lessonLock.includes(item))).toEqual([]);
@@ -235,5 +237,126 @@ describe("文法課的檢查擋得住", () => {
 
   it("練習少於 5 題", () => {
     expect(check({ quiz: { kind: "grammar", items: items.slice(0, 4) } })).toHaveLength(1);
+  });
+});
+
+describe("跟讀的句子", () => {
+  const shadowing = readShadowing();
+  const lessons = readLessons();
+  const sentences = shadowing.sets.flatMap((set) => set.sentences);
+
+  it("格式、念法、簡體字與「·」都通過檢查：每組 6 到 8 句，照文法課的順序由淺到深", () => {
+    expect(shadowing.sets.length).toBeGreaterThanOrEqual(6);
+    expect(checkShadowing(shadowing, readLessonLock(), lessons)).toEqual([]);
+  });
+
+  it("句子大多從盲審過的文法課例句挑，來源與作者跟文法課的同一句一樣（Tatoeba 的原句不改，中文可以為跟讀重寫）；每句都標了練的文法課（第 2 輪盲審）", () => {
+    const grammar = new Map(lessons.lessons.flatMap((lesson) => (lesson.sentences ?? []).map((sentence) => [sentence.ko, sentence] as const)));
+    const grammarIds = new Set(lessons.lessons.filter((lesson) => lesson.quiz.kind === "grammar").map((lesson) => lesson.id));
+    const picked = sentences.filter((sentence) => grammar.has(sentence.ko));
+
+    expect(picked.length).toBeGreaterThan(sentences.length * 0.9);
+    expect(picked.filter((sentence) => grammar.get(sentence.ko)!.src !== sentence.src || grammar.get(sentence.ko)!.by !== sentence.by)).toEqual([]);
+    expect(sentences.filter((sentence) => !sentence.lesson || !grammarIds.has(sentence.lesson))).toEqual([]);
+  });
+
+  it("Tatoeba 的句子都記了句子編號與作者帳號（CC BY 2.0 FR 要標出處），其他的標 ai", () => {
+    expect(sentences.filter((sentence) => !(/^tatoeba:\d+$/.test(sentence.src) && sentence.by) && !(sentence.src === "ai" && sentence.by === undefined))).toEqual([]);
+  });
+
+  it("句子旁 i 圓圈的來源一則不超過 40 字（站長的規則，算法同 info-tip-text.test.ts），作者照 CC BY 寫完整不截斷，文法課的例句也一樣", () => {
+    const tatoeba = [...lessons.lessons.flatMap((lesson) => lesson.sentences ?? []), ...sentences].filter((sentence) => sentence.src.startsWith("tatoeba:"));
+
+    expect(tatoeba.length).toBeGreaterThan(50);
+    expect(tatoeba.filter((sentence) => !sourceNote(sentence).includes(` ${sentence.by} `) || !sourceNote(sentence).includes("CC BY 2.0 FR"))).toEqual([]);
+    expect(tatoeba.map((sentence) => sourceNote(sentence)).filter((note) => note.replace(/\s+/g, "").length > 40)).toEqual([]);
+  });
+
+  it("每組都有另一個 AI 盲審的紀錄（規劃的〈內容的產生與審查〉）：第 1 輪起依序排", () => {
+    expect(shadowing.sets.filter((set) => !set.review?.length).map((set) => set.id)).toEqual([]);
+    expect(shadowing.sets.every((set) => set.review![0].round === 1)).toBe(true);
+  });
+});
+
+describe("句子的念法也是音標形式（標準發音法），字與字之間照韓文的空格分開", () => {
+  it("每個詞照 phoneticProblems 檢查：한구거를 공부하고 이써요 通過，寫成原本的拼寫不通過", () => {
+    expect(pronProblems("한구거를 공부하고 이써요")).toEqual([]);
+    expect(pronProblems("한국어를 공부하고 있어요").length).toBeGreaterThan(0);
+  });
+
+  it("連著念的兩個詞之間照樣會變：몇 시 念 [멷 씨]、밥 먹어요 念 [밤 머거요]、못 해요 念 [모 태요]", () => {
+    expect(pronProblems("멷 시")).toHaveLength(1);
+    expect(pronProblems("멷 씨")).toEqual([]);
+    expect(pronProblems("밥 머거요")).toHaveLength(1);
+    expect(pronProblems("밤 머거요")).toEqual([]);
+    expect(pronProblems("몯 해요")).toHaveLength(1);
+  });
+
+  it("括號、標點與連續的空格不行", () => {
+    expect(pronProblems("[방 이써요]").length).toBeGreaterThan(0);
+    expect(pronProblems("방 이써요.").length).toBeGreaterThan(0);
+    expect(pronProblems("방  이써요").length).toBeGreaterThan(0);
+  });
+});
+
+describe("跟讀的檢查擋得住", () => {
+  const sentence = { ko: "방 있어요?", pron: "방 이써요", zh: "有房間嗎？", src: "ai", lesson: "grammar-isseoyo" };
+  const set = (overrides: Partial<ShadowSet> = {}): ShadowSet => ({ id: "set-01", title: "有沒有", sentences: Array.from({ length: 6 }, (_, i) => ({ ...sentence, ko: `${"방".repeat(i + 1)} 있어요?`, pron: `${"방".repeat(i + 1)} 이써요` })), ...overrides });
+  const grammarLesson = (id: string, sentences: LessonContent["lessons"][number]["sentences"] = []): LessonContent["lessons"][number] => ({ id, stage: 3, title: "", heading: "", body: [], sentences, quiz: { kind: "grammar", items: [] } });
+  const grammar: LessonContent = {
+    lessons: [grammarLesson("grammar-isseoyo", [{ ko: "교실에 아무도 없어요.", zh: "教室裡一個人也沒有。", mark: ["없어요"], src: "tatoeba:13576001", by: "LeviHighway" }]), grammarLesson("grammar-e")],
+    retired: [],
+  };
+  const check = (content: ShadowContent, lock = ["shadow:set-01"]) => checkShadowing(content, lock, grammar);
+  const withFirst = (overrides: Partial<ShadowSet["sentences"][number]>) => set({ sentences: [{ ...set().sentences[0], ...overrides }, ...set().sentences.slice(1)] });
+
+  it("寫好的通過", () => {
+    expect(check({ sets: [set()], retired: [] })).toEqual([]);
+  });
+
+  it("一組少於 6 句或多於 8 句", () => {
+    expect(check({ sets: [set({ sentences: set().sentences.slice(0, 5) })], retired: [] })).toHaveLength(1);
+  });
+
+  it("念法不是音標形式、詞數跟韓文對不上", () => {
+    expect(check({ sets: [withFirst({ pron: "방 있어요" })], retired: [] }).length).toBeGreaterThan(0);
+    expect(check({ sets: [withFirst({ pron: "방이써요" })], retired: [] })).toHaveLength(1);
+  });
+
+  it("另一種念法也要是音標形式、詞數對得上，跟念法一樣的不用寫", () => {
+    expect(check({ sets: [withFirst({ alt: "방 있어요" })], retired: [] }).length).toBeGreaterThan(0);
+    expect(check({ sets: [withFirst({ alt: "방 이써요" })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ alt: "방 이서요" })], retired: [] })).toEqual([]);
+  });
+
+  it("說明是空的、有簡體字或超過 40 字（跟 i 圓圈同一條規則）", () => {
+    expect(check({ sets: [withFirst({ note: "" })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ note: "这里多念一个 ㄴ" })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ note: "收音念成代表音".repeat(6) })], retired: [] })).toHaveLength(1);
+  });
+
+  it("Tatoeba 的句子沒有作者、中文有簡體字", () => {
+    expect(check({ sets: [withFirst({ src: "tatoeba:5" })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ zh: "有房间吗？" })], retired: [] })).toHaveLength(1);
+  });
+
+  it("沒標練的是哪一課文法課、標的不是文法課；跟文法課同一句卻改了來源", () => {
+    expect(check({ sets: [withFirst({ lesson: undefined })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ lesson: "rule-liaison" })], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [withFirst({ ko: "교실에 아무도 없어요.", pron: "교시레 아무도 업써요" })], retired: [] })).toHaveLength(1);
+  });
+
+  it("組照文法課的順序排：後一組教到的課比前一組早", () => {
+    const later = set({ sentences: set().sentences.map((item) => ({ ...item, lesson: "grammar-e" })) });
+    const earlier = set({ id: "set-02", sentences: set().sentences.map((item) => ({ ...item, ko: item.ko.replace("있어요", "있어요!"), lesson: "grammar-isseoyo" })) });
+
+    expect(check({ sets: [later, earlier], retired: [] }, ["shadow:set-01", "shadow:set-02"])).toHaveLength(1);
+    expect(check({ sets: [earlier, later], retired: [] }, ["shadow:set-01", "shadow:set-02"])).toEqual([]);
+  });
+
+  it("新的組沒寫進 lessons.lock；發過的組不見了又沒標 retired", () => {
+    expect(check({ sets: [set()], retired: [] }, [])).toHaveLength(1);
+    expect(check({ sets: [], retired: [] })).toHaveLength(1);
+    expect(check({ sets: [], retired: ["set-01"] })).toEqual([]);
   });
 });

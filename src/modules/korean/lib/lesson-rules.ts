@@ -21,6 +21,9 @@ export type PronQuiz = { kind: "pron"; items: PronItem[] };
 /** 文法課的例句 mark 是要標色的文法形式 src 是 tatoeba:<句子 id> 或 ai by 是 Tatoeba 的作者帳號 */
 export type GrammarSentence = { ko: string; zh: string; mark: string[]; src: string; by?: string };
 
+/** 例句旁 i 圓圈寫的來源 文法課的例句與跟讀共用 作者照授權要求寫完整 中文是本站翻的寫在 LICENSE.md */
+export const sourceNote = (sentence: { src: string; by?: string }) => (sentence.src === "ai" ? "例句由 AI 撰寫" : `Tatoeba #${sentence.src.slice("tatoeba:".length)} ${sentence.by} CC BY 2.0 FR`);
+
 /** 填空的空格 */
 export const BLANK = "___";
 

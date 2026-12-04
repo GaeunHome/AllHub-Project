@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressRow, StudySummary } from "../../service/study";
-import { courseView, todayView } from "../korean-view";
+import { courseView, shadowView, todayView } from "../korean-view";
 
 const summary = (overrides: Partial<StudySummary> = {}): StudySummary => ({ dueByDay: {}, days: [], learned: 0, dailyNew: 10, streak: { days: 0, best: 0, last: null }, ...overrides });
 
@@ -59,7 +59,7 @@ describe("課程地圖（站長的決定：課不鎖順序，主色標建議的�
     { no: 1, title: "韓文字母", sub: "", lessons: [{ id: "letters-vowels", title: "基本母音" }, { id: "letters-consonants", title: "基本子音" }, { id: "letters-aspirated", title: "激音與硬音" }] },
     { no: 2, title: "收音與發音規則", sub: "", lessons: [{ id: "rule-finals", title: "代表音" }, { id: "rule-liaison", title: "連音", ko: "연음" }] },
   ];
-  const row = (item: string, completedAt: string | null, bestScore = 90): ProgressRow => ({ item, bestScore, attempts: 1, completedAt });
+  const row = (item: string, completedAt: string | null, bestScore = 90): ProgressRow => ({ item, bestScore, attempts: 1, completedAt, updatedAt: completedAt ?? "2026-12-03T02:00:00Z" });
 
   it("建議的下一課是照順序第一個還沒及格的：上過沒及格的也算還沒完成", () => {
     const view = courseView(stages, [row("lesson:letters-vowels", "2026-12-03T02:00:00Z"), row("lesson:letters-consonants", null, 60), row("lesson:rule-liaison", "2026-12-03T03:00:00Z")]);
@@ -89,5 +89,47 @@ describe("課程地圖（站長的決定：課不鎖順序，主色標建議的�
     expect(courseView(stages, first).next).toBe("rule-finals");
     expect(courseView(stages, all).next).toBeNull();
     expect(courseView(stages, all).stages.every((stage) => !stage.current)).toBe(true);
+  });
+});
+
+describe("今天的跟讀（學習首頁的卡片，快取外面用目前的台北日期挑）", () => {
+  const sets = [
+    { id: "set-01", title: "自我介紹", sentences: [{ ko: "저는 대학생입니다.", zh: "我是大學生。" }] },
+    { id: "set-02", title: "這是什麼", sentences: [{ ko: "이게 뭐예요?", zh: "這是什麼？" }] },
+  ];
+  const practiced = (id: string, completedAt: string, updatedAt = completedAt, bestScore = 50): ProgressRow => ({ item: `shadow:${id}`, bestScore, attempts: 1, completedAt, updatedAt });
+
+  it("還沒練過：今天是第一組，卡片寫第一句與中文", () => {
+    const view = shadowView(sets, [], LATE_NIGHT);
+
+    expect(view.today).toEqual({ id: "set-01", no: 1, title: "自我介紹", ko: "저는 대학생입니다.", zh: "我是大學生。" });
+    expect(view.practicedToday).toBe(false);
+  });
+
+  it("今天練完了：還是同一組，標今天練過了，那一組打勾", () => {
+    const view = shadowView(sets, [practiced("set-01", "2026-12-03T14:00:00Z")], LATE_NIGHT);
+
+    expect(view.today?.id).toBe("set-01");
+    expect(view.practicedToday).toBe(true);
+    expect(view.sets.map((set) => [set.no, set.done, set.today])).toEqual([
+      [1, true, true],
+      [2, false, false],
+    ]);
+  });
+
+  it("過了台北午夜換下一組，昨天練的那組不算今天練過", () => {
+    const view = shadowView(sets, [practiced("set-01", "2026-12-03T14:00:00Z")], AFTER_MIDNIGHT);
+
+    expect(view.today?.id).toBe("set-02");
+    expect(view.practicedToday).toBe(false);
+  });
+
+  it("都練過以後照日期輪流（12/3 比起點 12/7 早 4 天，兩組輪到第一組）；最後一次練是今天就算今天練過", () => {
+    const all = [practiced("set-01", "2026-11-20T02:00:00Z", "2026-12-03T14:00:00Z"), practiced("set-02", "2026-11-21T02:00:00Z")];
+    const view = shadowView(sets, all, LATE_NIGHT);
+
+    expect(view.sets.every((set) => set.done)).toBe(true);
+    expect(view.today?.id).toBe("set-01");
+    expect(view.practicedToday).toBe(true);
   });
 });

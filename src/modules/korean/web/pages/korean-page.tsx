@@ -9,6 +9,7 @@ import { InfoTip } from "@/core/ui/info-tip";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { COURSE_STAGES, LOCKED_STAGES } from "../../lib/lessons";
+import { SHADOW_SETS } from "../../lib/shadowing";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
 import { cachedProgress, cachedSummary } from "../../service/cached";
@@ -16,7 +17,7 @@ import { DailyNewPicker } from "../components/daily-new-picker";
 import { KoreanBanner } from "../components/korean-banner";
 import { PendingChip } from "../components/pending-chip";
 import { WeekDots } from "../components/week-dots";
-import { courseView, todayView, type CourseStageView, type TodayView } from "../korean-view";
+import { courseView, shadowView, todayView, type CourseStageView, type ShadowView, type TodayView } from "../korean-view";
 
 /** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
@@ -45,8 +46,10 @@ export function KoreanPage({ info }: { info: ModuleInfo }) {
 async function KoreanOverview() {
   const user = await requireModule("korean");
   const [summary, progress] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id)]);
-  const view = todayView(summary, VOCAB_TOTAL, new Date());
+  const now = new Date();
+  const view = todayView(summary, VOCAB_TOTAL, now);
   const course = courseView(COURSE_STAGES, progress);
+  const shadow = shadowView(SHADOW_SETS, progress, now);
   return (
     <div className="kr-columns">
       <div className="page-stack gap-6">
@@ -62,6 +65,7 @@ async function KoreanOverview() {
           <StreakCard id="kr-streak-wide" view={view} />
         </div>
         <HangulCard />
+        <ShadowCard view={shadow} />
         <VocabCard view={view} />
       </div>
     </div>
@@ -213,6 +217,50 @@ function HangulCard() {
           </span>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** 今天的跟讀 寫第一句與中文 下面每一組一顆膠囊 練過的打勾 今天的是主色 */
+function ShadowCard({ view }: { view: ShadowView }) {
+  if (!view.today) return null;
+  return (
+    <section aria-labelledby="kr-shadow" className="card stack">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="kr-shadow" className="kr-heading flex items-center gap-2 text-lg">
+          <Icon name="message-circle" className="size-5" />
+          今天的跟讀
+        </h2>
+        <Link href="/korean/shadowing" className="card-header-link" aria-label={`開始今天的跟讀 第 ${view.today.no} 組 ${view.today.title}`}>
+          開始
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
+      <div className="stack gap-1.5">
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          第 {view.today.no} 組 {view.today.title}
+          {view.practicedToday && (
+            <span className="inline-flex items-center gap-1 text-sm text-success">
+              <Icon name="check" className="size-4" />
+              今天練過了
+            </span>
+          )}
+        </span>
+        <p lang="ko" className="kr-display text-xl font-semibold">
+          {view.today.ko}
+        </p>
+        <p>{view.today.zh}</p>
+      </div>
+      <ul className="kr-pills" aria-label="跟讀的每一組">
+        {view.sets.map((set) => (
+          <li key={set.id}>
+            <Link href={`/korean/shadowing?set=${set.id}`} className="kr-pill" data-done={set.done ? "" : undefined} data-next={set.today ? "" : undefined} aria-label={`第 ${set.no} 組 ${set.title}${set.done ? "，練過了" : ""}${set.today ? "，今天的跟讀" : ""}`}>
+              {set.done && <Icon name="check" className="size-3.5" />}
+              {set.no} {set.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

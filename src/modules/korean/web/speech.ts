@@ -18,8 +18,18 @@ export function pickKoreanVoice<T extends VoiceLike>(voices: readonly T[]): T | 
 /** getVoices 一開始可能是空的 等 voiceschanged 再多等一下 還沒有才算沒有 */
 const WAIT_MS = 1500;
 
+/** 聽音選字與跟讀的語速 慢速是給聽不清楚時用的 平常的語速跟字卡一樣 */
+export const SPEECH_RATES = [
+  { id: "slow", label: "0.75 倍", rate: 0.7 },
+  { id: "normal", label: "1 倍", rate: 0.9 },
+] as const;
+export type SpeechRateId = (typeof SPEECH_RATES)[number]["id"];
+
+/** 開始與念完 跟讀用來量示範多長 念完再接著放錄音 finished 是 false 時是被打斷或念不出來 */
+export type SpeakEvents = { onStart?: () => void; onEnd?: (finished: boolean) => void };
+
 /** rate 是語速 平常 0.9 慢速練習用 0.75 倍 */
-export type KoreanVoice = { status: "loading" | "ready" | "missing"; speak: (text: string, rate?: number) => boolean };
+export type KoreanVoice = { status: "loading" | "ready" | "missing"; speak: (text: string, rate?: number, events?: SpeakEvents) => boolean };
 
 export function useKoreanVoice(): KoreanVoice {
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
@@ -43,7 +53,7 @@ export function useKoreanVoice(): KoreanVoice {
   }, []);
 
   const speak = useCallback(
-    (text: string, rate = 0.9) => {
+    (text: string, rate = 0.9, events: SpeakEvents = {}) => {
       const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
       if (!synth || !voice) return false;
       synth.cancel();
@@ -51,6 +61,13 @@ export function useKoreanVoice(): KoreanVoice {
       utterance.voice = voice;
       utterance.lang = voice.lang.replace("_", "-");
       utterance.rate = rate;
+      const { onStart, onEnd } = events;
+      if (onStart) utterance.onstart = onStart;
+      // 被下一次 cancel 打斷時是 error 也要通知 等著接下一段的才不會卡住
+      if (onEnd) {
+        utterance.onend = () => onEnd(true);
+        utterance.onerror = () => onEnd(false);
+      }
       synth.speak(utterance);
       return true;
     },

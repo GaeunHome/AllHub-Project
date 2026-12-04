@@ -155,6 +155,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
   - [Tatoeba](https://tatoeba.org) 的例句：CC BY 2.0 FR，每句留著句子編號與作者帳號。
   - 字母與發音規則的課（`lessons.json`）：例詞的念法來自韓國語基礎辭典，跟詞庫同樣以 CC BY-SA 2.0 KR 提供；說明與題目由 AI 撰寫。
   - 文法課（`grammar.json`）：例句大多是 Tatoeba 的句子（CC BY 2.0 FR，每句留著句子編號與作者帳號），說明、題目與中文翻譯是自己寫的。
+  - 跟讀（`shadowing.json`）：句子從文法課的例句挑（Tatoeba 的一樣留著句子編號與作者帳號），念法由 AI 照標準發音法撰寫。
 - 股價：臺灣證券交易所與證券櫃檯買賣中心的 OpenAPI。
 - 假日：行政院人事行政總處的辦公日曆表（政府資料開放平臺）。
 - 自動兌換的兌換碼清單：社群整理的 [hoyo-codes](https://github.com/seriaati/hoyo-codes)。

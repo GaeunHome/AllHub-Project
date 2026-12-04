@@ -31,7 +31,7 @@ describe("作答同步的 Route Handler：用 expireTags 讓對應的 tag 失效
     expect(vi.mocked(updateTag)).not.toHaveBeenCalled();
   });
 
-  it("只有課的分數：課的進度、每天的量與設定（連續天數）", async () => {
+  it("只有課的分數或跟讀的自評：進度、每天的量與設定（連續天數）", async () => {
     service.syncStudy.mockResolvedValue(result(0, 1));
 
     await POST(request());
