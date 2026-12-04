@@ -18,6 +18,9 @@ export const DAY_RETENTION_DAYS = 400;
 /** 一次同步最多幾題 瀏覽器累積到這麼多就先送 */
 export const SYNC_MAX_ANSWERS = 500;
 export const SYNC_FLUSH_AT = 50;
+/** 一次同步最多幾筆課的分數 進度表的 item id 資料庫限 60 字 */
+export const SYNC_MAX_PROGRESS = 100;
+export const PROGRESS_ITEM_MAX_LENGTH = 60;
 /** 作答時間只收現在往前 14 天到往後 5 分鐘 時鐘差太多的那一題丟掉 */
 export const ANSWER_MAX_AGE_MS = 14 * 86_400_000;
 export const ANSWER_MAX_AHEAD_MS = 5 * 60_000;

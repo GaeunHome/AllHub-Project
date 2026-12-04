@@ -1,6 +1,7 @@
 import { addDaysToKey, taipeiDateKey, weekdayOfKey } from "@/core/time";
+import { lessonItemId, type Lesson } from "../lib/lesson-rules";
 import { EXTRA_NEW, estimateMinutes, liveStreak, type DailyNew } from "../lib/rules";
-import type { StudySummary } from "../service/study";
+import type { ProgressRow, StudySummary } from "../service/study";
 
 // 今天由這裡用目前的台北日期挑 快取裡沒有現在的時間 過了午夜不會多算一天
 
@@ -58,5 +59,24 @@ export function todayView(summary: StudySummary, total: number, now: Date): Toda
     total,
     dailyNew: summary.dailyNew,
     extraNew: Math.min(EXTRA_NEW, remaining),
+  };
+}
+
+/** 課程地圖的一課 next 是建議的下一課 */
+export type CourseLesson = { id: string; label: string; done: boolean; next: boolean };
+export type CourseStageView = { no: number; title: string; sub: string; lessons: CourseLesson[]; done: number; total: number; current: boolean };
+
+type StageInput = { no: number; title: string; sub: string; lessons: readonly Pick<Lesson, "id" | "title" | "ko">[] };
+
+/** 課不鎖順序 照課程地圖的順序 第一個還沒及格的是建議的下一課 都完成了就沒有 */
+export function courseView(stages: readonly StageInput[], progress: readonly ProgressRow[]): { stages: CourseStageView[]; next: string | null } {
+  const completed = new Set(progress.filter((row) => row.completedAt !== null).map((row) => row.item));
+  const next = stages.flatMap((stage) => stage.lessons).find((lesson) => !completed.has(lessonItemId(lesson.id)))?.id ?? null;
+  return {
+    next,
+    stages: stages.map((stage) => {
+      const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, label: lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title, done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
+      return { no: stage.no, title: stage.title, sub: stage.sub, lessons, done: lessons.filter((lesson) => lesson.done).length, total: lessons.length, current: lessons.some((lesson) => lesson.next) };
+    }),
   };
 }

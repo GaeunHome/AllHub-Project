@@ -1,0 +1,16 @@
+# 韓文學習發出去的課 id 只增不減 不能重用 進度表的 item id 由 src/dev/korean-content.ts 的 check 檢查
+lesson:letters-vowels
+lesson:letters-consonants
+lesson:letters-aspirated
+lesson:letters-compound
+lesson:letters-syllables
+lesson:rule-finals
+lesson:rule-double-finals
+lesson:rule-liaison
+lesson:rule-tensing
+lesson:rule-nasalization
+lesson:rule-lateralization
+lesson:rule-palatalization
+lesson:rule-aspiration
+lesson:rule-h-drop
+lesson:rule-n-insertion

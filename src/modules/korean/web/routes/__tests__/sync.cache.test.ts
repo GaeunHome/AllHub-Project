@@ -5,7 +5,7 @@ import { expiredTags, mocksOf } from "@/dev/test-helpers";
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("../../../service/sync", { spy: true });
 
-const service = mocksOf(await import("../../../service/sync"), "syncAnswers");
+const service = mocksOf(await import("../../../service/sync"), "syncStudy");
 const { POST } = await import("../sync");
 
 const request = () =>
@@ -15,15 +15,15 @@ const request = () =>
     body: JSON.stringify({ answers: [{ card: "w:1", rating: 3, at: new Date().toISOString() }] }),
   });
 
-const result = (saved: number) => ({ saved, skipped: 0, rejected: 0, cards: [], serverTime: new Date().toISOString() });
+const result = (saved: number, lessons = 0) => ({ saved, skipped: 0, rejected: 0, cards: [], progress: { saved: lessons, skipped: 0, rejected: 0 }, serverTime: new Date().toISOString() });
 
 beforeEach(() => {
-  service.syncAnswers.mockReset();
+  service.syncStudy.mockReset();
 });
 
 describe("作答同步的 Route Handler：用 expireTags 讓對應的 tag 失效", () => {
   it("有寫入：卡片、每天的量與設定（連續天數）", async () => {
-    service.syncAnswers.mockResolvedValue(result(2));
+    service.syncStudy.mockResolvedValue(result(2));
 
     expect((await POST(request())).status).toBe(200);
 
@@ -31,8 +31,16 @@ describe("作答同步的 Route Handler：用 expireTags 讓對應的 tag 失效
     expect(vi.mocked(updateTag)).not.toHaveBeenCalled();
   });
 
+  it("只有課的分數：課的進度、每天的量與設定（連續天數）", async () => {
+    service.syncStudy.mockResolvedValue(result(0, 1));
+
+    await POST(request());
+
+    expect(expiredTags()).toEqual(["korean:days", "korean:progress", "korean:settings"]);
+  });
+
   it("都是重送或丟掉的：不失效", async () => {
-    service.syncAnswers.mockResolvedValue(result(0));
+    service.syncStudy.mockResolvedValue(result(0));
 
     await POST(request());
 

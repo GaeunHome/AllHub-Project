@@ -1,4 +1,4 @@
-# 韓文學習的詞庫：來源與授權
+# 韓文學習的詞庫與課程：來源與授權
 
 這個資料夾（`src/modules/korean/lib/content/`）裡的資料**不在本專案的 MIT 授權範圍內**，照各自來源的授權使用。程式碼（包括產生這些檔案的 `src/dev/korean-content.ts`）照舊是 MIT。這份檔案不能刪。
 
@@ -10,13 +10,15 @@
 |---|---|---|
 | `vocab/a-*.json` | CC BY-SA 2.0 KR（整份） | 韓國語基礎辭典、學習用詞彙目錄、Tatoeba 的例句 |
 | `vocab/index.json`、`ids.lock`、`vocab/loaders.ts` | 卡片 id 是韓國語基礎辭典的詞條編號，跟詞庫檔同樣標 CC BY-SA 2.0 KR | 同上 |
+| `lessons.json` | CC BY-SA 2.0 KR（整份） | 發音規則課的例詞與題目的念法來自韓國語基礎辭典（每個記了詞條編號 `krdict:<編號>`）；說明、中文意思、干擾選項與解說由 AI 撰寫 |
+| `hangul.json`、`lessons.lock` | 字母、名稱與羅馬拼音是韓文字母與國語的羅馬字表記法本身，沒有著作；課的 id 是本專案編的 | — |
 
 ## 韓國語基礎辭典（한국어기초사전）
 
 - 提供者：國立國語院（국립국어원）
 - 網址：https://krdict.korean.go.kr/ ，整包下載 https://krdict.korean.go.kr/download/downloadPopup （2026-11-19 版的 JSON）
 - 授權：文字內容是 [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/legalcode)；著作權政策 https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo 。圖片、影片、聲音與發音檔另外設定，**不在這個授權裡，這裡一個都沒有收**。
-- 用到的欄位：詞條編號（當卡片 id：`w:<編號>`）、詞形、詞性、發音（拿掉長音記號 ː）、漢字詞的原文、中文對譯、例句（韓文）。
+- 用到的欄位：詞條編號（當卡片 id：`w:<編號>`）、詞形、詞性、發音（拿掉長音記號 ː）、漢字詞的原文、中文對譯、例句（韓文）。發音規則課只用詞條編號、詞形與發音，用來挑例詞與核對念法（`node src/dev/korean-content.ts verify-pron`）。
 - 改了什麼：
   - 照下面的學習用詞彙目錄挑詞、排先後，跟辭典的詞條合併（同形詞對不出來的由人看過指定）。
   - 中文對譯原本是簡體中文：由 AI 轉成繁體中文與台灣用語，合併重複的詞，初學者最常用的意思排前面；再由另一個 AI 盲審，審查提出的改法照用。辭典沒有中文對譯的詞不收。
@@ -42,4 +44,4 @@
 
 ## 有錯怎麼辦
 
-告訴站長，站長開 `fix(korean): …` 的 PR 用 `node src/dev/korean-content.ts` 重新產生，卡片 id 不變，大家的進度保留。
+告訴站長，站長開 `fix(korean): …` 的 PR 用 `node src/dev/korean-content.ts` 重新產生（課程直接改 `lessons.json` 再跑 `check` 與 `verify-pron`），卡片與課的 id 不變，大家的進度保留。

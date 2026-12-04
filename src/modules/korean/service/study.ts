@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { addDaysToKey } from "@/core/time";
-import { koreanCards, koreanDays, koreanSettings } from "../data/schema";
+import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../data/schema";
 import { DEFAULT_DAILY_NEW, type DailyNew, type Streak } from "../lib/rules";
 import type { CardStage } from "../lib/srs";
 import type { SyncedCard } from "./sync";
@@ -78,4 +78,16 @@ export async function listDueCards(userId: string, today: string): Promise<Synce
 export async function listLearnedIds(userId: string): Promise<string[]> {
   const rows = await db().select({ card: koreanCards.cardId }).from(koreanCards).where(eq(koreanCards.userId, userId));
   return rows.map((row) => row.card);
+}
+
+/** 上過的課 completedAt 是第一次及格的時間 還沒及格是 null */
+export type ProgressRow = { item: string; bestScore: number; attempts: number; completedAt: string | null };
+
+export async function listProgress(userId: string): Promise<ProgressRow[]> {
+  const rows = await db()
+    .select({ item: koreanProgress.itemId, bestScore: koreanProgress.bestScore, attempts: koreanProgress.attempts, completedAt: koreanProgress.completedAt })
+    .from(koreanProgress)
+    .where(eq(koreanProgress.userId, userId))
+    .orderBy(asc(koreanProgress.itemId));
+  return rows.map((row) => ({ ...row, completedAt: row.completedAt?.toISOString() ?? null }));
 }

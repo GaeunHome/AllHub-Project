@@ -1,0 +1,50 @@
+{
+ "consonants": [
+  { "jamo": "ㄱ", "rom": "g/k", "name": "기역" },
+  { "jamo": "ㄴ", "rom": "n", "name": "니은" },
+  { "jamo": "ㄷ", "rom": "d/t", "name": "디귿" },
+  { "jamo": "ㄹ", "rom": "r/l", "name": "리을" },
+  { "jamo": "ㅁ", "rom": "m", "name": "미음" },
+  { "jamo": "ㅂ", "rom": "b/p", "name": "비읍" },
+  { "jamo": "ㅅ", "rom": "s", "name": "시옷" },
+  { "jamo": "ㅇ", "rom": "不發音/ng", "name": "이응" },
+  { "jamo": "ㅈ", "rom": "j", "name": "지읒" },
+  { "jamo": "ㅊ", "rom": "ch", "name": "치읓" },
+  { "jamo": "ㅋ", "rom": "k", "name": "키읔" },
+  { "jamo": "ㅌ", "rom": "t", "name": "티읕" },
+  { "jamo": "ㅍ", "rom": "p", "name": "피읖" },
+  { "jamo": "ㅎ", "rom": "h", "name": "히읗" }
+ ],
+ "doubleConsonants": [
+  { "jamo": "ㄲ", "rom": "kk", "name": "쌍기역" },
+  { "jamo": "ㄸ", "rom": "tt", "name": "쌍디귿" },
+  { "jamo": "ㅃ", "rom": "pp", "name": "쌍비읍" },
+  { "jamo": "ㅆ", "rom": "ss", "name": "쌍시옷" },
+  { "jamo": "ㅉ", "rom": "jj", "name": "쌍지읒" }
+ ],
+ "vowels": [
+  { "jamo": "ㅏ", "rom": "a" },
+  { "jamo": "ㅑ", "rom": "ya" },
+  { "jamo": "ㅓ", "rom": "eo" },
+  { "jamo": "ㅕ", "rom": "yeo" },
+  { "jamo": "ㅗ", "rom": "o" },
+  { "jamo": "ㅛ", "rom": "yo" },
+  { "jamo": "ㅜ", "rom": "u" },
+  { "jamo": "ㅠ", "rom": "yu" },
+  { "jamo": "ㅡ", "rom": "eu" },
+  { "jamo": "ㅣ", "rom": "i" }
+ ],
+ "compoundVowels": [
+  { "jamo": "ㅐ", "rom": "ae" },
+  { "jamo": "ㅒ", "rom": "yae" },
+  { "jamo": "ㅔ", "rom": "e" },
+  { "jamo": "ㅖ", "rom": "ye" },
+  { "jamo": "ㅘ", "rom": "wa" },
+  { "jamo": "ㅙ", "rom": "wae" },
+  { "jamo": "ㅚ", "rom": "oe" },
+  { "jamo": "ㅝ", "rom": "wo" },
+  { "jamo": "ㅞ", "rom": "we" },
+  { "jamo": "ㅟ", "rom": "wi" },
+  { "jamo": "ㅢ", "rom": "ui" }
+ ]
+}
