@@ -312,7 +312,7 @@ export function writeLevel(level: VocabLevel, entries: VocabEntry[]): void {
 
 function writeLoaders(names: string[]): void {
   // 產生的是程式碼 寫成字串時拆開 架構測試才不會當成這個檔的 import
-  const lines = names.map((name) => `  "${name}": () => entries(import(${JSON.stringify(`./${name}.json`)})),`);
+  const lines = names.map((name) => `  "${name}": () => entries(${"import"}("./${name}.json")),`);
   const source = [
     "// 由 src/dev/korean-content.ts 產生 不要手改",
     "// 每個檔是一個獨立的 chunk 寫成字面的路徑打包工具才找得到",

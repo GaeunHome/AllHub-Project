@@ -122,6 +122,20 @@ describe("parseFeed", () => {
     expect(parseFeed("garbage")).toEqual({ title: null, entries: [] });
   });
 
+  // 舊的正規表示式遇到沒有收尾的標籤要從每個開頭掃到最後 五萬個要好幾十秒
+  it("沒有結尾的 entry 再多也很快讀完，一個請求不會卡住伺服器", () => {
+    const started = performance.now();
+    expect(parseFeed(feed("<entry>".repeat(50_000))).entries).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  it("沒有收尾的 link 標籤再長也很快讀完，網址改用 videoId 組", () => {
+    const body = entry("jjjjjjjjjjj", "標題").replace(/<link [^>]*>/, `<link ${'rel="alternate"'.repeat(20_000)}`);
+    const started = performance.now();
+    expect(parseFeed(feed(body)).entries[0]?.url).toBe("https://www.youtube.com/watch?v=jjjjjjjjjjj");
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("超出 Unicode 範圍的數字實體保留原文，不丟錯", () => {
     expect(parseFeed(feed(entry("hhhhhhhhhhh", "a &#99999999; b &#x110000; c &#x4E2D;"))).entries[0].title).toBe("a &#99999999; b &#x110000; c 中");
   });

@@ -1,4 +1,5 @@
 import type { UiIconName } from "./icon";
+import { scriptValue } from "./inline-script";
 
 export type ThemePref = "light" | "dark" | "system";
 
@@ -49,4 +50,4 @@ export function applyThemeColor(doc: Document, pref: ThemePref): void {
 
 // React 接手前就要套用 所以是放在 head 的同步腳本 只認得淺色與深色 其他值當成跟隨系統
 // 網址列的顏色跟 applyThemeColor 一樣加在 head 最前面
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t==="light"||t==="dark"){var d=document;d.documentElement.setAttribute("data-theme",t);var m=d.createElement("meta");m.id=${JSON.stringify(THEME_COLOR_ID)};m.name="theme-color";m.setAttribute("content",${JSON.stringify(THEME_COLORS)}[t]);d.head.prepend(m)}}catch(e){}})()`;
+export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem(${scriptValue(THEME_KEY)});if(t==="light"||t==="dark"){var d=document;d.documentElement.setAttribute("data-theme",t);var m=d.createElement("meta");m.id=${scriptValue(THEME_COLOR_ID)};m.name="theme-color";m.setAttribute("content",${scriptValue(THEME_COLORS)}[t]);d.head.prepend(m)}}catch(e){}})()`;
