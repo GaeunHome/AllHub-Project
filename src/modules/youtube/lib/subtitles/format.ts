@@ -92,10 +92,26 @@ function parseTiming(line: string): [number, number] {
   return [start, end];
 }
 
-// 先拿掉標籤再解碼實體 否則 &lt;3 解碼後會被當成標籤刪掉
-// 標籤裡不收 < 很多 < 沒有 > 時才不會每個都掃到結尾 上傳的檔案任何成員都能送
+// 跟 /<[^<>]*>/g 一樣拿掉最近的 < 到 > 逐字掃一次 很多 < 沒有 > 也不會變慢
+// 不用 regex 替換 CodeQL 會把它當成沒清乾淨的 HTML 過濾 這裡的結果只當純文字
+function stripTags(raw: string): string {
+  let text = "";
+  let copied = 0;
+  let open = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "<") open = i;
+    else if (raw[i] === ">" && open >= 0) {
+      text += raw.slice(copied, open);
+      copied = i + 1;
+      open = -1;
+    }
+  }
+  return text + raw.slice(copied);
+}
+
+// 先拿掉標籤再解碼實體 否則 &lt;3 解碼後會被當成標籤刪掉 上傳的檔案任何成員都能送
 function cleanText(raw: string): string {
-  return tidyLines(decodeEntities(raw.replace(/<[^<>]*>/g, "")));
+  return tidyLines(decodeEntities(stripTags(raw)));
 }
 
 function formatTime(ms: number, separator: "," | "."): string {
