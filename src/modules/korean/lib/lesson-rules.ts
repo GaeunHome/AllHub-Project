@@ -2,7 +2,8 @@
 
 /** 表格裡的一格 say 是按了要念的字 沒寫就念 text mute 的格子只顯示 */
 export type SayCell = { text: string; say?: string; note?: string; mute?: boolean };
-export type LessonTable = { columns?: string[]; rows: { label?: string; cells: (SayCell | null)[] }[] };
+/** conj 是文法課的變化表 只顯示不念 highlight 是要標色的欄 */
+export type LessonTable = { columns?: string[]; rows: { label?: string; cells: (SayCell | null)[] }[]; conj?: boolean; highlight?: number[] };
 
 /** 例詞 念法照韓國語基礎辭典 src 是 krdict:<詞條編號> */
 export type LessonExample = { ko: string; pron: string; zh: string; src: string };
@@ -17,23 +18,40 @@ export type ListenQuiz = { kind: "listen"; count: number; groups: string[][]; ti
 export type PronItem = { ko: string; zh: string; answer: string; options: string[]; explain: string; src: string };
 export type PronQuiz = { kind: "pron"; items: PronItem[] };
 
+/** 文法課的例句 mark 是要標色的文法形式 src 是 tatoeba:<句子 id> 或 ai by 是 Tatoeba 的作者帳號 */
+export type GrammarSentence = { ko: string; zh: string; mark: string[]; src: string; by?: string };
+
+/** 填空的空格 */
+export const BLANK = "___";
+
+/** 選擇題看中文選韓文 填空從選項選一個放進空格 排序把詞塊排成句子 accept 是也算對的其他順序 */
+export type ChoiceItem = { type: "choice"; prompt: string; answer: string; options: string[]; explain: string };
+export type FillItem = { type: "fill"; ko: string; zh: string; hint?: string; answer: string; options: string[]; explain: string };
+export type OrderItem = { type: "order"; zh: string; answer: string; chunks: string[]; accept?: string[]; explain: string };
+export type GrammarItem = ChoiceItem | FillItem | OrderItem;
+export type GrammarQuiz = { kind: "grammar"; items: GrammarItem[] };
+
 /** 另一個 AI 盲審的紀錄 一輪一筆 不刪 scope 是看了哪些題目 issues 是提出幾個問題 */
 export type LessonReview = { round: number; date: string; reviewer: string; scope: string; issues: number; resolution: string };
 
-export type LessonStage = 1 | 2;
+/** 1 字母 2 收音與發音規則 3 文法 1 級的基本句型 4 文法 1 級的時間與否定 */
+export type LessonStage = 1 | 2 | 3 | 4;
 
 export type Lesson = {
   id: string;
   stage: LessonStage;
   title: string;
-  /** 發音規則的韓文名稱 例如 연음 */
+  /** 發音規則的韓文名稱或文法形式 例如 연음 -아요/어요 */
   ko?: string;
   heading: string;
   body: string[];
   table?: LessonTable;
   demo?: RuleDemo;
   examples?: LessonExample[];
-  quiz: ListenQuiz | PronQuiz;
+  /** 文法課的例句與這一課的文法形式 每句的 mark 要含其中一個 */
+  sentences?: GrammarSentence[];
+  forms?: string[];
+  quiz: ListenQuiz | PronQuiz | GrammarQuiz;
   review?: LessonReview[];
 };
 
@@ -42,15 +60,19 @@ export type LessonContent = { lessons: Lesson[]; retired: string[] };
 
 /** 進度表的 item id */
 export const lessonItemId = (id: string) => `lesson:${id}`;
-export const LESSON_ID_PATTERN = /^(?:letters|rule)-[a-z-]{2,30}$/;
+export const LESSON_ID_PATTERN = /^(?:letters|rule|grammar)-[a-z-]{1,30}$/;
 
 /** 第一次就答對的比例 80 分以上算完成 */
 export const PASS_SCORE = 80;
 
 export const isPassed = (score: number) => score >= PASS_SCORE;
 
-/** 畫面上的一題 聽音選字念 say 怎麼念的題目顯示 ko */
-export type QuizQuestion = { key: string; kind: "listen" | "pron"; say: string; ko?: string; zh?: string; answer: string; options: string[]; explain: string };
+/** 畫面上的一題 say 是答完可以念的句子 排序的 options 是打亂的詞塊 */
+export type QuizKind = "listen" | "pron" | "choice" | "fill" | "order";
+export type QuizQuestion = { key: string; kind: QuizKind; say: string; ko?: string; zh?: string; prompt?: string; hint?: string; answer: string; accept?: string[]; options: string[]; explain: string };
+
+/** 答案或也算對的其他順序 */
+export const isCorrect = (question: Pick<QuizQuestion, "answer" | "accept">, chosen: string) => chosen === question.answer || (question.accept ?? []).includes(chosen);
 
 const shuffled = <T>(items: readonly T[], random: () => number): T[] => {
   const copy = [...items];
@@ -65,7 +87,8 @@ const shuffled = <T>(items: readonly T[], random: () => number): T[] => {
  * 每一輪的題目 random 由呼叫的人給 伺服器產生好再交給畫面 hydration 才對得上
  * 聽音選字照組輪流出 同一組裡念的字盡量不重複
  */
-export function buildQuestions(quiz: ListenQuiz | PronQuiz, random: () => number = Math.random): QuizQuestion[] {
+export function buildQuestions(quiz: ListenQuiz | PronQuiz | GrammarQuiz, random: () => number = Math.random): QuizQuestion[] {
+  if (quiz.kind === "grammar") return quiz.items.map((item, i) => grammarQuestion(item, `g${i}`, random));
   if (quiz.kind === "pron") {
     return quiz.items.map((item, i) => ({ key: `p${i}`, kind: "pron", say: item.ko, ko: item.ko, zh: item.zh, answer: item.answer, options: shuffled(item.options, random), explain: item.explain }));
   }
@@ -102,4 +125,13 @@ export const isRetry = (practice: Practice) => practice.queue.length > 0 && prac
 export function practiceScore(practice: Practice): number {
   const total = practice.firstTry.length;
   return total === 0 ? 0 : Math.round((practice.firstTry.filter((value) => value === true).length * 100) / total);
+}
+
+function grammarQuestion(item: GrammarItem, key: string, random: () => number): QuizQuestion {
+  if (item.type === "choice") return { key, kind: "choice", say: item.answer, prompt: item.prompt, answer: item.answer, options: shuffled(item.options, random), explain: item.explain };
+  if (item.type === "fill") return { key, kind: "fill", say: item.ko.replace(BLANK, item.answer), ko: item.ko, zh: item.zh, hint: item.hint, answer: item.answer, options: shuffled(item.options, random), explain: item.explain };
+  // 打亂後剛好是答案的順序就再打亂 最多試幾次
+  let chunks = shuffled(item.chunks, random);
+  for (let tries = 0; tries < 5 && isCorrect(item, chunks.join(" ")); tries++) chunks = shuffled(item.chunks, random);
+  return { key, kind: "order", say: item.answer, zh: item.zh, answer: item.answer, accept: item.accept, options: chunks, explain: item.explain };
 }

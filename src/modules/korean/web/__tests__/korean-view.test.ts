@@ -75,6 +75,13 @@ describe("課程地圖（站長的決定：課不鎖順序，主色標建議的�
     ]);
   });
 
+  it("文法課的膠囊只寫文法形式，報讀器念完整的名稱", () => {
+    const grammar = [{ no: 3, title: "文法 1 級：基本句型", sub: "", lessons: [{ id: "grammar-ayo", title: "해요體", ko: "-아요/어요", stage: 3 }] }];
+    const [lesson] = courseView(grammar, []).stages[0].lessons;
+
+    expect([lesson.label, lesson.name]).toEqual(["-아요/어요", "-아요/어요 해요體"]);
+  });
+
   it("第一段都完成了，建議第二段的第一課；全部完成就沒有建議", () => {
     const first = stages[0].lessons.map((lesson) => row(`lesson:${lesson.id}`, "2026-12-03T02:00:00Z"));
     const all = stages.flatMap((stage) => stage.lessons).map((lesson) => row(`lesson:${lesson.id}`, "2026-12-03T02:00:00Z"));

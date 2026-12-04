@@ -167,7 +167,7 @@ function CourseMap({ stages }: { stages: CourseStageView[] }) {
             <ul className="kr-pills" aria-label={`${stage.title}的課`}>
               {stage.lessons.map((lesson) => (
                 <li key={lesson.id}>
-                  <Link href={`/korean/lessons/${lesson.id}`} className="kr-pill" data-done={lesson.done ? "" : undefined} data-next={lesson.next ? "" : undefined} aria-label={`${lesson.label}${lesson.done ? "，已完成" : lesson.next ? "，建議的下一課" : ""}`}>
+                  <Link href={`/korean/lessons/${lesson.id}`} className="kr-pill" data-done={lesson.done ? "" : undefined} data-next={lesson.next ? "" : undefined} aria-label={`${lesson.name}${lesson.done ? "，已完成" : lesson.next ? "，建議的下一課" : ""}`}>
                     {lesson.done && <Icon name="check" className="size-3.5" />}
                     <span lang="ko">{lesson.label}</span>
                   </Link>
