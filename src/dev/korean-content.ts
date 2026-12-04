@@ -53,8 +53,8 @@ export const POS_LABELS: Record<string, string> = {
   "고유 명사": "專有名詞",
 };
 
-// 同形詞的編號詞表照標準國語大辭典 辭典自己另編 對不出來的由人看過指定 key 是詞表的詞與詞性
-// 空字串是辭典裡沒有詞表要的那個意思 不收
+// 同形詞的編號詞表照標準國語大辭典 辭典自己另編 對不出來的或詞性跟辭典不同的由人看過指定
+// key 是詞表的詞與詞性 空字串是辭典裡沒有詞表要的那個意思 不收
 const MANUAL_MATCH: Record<string, string> = {
   "거01/대": "",
   "일07/의": "62598",
@@ -68,6 +68,50 @@ const MANUAL_MATCH: Record<string, string> = {
   "술06/의": "83166",
   "뛰다01/동": "65532",
   "뛰다02/동": "74124",
+  "등04/의": "49990",
+  "등05/의": "49992",
+  "강하다02/형": "64002",
+  "열리다01/동": "14091",
+  "열리다02/동": "74352",
+  "빠지다01/동": "66637",
+  "빠지다02/동": "71273",
+  "달리다01/동": "61300",
+  "달리다04/동": "66321",
+  "돌02/명": "62589",
+  "불리다04/동": "74180",
+  "그리02/부": "36302",
+  "뜨다01/동": "66028",
+  "뜨다05/동": "62313",
+  "고장01/명": "17308",
+  "고장11/명": "18856",
+  "벌어지다02/동": "62090",
+  "지다02/동": "62496",
+  "지다03/동": "63606",
+  "지다05/동": "62316",
+  "채우다03/동": "71467",
+  "붓다02/동": "62054",
+  "끼다02/동": "73961",
+  "끼다03/동": "61097",
+  "가지01/명": "59919",
+  "차다02/동": "71365",
+  "신02/명": "65327",
+  "깨다02/동": "63406",
+  "수학03/명": "",
+  "수학05/명": "64718",
+  "김03/명": "45119",
+  "뵈다01/동": "65573",
+  "뵈다02/동": "62814",
+  "강도06/명": "91524",
+  "금06/명": "36547",
+  "회화05/명": "73245",
+  "팬01/명": "71314",
+  "팬03/명": "71315",
+  "파리/고": "",
+  "얘03/불": "",
+  "줄04/의": "91870",
+  "낡다01/형": "36846",
+  "오래되다/동": "89515",
+  "잘생기다/형": "24881",
 };
 
 const LEVEL_RANK: Record<string, number> = { 초급: 0, 중급: 1, 고급: 2 };
@@ -222,18 +266,30 @@ function matchTatoeba(word: ListWord, sentences: Sentence[]): Sentence[] {
     .slice(0, 3);
 }
 
-export function extract(listFile: string, dictDir: string, tatoebaDir: string, level: VocabLevel): WorkWord[] {
+/** 別的等級已經發出去的詞條編號 同一個詞條只能是一張卡 */
+export function codesOfOtherLevels(index: VocabIndex, level: VocabLevel): Set<string> {
+  const prefix = `${level.toLowerCase()}-`;
+  return new Set(
+    Object.entries(index.files)
+      .filter(([name]) => !name.startsWith(prefix))
+      .flatMap(([, ids]) => ids.map((id) => id.slice("w:".length))),
+  );
+}
+
+/** taken 是別的等級用掉的詞條 同形詞不會再對到它 */
+export function extract(listFile: string, dictDir: string, tatoebaDir: string, level: VocabLevel, taken: ReadonlySet<string> = new Set()): WorkWord[] {
   const words = parseWordList(readFileSync(listFile)).filter((word) => word.level === level);
   const dictionary = readDictionary(dictDir, new Set(words.map((word) => word.ko)));
   const sentences = readTatoeba(tatoebaDir);
-  const used = new Set<string>();
+  const used = new Set<string>(taken);
   const sorted = [...words].sort((a, b) => (a.homonym ?? 0) - (b.homonym ?? 0) || a.rank - b.rank);
   const results = new Map<ListWord, WorkWord>();
   for (const word of sorted) {
     const key = `${word.word}/${word.pos}`;
-    const candidates = (dictionary.get(word.ko) ?? []).filter((entry) => (LIST_POS[word.pos] ?? []).includes(entry.pos) && !used.has(entry.code));
     const manual = MANUAL_MATCH[key];
-    const ranked = manual !== undefined ? candidates.filter((candidate) => candidate.code === manual) : rankCandidates(word, candidates);
+    const fits = (entry: DictEntry) => (manual !== undefined ? entry.code === manual : (LIST_POS[word.pos] ?? []).includes(entry.pos));
+    const candidates = (dictionary.get(word.ko) ?? []).filter((entry) => fits(entry) && !used.has(entry.code));
+    const ranked = manual !== undefined ? candidates : rankCandidates(word, candidates);
     const entry = ranked[0];
     if (!entry) {
       results.set(word, { key, list: word, status: "no-match", ambiguous: false, tatoeba: [] });
@@ -852,7 +908,7 @@ const onlyLessons = (content: LessonContent, prefix?: string): LessonContent => 
 
 const USAGE = [
   "用法：",
-  "  node --max-old-space-size=4096 src/dev/korean-content.ts extract <詞表 txt> <辭典 json 資料夾> <Tatoeba 資料夾> <工作檔> [等級 A]",
+  "  node --max-old-space-size=4096 src/dev/korean-content.ts extract <詞表 txt> <辭典 json 資料夾> <Tatoeba 資料夾> <工作檔> [等級 A|B|C 預設 A]",
   "  node src/dev/korean-content.ts build <工作檔> <中文檔>",
   "  node src/dev/korean-content.ts check",
   "  node --max-old-space-size=4096 src/dev/korean-content.ts verify-pron <辭典 json 資料夾>",
@@ -864,8 +920,9 @@ const USAGE = [
 
 function main(args: string[]): number {
   const [command, ...rest] = args;
-  if (command === "extract" && rest.length >= 4) {
-    const work = extract(rest[0], rest[1], rest[2], (rest[4] ?? "A") as VocabLevel);
+  const level = (rest[4] ?? "A") as VocabLevel;
+  if (command === "extract" && (rest.length === 4 || rest.length === 5) && ["A", "B", "C"].includes(level)) {
+    const work = extract(rest[0], rest[1], rest[2], level, codesOfOtherLevels(readIndex(), level));
     writeFileSync(rest[3], JSON.stringify(work, null, 1));
     const count = (status: WorkWord["status"]) => work.filter((word) => word.status === status).length;
     console.log(`詞表 ${work.length} 個：對到而且有中文 ${count("ok")}、對不到辭典 ${count("no-match")}、辭典沒有中文 ${count("no-zh")}、同形詞要人看 ${work.filter((w) => w.ambiguous).length}`);

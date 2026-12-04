@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressRow, StudySummary } from "../../service/study";
+import { VOCAB_TOTAL } from "../../lib/vocab-index";
 import { courseView, shadowView, todayView } from "../korean-view";
 
 const summary = (overrides: Partial<StudySummary> = {}): StudySummary => ({ dueByDay: {}, days: [], learned: 0, dailyNew: 10, streak: { days: 0, best: 0, last: null }, ...overrides });
@@ -31,6 +32,13 @@ describe("今天的複習（快取外面用目前的台北日期挑）", () => {
   it("昨天學的新單字不扣今天的量；詞庫只剩 3 個沒學過時只給 3 個", () => {
     expect(todayView(summary({ days: [{ day: "2026-12-02", reviews: 9, newCards: 10, lessons: 0 }] }), 962, LATE_NIGHT).fresh).toBe(10);
     expect(todayView(summary({ learned: 959 }), 962, LATE_NIGHT).fresh).toBe(3);
+  });
+
+  it("A 級 962 個都學過的人照樣有今天的新單字（接著學 B 級），「再學 5 個」也還在", () => {
+    const view = todayView(summary({ learned: 962 }), VOCAB_TOTAL, LATE_NIGHT);
+
+    expect(VOCAB_TOTAL).toBe(962 + 2067);
+    expect(view).toMatchObject({ fresh: 10, extraNew: 5 });
   });
 
   it("沒有要複習、今天的新單字也學完了才算今天複習完了", () => {
