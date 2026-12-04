@@ -1,0 +1,950 @@
+{
+ "sets": [
+  {
+   "id": "set-01",
+   "title": "自我介紹",
+   "sentences": [
+    {
+     "ko": "저는 대학생입니다.",
+     "pron": "저는 대학쌩임니다",
+     "zh": "我是大學生。",
+     "src": "ai",
+     "lesson": "grammar-eun-neun"
+    },
+    {
+     "ko": "학생입니까?",
+     "pron": "학쌩임니까",
+     "zh": "你是學生嗎？",
+     "src": "ai",
+     "lesson": "grammar-ipnida"
+    },
+    {
+     "ko": "한국 사람이에요.",
+     "pron": "한국 싸라미에요",
+     "zh": "我是韓國人。",
+     "src": "tatoeba:13189755",
+     "by": "atitarev",
+     "lesson": "grammar-ieyo",
+     "note": "한국 사람 連著念時，ㄱ 後面的 사 變硬音念 [싸]。"
+    },
+    {
+     "ko": "저는 대만 사람이에요.",
+     "pron": "저는 대만 사라미에요",
+     "zh": "我是台灣人。",
+     "src": "ai",
+     "lesson": "grammar-eun-neun"
+    },
+    {
+     "ko": "제 성은 왕입니다.",
+     "pron": "제 성은 왕임니다",
+     "zh": "我姓王。",
+     "src": "tatoeba:13198925",
+     "by": "atitarev",
+     "lesson": "grammar-eun-neun"
+    },
+    {
+     "ko": "제 친구는 의사예요.",
+     "pron": "제 친구는 의사예요",
+     "zh": "我的朋友是醫生。",
+     "src": "ai",
+     "lesson": "grammar-eun-neun"
+    },
+    {
+     "ko": "제 친구는 한국 사람이에요.",
+     "pron": "제 친구는 한국 싸라미에요",
+     "zh": "我的朋友是韓國人。",
+     "src": "ai",
+     "lesson": "grammar-eun-neun",
+     "note": "한국 사람 連著念時，ㄱ 後面的 사 變硬音念 [싸]。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 7 句，其中 4 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 0,
+     "resolution": "這一組現在的句子沒被點名；照全輪的意見重新分組，只留 -입니다、-이에요、은/는 的自我介紹句，來源改寫句子編號、作者與授權"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 3 句先自己寫念法，再比對全部 7 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 3,
+     "resolution": "#7 的 lesson 改成實際練的 은/는 那一課；제 在文法第一課的說明已經帶過，不另外交代；改成 저는 대학생입니다 開頭；한국 사람 加變硬音的說明"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 2 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 2,
+     "resolution": "跨兩個詞的硬音化補上「連著念時」"
+    }
+   ]
+  },
+  {
+   "id": "set-02",
+   "title": "這是什麼、不是什麼",
+   "sentences": [
+    {
+     "ko": "이게 뭐예요?",
+     "pron": "이게 뭐예요",
+     "zh": "這是什麼？",
+     "src": "ai",
+     "lesson": "grammar-demonstratives"
+    },
+    {
+     "ko": "이름이 뭐예요?",
+     "pron": "이르미 뭐예요",
+     "zh": "你叫什麼名字？",
+     "src": "ai",
+     "lesson": "grammar-i-ga"
+    },
+    {
+     "ko": "디저트가 뭐예요?",
+     "pron": "디저트가 뭐예요",
+     "zh": "甜點是什麼？",
+     "src": "tatoeba:13573069",
+     "by": "LeviHighway",
+     "lesson": "grammar-i-ga"
+    },
+    {
+     "ko": "그건 제 우산이에요.",
+     "pron": "그건 제 우사니에요",
+     "zh": "那是我的雨傘。",
+     "src": "ai",
+     "lesson": "grammar-demonstratives"
+    },
+    {
+     "ko": "저는 학생이 아니에요.",
+     "pron": "저는 학쌩이 아니에요",
+     "zh": "我不是學生。",
+     "src": "ai",
+     "lesson": "grammar-anieyo"
+    },
+    {
+     "ko": "이것은 배예요, 사과가 아니에요.",
+     "pron": "이거슨 배예요 사과가 아니에요",
+     "zh": "這是梨子，不是蘋果。",
+     "src": "tatoeba:13541003",
+     "by": "LeviHighway",
+     "lesson": "grammar-demonstratives"
+    },
+    {
+     "ko": "무슨 일이에요?",
+     "pron": "무슨 니리에요",
+     "zh": "怎麼了？",
+     "src": "tatoeba:13174332",
+     "by": "atitarev",
+     "lesson": "grammar-ieyo",
+     "note": "무슨 일 連著念時，일 前面多念一個 ㄴ，念成 [니]（ㄴ 添加）。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 7 句，其中 6 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 3,
+     "resolution": "무슨 일이에요 移到這一組最後並加 ㄴ 添加的說明，이게 뭐예요 放第一，대만은 태국이 아닙니다 拿掉，組名改成這是什麼、不是什麼"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 2 句先自己寫念法，再比對全部 8 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 2,
+     "resolution": "제 在文法第一課的說明已經帶過；토성 那句拿掉，這一組剩 7 句"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 1 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 0,
+     "resolution": "沒有問題"
+    }
+   ]
+  },
+  {
+   "id": "set-03",
+   "title": "有沒有、在哪裡",
+   "sentences": [
+    {
+     "ko": "방 있어요?",
+     "pron": "방 이써요",
+     "zh": "有房間嗎？",
+     "src": "tatoeba:13243084",
+     "by": "atitarev",
+     "lesson": "grammar-isseoyo"
+    },
+    {
+     "ko": "가방에 책이 있어요.",
+     "pron": "가방에 채기 이써요",
+     "zh": "包包裡有書。",
+     "src": "ai",
+     "lesson": "grammar-e"
+    },
+    {
+     "ko": "가방이 어디에 있어요?",
+     "pron": "가방이 어디에 이써요",
+     "zh": "包包在哪裡？",
+     "src": "ai",
+     "lesson": "grammar-e"
+    },
+    {
+     "ko": "교실에 아무도 없어요.",
+     "pron": "교시레 아무도 업써요",
+     "zh": "教室裡一個人也沒有。",
+     "src": "tatoeba:13576001",
+     "by": "LeviHighway",
+     "lesson": "grammar-e"
+    },
+    {
+     "ko": "학생들은 교실에 있어요.",
+     "pron": "학쌩드른 교시레 이써요",
+     "zh": "學生們在教室裡。",
+     "src": "tatoeba:13575990",
+     "by": "LeviHighway",
+     "lesson": "grammar-e"
+    },
+    {
+     "ko": "한국어는 재미있어요.",
+     "pron": "한구거는 재미이써요",
+     "zh": "韓文很有趣。",
+     "src": "ai",
+     "lesson": "grammar-isseoyo"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 6 句，其中 5 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 2,
+     "resolution": "한국어는 재미있어요 移到教 있어요 的這一組，가방이 어디에 있어요 放在教過 에 之後，加一句 가방에 책이 있어요"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 1 句先自己寫念法，再比對全部 6 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "가방에 책이 있어요 補上 lesson（에 那一課）"
+    }
+   ]
+  },
+  {
+   "id": "set-04",
+   "title": "去哪裡、做什麼",
+   "sentences": [
+    {
+     "ko": "저는 회사에 가요.",
+     "pron": "저는 회사에 가요",
+     "alt": "저는 훼사에 가요",
+     "zh": "我去公司。",
+     "src": "ai",
+     "lesson": "grammar-ayo",
+     "note": "회 的 ㅚ 也可以念成像 [웨] 的雙母音，兩種都標準。"
+    },
+    {
+     "ko": "저는 커피를 마셔요.",
+     "pron": "저는 커피를 마셔요",
+     "zh": "我喝咖啡。",
+     "src": "ai",
+     "lesson": "grammar-ayo"
+    },
+    {
+     "ko": "도쿄에 살아요.",
+     "pron": "도쿄에 사라요",
+     "zh": "我住在東京。",
+     "src": "tatoeba:13117284",
+     "by": "atitarev",
+     "lesson": "grammar-ayo"
+    },
+    {
+     "ko": "사과를 좋아해요?",
+     "pron": "사과를 조아해요",
+     "zh": "你喜歡蘋果嗎？",
+     "src": "ai",
+     "lesson": "grammar-ayo"
+    },
+    {
+     "ko": "주말에 친구 집에 가요.",
+     "pron": "주마레 친구 지베 가요",
+     "zh": "週末去朋友家。",
+     "src": "ai",
+     "lesson": "grammar-ayo"
+    },
+    {
+     "ko": "몇 시에 떠나요?",
+     "pron": "멷 씨에 떠나요",
+     "zh": "你幾點出發？",
+     "src": "tatoeba:13152215",
+     "by": "atitarev",
+     "lesson": "grammar-ayo",
+     "note": "몇 的收音念 [ㄷ]，後面的 시 變硬音念 [씨]。"
+    },
+    {
+     "ko": "몇 시에 문을 닫아요?",
+     "pron": "멷 씨에 무늘 다다요",
+     "zh": "幾點關門？",
+     "src": "tatoeba:13162944",
+     "by": "atitarev",
+     "lesson": "grammar-ayo",
+     "note": "몇 的收音念 [ㄷ]，後面的 시 變硬音念 [씨]。"
+    },
+    {
+     "ko": "왜 거짓말을 해요?",
+     "pron": "왜 거진마를 해요",
+     "zh": "你為什麼說謊？",
+     "src": "tatoeba:2059467",
+     "by": "thepaperwings",
+     "lesson": "grammar-ayo",
+     "note": "짓 的收音 ㅅ 先念 [ㄷ]，遇到 ㅁ 再鼻音化念 [진]。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 8 句，其中 6 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 3,
+     "resolution": "用到 -아요/어요 的句子移到這一組，組名改成去哪裡、做什麼，從 저는 회사에 가요 開始，몇 시 往後"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 2 句先自己寫念法，再比對全部 8 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 2,
+     "resolution": "회사 加另一種念法 [훼사]；거짓말與兩句 몇 시 加念法的說明"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 4 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 2,
+     "resolution": "회사 補 ㅚ 雙母音的說明，거짓말 寫出原本的收音 ㅅ"
+    }
+   ]
+  },
+  {
+   "id": "set-05",
+   "title": "正式的說法",
+   "sentences": [
+    {
+     "ko": "학교에 갑니다.",
+     "pron": "학꾜에 감니다",
+     "zh": "我去上學。",
+     "src": "tatoeba:8700737",
+     "by": "User89022",
+     "lesson": "grammar-seumnida"
+    },
+    {
+     "ko": "몇 시입니까?",
+     "pron": "멷 씨임니까",
+     "zh": "現在幾點？",
+     "src": "tatoeba:13216962",
+     "by": "atitarev",
+     "lesson": "grammar-ipnida",
+     "note": "몇 시 念 [멷 씨]；입 的 ㅂ 遇到 ㄴ 念 [ㅁ]，念 [임니까]。"
+    },
+    {
+     "ko": "여기 있습니다.",
+     "pron": "여기 읻씀니다",
+     "zh": "給您。（遞東西時說）",
+     "src": "tatoeba:13179657",
+     "by": "atitarev",
+     "lesson": "grammar-seumnida",
+     "note": "있 的收音念 [ㄷ]，습 變硬音 [씁]，ㅂ 遇到 ㄴ 再念 [ㅁ]。"
+    },
+    {
+     "ko": "잘 부탁합니다.",
+     "pron": "잘 부타캄니다",
+     "zh": "請多多指教。",
+     "src": "tatoeba:13117660",
+     "by": "atitarev",
+     "lesson": "grammar-seumnida",
+     "note": "탁 的 ㄱ 和後面的 ㅎ 合成 [ㅋ]；합 的 ㅂ 遇到 ㄴ 念 [ㅁ]。"
+    },
+    {
+     "ko": "저는 한국어를 배웁니다.",
+     "pron": "저는 한구거를 배움니다",
+     "zh": "我在學韓文。",
+     "src": "ai",
+     "lesson": "grammar-seumnida"
+    },
+    {
+     "ko": "오늘은 날씨가 좋습니다.",
+     "pron": "오느른 날씨가 조씀니다",
+     "zh": "今天天氣很好。",
+     "src": "ai",
+     "lesson": "grammar-seumnida",
+     "note": "좋 的 ㅎ 不念，後面的 ㅅ 念 [ㅆ]；습 的 ㅂ 遇到 ㄴ 念 [ㅁ]。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 6 句，其中 3 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 3,
+     "resolution": "몇 시입니까 移到正式的說法並把中文改成現在幾點？，앤드류 那句換成 학교에 갑니다"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 3 句先自己寫念法，再比對全部 6 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "몇 시、있습니다、부탁합니다、좋습니다 加念法的說明"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 4 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 4,
+     "resolution": "부탁합니다 的說明寫成 [함니] 跟念法對不上，改成 ㄱ 和 ㅎ 合成 [ㅋ]、ㅂ 遇到 ㄴ 念 [ㅁ]；있습니다、좋습니다 把硬音化與鼻音化分開說；입니까 補鼻音化"
+    }
+   ]
+  },
+  {
+   "id": "set-06",
+   "title": "在哪裡做、也",
+   "sentences": [
+    {
+     "ko": "어디에서 일해요?",
+     "pron": "어디에서 일해요",
+     "zh": "你在哪裡工作？",
+     "src": "tatoeba:8119558",
+     "by": "noget",
+     "lesson": "grammar-eseo"
+    },
+    {
+     "ko": "도서관에서 공부해요.",
+     "pron": "도서과네서 공부해요",
+     "zh": "我在圖書館讀書。",
+     "src": "ai",
+     "lesson": "grammar-eseo"
+    },
+    {
+     "ko": "커피도 마셔요.",
+     "pron": "커피도 마셔요",
+     "zh": "也喝咖啡。",
+     "src": "ai",
+     "lesson": "grammar-do"
+    },
+    {
+     "ko": "주말에도 일해요.",
+     "pron": "주마레도 일해요",
+     "zh": "週末也工作。",
+     "src": "ai",
+     "lesson": "grammar-do"
+    },
+    {
+     "ko": "제 친구도 대만 사람이에요.",
+     "pron": "제 친구도 대만 사라미에요",
+     "zh": "我的朋友也是台灣人。",
+     "src": "ai",
+     "lesson": "grammar-do"
+    },
+    {
+     "ko": "거기에도 공원이 있어요.",
+     "pron": "거기에도 공워니 이써요",
+     "zh": "那裡也有公園。",
+     "src": "tatoeba:13587057",
+     "by": "LeviHighway",
+     "lesson": "grammar-do"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 6 句，其中 5 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 0,
+     "resolution": "這一組現在的句子沒被點名；照全輪的意見重新分組，來源改寫句子編號、作者與授權"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 1 句先自己寫念法，再比對全部 6 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "제 在文法第一課的說明已經帶過，不另外交代"
+    }
+   ]
+  },
+  {
+   "id": "set-07",
+   "title": "和、的",
+   "sentences": [
+    {
+     "ko": "친구하고 영화를 봐요.",
+     "pron": "친구하고 영화를 봐요",
+     "zh": "我跟朋友看電影。",
+     "src": "ai",
+     "lesson": "grammar-hago"
+    },
+    {
+     "ko": "아침에 빵하고 바나나를 먹어요.",
+     "pron": "아치메 빵하고 바나나를 머거요",
+     "zh": "早上吃麵包和香蕉。",
+     "src": "ai",
+     "lesson": "grammar-hago"
+    },
+    {
+     "ko": "주말에 가족과 여행을 가요.",
+     "pron": "주마레 가족꽈 여행을 가요",
+     "zh": "週末跟家人去旅行。",
+     "src": "ai",
+     "lesson": "grammar-hago"
+    },
+    {
+     "ko": "이건 친구의 우산이에요.",
+     "pron": "이건 친구에 우사니에요",
+     "alt": "이건 친구의 우사니에요",
+     "zh": "這是朋友的雨傘。",
+     "src": "ai",
+     "lesson": "grammar-ui",
+     "note": "助詞 의 原則念 [의]，口語多念 [에]，兩種都標準。"
+    },
+    {
+     "ko": "서울은 한국의 수도예요.",
+     "pron": "서우른 한구게 수도예요",
+     "alt": "서우른 한구긔 수도예요",
+     "zh": "首爾是韓國的首都。",
+     "src": "tatoeba:13189708",
+     "by": "atitarev",
+     "lesson": "grammar-ui",
+     "note": "助詞 의 原則念 [의]，口語多念 [에]，兩種都標準。"
+    },
+    {
+     "ko": "톰의 교실은 어디예요?",
+     "pron": "토메 교시른 어디예요",
+     "alt": "토믜 교시른 어디예요",
+     "zh": "湯姆的教室在哪裡？",
+     "src": "tatoeba:13575991",
+     "by": "LeviHighway",
+     "lesson": "grammar-ui",
+     "note": "助詞 의 原則念 [의]，口語多念 [에]，兩種都標準。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 6 句，其中 3 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 1,
+     "resolution": "한국의 加另一種念法 [한구긔]，친구의、톰의 也一樣；가게에서는 那句是 Tatoeba 原句，換掉"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 4 句先自己寫念法，再比對全部 6 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "의 三句加說明：原則念 [의]，口語多念 [에]；主要念法留 [에]（跟示範的語音與日常口語一樣），[의] 寫在也可以念"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 3 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 1,
+     "resolution": "의 的主要念法放 [에]、另一種放 [의] 不算錯，配合示範的語音與日常口語維持"
+    }
+   ]
+  },
+  {
+   "id": "set-08",
+   "title": "不、不能",
+   "sentences": [
+    {
+     "ko": "오늘은 안 바빠요.",
+     "pron": "오느른 안 바빠요",
+     "zh": "今天不忙。",
+     "src": "ai",
+     "lesson": "grammar-an"
+    },
+    {
+     "ko": "기억이 안 나요.",
+     "pron": "기어기 안 나요",
+     "zh": "我不記得了。",
+     "src": "tatoeba:13164906",
+     "by": "atitarev",
+     "lesson": "grammar-an"
+    },
+    {
+     "ko": "쉽지 않아요.",
+     "pron": "쉽찌 아나요",
+     "zh": "不容易。",
+     "src": "tatoeba:13216832",
+     "by": "atitarev",
+     "lesson": "grammar-an"
+    },
+    {
+     "ko": "담배를 피우지 않아요.",
+     "pron": "담배를 피우지 아나요",
+     "zh": "我不抽菸。",
+     "src": "tatoeba:13166578",
+     "by": "atitarev",
+     "lesson": "grammar-an"
+    },
+    {
+     "ko": "고양이는 바나나를 먹지 않아요.",
+     "pron": "고양이는 바나나를 먹찌 아나요",
+     "zh": "貓不吃香蕉。",
+     "src": "tatoeba:13542264",
+     "by": "LeviHighway",
+     "lesson": "grammar-an"
+    },
+    {
+     "ko": "오늘은 못 가요.",
+     "pron": "오느른 몯 까요",
+     "zh": "今天沒辦法去。",
+     "src": "ai",
+     "lesson": "grammar-mot",
+     "note": "못 的收音念 [ㄷ]，後面的 가 變硬音念 [까]。"
+    },
+    {
+     "ko": "커피를 못 마십니다.",
+     "pron": "커피를 몬 마심니다",
+     "zh": "我不能喝咖啡。",
+     "src": "tatoeba:961716",
+     "by": "Eevee",
+     "lesson": "grammar-mot",
+     "note": "못 的收音先念 [ㄷ]，遇到 ㅁ 鼻音化念 [몬]；십니 念 [심니]。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 7 句，其中 5 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 1,
+     "resolution": "오늘은 못 가요 放在 커피를 못 마십니다 前面，組名改成不、不能"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 2 句先自己寫念法，再比對全部 7 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 2,
+     "resolution": "못 的兩句加念法的說明；쉽 的 ㅟ 念成雙母音時韓文寫法一樣，不另外寫"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 2 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 1,
+     "resolution": "못 마십니다 補先念 [ㄷ] 再鼻音化的步驟"
+    }
+   ]
+  },
+  {
+   "id": "set-09",
+   "title": "過去式與打算",
+   "sentences": [
+    {
+     "ko": "밥 먹었어요?",
+     "pron": "밤 머거써요",
+     "zh": "吃飯了嗎？",
+     "src": "tatoeba:13218448",
+     "by": "atitarev",
+     "lesson": "grammar-past",
+     "note": "밥 的收音 ㅂ 遇到 ㅁ 鼻音化，念 [밤]。"
+    },
+    {
+     "ko": "어제 뭐 했어요?",
+     "pron": "어제 뭐 해써요",
+     "zh": "昨天做了什麼？",
+     "src": "tatoeba:13198998",
+     "by": "atitarev",
+     "lesson": "grammar-past"
+    },
+    {
+     "ko": "아침에 빵을 먹었어요.",
+     "pron": "아치메 빵을 머거써요",
+     "zh": "早上吃了麵包。",
+     "src": "ai",
+     "lesson": "grammar-past"
+    },
+    {
+     "ko": "어제 집에 일찍 갔어요.",
+     "pron": "어제 지베 일찍 까써요",
+     "zh": "昨天很早就回家了。",
+     "src": "ai",
+     "lesson": "grammar-past",
+     "note": "일찍 갔어요 連著念時，ㄱ 後面的 갔 變硬音念 [까]。"
+    },
+    {
+     "ko": "가게에 갈 거예요.",
+     "pron": "가게에 갈 꺼예요",
+     "zh": "我要去商店。",
+     "src": "tatoeba:13111913",
+     "by": "atitarev",
+     "lesson": "grammar-future",
+     "note": "-(으)ㄹ 後面的 거 念 [꺼]，分開念時念 [거]。"
+    },
+    {
+     "ko": "내일 뭐 할 거예요?",
+     "pron": "내일 뭐 할 꺼예요",
+     "zh": "明天打算做什麼？",
+     "src": "tatoeba:13198988",
+     "by": "atitarev",
+     "lesson": "grammar-future",
+     "note": "-(으)ㄹ 後面的 거 念 [꺼]，分開念時念 [거]。"
+    },
+    {
+     "ko": "주말에 친구를 만날 거예요.",
+     "pron": "주마레 친구를 만날 꺼예요",
+     "zh": "週末要跟朋友見面。",
+     "src": "ai",
+     "lesson": "grammar-future",
+     "note": "-(으)ㄹ 後面的 거 念 [꺼]，分開念時念 [거]。"
+    },
+    {
+     "ko": "괜찮을 거예요.",
+     "pron": "괜차늘 꺼예요",
+     "zh": "會沒事的。",
+     "src": "tatoeba:11917295",
+     "by": "flame0d",
+     "lesson": "grammar-future",
+     "note": "찮 的 ㅎ 不念；을 後面的 거 念 [꺼]，分開念時念 [거]。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 8 句，其中 6 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 0,
+     "resolution": "這一組現在的句子沒被點名；過去式與未來的句子分出來，組名改成過去式與打算"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 2 句先自己寫念法，再比對全部 8 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "밥 먹었어요、일찍 갔어요與四句 -(으)ㄹ 거예요 加念法的說明"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 6 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 2,
+     "resolution": "밥 먹었어요 寫出收音 ㅂ，일찍 갔어요 補「連著念時」"
+    }
+   ]
+  },
+  {
+   "id": "set-10",
+   "title": "想要、-(으)세요",
+   "sentences": [
+    {
+     "ko": "보고 싶어요!",
+     "pron": "보고 시퍼요",
+     "zh": "我好想你！",
+     "src": "tatoeba:13182063",
+     "by": "atitarev",
+     "lesson": "grammar-go-sipda"
+    },
+    {
+     "ko": "놀고 싶어요.",
+     "pron": "놀고 시퍼요",
+     "zh": "我想去玩。",
+     "src": "tatoeba:7347548",
+     "by": "H_Liliom",
+     "lesson": "grammar-go-sipda"
+    },
+    {
+     "ko": "화장실에 가고 싶어요.",
+     "pron": "화장시레 가고 시퍼요",
+     "zh": "我想去洗手間。",
+     "src": "tatoeba:13557035",
+     "by": "LeviHighway",
+     "lesson": "grammar-go-sipda"
+    },
+    {
+     "ko": "이번 주말에 뭐 먹고 싶어요?",
+     "pron": "이번 주마레 뭐 먹꼬 시퍼요",
+     "zh": "這個週末你想吃什麼？",
+     "src": "tatoeba:961914",
+     "by": "Eevee",
+     "lesson": "grammar-go-sipda"
+    },
+    {
+     "ko": "전화 주세요.",
+     "pron": "전화 주세요",
+     "zh": "請打電話給我。",
+     "src": "tatoeba:13191971",
+     "by": "atitarev",
+     "lesson": "grammar-seyo"
+    },
+    {
+     "ko": "안녕히 가세요.",
+     "pron": "안녕히 가세요",
+     "zh": "再見。（對要離開的人說）",
+     "src": "tatoeba:10664881",
+     "by": "Adelpa",
+     "lesson": "grammar-seyo"
+    },
+    {
+     "ko": "바쁘세요?",
+     "pron": "바쁘세요",
+     "zh": "您忙嗎？",
+     "src": "tatoeba:500823",
+     "by": "orzage",
+     "lesson": "grammar-seyo"
+    },
+    {
+     "ko": "앉으세요.",
+     "pron": "안즈세요",
+     "zh": "請坐。",
+     "src": "tatoeba:13162865",
+     "by": "atitarev",
+     "lesson": "grammar-seyo",
+     "note": "雙收音 ㄵ 後面接母音時，ㄴ 留著，ㅈ 搬到下一個字念。"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 8 句，其中 5 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 1,
+     "resolution": "앉으세요 放到這一組最後並加 ㄵ 的說明"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 3 句先自己寫念法，再比對全部 8 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 1,
+     "resolution": "組名改成想要、-(으)세요"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 1 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 0,
+     "resolution": "沒有問題"
+    }
+   ]
+  },
+  {
+   "id": "set-11",
+   "title": "然後、但是、從…到…",
+   "sentences": [
+    {
+     "ko": "밥을 먹고 학교에 가요.",
+     "pron": "바블 먹꼬 학꾜에 가요",
+     "zh": "吃完飯去學校。",
+     "src": "ai",
+     "lesson": "grammar-go"
+    },
+    {
+     "ko": "저는 숙제를 하고 친구를 만나요.",
+     "pron": "저는 숙쩨를 하고 친구를 만나요",
+     "zh": "我寫完作業去見朋友。",
+     "src": "ai",
+     "lesson": "grammar-go"
+    },
+    {
+     "ko": "기차를 타고 왔어요.",
+     "pron": "기차를 타고 와써요",
+     "zh": "我是坐火車來的。",
+     "src": "tatoeba:13167182",
+     "by": "atitarev",
+     "lesson": "grammar-go"
+    },
+    {
+     "ko": "한국어는 어렵지만 재미있어요.",
+     "pron": "한구거는 어렵찌만 재미이써요",
+     "zh": "韓文很難但很有趣。",
+     "src": "ai",
+     "lesson": "grammar-jiman"
+    },
+    {
+     "ko": "실례지만 화장실이 어디예요?",
+     "pron": "실례지만 화장시리 어디예요",
+     "zh": "不好意思，請問洗手間在哪裡？",
+     "src": "ai",
+     "lesson": "grammar-jiman"
+    },
+    {
+     "ko": "죄송하지만, 몇 가지 질문이 있습니다.",
+     "pron": "죄송하지만 멷 까지 질무니 읻씀니다",
+     "alt": "줴송하지만 멷 까지 질무니 읻씀니다",
+     "zh": "不好意思，我想問幾個問題。",
+     "src": "tatoeba:13543225",
+     "by": "LeviHighway",
+     "lesson": "grammar-jiman",
+     "note": "죄 也可以念 [줴]；몇 가지 念 [멷 까지]，있습니다 念 [읻씀니다]。"
+    },
+    {
+     "ko": "월요일부터 금요일까지 일해요.",
+     "pron": "워료일부터 그묘일까지 일해요",
+     "zh": "我從星期一工作到星期五。",
+     "src": "ai",
+     "lesson": "grammar-buteo-kkaji"
+    },
+    {
+     "ko": "여기에서 시내까지 어떻게 갑니까?",
+     "pron": "여기에서 시내까지 어떠케 감니까",
+     "zh": "從這裡到市中心怎麼去？",
+     "src": "tatoeba:13152182",
+     "by": "atitarev",
+     "lesson": "grammar-buteo-kkaji"
+    }
+   ],
+   "review": [
+    {
+     "round": 1,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "重新分組前的 8 組 61 句（這一組現在 8 句，其中 7 句在內）；新的一個 AI 第一步只拿韓文與中文自己寫念法，第二步才比對念法、分組與來源；問題數算點名到這一組現在句子的意見",
+     "issues": 3,
+     "resolution": "있습니다 改成 [읻씀니다]，죄송 先不補另一種念法，-고 的句子只留表示先後與方式的，組名改成然後、但是、從…到…"
+    },
+    {
+     "round": 2,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "這一組新進或改過念法的 2 句先自己寫念法，再比對全部 8 句的念法、分組與來源（每輪是新的一個 AI）",
+     "issues": 2,
+     "resolution": "죄송 加另一種念法 [줴송]；-지만 的句子移到 부터/까지 前面；몇 가지與 있습니다 加念法的說明"
+    },
+    {
+     "round": 3,
+     "date": "2026-12-04",
+     "reviewer": "Claude Opus 5.5",
+     "scope": "第 2 輪後新加的念法說明與另一種念法（這一組 1 句），新的一個 AI 依標準發音法檢查說明、另一種念法與念法",
+     "issues": 1,
+     "resolution": "몇 가 改成 몇 가지，補 죄 也可以念 [줴]"
+    }
+   ]
+  }
+ ],
+ "retired": []
+}

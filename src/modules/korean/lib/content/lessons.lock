@@ -1,4 +1,4 @@
-# 韓文學習發出去的課 id 只增不減 不能重用 進度表的 item id 由 src/dev/korean-content.ts 的 check 檢查
+# 韓文學習進度表的 item id 只增不減 不能重用 課是 lesson:<課 id> 跟讀是 shadow:<組 id> 由 src/dev/korean-content.ts 的 check 檢查
 lesson:letters-vowels
 lesson:letters-consonants
 lesson:letters-aspirated
@@ -38,3 +38,14 @@ lesson:grammar-seyo
 lesson:grammar-go
 lesson:grammar-jiman
 lesson:grammar-buteo-kkaji
+shadow:set-01
+shadow:set-02
+shadow:set-03
+shadow:set-04
+shadow:set-05
+shadow:set-06
+shadow:set-07
+shadow:set-08
+shadow:set-09
+shadow:set-10
+shadow:set-11

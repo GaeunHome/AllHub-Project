@@ -224,8 +224,65 @@ describe("課的分數（korean_progress）", () => {
     await sync(alice, [lesson(40, -1)]);
 
     expect(await progressOf(bob)).toEqual(bobBefore);
-    expect(await cachedProgress(alice)).toEqual([{ item: LESSON, bestScore: 40, attempts: 1, completedAt: null }]);
-    expect(await cachedProgress(bob)).toEqual([{ item: LESSON, bestScore: 95, attempts: 1, completedAt: at(-30) }]);
+    expect(await cachedProgress(alice)).toEqual([{ item: LESSON, bestScore: 40, attempts: 1, completedAt: null, updatedAt: at(-1) }]);
+    expect(await cachedProgress(bob)).toEqual([{ item: LESSON, bestScore: 95, attempts: 1, completedAt: at(-30), updatedAt: at(-30) }]);
+  });
+});
+
+describe("跟讀的自評（korean_progress 每組一列）", () => {
+  const SET = "shadow:set-01";
+  const practice = (score: number, minutes: number, item = SET): ProgressEntry => ({ item, score, at: at(minutes) });
+  const sync = (userId: string, progress: ProgressEntry[]) => syncStudy(userId, { answers: [], progress }, NOW);
+  const rowOf = async (userId: string, item = SET) => (await getDb().select().from(koreanProgress).where(and(eq(koreanProgress.userId, userId), eq(koreanProgress.itemId, item))))[0];
+
+  it("規劃寫跟讀存最近一次的自評：先 100 再 50 存 50、兩次，completed_at 是第一次練完的時間", async () => {
+    const result = await sync(alice, [practice(100, -30), practice(50, -10)]);
+
+    expect(result.progress).toEqual({ saved: 2, skipped: 0, rejected: 0 });
+    const row = await rowOf(alice);
+    expect(row).toMatchObject({ bestScore: 50, attempts: 2 });
+    expect(row.completedAt?.toISOString()).toBe(at(-30));
+    expect(row.updatedAt.toISOString()).toBe(at(-10));
+  });
+
+  it("自評都是再練一次（0 分）也算練完那一組", async () => {
+    await sync(alice, [practice(0, -5)]);
+
+    expect((await rowOf(alice)).completedAt?.toISOString()).toBe(at(-5));
+  });
+
+  it("另一台裝置晚送的較早一次不蓋掉最近一次的自評", async () => {
+    await sync(alice, [practice(50, -10)]);
+
+    const late = await sync(alice, [practice(100, -30)]);
+
+    expect(late.progress).toEqual({ saved: 0, skipped: 1, rejected: 0 });
+    expect(await rowOf(alice)).toMatchObject({ bestScore: 50, attempts: 1 });
+  });
+
+  it("練完一組算那天有學：每天的 lessons 加一，連續天數也算", async () => {
+    await getDb().insert(koreanSettings).values({ userId: alice, streakDays: 1, bestStreak: 1, lastStudyOn: "2026-12-02" });
+
+    await sync(alice, [practice(50, -1)]);
+
+    expect(await getDb().select({ day: koreanDays.day, lessons: koreanDays.lessons }).from(koreanDays).where(eq(koreanDays.userId, alice))).toEqual([{ day: "2026-12-03", lessons: 1 }]);
+    expect(await settingsOf(alice)).toMatchObject({ streakDays: 2, lastStudyOn: "2026-12-03" });
+  });
+
+  it("不認得的組丟掉，其他照收", async () => {
+    const result = await sync(alice, [practice(50, -1), practice(50, -1, "shadow:set-99"), practice(50, -1, "shadow:")]);
+
+    expect(result.progress).toEqual({ saved: 1, skipped: 0, rejected: 2 });
+  });
+
+  it("擁有權：A 練同一組只改到 A 自己的列，B 的自評不變", async () => {
+    await sync(bob, [practice(100, -30)]);
+    const bobBefore = await rowOf(bob);
+
+    await sync(alice, [practice(0, -1)]);
+
+    expect(await rowOf(bob)).toEqual(bobBefore);
+    expect(await rowOf(alice)).toMatchObject({ bestScore: 0, attempts: 1 });
   });
 });
 

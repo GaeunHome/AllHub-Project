@@ -1,6 +1,7 @@
 import { addDaysToKey, taipeiDateKey, weekdayOfKey } from "@/core/time";
 import { lessonItemId, type Lesson } from "../lib/lesson-rules";
 import { EXTRA_NEW, estimateMinutes, liveStreak, type DailyNew } from "../lib/rules";
+import { shadowItemId, todaysShadowSet, type ShadowSet } from "../lib/shadowing-rules";
 import type { ProgressRow, StudySummary } from "../service/study";
 
 // 今天由這裡用目前的台北日期挑 快取裡沒有現在的時間 過了午夜不會多算一天
@@ -80,5 +81,30 @@ export function courseView(stages: readonly StageInput[], progress: readonly Pro
       const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, label: (lesson.stage ?? 0) >= 3 && lesson.ko ? lesson.ko : fullName(lesson), name: fullName(lesson), done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
       return { no: stage.no, title: stage.title, sub: stage.sub, lessons, done: lessons.filter((lesson) => lesson.done).length, total: lessons.length, current: lessons.some((lesson) => lesson.next) };
     }),
+  };
+}
+
+/** 學習首頁的今天的跟讀 卡片寫第一句與中文 每一組練過的打勾 */
+export type ShadowSetView = { id: string; no: number; title: string; done: boolean; today: boolean };
+export type ShadowView = { today: { id: string; no: number; title: string; ko: string; zh: string } | null; practicedToday: boolean; sets: ShadowSetView[] };
+
+type ShadowSetInput = Pick<ShadowSet, "id" | "title"> & { sentences: readonly { ko: string; zh: string }[] };
+
+export function shadowView(sets: readonly ShadowSetInput[], progress: readonly ProgressRow[], now: Date): ShadowView {
+  const today = taipeiDateKey(now);
+  const todayId = todaysShadowSet(
+    sets.map((set) => set.id),
+    progress,
+    today,
+  );
+  const rows = new Map(progress.map((row) => [row.item, row]));
+  const views = sets.map((set, i) => ({ id: set.id, no: i + 1, title: set.title, done: rows.get(shadowItemId(set.id))?.completedAt != null, today: set.id === todayId }));
+  const index = sets.findIndex((set) => set.id === todayId);
+  const set = sets[index];
+  const last = set ? rows.get(shadowItemId(set.id)) : undefined;
+  return {
+    today: set ? { id: set.id, no: index + 1, title: set.title, ko: set.sentences[0]?.ko ?? "", zh: set.sentences[0]?.zh ?? "" } : null,
+    practicedToday: last !== undefined && taipeiDateKey(new Date(last.updatedAt)) === today,
+    sets: views,
   };
 }

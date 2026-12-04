@@ -83,6 +83,8 @@ export function TermsPage() {
           </li>
           <li>交通部 TDX：伺服器讀公開的車站、時刻表與即時到站，只帶車站或路線的代碼，不會送出你的任何資料。</li>
           <li>韓文學習的發音用你的裝置或瀏覽器內建的語音，大多在你的裝置上念；Chrome 的 Google 語音與 Edge 的線上語音會把要念的詞與例句送到 Google 或 Microsoft（只有課文）。</li>
+          <li>跟讀要用麥克風，按下錄音時瀏覽器才會問你。跟讀的錄音只留在你的瀏覽器分頁裡，不上傳也不保存，換句或關掉頁面就刪掉；網站只存你自己評的分數。</li>
+          <li>語音辨識預設關著，開關記在你的瀏覽器裡；只在瀏覽器能保證只在你的裝置上辨識時才提供，聲音不送到雲端，結果也不存，做不到的瀏覽器沒有這個功能。</li>
           <li>
             韓文學習的詞庫來自國立國語院的學習用詞彙目錄與韓國語基礎辭典、Tatoeba 的例句，跟著網站放成靜態檔，網站執行時不連這些來源；出處與授權見
             <a href="https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md" target="_blank" rel="noreferrer" className="link">

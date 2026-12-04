@@ -69,16 +69,20 @@ describe("全站安全標頭", () => {
     expect((await headersFor("/youtube/watch/dQw4w9WgXcQ")).get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 
-  it("Permissions-Policy 關掉相機、麥克風、定位，不動 YouTube 播放器要用的全螢幕、自動播放與子母畫面", async () => {
-    const policy = new Map(
-      ((await headersFor("/youtube/watch/dQw4w9WgXcQ")).get("permissions-policy") ?? "")
-        .split(",")
-        .map((part) => part.trim().split("="))
-        .map(([name, value]) => [name, value]),
-    );
+  // 站長同意的需求改變 跟讀要錄音 站內換頁不會重讀標頭 所以全站都開給自己的網域
+  it("Permissions-Policy 關掉相機、定位，麥克風只開給自己的網域（韓文學習的跟讀），不動 YouTube 播放器要用的全螢幕、自動播放與子母畫面", async () => {
+    for (const path of ["/youtube/watch/dQw4w9WgXcQ", "/", "/korean/shadowing"]) {
+      const policy = new Map(
+        ((await headersFor(path)).get("permissions-policy") ?? "")
+          .split(",")
+          .map((part) => part.trim().split("="))
+          .map(([name, value]) => [name, value]),
+      );
 
-    for (const name of ["camera", "microphone", "geolocation"]) expect(policy.get(name), name).toBe("()");
-    for (const name of ["fullscreen", "autoplay", "encrypted-media", "picture-in-picture", "clipboard-write"]) expect(policy.has(name), name).toBe(false);
+      for (const name of ["camera", "geolocation"]) expect(policy.get(name), `${path} ${name}`).toBe("()");
+      expect(policy.get("microphone"), path).toBe("(self)");
+      for (const name of ["fullscreen", "autoplay", "encrypted-media", "picture-in-picture", "clipboard-write", "on-device-speech-recognition"]) expect(policy.has(name), `${path} ${name}`).toBe(false);
+    }
   });
 
   it("圖示的一週快取照舊", async () => {

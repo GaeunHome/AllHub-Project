@@ -7,6 +7,8 @@ import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../data
 import { isPassed } from "../lib/lesson-rules";
 import { isKnownProgressItem } from "../lib/lessons";
 import { ANSWER_MAX_AGE_MS, ANSWER_MAX_AHEAD_MS, DAY_RETENTION_DAYS, extendStreak, type Streak } from "../lib/rules";
+import { isKnownShadowItem } from "../lib/shadowing";
+import { isShadowItem } from "../lib/shadowing-rules";
 import { NEW_CARD, nextCard, type CardStage, type CardState, type Rating } from "../lib/srs";
 import { isKnownCard } from "../lib/vocab-index";
 
@@ -15,7 +17,7 @@ import { isKnownCard } from "../lib/vocab-index";
 
 export type Answer = { card: string; rating: Rating; at: string };
 
-/** 上完一課 score 是第一次就答對的比例 0 到 100 */
+/** 上完一課 score 是第一次就答對的比例 0 到 100 練完一組跟讀是每句自評的平均 */
 export type ProgressEntry = { item: string; score: number; at: string };
 
 /** 回給瀏覽器的卡片狀態 時間是 ISO 字串 */
@@ -56,7 +58,7 @@ export const syncAnswers = (userId: string, answers: Answer[], now = new Date())
 
 export async function syncStudy(userId: string, batch: { answers: Answer[]; progress: ProgressEntry[] }, now = new Date()): Promise<SyncResult> {
   const valid = accepted(batch.answers, (answer) => isKnownCard(answer.card), now);
-  const lessons = accepted(batch.progress, (entry) => isKnownProgressItem(entry.item), now);
+  const lessons = accepted(batch.progress, (entry) => isKnownProgressItem(entry.item) || isKnownShadowItem(entry.item), now);
   const rejected = batch.answers.length - valid.length;
   const progressRejected = batch.progress.length - lessons.length;
   const serverTime = now.toISOString();
@@ -129,7 +131,7 @@ export async function syncStudy(userId: string, batch: { answers: Answer[]; prog
 }
 
 /**
- * 最高分取大的 次數加一 第一次及格記下時間
+ * 課的最高分取大的 第一次及格記下時間 跟讀照規劃存最近一次的自評 第一次練完就記下時間 次數都加一
  * updated_at 記瀏覽器記下的最後一次上課時間 不晚於它的是重送或另一台裝置晚送的 不再算
  */
 async function recordProgress(tx: Executor, userId: string, entries: { item: string; score: number; at: Date }[], days: Map<string, DayStats>): Promise<number> {
@@ -145,10 +147,11 @@ async function recordProgress(tx: Executor, userId: string, entries: { item: str
   for (const { item, score, at } of entries) {
     const current = rows.get(item);
     if (current && at.getTime() <= current.updatedAt.getTime()) continue;
+    const shadow = isShadowItem(item);
     rows.set(item, {
-      bestScore: Math.max(current?.bestScore ?? 0, score),
+      bestScore: shadow ? score : Math.max(current?.bestScore ?? 0, score),
       attempts: (current?.attempts ?? 0) + 1,
-      completedAt: current?.completedAt ?? (isPassed(score) ? at : null),
+      completedAt: current?.completedAt ?? (shadow || isPassed(score) ? at : null),
       updatedAt: at,
     });
     touched.add(item);

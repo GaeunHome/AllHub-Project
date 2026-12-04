@@ -27,6 +27,6 @@ paths:
 - 上傳的頭像 `core_avatar_images` 每人一張：換照片或改用範例時刪掉舊的，刪除帳號時跟外鍵刪。交通的常用路線 `transit_routes` 與天氣頁的城市 `weather_places` 留到使用者自己刪除或刪除帳號。
 - 站長的公告 `core_announcements` 結束超過 30 天（使用者要的一個月，`core/retention/index.ts` 的 `ANNOUNCEMENT_RETENTION_DAYS`）由 `notifications:cleanup` 一起刪掉（`announcements/service.ts` 的 `cleanupAnnouncements()`，Hobby 的排程有條數上限，不另外佔一條）；沒寫結束時間的留到站長刪除，刪除是硬刪除。
 - 邀請 `core_invites` 到期或撤銷超過 30 天（使用者要的，`core/retention/index.ts` 的 `INVITE_RETENTION_DAYS`，已用完的照到期算）也由 `notifications:cleanup` 一起刪掉（`auth/invites.ts` 的 `cleanupInvites()`，結束後讓 `core:invites` 失效）。帳號能用哪些功能在註冊時已經寫進 `core_module_denials`，帳號與模組權限都沒有外鍵指向邀請，刪掉不影響已經註冊的人（使用者問過，`invites.integration.test.ts` 檢查）。
-- 韓文學習每天的學習量 `korean_days` 留 400 天（`lib/rules.ts` 的 `DAY_RETENTION_DAYS`，照台北日期）：不加排程，`service/sync.ts` 每次存檔時在同一個交易裡順便刪掉自己更早的（照 `core_rate_limits`「下次有人用時順便刪」的做法），別人的不動；停用的人不會存檔，資料凍結，恢復後下一次存檔才清。學過的卡 `korean_cards`、課的進度 `korean_progress` 與設定 `korean_settings` 永久保留。
+- 韓文學習每天的學習量 `korean_days` 留 400 天（`lib/rules.ts` 的 `DAY_RETENTION_DAYS`，照台北日期）：不加排程，`service/sync.ts` 每次存檔時在同一個交易裡順便刪掉自己更早的（照 `core_rate_limits`「下次有人用時順便刪」的做法），別人的不動；停用的人不會存檔，資料凍結，恢復後下一次存檔才清。學過的卡 `korean_cards`、課與跟讀的進度 `korean_progress` 與設定 `korean_settings` 永久保留；跟讀的錄音不存（只在瀏覽器分頁的記憶體裡，換句或離開頁面就清掉），語音辨識的結果也不存。
 - 最後上線 `core_users.last_seen_at` 只有一個時間，每小時最多覆寫一次，不留歷史，跟帳號一起刪。
 - 其他資料永久保留，刪除帳號時依使用者的資料一起刪除。

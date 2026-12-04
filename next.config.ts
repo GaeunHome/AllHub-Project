@@ -9,8 +9,9 @@ const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   // YouTube 嵌入的播放器沒有 referrer 會拒絕播放 跨站時至少要送網域
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // 全站沒有用到這些 YouTube 播放器要的全螢幕 自動播放與子母畫面不能關
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), browsing-topics=()" },
+  // 麥克風只給自己的網域 韓文學習的跟讀要錄音 站內換頁沿用第一頁的標頭 所以不能只開那一頁
+  // 其他全站沒有用到 YouTube 播放器要的全螢幕 自動播放與子母畫面不能關
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), browsing-topics=()" },
 ];
 
 const nextConfig: NextConfig = {

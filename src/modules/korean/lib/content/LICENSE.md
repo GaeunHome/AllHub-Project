@@ -12,7 +12,8 @@
 | `vocab/index.json`、`ids.lock`、`vocab/loaders.ts` | 卡片 id 是韓國語基礎辭典的詞條編號，跟詞庫檔同樣標 CC BY-SA 2.0 KR | 同上 |
 | `lessons.json` | CC BY-SA 2.0 KR（整份） | 發音規則課的例詞與題目的念法來自韓國語基礎辭典（每個記了詞條編號 `krdict:<編號>`）；說明、中文意思、干擾選項與解說由 AI 撰寫 |
 | `grammar.json` | 例句照各自來源：Tatoeba 的句子是 CC BY 2.0 FR（每句記 `src: "tatoeba:<句子 id>"` 與作者帳號 `by`）；其他（說明、變化表、標 `src: "ai"` 的例句、中文翻譯、練習題）是本專案自己寫的，跟程式碼一樣是 MIT | Tatoeba 的韓文句子 |
-| `hangul.json`、`lessons.lock` | 字母、名稱與羅馬拼音是韓文字母與國語的羅馬字表記法本身，沒有著作；課的 id 是本專案編的 | — |
+| `shadowing.json` | 跟讀的句子從 `grammar.json` 的例句挑，授權同上：Tatoeba 的句子是 CC BY 2.0 FR（一樣記 `src` 與 `by`）；分組、念法、標 `src: "ai"` 的句子與中文翻譯是本專案自己寫的（MIT） | Tatoeba 的韓文句子 |
+| `hangul.json`、`lessons.lock` | 字母、名稱與羅馬拼音是韓文字母與國語的羅馬字表記法本身，沒有著作；課與跟讀的組的 id 是本專案編的 | — |
 
 ## 韓國語基礎辭典（한국어기초사전）
 
@@ -40,9 +41,11 @@
 
 - 網址：https://tatoeba.org/ ，下載 https://downloads.tatoeba.org/exports/per_language/kor/ （`kor_sentences_detailed`、`kor-cmn_links`）與 `cmn/cmn_sentences_detailed`（2026-11-28 的檔）
 - 授權：句子是 [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)，使用條款 https://tatoeba.org/en/terms_of_use 。音檔各自授權，這裡沒有收。
-- 每句例句在 JSON 裡留著句子編號（`src: "tatoeba:<編號>"`）與作者帳號（`by`），畫面的「例句來源」寫出來。
-- 改了什麼：中文翻譯轉成繁體中文與台灣用語；少數翻得不準的由 AI 小幅修正，再經另一個 AI 盲審。韓文句子沒改。
-- 文法課（`grammar.json`）的例句優先用 Tatoeba 的句子：韓文照原句，不改字（`node src/dev/korean-content.ts verify-tatoeba` 核對句子與作者），中文由 AI 依韓文重新翻成繁體中文與台灣用語，沒有沿用 Tatoeba 的中文翻譯；畫面在每句旁的 i 圓圈寫句子編號與作者。
+- 每句例句在 JSON 裡留著句子編號（`src: "tatoeba:<編號>"`）與作者帳號（`by`），畫面句子旁的 i 圓圈寫「Tatoeba #<句子編號> <作者> CC BY 2.0 FR」，作者照寫完整。
+- **韓文照 Tatoeba 的原句，一個字都不改**；要改的句子換掉，或改標成本專案自己寫的（`src: "ai"`）。**文法課與跟讀畫面上的中文都是本專案自己翻的**，不是 Tatoeba 的翻譯（詞庫例句的中文見下一點）。
+- 詞庫（`vocab/`）的例句改了什麼：用 Tatoeba 的中文翻譯，轉成繁體中文與台灣用語；少數翻得不準的由 AI 小幅修正，再經另一個 AI 盲審。韓文句子沒改。
+- 文法課（`grammar.json`）的例句優先用 Tatoeba 的句子：韓文照原句，不改字（`node src/dev/korean-content.ts verify-tatoeba` 核對句子與作者），中文由 AI 依韓文重新翻成繁體中文與台灣用語，沒有沿用 Tatoeba 的中文翻譯；畫面在每句旁的 i 圓圈寫句子編號、作者與授權。
+- 跟讀（`shadowing.json`）的句子從上面的文法課例句挑，韓文、句子編號與作者照抄（`verify-tatoeba` 一起核對），中文是本專案自己翻的（有幾句為跟讀重寫），另外加上 AI 照標準發音法寫的念法；畫面一樣在句子旁的 i 圓圈寫句子編號、作者與授權。
 
 ## 有錯怎麼辦
 
