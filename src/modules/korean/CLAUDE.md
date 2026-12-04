@@ -3,7 +3,7 @@
 全站的規則在根目錄的 `CLAUDE.md` 與 `.claude/rules/`（讀寫相關的檔案時自動載入），這裡只寫這個部分自己的。四個階段（單字複習、字母與發音規則、文法課、跟讀）都做完了；資料來源與授權、各瀏覽器語音辨識與朗讀的查證與來源在 `docs/modules.md` 的〈韓文學習〉最後兩節。
 
 - 頁面：學習首頁 `/korean`（`web/pages/korean-page.tsx`）、複習頁 `/korean/review`（`review-page.tsx`，`?mode=new` 只學新單字、`?mode=extra` 今天的量做完後再學 5 個）、字母表 `/korean/hangul`（`hangul-page.tsx`，第二階段）、課 `/korean/lessons/<課 id>`（`lesson-page.tsx`，第二階段起，文法課也是同一頁）、跟讀 `/korean/shadowing`（`shadowing-page.tsx`，第四階段，`?set=<組 id>` 練指定的一組）、首頁卡片（`home-card.tsx`，放在 `compact`，「開始複習」旁邊是「今天的跟讀」）。不發通知（`notifies: false`），沒有排程、沒有外部服務。
-- 資料表（第一個 PR 的 `0003_korean` 一次建好，之後的階段不改表）：`korean_cards`（每人每張學過的卡一列，主鍵 `(user_id, card_id)`）、`korean_progress`（課與跟讀的進度，item id 是 `lesson:<課 id>` 與 `shadow:<組 id>`）、`korean_settings`（每人一列：每日新單字、連續天數，第一次存檔或改設定時才建）、`korean_days`（每人每天一列，留 400 天）。都是依使用者的表，見 `.claude/rules/multi-user.md`。
+- 資料表（第一個 PR 的 `0003_korean` 一次建好，v2.0.0 併進基準檔，之後的階段不改表）：`korean_cards`（每人每張學過的卡一列，主鍵 `(user_id, card_id)`）、`korean_progress`（課與跟讀的進度，item id 是 `lesson:<課 id>` 與 `shadow:<組 id>`）、`korean_settings`（每人一列：每日新單字、連續天數，第一次存檔或改設定時才建）、`korean_days`（每人每天一列，留 400 天）。都是依使用者的表，見 `.claude/rules/multi-user.md`。
 - **卡片 id 不能改、不能重用**：`w:<韓國語基礎辭典的詞條編號>`。`lib/content/ids.lock` 記下發過的每個 id（只增不減），拿掉的詞在 `vocab/index.json` 的 `retired`，伺服器不再收它的作答、畫面不顯示，資料庫的列留著。詞庫改了意思或例句時 id 不變、進度保留。`lib/__tests__/content.test.ts` 檢查。
 - **詞庫只能用命令列工具產生**（`src/dev/korean-content.ts`，用法見 `docs/development.md`）：`extract` 讀 repo 外面的原始檔（路徑當參數，原始檔不進 repo，只讀不執行），對國立國語院的學習用詞彙目錄與韓國語基礎辭典（同形詞對不出來的寫在 `MANUAL_MATCH`）；中文由 AI 轉繁體與台灣用語、另一個 AI 盲審後交給 `build`；`check` 檢查格式、id、簡體字（`src/dev/korean-simplified.ts`）與「·」。不要手改 `lib/content/vocab/` 的 JSON（課程的 `lessons.json` 例外，見下面的課）。
 - **`lib/content/LICENSE.md` 不能刪**：詞庫是 CC BY-SA 2.0 KR 的衍生資料，不在 MIT 範圍內；改了來源或處理方式要一起改它與 README 的〈第三方聲明〉。

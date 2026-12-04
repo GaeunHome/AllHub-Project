@@ -144,6 +144,62 @@ CREATE TABLE "core_users" (
 );
 --> statement-breakpoint
 ALTER TABLE "core_users" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "korean_cards" (
+	"user_id" uuid NOT NULL,
+	"card_id" text NOT NULL,
+	"state" smallint NOT NULL,
+	"step" smallint DEFAULT 0 NOT NULL,
+	"interval_days" real DEFAULT 0 NOT NULL,
+	"ease" smallint DEFAULT 2500 NOT NULL,
+	"reps" integer DEFAULT 0 NOT NULL,
+	"lapses" integer DEFAULT 0 NOT NULL,
+	"due_at" timestamp with time zone NOT NULL,
+	"last_reviewed_at" timestamp with time zone NOT NULL,
+	"known" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "korean_cards_user_id_card_id_pk" PRIMARY KEY("user_id","card_id"),
+	CONSTRAINT "korean_cards_card_id_length" CHECK (char_length("korean_cards"."card_id") <= 40),
+	CONSTRAINT "korean_cards_state" CHECK ("korean_cards"."state" in (0, 1, 2)),
+	CONSTRAINT "korean_cards_ease" CHECK ("korean_cards"."ease" >= 1300)
+);
+--> statement-breakpoint
+ALTER TABLE "korean_cards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "korean_days" (
+	"user_id" uuid NOT NULL,
+	"day" date NOT NULL,
+	"reviews" integer DEFAULT 0 NOT NULL,
+	"new_cards" integer DEFAULT 0 NOT NULL,
+	"lessons" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "korean_days_user_id_day_pk" PRIMARY KEY("user_id","day")
+);
+--> statement-breakpoint
+ALTER TABLE "korean_days" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "korean_progress" (
+	"user_id" uuid NOT NULL,
+	"item_id" text NOT NULL,
+	"best_score" smallint NOT NULL,
+	"attempts" integer DEFAULT 1 NOT NULL,
+	"completed_at" timestamp with time zone,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "korean_progress_user_id_item_id_pk" PRIMARY KEY("user_id","item_id"),
+	CONSTRAINT "korean_progress_item_id_length" CHECK (char_length("korean_progress"."item_id") <= 60),
+	CONSTRAINT "korean_progress_score" CHECK ("korean_progress"."best_score" between 0 and 100)
+);
+--> statement-breakpoint
+ALTER TABLE "korean_progress" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "korean_settings" (
+	"user_id" uuid PRIMARY KEY NOT NULL,
+	"daily_new" smallint DEFAULT 10 NOT NULL,
+	"streak_days" integer DEFAULT 0 NOT NULL,
+	"best_streak" integer DEFAULT 0 NOT NULL,
+	"last_study_on" date,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "korean_settings_daily_new" CHECK ("korean_settings"."daily_new" in (5, 10, 15))
+);
+--> statement-breakpoint
+ALTER TABLE "korean_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "reminders_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -224,18 +280,6 @@ CREATE TABLE "savings_categories" (
 );
 --> statement-breakpoint
 ALTER TABLE "savings_categories" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "savings_dividend_notices" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"user_id" uuid NOT NULL,
-	"symbol" text NOT NULL,
-	"ex_date" date NOT NULL,
-	"amount_notified" boolean DEFAULT false NOT NULL,
-	"reminded" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "savings_dividend_notices_symbol" CHECK ("savings_dividend_notices"."symbol" ~ '^[0-9A-Z]{4,6}$')
-);
---> statement-breakpoint
-ALTER TABLE "savings_dividend_notices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "savings_holdings" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -635,6 +679,10 @@ ALTER TABLE "core_module_denials" ADD CONSTRAINT "core_module_denials_user_id_co
 ALTER TABLE "core_notifications" ADD CONSTRAINT "core_notifications_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_push_mutes" ADD CONSTRAINT "core_push_mutes_endpoint_core_push_subscriptions_endpoint_fk" FOREIGN KEY ("endpoint") REFERENCES "public"."core_push_subscriptions"("endpoint") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_push_subscriptions" ADD CONSTRAINT "core_push_subscriptions_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "korean_cards" ADD CONSTRAINT "korean_cards_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "korean_days" ADD CONSTRAINT "korean_days_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "korean_progress" ADD CONSTRAINT "korean_progress_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "korean_settings" ADD CONSTRAINT "korean_settings_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reminders_items" ADD CONSTRAINT "reminders_items_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_accounts" ADD CONSTRAINT "savings_accounts_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_accounts" ADD CONSTRAINT "savings_accounts_pay_from_account_id_savings_accounts_id_fk" FOREIGN KEY ("pay_from_account_id") REFERENCES "public"."savings_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -642,7 +690,6 @@ ALTER TABLE "savings_asset_days" ADD CONSTRAINT "savings_asset_days_user_id_core
 ALTER TABLE "savings_card_bills" ADD CONSTRAINT "savings_card_bills_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_card_bills" ADD CONSTRAINT "savings_card_bills_account_id_savings_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."savings_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_categories" ADD CONSTRAINT "savings_categories_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "savings_dividend_notices" ADD CONSTRAINT "savings_dividend_notices_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_holdings" ADD CONSTRAINT "savings_holdings_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_holdings" ADD CONSTRAINT "savings_holdings_account_id_savings_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."savings_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "savings_recurring" ADD CONSTRAINT "savings_recurring_user_id_core_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -693,6 +740,7 @@ CREATE INDEX "core_notifications_user_created_at_idx" ON "core_notifications" US
 CREATE INDEX "core_notifications_user_unread_idx" ON "core_notifications" USING btree ("user_id","module") WHERE "core_notifications"."read_at" is null;--> statement-breakpoint
 CREATE INDEX "core_push_subscriptions_user_id_idx" ON "core_push_subscriptions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "core_rate_limits_window_started_at_idx" ON "core_rate_limits" USING btree ("window_started_at");--> statement-breakpoint
+CREATE INDEX "korean_cards_user_due_idx" ON "korean_cards" USING btree ("user_id","due_at");--> statement-breakpoint
 CREATE INDEX "reminders_items_user_date_idx" ON "reminders_items" USING btree ("user_id","date");--> statement-breakpoint
 CREATE INDEX "reminders_items_date_idx" ON "reminders_items" USING btree ("date");--> statement-breakpoint
 CREATE UNIQUE INDEX "savings_accounts_user_name_idx" ON "savings_accounts" USING btree ("user_id","name");--> statement-breakpoint
@@ -700,7 +748,6 @@ CREATE INDEX "savings_accounts_pay_from_account_id_idx" ON "savings_accounts" US
 CREATE UNIQUE INDEX "savings_card_bills_account_statement_idx" ON "savings_card_bills" USING btree ("account_id","statement_date");--> statement-breakpoint
 CREATE INDEX "savings_card_bills_user_id_idx" ON "savings_card_bills" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "savings_categories_user_kind_name_idx" ON "savings_categories" USING btree ("user_id","kind","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "savings_dividend_notices_user_symbol_date_idx" ON "savings_dividend_notices" USING btree ("user_id","symbol","ex_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "savings_holdings_account_symbol_idx" ON "savings_holdings" USING btree ("account_id","symbol");--> statement-breakpoint
 CREATE INDEX "savings_holdings_user_id_idx" ON "savings_holdings" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "savings_recurring_user_id_idx" ON "savings_recurring" USING btree ("user_id");--> statement-breakpoint
