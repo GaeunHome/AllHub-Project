@@ -139,13 +139,22 @@ fork 這個 repo 部署的，照版本標籤升級：
 - 合併到 main 時，Vercel 部署與 db-migrate 是同時進行的。所以 migration 要跟線上還在跑的舊程式相容：一律先擴充（新欄位可為 null 或有預設值、新表直接加，不刪也不改舊欄位），等舊程式不再上線之後的版本才收斂（刪舊欄位、改成 NOT NULL）。唯一的例外是 v0.1.8（直接刪了舊欄位，說明在 `v0.1.8` 標籤的 `docs/deploy.md`）。
 - PR 的 Preview 部署沒有環境變數（密鑰只設在 Production），只用來確認能建置。
 - 一般的部署不會讓登入失效。只有換 `SESSION_SECRET`、改密碼或重建資料庫才會。
-- **v1.5.0 之後的下一版起，連資料庫一律加密並驗證 Supabase 的憑證**：網站、db-migrate 與 `npm run account` 都一樣，連線字串不用改（加過 `?sslmode=require` 的也不用拿掉）。部署後打開網站點幾個頁面、到 Actions 確認 db-migrate 成功（沒有 migration 時手動跑一次，分支選 main），再到 Supabase 打開強制加密（步驟見〈[資料庫連線的加密](#資料庫連線的加密)〉）。用的不是 Supabase 的，先看那一段確認連得上。
 - 部署後伺服器的快取會清空，交通的車站清單要重新向 TDX 讀。部署完打開交通頁，把高鐵、台鐵、捷運各點一次（捷運要讀三個系統，比較久），之後的人就不用等。
 - 每一版改了什麼見 [更新紀錄](../CHANGELOG.md)；下面是升級時要注意的事。
 - **v1.3.0 起，同一個 major 版裡可以直接升到最新**：`src/core/db/migrations/` 留基準檔 `0000_baseline`（之前的 migration 合併成的）與這個 major 版累積的 migration，開新的 major 版時才併進基準檔。基準檔的時間戳記等於正式資料庫最後套用的那一個，db-migrate 會略過它，只套新的。已經在 v1.3.0 裡的 migration 不影響直接跳版，可以提早併：v1.3.0 的 `0001_user_last_seen` 在下一版併進基準檔，v1.3.0 以後的資料庫都套用過它，升級時 db-migrate 會跑但不套用任何東西。所以：
   - 跨 major 版時，先升到上一個 major 的最後一版。
   - v1.3.0 以前每一版都併進基準檔，更舊的版本要一版一版升到 v1.3.0：部署每一版的標籤（例如 `v1.2.0`），等 db-migrate 跑完再升下一版；舊版各自的升級說明在那個標籤的 `docs/deploy.md`。
   - 一次跨好幾版時，下面中間每一版的說明都要看，有要手動做的照順序做；部署完成前的一兩分鐘，舊程式可能讀不到後面版本收斂掉的欄位，避開排程的時段（台北 0 點到 7 點）、不要正在用網站。
+- **從 v1.5.0 升級到 v1.6.0**：推送前不用另外設定，環境變數與排程都沒變；v1.3.0 以後可以直接升上來。
+  - **連資料庫一律加密並驗證 Supabase 的憑證**：網站、db-migrate 與 `npm run account` 都一樣，連線字串不用改（加過 `?sslmode=require` 的也不用拿掉）。用的不是 Supabase 的，先看〈[資料庫連線的加密](#資料庫連線的加密)〉確認連得上。
+  - db-migrate 套用 `0003_korean`（一開始設 `lock_timeout = 5s`）：只新增韓文學習的四張表，不動既有的資料，部署空窗期還在線上的 v1.5.0 不受影響。合併後所有成員的導覽列都看得到「韓文學習」，不想開放的人在管理頁的面板關掉。
+  - `/_next/image` 一律回 400：網站沒有用到圖片轉換，關掉之後別人也不能拿這個網站的額度轉圖。
+  - 部署後確認：
+    - 打開網站點幾個頁面、到 Actions 確認 db-migrate 成功，再到 Supabase 打開強制加密（步驟見〈[資料庫連線的加密](#資料庫連線的加密)〉），打開後再點幾個頁面、手動跑一次 db-migrate（分支選 main）。
+    - 韓文學習複習幾張後，換一台裝置登入看到一樣的進度。
+    - `curl -s -o /dev/null -w '%{http_code}' 'https://<網站網址>/_next/image?url=%2Ficons%2Fapp%2F192.png&w=64&q=75'` 回 400。
+    - 理財是藍綠配色，每月固定頁是分區清單。
+  - 要退回 v1.5.0 時可以用 Instant Rollback（新的表舊程式用不到），但**打開 Supabase 的強制加密之後不行**：v1.5.0 連資料庫不加密，會被拒絕連線，整個網站讀不到資料。真的要退回時先關掉強制加密（連線字串本來就有 `?sslmode=require` 的不受影響）。
 - **從 v1.4.0 升級到 v1.5.0**：推送前不用另外設定，環境變數與排程都沒變；v1.3.0 以後可以直接升上來。
   - db-migrate 套用 `0002_drop_dividend_notices`（一開始設 `lock_timeout = 5s`）：刪掉 `savings_dividend_notices` 與系統狀態表裡 `savings:dividends` 的排程與服務那兩列。v1.4.0 起沒有程式讀寫這張表，部署空窗期還在線上的 v1.4.0 不受影響；從 v1.3.x 直接升上來的，部署完成前的一兩分鐘還在線上的 v1.3.x 除權息排程（台北 8 點那個小時）會失敗，避開那個小時就好。
   - 登入、註冊與重設密碼頁的照片在 `public/auth-photos/`，不用登入就讀得到（`proxy.ts` 只放行這個資料夾，其他圖照舊要登入）；Service Worker 的離線頁快取換了名稱，瀏覽器下次打開網站時自動換新。
@@ -253,6 +262,7 @@ fork 這個 repo 部署的，照版本標籤升級：
 >
 > - 升級到 v0.1.6 之後不能回到 v0.1.5：舊程式會把「到期請我確認」的固定收支照原日自動記帳。
 > - 升級到 v0.2.2 之後不能回到 v0.2.0：v0.2.2 的 migration 刪掉了 v0.2.0 的查詢還會讀的 `zh_captions`，回到 v0.2.1 可以。
+> - v1.6.0 起打開 Supabase 的強制加密之後，不要回到 v1.6.0 以前的版本：舊程式連資料庫不加密，會被拒絕連線，整個網站讀不到資料；真的要回去時先關掉強制加密（連線字串本來就有 `?sslmode=require` 的不受影響）。
 > - 升級到 v1.5.0 之後不要回到 v1.3.x：v1.5.0 的 migration 刪掉了 v1.3.x 的除權息排程還會讀寫的 `savings_dividend_notices`，回去之後那個排程每天都會失敗；回到 v1.4.0 可以。
 > - 升級到 v0.1.8 之後不能回到 v0.1.7：v0.1.8 的 migration 刪掉了 v0.1.7 的查詢還會用到的欄位與表，回去之後理財、Twitch、YouTube 都會出錯。Hobby 方案的 Instant Rollback 會回到上一個 production 部署（就是 v0.1.7），不要按。
 >
@@ -307,7 +317,7 @@ fork 這個 repo 部署的，照版本標籤升級：
 - **連線字串不用加 `sslmode`**：程式的設定會蓋過網址的 `sslmode`。只寫 `?sslmode=require` 的話 postgres 套件只加密、不驗證憑證，這就是以前的情形。
 - **本機不加密**：主機是 `localhost`、`127.0.0.1`、`::1` 時不加密（本機的 PGlite 與 E2E）。
 - **自架時用的不是 Supabase**：其他主機一律加密並用系統內建的 CA 驗證（`verify-full`）。伺服器的憑證是公開的 CA 簽的（例如 Let's Encrypt）就照常能連；用自己的 CA 的服務（例如 AWS RDS）、自己簽的憑證或用 IP 位址連線的會連不上，要在 `src/core/db/tls.ts` 帶上那個 CA 的根憑證。
-- **打開 Supabase 的強制加密（建議）**：升級到有這項檢查的版本（v1.5.0 之後的下一版）、確認網站與 db-migrate 都正常之後，到 Supabase 的專案 → **Database** → **Settings** → **SSL Configuration**，打開 **Enforce SSL on incoming connections**。之後資料庫拒絕所有沒加密的連線。打開後再點幾個頁面、手動跑一次 db-migrate 確認。畫面跟這裡不一樣時，以官方說明為準：[SSL Enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement)。
+- **打開 Supabase 的強制加密（建議）**：升級到有這項檢查的版本（v1.6.0 起）、確認網站與 db-migrate 都正常之後，到 Supabase 的專案 → **Database** → **Settings** → **SSL Configuration**，打開 **Enforce SSL on incoming connections**。之後資料庫拒絕所有沒加密的連線。打開後再點幾個頁面、手動跑一次 db-migrate 確認。畫面跟這裡不一樣時，以官方說明為準：[SSL Enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement)。
 - **根憑證 2031-04-26 到期**：要在那之前換成 Supabase 新的根憑證（同一頁的 **Download certificate**），換掉 `src/core/db/supabase-ca.ts`，`src/core/db/__tests__/tls.test.ts` 的指紋與到期日也一起改成新憑證的。沒換的話到期後網站與 db-migrate 都連不上資料庫。
 
 ## 防機器人與被攻擊時

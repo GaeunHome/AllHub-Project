@@ -1,6 +1,6 @@
 # 韓文學習（規劃）
 
-> **狀態：第一階段進行中。** 第一階段（單字複習，`feat(korean): 韓文學習的單字複習`）在做；站長已經選了視覺方向 B 並決定了大部分的〈待決定〉，見下面〈已經決定〉。第一階段做好的部分已經寫進 `docs/modules.md` 的〈韓文學習〉、`docs/architecture.md`、`.claude/rules/` 與 `src/modules/korean/CLAUDE.md`，這份留著給第二到第四階段；四個階段都上線後刪掉這份。
+> **狀態：第一階段已上線（v1.6.0），第二到第四階段還沒做。** 第一階段（單字複習，`feat(korean): 韓文學習的單字複習`，#31）；站長已經選了視覺方向 B 並決定了大部分的〈待決定〉，見下面〈已經決定〉。第一階段做好的部分已經寫進 `docs/modules.md` 的〈韓文學習〉、`docs/architecture.md`、`.claude/rules/` 與 `src/modules/korean/CLAUDE.md`，這份留著給第二到第四階段；四個階段都上線後刪掉這份。
 
 ## 已經決定（站長）
 
