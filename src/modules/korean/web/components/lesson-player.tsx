@@ -6,9 +6,9 @@ import { useId, useState } from "react";
 import { BackLink } from "@/core/ui/back-link";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import { BLANK, answerPractice, isCorrect, isPassed, isRetry, lessonItemId, practiceScore, startPractice, type GrammarSentence, type Lesson, type LessonTable, type QuizKind, type QuizQuestion, type SayCell } from "../../lib/lesson-rules";
+import { BLANK, answerPractice, isCorrect, isPassed, isRetry, lessonItemId, practiceScore, sourceNote, startPractice, type GrammarSentence, type Lesson, type LessonTable, type QuizKind, type QuizQuestion, type SayCell } from "../../lib/lesson-rules";
 import { addPendingProgress, flushPending } from "../pending-answers";
-import { useKoreanVoice } from "../speech";
+import { SPEECH_RATES, useKoreanVoice, type SpeechRateId } from "../speech";
 import { useSay } from "./speak-button";
 
 export type LessonPlayerProps = {
@@ -20,12 +20,6 @@ export type LessonPlayerProps = {
   /** 標題旁 i 圓圈的說明 */
   note: string;
 };
-
-/** 慢速是給聽不清楚時用的 平常的語速跟字卡一樣 */
-const RATES = [
-  { id: "slow", label: "0.75 倍", rate: 0.7 },
-  { id: "normal", label: "1 倍", rate: 0.9 },
-] as const;
 
 type Say = (text: string, rate?: number) => void;
 
@@ -239,8 +233,6 @@ function marked(ko: string, marks: string[]) {
   return parts.map((part, i) => (part.mark ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>));
 }
 
-const sentenceSource = (sentence: GrammarSentence) => (sentence.src === "ai" ? "例句由 AI 撰寫" : `Tatoeba 第 ${sentence.src.slice("tatoeba:".length)} 句 作者 ${sentence.by} 中文由 AI 翻譯`);
-
 function Sentences({ sentences, say }: { sentences: GrammarSentence[]; say: Say }) {
   const headingId = useId();
   return (
@@ -260,7 +252,7 @@ function Sentences({ sentences, say }: { sentences: GrammarSentence[]; say: Say 
               </p>
               <div className="flex items-center gap-1.5">
                 <span>{sentence.zh}</span>
-                <InfoTip label="例句來源">{sentenceSource(sentence)}</InfoTip>
+                <InfoTip label="例句來源">{sourceNote(sentence)}</InfoTip>
               </div>
             </div>
           </div>
@@ -339,9 +331,9 @@ function Practice({ userId, lessonId, questions, best, say }: { userId: string; 
   const headingId = useId();
   const [practice, setPractice] = useState(() => startPractice(questions.length));
   const [chosen, setChosen] = useState<string | null>(null);
-  const [rate, setRate] = useState<(typeof RATES)[number]["id"]>("normal");
+  const [rate, setRate] = useState<SpeechRateId>("normal");
   const [saving, setSaving] = useState<SaveState>("idle");
-  const speed = RATES.find((option) => option.id === rate)!.rate;
+  const speed = SPEECH_RATES.find((option) => option.id === rate)!.rate;
   const index = practice.queue[0];
   const question = index === undefined ? null : questions[index];
 
@@ -425,7 +417,7 @@ function Practice({ userId, lessonId, questions, best, say }: { userId: string; 
           <div className="stack gap-2">
             <b>聽一聽，是哪一個？</b>
             <div role="group" aria-label="語速" className="segmented">
-              {RATES.map((option) => (
+              {SPEECH_RATES.map((option) => (
                 <button key={option.id} type="button" aria-pressed={option.id === rate} onClick={() => setRate(option.id)} className="segmented-option">
                   {option.label}
                 </button>

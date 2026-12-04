@@ -67,15 +67,27 @@ async function KoreanSnapshot() {
       <WeekDots week={view.week} />
       <div className="button-row">
         {view.finished ? (
-          view.extraNew > 0 && (
-            <Link href="/korean/review?mode=extra" className="btn-secondary btn-sm">
-              再學 {view.extraNew} 個新單字
+          <>
+            {view.extraNew > 0 && (
+              <Link href="/korean/review?mode=extra" className="btn-secondary btn-sm">
+                再學 {view.extraNew} 個新單字
+              </Link>
+            )}
+            <Link href="/korean/shadowing" className="btn-secondary btn-sm">
+              <Icon name="message-circle" className="size-4" />
+              今天的跟讀
             </Link>
-          )
+          </>
         ) : (
-          <Link href="/korean/review" className="btn-primary">
-            開始複習
-          </Link>
+          <>
+            <Link href="/korean/review" className="btn-primary">
+              開始複習
+            </Link>
+            <Link href="/korean/shadowing" className="btn-secondary">
+              <Icon name="message-circle" className="size-4" />
+              今天的跟讀
+            </Link>
+          </>
         )}
       </div>
     </>

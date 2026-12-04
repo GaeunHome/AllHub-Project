@@ -80,14 +80,17 @@ export async function listLearnedIds(userId: string): Promise<string[]> {
   return rows.map((row) => row.card);
 }
 
-/** 上過的課 completedAt 是第一次及格的時間 還沒及格是 null */
-export type ProgressRow = { item: string; bestScore: number; attempts: number; completedAt: string | null };
+/**
+ * 上過的課與練過的跟讀 completedAt 是課第一次及格或跟讀第一次練完的時間 還沒有是 null
+ * updatedAt 是最後一次上課或練習的時間 跟讀的 bestScore 是最近一次的自評
+ */
+export type ProgressRow = { item: string; bestScore: number; attempts: number; completedAt: string | null; updatedAt: string };
 
 export async function listProgress(userId: string): Promise<ProgressRow[]> {
   const rows = await db()
-    .select({ item: koreanProgress.itemId, bestScore: koreanProgress.bestScore, attempts: koreanProgress.attempts, completedAt: koreanProgress.completedAt })
+    .select({ item: koreanProgress.itemId, bestScore: koreanProgress.bestScore, attempts: koreanProgress.attempts, completedAt: koreanProgress.completedAt, updatedAt: koreanProgress.updatedAt })
     .from(koreanProgress)
     .where(eq(koreanProgress.userId, userId))
     .orderBy(asc(koreanProgress.itemId));
-  return rows.map((row) => ({ ...row, completedAt: row.completedAt?.toISOString() ?? null }));
+  return rows.map((row) => ({ ...row, completedAt: row.completedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() }));
 }
