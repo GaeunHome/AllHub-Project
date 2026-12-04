@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { toasts } from "@/dev/toast-stub";
-import { textOf } from "@/dev/test-helpers";
+import { escapeRegExp, textOf } from "@/dev/test-helpers";
 import type { FormState } from "../form-message";
 import { readStylesheet } from "@/dev/stylesheet";
 
@@ -409,7 +409,7 @@ describe("點背景關閉（isBackdropClick）", () => {
 
 describe("開視窗時背後的頁面（globals.css）", () => {
   const css = readStylesheet();
-  const rule = (selector: string) => new RegExp(`^\\s*${selector.replace(/[.()[\]]/g, "\\$&")} \\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
+  const rule = (selector: string) => new RegExp(`^\\s*${escapeRegExp(selector)} \\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
 
   it("html 一律保留捲軸的位置：沒有捲軸的頁面打開視窗時，整頁不會左移捲軸的寬度", () => {
     expect(rule("html")).toMatch(/scrollbar-gutter:\s*stable/);

@@ -1,7 +1,7 @@
 import { createElement, isValidElement, useActionState, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toasts } from "@/dev/toast-stub";
-import { markup } from "@/dev/test-helpers";
+import { markup, withoutScripts } from "@/dev/test-helpers";
 import type { FormState } from "../form-message";
 
 // 結果要送出之後才有 直接給 useActionState 一個結果 其他照 React 原本的實作
@@ -16,7 +16,7 @@ type ButtonProps = Parameters<typeof ActionButton>[0];
 type Submit = (previous: FormState, formData: FormData) => Promise<FormState>;
 const props = (extra: Partial<ButtonProps> = {}) => ({ action: vi.fn(), fields: { id: 5 }, ...extra }) as ButtonProps;
 // lint 規定 children 用第三個參數傳 型別上 children 卻是必填 所以 props 斷言成完整的型別
-const html = (extra: Partial<ButtonProps> = {}) => markup(createElement(ActionButton, props(extra), "刪除")).replace(/<script[\s\S]*?<\/script>/g, "");
+const html = (extra: Partial<ButtonProps> = {}) => withoutScripts(markup(createElement(ActionButton, props(extra), "刪除")));
 
 /** 取出交給 useActionState 的 action 送出時跑的就是它 */
 function submitOf(extra: Partial<ButtonProps>): Submit {

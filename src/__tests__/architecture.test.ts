@@ -745,7 +745,7 @@ describe("架構規則", () => {
           // 略過空白與 JSX 註解
           const rest = source.slice(m.index + m[0].length);
           const tagEnd = rest.search(/["'`][^>]*?>/);
-          const firstChild = tagEnd < 0 ? null : rest.slice(tagEnd).replace(/^["'`][^>]*?>/, "").match(/^(?:\s|\{\/\*[\s\S]*?\*\/\})*<([A-Za-z.]+)/)?.[1];
+          const firstChild = tagEnd < 0 ? null : rest.slice(tagEnd).replace(/^["'`][^>]*?>/, "").match(/^(?:\s|\{\/\*[^*]*\*+(?:[^*/][^*]*\*+)*\/\})*<([A-Za-z.]+)/)?.[1];
           return firstChild === "PageHeader" ? [] : [`${at}：[&>:first-child] 只能用在第一個子元素是 <PageHeader> 的外框（這裡是 ${firstChild ?? "看不出來"}）`];
         });
         return [...childVariants, ...outerSelectors];

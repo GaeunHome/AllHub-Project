@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { textOf } from "@/dev/test-helpers";
+import { escapeRegExp, textOf } from "@/dev/test-helpers";
 import { followedStreamer } from "../../../dev/fixtures";
 
 vi.mock("../../actions", () => ({ removeStreamerAction: vi.fn(), setStreamerNotifyAction: vi.fn() }));
@@ -124,7 +124,7 @@ describe("主播詳情：滿版的大面板（Twitch）", () => {
     const markup = detail({ bannerUrl: BANNER });
     const stage = stageHtml(markup);
 
-    expect(stage).toMatch(new RegExp(`<img[^>]*src="${BANNER}"`));
+    expect(stage).toMatch(new RegExp(`<img[^>]*src="${escapeRegExp(BANNER)}"`));
     expect(textOf(stage)).toContain("離線");
     expect(textOf(stage)).not.toContain("LIVE");
     expect(textOf(markup).match(/離線/g)).toHaveLength(1);

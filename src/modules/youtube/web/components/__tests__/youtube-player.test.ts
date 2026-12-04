@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readStylesheet } from "@/dev/stylesheet";
+import { escapeRegExp } from "@/dev/test-helpers";
 
 const { YoutubePlayer, YOUTUBE_PLAYER_VARS } = await import("../youtube-player");
 
@@ -55,7 +56,7 @@ describe("觀看頁的播放器", () => {
 describe("播放器上的劇院模式與全螢幕按鈕（web/player.css）", () => {
   const css = readStylesheet();
   /** 宣告在這個選擇器上的規則內容 含 @media 與 @container 裡的 */
-  const declarations = (selector: string) => [...css.matchAll(new RegExp(`^\\s*${selector.replace(/[.()[\]=":]/g, "\\$&")} \\{([^}]*)\\}`, "gm"))].map((match) => match[1]);
+  const declarations = (selector: string) => [...css.matchAll(new RegExp(`^\\s*${escapeRegExp(selector)} \\{([^}]*)\\}`, "gm"))].map((match) => match[1]);
   const remOf = (block: string, property: string) => Number(new RegExp(`(?:^|\\s)${property}:\\s*([\\d.]+)rem`).exec(block)?.[1]);
   /** 字幕最長時左右各留的空位 max-width 是 min(80%, 100cqw - Nrem) */
   const subtitleMargin = (block: string) => Number(/100cqw - ([\d.]+)rem/.exec(block)?.[1]) / 2;
