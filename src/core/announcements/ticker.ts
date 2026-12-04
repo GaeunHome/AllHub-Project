@@ -1,4 +1,5 @@
 import type { AnnouncementKind, CoreAnnouncement } from "../db/schema";
+import { scriptValue } from "../ui/inline-script";
 import { announcementWhen, importantFirst, inTicker } from "./rules";
 
 // 全站最上面的跑馬燈 使用者要的 最重要的與站長置頂的公告 可以關掉
@@ -28,4 +29,4 @@ export function isTickerDismissed(stored: string | null, keys: readonly string[]
 
 /** 整頁載入時第一次繪製前跑 判斷跟 isTickerDismissed 一樣 */
 export const tickerScript = (keys: readonly string[]): string =>
-  `(function(){try{var d=(localStorage.getItem(${JSON.stringify(TICKER_KEY)})||"").split(","),k=${JSON.stringify(keys)};if(k.every(function(x){return d.indexOf(x)>=0}))document.documentElement.setAttribute(${JSON.stringify(TICKER_HIDDEN_ATTRIBUTE)},"")}catch(e){}})()`;
+  `(function(){try{var d=(localStorage.getItem(${scriptValue(TICKER_KEY)})||"").split(","),k=${scriptValue(keys)};if(k.every(function(x){return d.indexOf(x)>=0}))document.documentElement.setAttribute(${scriptValue(TICKER_HIDDEN_ATTRIBUTE)},"")}catch(e){}})()`;

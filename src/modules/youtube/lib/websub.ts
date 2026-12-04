@@ -67,9 +67,45 @@ function decodeXml(text: string): string {
   return cdata ? cdata[1] : decodeEntities(text).trim();
 }
 
+type OpenTag = { attributes: string; contentStart: number };
+
+// 標籤用 indexOf 找 沒有收尾的標籤再多也只掃過一次 正規表示式要從每個開頭掃到最後
+function openTag(xml: string, name: string, from: number): OpenTag | null {
+  const open = `<${name}`;
+  for (let at = xml.indexOf(open, from); at >= 0; at = xml.indexOf(open, at + 1)) {
+    const next = xml.charAt(at + open.length);
+    if (next !== ">" && !/\s/.test(next)) continue;
+    const end = xml.indexOf(">", at);
+    return end < 0 ? null : { attributes: xml.slice(at + open.length, end), contentStart: end + 1 };
+  }
+  return null;
+}
+
+function* openTags(xml: string, name: string): Generator<OpenTag> {
+  for (let found = openTag(xml, name, 0); found; found = openTag(xml, name, found.contentStart)) yield found;
+}
+
+function* elementBodies(xml: string, name: string): Generator<string> {
+  const close = `</${name}>`;
+  for (let found = openTag(xml, name, 0); found; ) {
+    const end = xml.indexOf(close, found.contentStart);
+    if (end < 0) return;
+    yield xml.slice(found.contentStart, end);
+    found = openTag(xml, name, end + close.length);
+  }
+}
+
 function tag(xml: string, name: string): string | null {
-  const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml);
-  return match ? decodeXml(match[1]) : null;
+  const first = elementBodies(xml, name).next();
+  return first.done ? null : decodeXml(first.value);
+}
+
+function alternateLink(body: string): string | undefined {
+  for (const { attributes } of openTags(body, "link")) {
+    const href = /(?:^|\s)rel="alternate"/.test(attributes) ? /\shref="([^"]+)"/.exec(attributes)?.[1] : undefined;
+    if (href) return href;
+  }
+  return undefined;
 }
 
 /**
@@ -81,13 +117,13 @@ export function parseFeed(xml: string): { title: string | null; entries: FeedEnt
   const head = firstEntry < 0 ? xml : xml.slice(0, firstEntry);
 
   const entries: FeedEntry[] = [];
-  for (const [, body] of xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g)) {
+  for (const body of elementBodies(xml, "entry")) {
     const videoId = tag(body, "yt:videoId");
     const channelId = tag(body, "yt:channelId");
     if (!videoId || !channelId) continue;
 
     const published = new Date(tag(body, "published") ?? "");
-    const link = /<link[^>]*rel="alternate"[^>]*href="([^"]+)"/.exec(body)?.[1];
+    const link = alternateLink(body);
     const url = link ? decodeXml(link) : youtubeWatchUrl(videoId);
     entries.push({
       videoId,
