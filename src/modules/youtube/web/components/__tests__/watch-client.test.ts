@@ -11,6 +11,8 @@ vi.mock("../../actions", () => ({
   uploadSubtitlesAction: vi.fn(),
 }));
 vi.mock("../../player-size", { spy: true });
+// 翻譯面板換了一份翻譯時用 router.refresh() 重新讀取
+vi.mock("next/navigation", () => import("@/dev/navigation-stub"));
 
 const { usePlayerSize } = mocksOf(await import("../../player-size"), "usePlayerSize");
 const { WatchClient } = await import("../watch-client");
@@ -21,7 +23,7 @@ const PROPS: Props = {
   title: createElement("h1", null, "影片標題"),
   channel: createElement("p", null, "頻道"),
   translationKey: "1-0",
-  translation: { status: "done", done: 1, total: 1, translated: ["你好"], error: null, cues: [{ start: 0, end: 900, text: "안녕" }], sourceKind: "manual" },
+  translation: { status: "done", done: 1, total: 1, translated: ["你好"], error: null, cues: [{ start: 0, end: 900, text: "안녕" }], sourceKind: "manual", instance: "1-0" },
   apiKeyMissing: null,
   canManage: true,
   startedByViewer: true,

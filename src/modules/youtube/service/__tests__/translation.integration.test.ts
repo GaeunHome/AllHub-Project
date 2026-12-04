@@ -64,8 +64,9 @@ describe("startTranslation", () => {
   it("抓到韓文字幕_建立排隊中的翻譯_切好批次_存標題", async () => {
     const result = await startTranslation(VIDEO);
 
-    expect(result).toEqual({ ok: true });
     const [row] = await testDb.select().from(youtubeTranslations);
+    // instance 是開始後的那一份 按開始的人同意接著翻的就是它
+    expect(result).toEqual({ ok: true, instance: translation.translationInstance(row) });
     expect(row).toMatchObject({ videoId: VIDEO, status: "queued", sourceKind: "manual", title: "影片標題" });
     expect(row.sourceCues).toHaveLength(130);
     expect(row.translated).toEqual(Array(130).fill(null));
@@ -135,6 +136,63 @@ describe("uploadSubtitles", () => {
 
   it("不是字幕檔_使用者錯誤", async () => {
     await expect(uploadSubtitles(VIDEO, "<html>nope</html>")).rejects.toBeInstanceOf(TranslationUserError);
+  });
+
+  describe("共用的翻譯永久保存：只收真的影片，每人有冷卻", () => {
+    const MADE_UP = "zzzzzzzzzz0";
+    const T0 = new Date("2026-12-01T00:00:00Z");
+    const later = (ms: number) => new Date(T0.getTime() + ms);
+
+    it("編出來的影片 id（不在追蹤的影片裡、YouTube 也查不到）：拒絕，不建立翻譯", async () => {
+      fetchVideoInfo.mockResolvedValue(null);
+
+      await expect(translation.uploadSubtitles(member(me), MADE_UP, srt, T0)).rejects.toBeInstanceOf(TranslationUserError);
+
+      expect(await testDb.select().from(youtubeTranslations)).toEqual([]);
+    });
+
+    it("追蹤中頻道的影片：不用另外問 YouTube 就能上傳", async () => {
+      fetchVideoInfo.mockResolvedValue(null);
+      await getDb().insert(youtubeVideos).values({ videoId: VIDEO, channelId: "UC" + "a".repeat(22), title: "已知標題" });
+
+      await translation.uploadSubtitles(member(me), VIDEO, srt, T0);
+
+      expect(fetchVideoInfo).not.toHaveBeenCalled();
+      expect(await testDb.select().from(youtubeTranslations)).toHaveLength(1);
+    });
+
+    it("貼網址看的影片：YouTube 查得到就能上傳", async () => {
+      await translation.uploadSubtitles(member(me), VIDEO, srt, T0);
+
+      expect((await testDb.select().from(youtubeTranslations))[0]).toMatchObject({ videoId: VIDEO, title: "影片標題" });
+    });
+
+    it("已經有翻譯的影片：發起人換字幕不用再查 YouTube", async () => {
+      await startTranslation(VIDEO);
+      fetchVideoInfo.mockReset().mockResolvedValue(null);
+
+      await translation.uploadSubtitles(member(me), VIDEO, srt, T0);
+
+      expect((await testDb.select().from(youtubeTranslations))[0]).toMatchObject({ sourceKind: "upload" });
+    });
+
+    it("每人 60 秒只能上傳一次：別人不受影響，時間過了就可以", async () => {
+      await translation.uploadSubtitles(member(me), VIDEO, srt, T0);
+
+      await expect(translation.uploadSubtitles(member(me), "aaaaaaaaaa1", srt, later(10_000))).rejects.toThrow(/秒後再試/);
+      await translation.uploadSubtitles(member(other), "aaaaaaaaaa2", srt, later(10_000));
+      await translation.uploadSubtitles(member(me), "aaaaaaaaaa1", srt, later(61_000));
+
+      expect((await testDb.select().from(youtubeTranslations)).map((row) => row.videoId).sort()).toEqual(["aaaaaaaaaa1", "aaaaaaaaaa2", VIDEO].sort());
+    });
+
+    it("檔案格式不對被擋下：不用掉冷卻，改好馬上能再傳", async () => {
+      await expect(translation.uploadSubtitles(member(me), VIDEO, "<html>nope</html>", T0)).rejects.toBeInstanceOf(TranslationUserError);
+
+      await translation.uploadSubtitles(member(me), VIDEO, srt, later(1_000));
+
+      expect(await testDb.select().from(youtubeTranslations)).toHaveLength(1);
+    });
   });
 
   describe("句數上限 5,000 句", () => {
@@ -474,8 +532,9 @@ describe("翻譯共用：同一支影片所有人看同一份", () => {
   it("記下發起人與發起時的專有名詞表；別人再按開始翻譯直接沿用，不重抓字幕", async () => {
     await otherKey();
     await startTranslation(VIDEO);
+    const [started] = await testDb.select().from(youtubeTranslations);
 
-    expect(await translation.startTranslation(other, VIDEO)).toEqual({ ok: true });
+    expect(await translation.startTranslation(other, VIDEO)).toEqual({ ok: true, instance: translation.translationInstance(started) });
 
     expect(fetchKoreanCaptions).toHaveBeenCalledOnce();
     const [row] = await testDb.select().from(youtubeTranslations);
@@ -600,5 +659,84 @@ describe("翻譯共用：同一支影片所有人看同一份", () => {
     expect(translation.canManageTranslation({ id: boss, role: "owner" }, { requestedBy: me })).toBe(true);
     expect(translation.canManageTranslation(member(other), { requestedBy: null })).toBe(false);
     expect(translation.canManageTranslation({ id: boss, role: "owner" }, { requestedBy: null })).toBe(true);
+  });
+});
+
+// 站長的決定 用自己的 Key 續翻的同意只涵蓋觀看者看到的那一份翻譯
+// 發起人重新翻譯或換掉字幕後 觀看者的續翻要停下來再問一次
+describe("續翻的同意只算觀看者看到的那一份", () => {
+  const srtOf = (n: number, word: string) =>
+    Array.from({ length: n }, (_, i) => {
+      const at = (ms: number) => new Date(ms).toISOString().slice(11, 23).replace(".", ",");
+      return `${i + 1}\n${at(i * 1000)} --> ${at(i * 1000 + 900)}\n${word} ${i}\n`;
+    }).join("\n");
+  const T0 = new Date("2026-12-01T00:00:00Z");
+  const old = ({ cues: all, batch }: BatchArgs) => all.slice(batch.start, batch.end).map((c) => `舊 ${c.text}`);
+  /** 觀看者打開頁面時看到的那一份 */
+  const seenInstance = async () => translation.translationInstance((await translation.getTranslation(VIDEO))!);
+  const keysUsed = () => translateBatch.mock.calls.map(([args]) => (args as { ai: { apiKey: string } }).ai.apiKey);
+
+  beforeEach(async () => {
+    // 發起人 bob 沒有 API Key 上傳字幕就能成為發起人
+    await translation.uploadSubtitles(member(other), VIDEO, srtOf(60, "문장"), T0);
+  });
+
+  it("翻到一半發起人按重新翻譯：這一批寫不回去，之後觀看者的 Key 不再被呼叫，回報翻譯換了", async () => {
+    const seen = await seenInstance();
+    translateBatch.mockImplementationOnce(async (args: BatchArgs) => {
+      await translation.restartTranslation(member(other), VIDEO);
+      return old(args);
+    });
+
+    expect(await continueTranslation(VIDEO, { now, instance: seen })).toMatchObject({ busy: true, status: "queued", done: 0 });
+    for (let i = 0; i < 5; i++) expect(await continueTranslation(VIDEO, { now, instance: seen })).toMatchObject({ changed: true });
+
+    expect(keysUsed()).toEqual(["sk-ant-secret-1234"]);
+    const [row] = await testDb.select().from(youtubeTranslations);
+    expect(row).toMatchObject({ status: "queued", lockId: null, requestedBy: other });
+    expect(row.translated.every((t) => t === null)).toBe(true);
+  });
+
+  it("翻到一半發起人換了字幕：一樣停下，新字幕不用觀看者的 Key 翻", async () => {
+    const seen = await seenInstance();
+    translateBatch.mockImplementationOnce(async (args: BatchArgs) => {
+      await translation.uploadSubtitles(member(other), VIDEO, srtOf(60, "새 문장"), new Date(T0.getTime() + 61_000));
+      return old(args);
+    });
+
+    await continueTranslation(VIDEO, { now, instance: seen });
+    expect(await continueTranslation(VIDEO, { now, instance: seen })).toMatchObject({ changed: true });
+
+    expect(translateBatch).toHaveBeenCalledOnce();
+    expect((await translation.getTranslation(VIDEO))!.translated.every((t) => t === null)).toBe(true);
+  });
+
+  it("觀看者按下去之前就被重新開始了：一次都不花錢", async () => {
+    const seen = await seenInstance();
+    await translation.restartTranslation(member(other), VIDEO);
+
+    expect(await continueTranslation(VIDEO, { now, instance: seen })).toMatchObject({ changed: true });
+    expect(translateBatch).not.toHaveBeenCalled();
+    expect((await translation.getTranslation(VIDEO))!).toMatchObject({ status: "queued", lockId: null });
+  });
+
+  it("重新讀到新的那一份再按一次：照常用觀看者的 Key 接著翻", async () => {
+    await translation.restartTranslation(member(other), VIDEO);
+    const fresh = await seenInstance();
+
+    const progress = await continueTranslation(VIDEO, { now, instance: fresh });
+
+    expect(progress.changed).toBeUndefined();
+    expect(keysUsed().length).toBeGreaterThan(0);
+  });
+
+  it("沒有被換掉：照常一路翻完，進度不算換了一份", async () => {
+    const seen = await seenInstance();
+
+    let progress = await continueTranslation(VIDEO, { now, instance: seen });
+    for (let i = 0; i < 10 && progress.status !== "done"; i++) progress = await continueTranslation(VIDEO, { now, instance: seen });
+
+    expect(progress).toMatchObject({ status: "done", done: 60 });
+    expect(await seenInstance()).toBe(seen);
   });
 });

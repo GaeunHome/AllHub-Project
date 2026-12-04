@@ -14,7 +14,10 @@ export class SubtitleParseError extends Error {
 
 // SRT 用逗號 WebVTT 用句點 WebVTT 的小時可以省略
 const TIME = String.raw`(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})`;
-const TIMING_LINE = new RegExp(String.raw`^${TIME}\s*-->\s*${TIME}(?:\s+.*)?$`);
+// 後面的設定不寫進 regex 空白加任意字元會兩邊互搶 一行很長時要回溯平方次
+const TIMING = new RegExp(String.raw`^${TIME}\s*-->\s*${TIME}`);
+/** WebVTT 的 cue 設定前面要有空白 裡面不能再分行 規則跟以前寫在 regex 裡的一樣 */
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
 /** 自動字幕的過場 cue 只有 10ms 畫面上看不到 也不用翻 */
 const TRANSITION_MS = 50;
 
@@ -37,7 +40,7 @@ export function parseSubtitles(text: string): Cue[] {
   // 不在 cue 裡的行都略過 例如標頭 序號 cue id 與 NOTE STYLE REGION 區塊
   for (const line of normalized.split("\n")) {
     // cue 裡格式不對的箭頭行當成文字 合格的時間行就算前面少了空行也開始新的 cue
-    if (line.includes("-->") && (!current || TIMING_LINE.test(line.trim()))) {
+    if (line.includes("-->") && (!current || matchTiming(line.trim()))) {
       finish();
       const [start, end] = parseTiming(line);
       current = { start, end, lines: [] };
@@ -69,8 +72,17 @@ function collapseRolling(cues: Cue[]): Cue[] {
   return result;
 }
 
+/** 時間行後面只能接空白開頭的設定 例如 align:start */
+function matchTiming(line: string): RegExpExecArray | null {
+  const match = TIMING.exec(line);
+  if (!match) return null;
+  const rest = line.slice(match[0].length);
+  if (rest === "") return match;
+  return /^\s/.test(rest) && !LINE_BREAK.test(rest.trimStart()) ? match : null;
+}
+
 function parseTiming(line: string): [number, number] {
-  const match = TIMING_LINE.exec(line.trim());
+  const match = matchTiming(line.trim());
   if (!match) throw new SubtitleParseError(`字幕時間格式錯誤：「${line.trim().slice(0, 60)}」`);
 
   const toMs = (h = "0", m: string, s: string, ms: string) => ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + Number(ms);
@@ -80,9 +92,26 @@ function parseTiming(line: string): [number, number] {
   return [start, end];
 }
 
-// 先拿掉標籤再解碼實體 否則 &lt;3 解碼後會被當成標籤刪掉
+// 跟 /<[^<>]*>/g 一樣拿掉最近的 < 到 > 逐字掃一次 很多 < 沒有 > 也不會變慢
+// 不用 regex 替換 CodeQL 會把它當成沒清乾淨的 HTML 過濾 這裡的結果只當純文字
+function stripTags(raw: string): string {
+  let text = "";
+  let copied = 0;
+  let open = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "<") open = i;
+    else if (raw[i] === ">" && open >= 0) {
+      text += raw.slice(copied, open);
+      copied = i + 1;
+      open = -1;
+    }
+  }
+  return text + raw.slice(copied);
+}
+
+// 先拿掉標籤再解碼實體 否則 &lt;3 解碼後會被當成標籤刪掉 上傳的檔案任何成員都能送
 function cleanText(raw: string): string {
-  return tidyLines(decodeEntities(raw.replace(/<[^>]*>/g, "")));
+  return tidyLines(decodeEntities(stripTags(raw)));
 }
 
 function formatTime(ms: number, separator: "," | "."): string {

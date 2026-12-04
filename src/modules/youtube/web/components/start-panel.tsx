@@ -7,16 +7,19 @@ import { startTranslationAction, type StartState } from "../actions";
 import { UploadForm, UploadToggle } from "./upload-form";
 import { ApiKeyNotice, CONNECTION_ERROR, ChannelRow, ErrorMessage } from "./watch-panel-parts";
 
-export type Starter = { result: StartState | null; pending: boolean; start: () => void };
+/** onStarted 收到開始後的那一份 按開始的人就是同意用自己的 Key 接著翻它 */
+export type Starter = { result: StartState | null; pending: boolean; start: (onStarted?: (instance: string) => void) => void };
 
 /** 按鈕與自動即時翻譯共用同一個狀態 才不會同時送出兩次 訊息也只有一份 */
 export function useStartTranslation(videoId: string): Starter {
   const [result, setResult] = useState<StartState | null>(null);
   const [pending, startTransition] = useTransition();
-  const start = () =>
+  const start = (onStarted?: (instance: string) => void) =>
     startTransition(async () => {
       try {
-        setResult(await startTranslationAction(videoId));
+        const started = await startTranslationAction(videoId);
+        setResult(started);
+        if (started.ok) onStarted?.(started.instance);
       } catch (thrown) {
         unstable_rethrow(thrown);
         setResult({ ok: false, message: CONNECTION_ERROR, canUpload: false });
@@ -32,7 +35,7 @@ type StartPanelProps = {
   starter: Starter;
   autoTranslate: boolean;
   onAutoTranslateChange: (on: boolean) => void;
-  onConsent: () => void;
+  onConsent: (instance: string) => void;
   apiKeyMissing: string | null;
   settingsHref: string;
 };
@@ -52,8 +55,8 @@ export function StartPanel({ videoId, channel, controls, starter: { result, pend
           disabled={pending}
           onClick={() => {
             // 自己按開始時 讀字幕期間別人剛好先開始了 沿用他的翻譯也照樣接著翻
-            onConsent();
-            start();
+            // 同意綁在開始後的那一份 之後發起人重新翻譯就要再問
+            start(onConsent);
           }}
           className="yt-pill yt-pill-primary"
         >

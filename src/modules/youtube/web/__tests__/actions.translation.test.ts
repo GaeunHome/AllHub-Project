@@ -16,7 +16,7 @@ const QUEUED = { status: "queued", done: 0, total: 8, error: null, translated: [
 
 beforeEach(() => {
   translation.continueTranslation.mockReset().mockResolvedValue(QUEUED);
-  translation.startTranslation.mockReset().mockResolvedValue({ ok: true });
+  translation.startTranslation.mockReset().mockResolvedValue({ ok: true, instance: "1-0" });
 });
 
 describe("continueTranslationAction：播放位置", () => {
@@ -31,6 +31,20 @@ describe("continueTranslationAction：播放位置", () => {
     }
     expect(translation.continueTranslation.mock.calls.every(([, , options]) => options.positionMs === undefined)).toBe(true);
     expect(translation.continueTranslation).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("continueTranslationAction：觀看者同意的那一份（站長的決定）", () => {
+  it("把觀看者看到的那一份交給續翻，換了一份伺服器就不用他的 Key", async () => {
+    await continueTranslationAction(VIDEO, 0, true, "7-1764547200000");
+
+    expect(translation.continueTranslation).toHaveBeenCalledWith(TEST_SESSION.id, VIDEO, { positionMs: 0, instance: "7-1764547200000" });
+  });
+
+  it("直接 POST 帶怪值（不是字串、太長）→ 當成沒帶", async () => {
+    for (const bad of [123 as unknown as string, "x".repeat(500)]) await continueTranslationAction(VIDEO, 0, false, bad);
+
+    expect(translation.continueTranslation.mock.calls.every(([, , options]) => options.instance === undefined)).toBe(true);
   });
 });
 

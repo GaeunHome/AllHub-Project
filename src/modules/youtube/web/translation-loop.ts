@@ -3,8 +3,11 @@ import type { ContinueActionError } from "./actions";
 
 export type LoopResult = Progress | ContinueActionError;
 
-/** 中途停下的原因 needsSettings 代表要到翻譯設定處理 畫面附上連結 */
-export type LoopStop = { message: string; needsSettings: boolean };
+/**
+ * 中途停下的原因 needsSettings 代表要到翻譯設定處理 畫面附上連結
+ * changed 代表換了一份翻譯 畫面要重新讀取 再問一次要不要用觀看者的 Key
+ */
+export type LoopStop = { message: string; needsSettings: boolean; changed?: true };
 
 export type LoopOptions = {
   call: (positionMs: number | undefined) => Promise<LoopResult>;
@@ -16,6 +19,7 @@ export type LoopOptions = {
 };
 
 const BUSY_RETRY_MS = 3000;
+const CHANGED_MESSAGE = "發起人重新開始了翻譯或換了字幕，已經停下。要用你的 API Key 接著翻，請再按一次";
 /**
  * 斷網 504 或部署後舊頁面找不到 Server Action 時的退避間隔
  * 用完就停下 等使用者按繼續翻譯
@@ -44,6 +48,8 @@ export async function runTranslationLoop({ call, position, onProgress, isCancell
     if (isCancelled()) break;
     failures = 0;
     if ("actionError" in result) return { message: result.actionError, needsSettings: Boolean(result.needsSettings) };
+    // 站長的決定 同意只算觀看者看到的那一份 換了一份就停下來再問
+    if (result.changed) return { message: CHANGED_MESSAGE, needsSettings: false, changed: true };
 
     onProgress(result);
     if (result.status === "done" || result.status === "failed") break;

@@ -30,7 +30,7 @@ beforeEach(() => {
   channels.renewSubscriptionsFor.mockReset().mockResolvedValue("已檢查你追蹤的 1 個頻道的訂閱");
   for (const fn of Object.values(translation)) fn.mockReset().mockResolvedValue(undefined);
   settings.saveSettings.mockReset().mockResolvedValue(undefined);
-  translation.startTranslation.mockResolvedValue({ ok: true });
+  translation.startTranslation.mockResolvedValue({ ok: true, instance: "1-0" });
   translation.continueTranslation.mockResolvedValue({ status: "queued", done: 0, total: 1, error: null, translated: [null] });
   saved.keepVideo.mockReset().mockResolvedValue("saved");
   saved.removeSavedVideo.mockReset().mockResolvedValue(true);

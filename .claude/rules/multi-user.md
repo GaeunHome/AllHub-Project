@@ -21,6 +21,7 @@ paths:
 - 例外：
   - **YouTube 翻譯共用**：同一支影片所有人看同一份；開始翻譯沿用已經有的；續翻用觀看者自己的 API Key（沒有 Key 只能看）、發起時的專有名詞表快照（`youtube_translations.glossary`，null 是舊程式寫的，改用觀看者自己的）；重新翻譯與上傳字幕只有發起人或站長（條件是 `manageableBy()`，寫進同一個 SQL；頁面用 `canManageTranslation()` 決定要不要顯示按鈕），做的人成為新的發起人。
     - 續翻由觀看者自己決定：別人發起、還沒翻完的翻譯，觀看頁不自動用他的 Key 接著翻（「自動即時翻譯」開著也一樣），顯示已翻好的部分與「用我的 API Key 繼續翻譯」，按了（或按開始、重試）才跑續翻迴圈；自己發起的照舊自動接著翻（`web/auto-translate.ts` 的 `shouldAutoContinue()`，頁面傳 `startedByViewer`）。
+    - 同意只涵蓋觀看者看到的那一份（站長的決定）：`service/translation.ts` 的 `translationInstance()` 是翻譯 id 加 `created_at`（這一份開始的時間，重新翻譯與上傳換字幕時在同一個 SQL 換新，至少晚 1 毫秒；續翻的進度與重試不換），觀看頁把它交給續翻（`continueTranslationAction` 的 `instance`），換了一份就不鎖、不呼叫 AI，回 `changed`，觀看頁的迴圈停下、`router.refresh()` 重新讀取，要再按一次；按開始時綁在開始後的那一份（`StartResult.instance`）。
     - 錯誤分兩類（`continueTranslation` 的 catch）：AiError 的 `bad_output`、`refused`（模型拒絕翻譯）是字幕內容的問題，才把共用那一列標成 failed；`auth`、`quota`、`rate_limit`、`network`、`other` 與非預期的錯誤是觀看者自己的問題，放掉鎖（回 queued）、不寫 error，錯誤只丟給這次呼叫的人（auth 是 `ApiKeySetupError`，畫面附設定頁連結）。
     - 專有名詞表存檔時有上限（`lib/parse.ts` 的 `GLOSSARY_LIMITS`：200 筆、每個詞 50 字、合計 5,000 字，超過丟中文的 `TranslationUserError`）；送給 AI 時 `translateBatch` 只帶這一批與前後文裡出現的詞條（`relevantGlossary()`）。上傳字幕最多 5,000 句。
   - **字幕下載**（`/api/youtube/subtitles/<影片 id>`）不檢查擁有權：翻譯共用，登入的人在觀看頁本來就看得到同一份，下載只是另一種格式。

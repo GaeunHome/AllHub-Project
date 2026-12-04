@@ -145,6 +145,8 @@ export async function saveSettingsAction(_prev: SettingsFormState, formData: For
 export type StartState = StartResult | { ok: false; message: string; canUpload: false; needsSettings?: true };
 
 const settingsFlag = (error: unknown) => (error instanceof ApiKeySetupError ? { needsSettings: true as const } : {});
+/** 翻譯 id 加開始的毫秒數 直接 POST 塞很長的字串就當成沒帶 */
+const MAX_INSTANCE_LENGTH = 40;
 
 // 開始 上傳 重試 重新翻譯與用我的 API Key 繼續翻譯成功後把影片加進保留清單
 // 有寫入才讓保留清單失效
@@ -191,16 +193,17 @@ export type ContinueActionError = { actionError: string; needsSettings?: true };
 export type ContinueResult = Progress & { saved?: true };
 
 /**
- * join 只在按了用我的 API Key 繼續翻譯之後 續翻成功之前帶 true
- * 只決定要不要加進自己的保留清單 續翻本身照原本的規則
+ * join 只在按了用我的 API Key 繼續翻譯之後 續翻成功之前帶 true 只決定要不要加進自己的保留清單
+ * instance 是觀看者同意的那一份 換了一份就不用他的 Key 續翻本身照原本的規則
  */
-export async function continueTranslationAction(videoId: string, positionMs?: number, join?: boolean): Promise<ContinueResult | ContinueActionError> {
+export async function continueTranslationAction(videoId: string, positionMs?: number, join?: boolean, instance?: string): Promise<ContinueResult | ContinueActionError> {
   const { id: userId } = await requireModule("youtube");
   // Server Action 可以被直接 POST 播放位置不是正常的毫秒數就當成沒有
   const position = typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0 ? positionMs : undefined;
+  const seen = typeof instance === "string" && instance.length <= MAX_INSTANCE_LENGTH ? { instance } : {};
   let saved = false;
   try {
-    const progress = await continueTranslation(userId, videoId, { positionMs: position });
+    const progress = await continueTranslation(userId, videoId, { positionMs: position, ...seen });
     // 別人正在翻也算 直接 POST 帶 true 也只會加進自己的清單 不必另外檢查權限
     // 這一批本來就要等 AI 所以當場寫入 結果才能放進回應
     saved = join === true && (await keepTranslated(userId, videoId));

@@ -104,6 +104,16 @@ describe("runTranslationLoop", () => {
     expect(await done).toEqual({ message: "還沒設定 Claude 的 API Key", needsSettings: true });
   });
 
+  it("翻譯被發起人重新開始或換了字幕（changed）→ 停下，不再用觀看者的 Key 呼叫，標示要重新讀取再問一次", async () => {
+    const call = fakeCall([progress("running", { done: 40, total: 60 }), progress("queued", { done: 0, total: 60, busy: true }), progress("queued", { done: 0, total: 60, changed: true }), progress("queued", { done: 30, total: 60 }), progress("done", { done: 60, total: 60 })]);
+    const { done, onProgress } = run(call);
+
+    const stop = await done;
+    expect(stop).toMatchObject({ changed: true, needsSettings: false });
+    expect(call).toHaveBeenCalledTimes(3);
+    expect(onProgress.mock.calls.map(([p]) => p.done)).toEqual([40, 0]);
+  });
+
   it("每次呼叫都帶上當下的播放位置（毫秒），拖曳後下一次就用新位置", async () => {
     const positions = [1500, 2700, 300_000];
     const call = fakeCall([progress("queued"), progress("queued"), progress("done")]);

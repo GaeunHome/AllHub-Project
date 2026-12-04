@@ -1,6 +1,6 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { ConfirmSubmitButton } from "@/core/ui/confirm-submit-button";
 import { FormMessage, type FormState } from "@/core/ui/form-message";
@@ -16,7 +16,8 @@ import { SubtitleDownloadMenu } from "./subtitle-download-menu";
 import { UploadForm, UploadToggle } from "./upload-form";
 import { ApiKeyNotice, CONNECTION_ERROR, ChannelRow, ErrorMessage, isActive, type LiveUpdate } from "./watch-panel-parts";
 
-export type WatchTranslation = Progress & { cues: Cue[]; sourceKind: SourceKind };
+/** instance 是這一份翻譯 觀看者的續翻同意綁在它上面 */
+export type WatchTranslation = Progress & { cues: Cue[]; sourceKind: SourceKind; instance: string };
 
 const SOURCE_LABELS: Record<SourceKind, string> = { manual: "YouTube 韓文字幕", auto: "YouTube 自動產生的韓文字幕（準確度較低）", upload: "上傳的字幕檔" };
 
@@ -30,7 +31,8 @@ type TranslationPanelProps = {
   canManage: boolean;
   /** 打開就接著翻 自己發起的或觀看者已經按過繼續翻譯 */
   autoContinue: boolean;
-  onConsent: () => void;
+  /** 同意用自己的 Key 接著翻這一份 */
+  onConsent: (instance: string) => void;
   /** 續翻的回應說伺服器把影片加進了保留清單 */
   onSaved: () => void;
   settingsHref: string;
@@ -38,6 +40,7 @@ type TranslationPanelProps = {
 };
 
 export function TranslationPanel({ videoId, channel, controls, translation, position, apiKeyMissing, canManage, autoContinue, onConsent, onSaved, settingsHref, onUpdate }: TranslationPanelProps) {
+  const router = useRouter();
   const [progress, setProgress] = useState<Progress>(translation);
   const [error, setError] = useState<LoopStop | null>(null);
   // 每按一次繼續翻譯加一 讓自動續跑重新開始
@@ -53,6 +56,7 @@ export function TranslationPanel({ videoId, channel, controls, translation, posi
 
   useContinueTranslation({
     videoId,
+    instance: translation.instance,
     autoContinue,
     run,
     join,
@@ -64,6 +68,8 @@ export function TranslationPanel({ videoId, channel, controls, translation, posi
     onStop: (stop) => {
       setError(stop);
       onUpdate({ translating: false });
+      // 換了一份翻譯 重新讀取後面板換成新的那一份 再問一次
+      if (stop.changed) router.refresh();
     },
   });
 
@@ -87,7 +93,7 @@ export function TranslationPanel({ videoId, channel, controls, translation, posi
           <button
             onClick={() => {
               join.raise();
-              onConsent();
+              onConsent(translation.instance);
               onUpdate({ translating: true });
             }}
             className="yt-pill yt-pill-primary"
@@ -113,8 +119,8 @@ export function TranslationPanel({ videoId, channel, controls, translation, posi
           <button
             disabled={pending}
             onClick={() => {
-              // 按重試就是決定用自己的 API Key 接著翻 重新掛載後的面板直接開始
-              onConsent();
+              // 按重試就是決定用自己的 API Key 接著翻 重試不換一份 重新掛載後的面板直接開始
+              onConsent(translation.instance);
               runAction(() => retryTranslationAction(videoId));
             }}
             className="yt-pill yt-pill-primary"
