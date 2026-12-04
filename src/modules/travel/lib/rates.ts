@@ -13,10 +13,11 @@ export type RateDay = "latest" | (string & {});
 export const rateDay = (spentOn: string, today: string): RateDay => (spentOn < today ? spentOn : "latest");
 
 /** 官方說明要有備援 jsDelivr 出錯時改問 Cloudflare */
-export const ratesUrls = (day: RateDay): string[] => [
-  `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${day}/v1/currencies/twd.json`,
-  `https://${day}.currency-api.pages.dev/v1/currencies/twd.json`,
-];
+export function ratesUrls(day: RateDay): string[] {
+  // 日期會放進網域 再編碼一次 呼叫的人漏了檢查也組不出別的網域
+  const key = encodeURIComponent(day);
+  return [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${key}/v1/currencies/twd.json`, `https://${key}.currency-api.pages.dev/v1/currencies/twd.json`];
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 

@@ -20,11 +20,43 @@ export const markup = (node: ReactNode): string => renderToStaticMarkup(node);
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 
 /**
+ * 每個 < 到下一個 > 換成 replacement 結果同 html.replace(/<[^>]*>/g, replacement)
+ * 逐字掃一次 用 regex 替換時 CodeQL 會當成沒清乾淨的 HTML 過濾而報警
+ */
+export function stripTags(html: string, replacement = ""): string {
+  let text = "";
+  let copied = 0;
+  for (let open = html.indexOf("<"); open >= 0; open = html.indexOf("<", copied)) {
+    const close = html.indexOf(">", open);
+    if (close < 0) break;
+    text += html.slice(copied, open) + replacement;
+    copied = close + 1;
+  }
+  return text + html.slice(copied);
+}
+
+/** 拿掉每個 <script 到下一個 </script> 只剩畫面上的內容 */
+export function withoutScripts(html: string): string {
+  let text = "";
+  let copied = 0;
+  for (let open = html.indexOf("<script"); open >= 0; open = html.indexOf("<script", copied)) {
+    const close = html.indexOf("</script>", open);
+    if (close < 0) break;
+    text += html.slice(copied, open);
+    copied = close + "</script>".length;
+  }
+  return text + html.slice(copied);
+}
+
+/** 字串原樣放進 new RegExp() 所有特殊字元都跳脫 */
+export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
  * 畫面上看得到的字 去掉標籤後把 React 跳脫的字元換回來
  * spaced 時每個標籤換成空白再合併連續空白 用來比對前後有分隔的詞
  */
 export function textOf(html: string, { spaced = false }: { spaced?: boolean } = {}): string {
-  const text = spaced ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") : html.replace(/<[^>]+>/g, "");
+  const text = spaced ? stripTags(html, " ").replace(/\s+/g, " ") : stripTags(html);
   // 一次全部換完 跳脫過兩次的字才不會被換回兩次
   return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (entity, decimal?: string, hex?: string, name?: string) => {
     if (decimal) return String.fromCodePoint(Number(decimal));

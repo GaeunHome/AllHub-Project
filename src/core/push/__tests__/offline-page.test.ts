@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readStylesheet } from "@/dev/stylesheet";
+import { stripTags, withoutScripts } from "@/dev/test-helpers";
 
 // 沒網路時 Service Worker 回這一張 讀不到 Next 的 CSS 也讀不到要登入的 public/images
 const html = readFileSync(new URL("../../../../public/offline.html", import.meta.url), "utf8");
 const icon = readFileSync(new URL("../../../../public/icons/app/192.png", import.meta.url));
 const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
-const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const textOf = (markup: string) => stripTags(markup, " ").replace(/\s+/g, " ").trim();
 
 /** 一段 CSS 裡的 --變數: 值 */
 const tokensIn = (css: string) => new Map([...css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
@@ -35,7 +36,7 @@ describe("離線頁（public/offline.html）", () => {
     const button = /<button\b[^>]*>([\s\S]*?)<\/button>/.exec(body);
 
     expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(body)?.[1] ?? "")).toBe("目前沒有網路連線");
-    expect(textOf(body.replace(/<script>[\s\S]*?<\/script>/g, ""))).toBe("目前沒有網路連線 連上網路後重新整理 重新整理");
+    expect(textOf(withoutScripts(body))).toBe("目前沒有網路連線 連上網路後重新整理 重新整理");
     expect(textOf(button?.[1] ?? "")).toBe("重新整理");
     expect(button?.[0]).toContain('type="button"');
   });
