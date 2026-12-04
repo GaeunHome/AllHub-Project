@@ -11,8 +11,8 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { COURSE_STAGES } from "../../lib/lessons";
 import { SHADOW_SETS } from "../../lib/shadowing";
 import { LEVEL_LABELS } from "../../lib/vocab";
-import { VOCAB_TOTAL } from "../../lib/vocab-index";
-import { cachedProgress, cachedSummary } from "../../service/cached";
+import { levelProgress, VOCAB_TOTAL, type LevelProgress } from "../../lib/vocab-index";
+import { cachedLearnedIds, cachedProgress, cachedSummary } from "../../service/cached";
 import { DailyNewPicker } from "../components/daily-new-picker";
 import { KoreanBanner } from "../components/korean-banner";
 import { PendingChip } from "../components/pending-chip";
@@ -45,7 +45,7 @@ export function KoreanPage({ info }: { info: ModuleInfo }) {
 
 async function KoreanOverview() {
   const user = await requireModule("korean");
-  const [summary, progress] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id)]);
+  const [summary, progress, learned] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id), cachedLearnedIds(user.id)]);
   const now = new Date();
   const view = todayView(summary, VOCAB_TOTAL, now);
   const course = courseView(COURSE_STAGES, progress);
@@ -66,7 +66,7 @@ async function KoreanOverview() {
         </div>
         <HangulCard />
         <ShadowCard view={shadow} />
-        <VocabCard view={view} />
+        <VocabCard view={view} levels={levelProgress(learned)} />
       </div>
     </div>
   );
@@ -253,26 +253,28 @@ function ShadowCard({ view }: { view: ShadowView }) {
   );
 }
 
-function VocabCard({ view }: { view: TodayView }) {
-  const percent = view.total === 0 ? 0 : Math.round((view.learned / view.total) * 100);
+/** 初級 A 與中級 B 各一列 站長選的 */
+function VocabCard({ view, levels }: { view: TodayView; levels: LevelProgress[] }) {
   return (
     <section aria-labelledby="kr-vocab" className="card stack">
       <h2 id="kr-vocab" className="kr-heading flex items-center gap-2 text-lg">
         <Icon name="bookmark" className="size-5" />
         單字庫
-        <InfoTip label="單字庫的來源">國立國語院學習用詞彙的 A 級 中文意思來自韓國語基礎辭典</InfoTip>
+        <InfoTip label="單字庫的來源">國立國語院學習用詞彙的 A 級與 B 級 中文意思來自韓國語基礎辭典</InfoTip>
       </h2>
-      <div className="stack gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-ink">{LEVEL_LABELS.A}</span>
-          <span className="font-semibold tabular-nums">
-            {view.learned} / {view.total}
-          </span>
+      {levels.map((row) => (
+        <div key={row.level} className="stack gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-ink">{LEVEL_LABELS[row.level]}</span>
+            <span className="font-semibold tabular-nums">
+              {row.learned} / {row.total}
+            </span>
+          </div>
+          <div className="kr-meter" role="progressbar" aria-label={`${LEVEL_LABELS[row.level]}學過的單字`} aria-valuemin={0} aria-valuemax={row.total} aria-valuenow={row.learned}>
+            <span style={{ width: `${row.total === 0 ? 0 : Math.round((row.learned / row.total) * 100)}%` }} />
+          </div>
         </div>
-        <div className="kr-meter" role="progressbar" aria-label="學過的單字" aria-valuemin={0} aria-valuemax={view.total} aria-valuenow={view.learned}>
-          <span style={{ width: `${percent}%` }} />
-        </div>
-      </div>
+      ))}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-ink">每天新單字</span>
         <DailyNewPicker value={view.dailyNew} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLessons, checkShadowing, checkVocab, phoneticProblems, pronClaims, pronProblems, readIndex, readLessonLock, readLessons, readLock, readShadowing, readVocabFiles, simplifiedIn } from "@/dev/korean-content";
+import { checkLessons, checkShadowing, checkVocab, codesOfOtherLevels, phoneticProblems, pronClaims, pronProblems, readIndex, readLessonLock, readLessons, readLock, readShadowing, readVocabFiles, simplifiedIn } from "@/dev/korean-content";
 import { sourceNote, type LessonContent, type PronItem } from "../lesson-rules";
 import { COURSE_STAGES } from "../lessons";
 import type { ShadowContent, ShadowSet } from "../shadowing-rules";
@@ -70,6 +70,18 @@ describe("詞庫的檢查擋得住", () => {
   it("新的 id 沒寫進 ids.lock、或 ids.lock 有重複", () => {
     expect(checkVocab({ files: { "a-001": ["w:17287"] }, retired: [] }, { "a-001": [entry] }, [])).toHaveLength(1);
     expect(checkVocab({ files: { "a-001": ["w:17287"] }, retired: [] }, { "a-001": [entry] }, ["w:17287", "w:17287"])).toHaveLength(1);
+  });
+});
+
+describe("整理 B 級時不拿 A 級發過的詞條（卡片 id 不能重用）", () => {
+  const twoLevels: VocabIndex = { files: { "a-001": ["w:27260", "w:74178"], "a-002": ["w:71280"], "b-001": ["w:53068"] }, retired: [] };
+
+  it("B 級的同形詞（말05 馬、밤02 栗子、쉬다04 呼吸）不會對到 A 級已經用掉的詞條", () => {
+    expect([...codesOfOtherLevels(twoLevels, "B")].sort()).toEqual(["27260", "71280", "74178"]);
+  });
+
+  it("重新整理 A 級時不排除 A 級自己的詞條，只排除別的等級的", () => {
+    expect([...codesOfOtherLevels(twoLevels, "A")]).toEqual(["53068"]);
   });
 });
 
