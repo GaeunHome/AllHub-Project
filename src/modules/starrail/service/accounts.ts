@@ -43,20 +43,20 @@ export async function cookieOf(account: StarrailAccount, changes?: AccountChange
   try {
     return decryptSecret(account.cookieEncrypted);
   } catch {
-    await setCookieInvalid(account.id, true, changes);
+    await setCookieInvalid(account, true, changes);
     return null;
   }
 }
 
 /**
  * cookie 失效標記只從這裡寫 比對資料庫的值而不是記憶體裡的帳號
- * 同一次簽到先清掉再設上時才不會讀到舊值而跳過 回傳有沒有改
+ * 同一次簽到先清掉再設上時才不會讀到舊值而跳過 擁有者也寫在同一個條件裡 回傳有沒有改
  */
-export async function setCookieInvalid(accountId: number, invalid: boolean, changes?: AccountChanges): Promise<boolean> {
+export async function setCookieInvalid(account: Pick<StarrailAccount, "id" | "userId">, invalid: boolean, changes?: AccountChanges): Promise<boolean> {
   const updated = await db()
     .update(starrailAccounts)
     .set({ cookieInvalid: invalid, updatedAt: new Date() })
-    .where(and(eq(starrailAccounts.id, accountId), ne(starrailAccounts.cookieInvalid, invalid)))
+    .where(and(ownAccount(account.userId, account.id), ne(starrailAccounts.cookieInvalid, invalid)))
     .returning({ id: starrailAccounts.id });
   if (updated.length > 0 && changes) changes.changed = true;
   return updated.length > 0;
@@ -76,10 +76,19 @@ const HOYOLAB_CONCURRENCY = 3;
  */
 export const CRON_BUDGET_MS = 180_000;
 
-/** 同一個 HoYoLAB 帳號的角色排在同一組 保持原本的順序 */
+/**
+ * ltuid 是貼上的 cookie 自填的值 沒有向 HoYoLAB 確認過
+ * 排程的分組與去重一律加上擁有者 別人填了同一個值也不會讓我的帳號被略過
+ */
+export const hoyolabAccountKey = (account: Pick<StarrailAccount, "userId" | "ltuid">) => `${account.userId}:${account.ltuid}`;
+
+/** 同一個人同一個 HoYoLAB 帳號的角色排在同一組 保持原本的順序 */
 export function byHoyolabAccount(accounts: StarrailAccount[]): StarrailAccount[][] {
   const groups = new Map<string, StarrailAccount[]>();
-  for (const account of accounts) groups.set(account.ltuid, [...(groups.get(account.ltuid) ?? []), account]);
+  for (const account of accounts) {
+    const key = hoyolabAccountKey(account);
+    groups.set(key, [...(groups.get(key) ?? []), account]);
+  }
   return [...groups.values()];
 }
 
@@ -210,9 +219,7 @@ export async function setStaminaThreshold(userId: string, id: number, threshold:
  * 有改才讓帳號的快取失效
  */
 export async function syncCookieInvalid(userId: string, accountId: number, invalid: boolean): Promise<boolean> {
-  const [own] = await db().select({ id: starrailAccounts.id }).from(starrailAccounts).where(ownAccount(userId, accountId));
-  if (!own) return false;
-  const changed = await setCookieInvalid(accountId, invalid);
+  const changed = await setCookieInvalid({ id: accountId, userId }, invalid);
   if (changed) expireTags(starrailTags.accounts);
   return changed;
 }

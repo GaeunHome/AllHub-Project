@@ -235,6 +235,32 @@ describe("autoRedeemAll：替打開自動兌換的帳號送出還沒試過的兌
     expect(await tried()).toEqual(["GIFTNEW1:success", "GIFTNEW2:success"]);
   });
 
+  it("別人先連結了同一個 ltuid（cookie 自填的值）：他的 cookie 被拒時不會讓我的帳號今天跳過，也不會寄我 cookie 失效的通知", async () => {
+    captureErrorLog();
+    await linkFor(other, [role({ uid: "900000002", nickname: "鮑勃" })], "41", { cookie: "ltoken_v2=v2_attacker; ltuid_v2=41; cookie_token_v2=ct_attacker" });
+    await linkFor(me, [role()], "41");
+    respondBy((uid) => (uid === "900000002" ? failure(-1071, true) : success));
+
+    await autoRedeemAll(clock);
+
+    expect(sent.filter((s) => s.uid === "900000001")).toHaveLength(2);
+    expect(await tried()).toEqual(["GIFTNEW1:success", "GIFTNEW2:success"]);
+    // 我只收到兌換成功的那一則 沒有 cookie 失效的通知
+    const mine = notify.mock.calls.map(([input]) => input).filter((input) => input.recipients.includes(me));
+    expect(mine.map((input) => input.kind)).toEqual(["redeem"]);
+  });
+
+  it("別人先連結了同一個 ltuid：他太頻繁、連不上時我的帳號照樣兌換", async () => {
+    captureErrorLog();
+    await linkFor(other, [role({ uid: "900000002", nickname: "鮑勃" })], "41", { cookie: "ltoken_v2=v2_attacker; ltuid_v2=41; cookie_token_v2=ct_attacker" });
+    await linkFor(me, [role()], "41");
+    respondBy((uid) => (uid === "900000002" ? failure(-110) : success));
+
+    await autoRedeemAll(clock);
+
+    expect(sent.filter((s) => s.uid === "900000001")).toHaveLength(2);
+  });
+
   it("已兌換過、過期、無效的記下來不再送；等級不足與認不得的代碼不記，明天再試", async () => {
     captureErrorLog();
     source.fetchActiveCodes.mockResolvedValue([code("USEDCODE"), code("EXPIREDX"), code("BADCODE"), code("LEVELUP"), code("WEIRDO")]);

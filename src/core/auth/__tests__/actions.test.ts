@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setupTestDb } from "@/dev/test-db";
 import { stubCoreEnv } from "@/dev/test-env";
 import { captureErrorLog, form, mocksOf } from "@/dev/test-helpers";
 
@@ -48,6 +49,9 @@ const { audit, auditActor, auditLoginFailure } = await import("@/dev/audit-stub"
 const { changePasswordAction, deleteAccountAction, login, logout, logoutOtherDevicesAction, updateAvatarAction, updateNicknameAction } = await import("../actions");
 const { SESSION_COOKIE, signSession, verifySessionToken } = await import("../session");
 const { removeOtherSubscriptions } = await import("../../push/service");
+
+// 再輸入密碼的錯誤次數存在 core_rate_limits 用真的資料庫才測得到同時送出
+setupTestDb();
 
 let ipSeq = 0;
 beforeEach(() => {
@@ -387,6 +391,81 @@ describe("deleteAccountAction", () => {
 
     expect(await deleteAccountAction({}, form({ password: PASSWORD }))).toEqual({ error: "刪除帳號失敗（詳見伺服器 log）" });
     expect(request.jar.has(SESSION_COOKIE)).toBe(true);
+  });
+});
+
+describe("再輸入密碼的錯誤次數存在資料庫：先記一次再驗密碼（跟登入一樣）", () => {
+  const VICTIM = "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b";
+  const WRONG = { ok: false, reason: "wrong_password", error: "密碼不正確" };
+  /** 驗密碼要花時間 同時送出的請求才會擠在一起 */
+  const slowWrong = () => new Promise((resolve) => setTimeout(() => resolve(WRONG), 50));
+
+  async function loggedIn(userId = VICTIM) {
+    request.jar.set(SESSION_COOKIE, { value: await signSession({ userId, version: 1 }, SECRET) });
+    users.findSessionUser.mockImplementation(async (claims: { userId: string }) => (claims.userId === userId ? { id: userId, username: "alice", role: "member" } : null));
+  }
+
+  it.each([
+    ["changePasswordAction", users.changePassword, () => changePasswordAction({}, form({ currentPassword: "wrong password!!", newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }))],
+    ["logoutOtherDevicesAction", users.logoutOtherSessions, () => logoutOtherDevicesAction({}, form({ password: "wrong password!!" }))],
+    ["deleteAccountAction", users.deleteOwnAccount, () => deleteAccountAction({}, form({ password: "wrong password!!" }))],
+  ])("%s：偷到 cookie 的人同時送 20 次，最多只有 5 次真的驗密碼", async (_name, verify, send) => {
+    await loggedIn();
+    verify.mockImplementation(slowWrong);
+
+    const states = await Promise.all(Array.from({ length: 20 }, send));
+
+    expect(verify.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(states.filter((state) => state.error?.startsWith("錯誤次數太多"))).toHaveLength(20 - verify.mock.calls.length);
+    expect(await logoutOtherDevicesAction({}, form({ password: PASSWORD }))).toMatchObject({ error: expect.stringMatching(/^錯誤次數太多/) });
+  });
+
+  it("三個動作共用同一個依帳號的次數", async () => {
+    await loggedIn();
+    users.changePassword.mockResolvedValue(WRONG);
+    users.logoutOtherSessions.mockResolvedValue(WRONG);
+    users.deleteOwnAccount.mockResolvedValue(WRONG);
+    for (let i = 0; i < 2; i++) await changePasswordAction({}, form({ currentPassword: "wrong password!!", newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }));
+    for (let i = 0; i < 3; i++) await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+
+    expect(await deleteAccountAction({}, form({ password: PASSWORD }))).toMatchObject({ error: expect.stringMatching(/^錯誤次數太多/) });
+    expect(users.deleteOwnAccount).not.toHaveBeenCalled();
+  });
+
+  it("換一個執行個體（模組重新載入，像 serverless 的另一台）：前面記的次數照樣算", async () => {
+    await loggedIn();
+    users.logoutOtherSessions.mockResolvedValue(WRONG);
+    for (let i = 0; i < 5; i++) await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+
+    vi.resetModules();
+    const fresh = await import("../actions");
+    const state = await fresh.logoutOtherDevicesAction({}, form({ password: PASSWORD }));
+
+    expect(state.error).toMatch(/^錯誤次數太多/);
+    expect(users.logoutOtherSessions).toHaveBeenCalledTimes(5);
+  });
+
+  it("密碼對了就歸零：之前錯的次數不再算", async () => {
+    await loggedIn();
+    users.logoutOtherSessions.mockResolvedValue(WRONG);
+    for (let i = 0; i < 4; i++) await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+    users.logoutOtherSessions.mockResolvedValueOnce({ ok: true, sessionVersion: 2 });
+    await logoutOtherDevicesAction({}, form({ password: PASSWORD }));
+
+    for (let i = 0; i < 5; i++) await logoutOtherDevicesAction({}, form({ password: "wrong password!!" }));
+
+    expect(users.logoutOtherSessions).toHaveBeenCalledTimes(10);
+  });
+
+  it("新密碼不合規則：不驗目前的密碼，也不用掉次數", async () => {
+    await loggedIn();
+    users.changePassword.mockResolvedValue(WRONG);
+    for (let i = 0; i < 6; i++) expect((await changePasswordAction({}, form({ currentPassword: PASSWORD, newPassword: "short", confirmPassword: "short" }))).error).toBeTruthy();
+    expect(users.changePassword).not.toHaveBeenCalled();
+
+    await changePasswordAction({}, form({ currentPassword: "wrong password!!", newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }));
+
+    expect(users.changePassword).toHaveBeenCalledOnce();
   });
 });
 

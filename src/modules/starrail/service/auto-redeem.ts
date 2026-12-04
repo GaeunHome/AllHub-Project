@@ -11,7 +11,7 @@ import { redeemCookieProblem, redeemVerdict } from "../lib/redeem";
 import { serverLabel } from "../lib/roles";
 import { accountHref, STARRAIL_HREF } from "../lib/urls";
 import { starrailRedeemCodes, type StarrailAccount } from "../data/schema";
-import { cookieOf, listAccounts, trackingAccountChanges, type AccountChanges } from "./accounts";
+import { cookieOf, hoyolabAccountKey, listAccounts, trackingAccountChanges, type AccountChanges } from "./accounts";
 import { notifiedOwnerSince, notifyOnce, notifyOwner } from "./notices";
 import { markLoginExpired, refreshCookie, type Refreshed } from "./refresh";
 
@@ -89,7 +89,7 @@ async function buildQueues(accounts: StarrailAccount[], codes: PublicCode[], cha
     }
     const pending = codes.filter((code) => !triedKeys.has(`${account.id}:${code.code}`));
     if (pending.length > 0 && canRefresh(cookie)) {
-      const key = `${account.userId}:${account.ltuid}`;
+      const key = hoyolabAccountKey(account);
       const fresh = refreshed.get(key) ?? (await refreshCookie(account, cookie, changes));
       refreshed.set(key, fresh);
       if (!fresh.ok && fresh.rejected) {
@@ -118,7 +118,7 @@ async function redeemQueues(queues: Queue[], clock: RedeemClock) {
   let stoppedByRisk = false;
 
   const active = () => queues.filter((queue) => queue.codes.length > 0);
-  const readyOf = (queue: Queue) => readyAt.get(queue.account.ltuid) ?? 0;
+  const readyOf = (queue: Queue) => readyAt.get(hoyolabAccountKey(queue.account)) ?? 0;
   while (active().length > 0) {
     const queue = active().reduce((first, candidate) => (readyOf(candidate) < readyOf(first) ? candidate : first));
     const wait = Math.max(0, readyOf(queue) - clock.now());
@@ -128,7 +128,7 @@ async function redeemQueues(queues: Queue[], clock: RedeemClock) {
     const { account, cookie } = queue;
     const code = queue.codes.shift()!;
     const outcome = await redeemCode(cookie, account.uid, account.region, code.code);
-    readyAt.set(account.ltuid, clock.now() + REDEEM_GAP_MS);
+    readyAt.set(hoyolabAccountKey(account), clock.now() + REDEEM_GAP_MS);
     const verdict = redeemVerdict(outcome);
 
     if (verdict.kind === "success") {
@@ -145,9 +145,9 @@ async function redeemQueues(queues: Queue[], clock: RedeemClock) {
       stoppedByRisk = true;
       break;
     } else if (verdict.kind === "cookie" || verdict.kind === "rate_limit" || verdict.kind === "network" || verdict.kind === "cooldown") {
-      // 同一個 HoYoLAB 帳號的其他角色今天也先跳過
+      // 同一個人同一個 HoYoLAB 帳號的其他角色今天也先跳過 別人填了同一個 ltuid 不受影響
       for (const other of queues) {
-        if (other.account.ltuid !== account.ltuid) continue;
+        if (hoyolabAccountKey(other.account) !== hoyolabAccountKey(account)) continue;
         if (verdict.kind === "cookie" && (other === queue || other.codes.length > 0)) cookieRejected.push(other.account);
         other.codes = [];
       }

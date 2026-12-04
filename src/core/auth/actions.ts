@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAction } from "../action";
@@ -9,11 +10,11 @@ import { logError } from "../errors";
 import { formText } from "../form";
 import type { FormState } from "../ui/form-message";
 import { createSession, deleteSession, requireSession } from ".";
-import { INVITE_FAILURES, REGISTER_ATTEMPTS, RESET_ATTEMPTS, checkAttempts, clientKey, recordAttempt } from "./attempts";
+import { INVITE_FAILURES, PASSWORD_ATTEMPTS, REGISTER_ATTEMPTS, RESET_ATTEMPTS, checkAttempts, clearAttempts, clientKey, recordAttempt } from "./attempts";
 import { authTags } from "./cache-tags";
 import { takeCaptchaToken, verifyCaptcha } from "./captcha";
 import { CAPTCHA_ERROR, CAPTCHA_FIELD, HONEYPOT_FIELD, INVALID_CREDENTIALS, safeNextPath, tooManyAttempts } from "./messages";
-import { normalizeUsername } from "./credentials";
+import { newPasswordProblem, normalizeUsername } from "./credentials";
 import { resetPasswordWithToken, type ResetPasswordResult } from "./password-reset";
 import { clientIp, createFailureLimiter } from "./rate-limit";
 import { registerMember, type RegisterResult } from "./registration";
@@ -27,9 +28,18 @@ export type AuthFormState = { error?: string; username?: string };
 const LOCK_OPTIONS = { maxFailures: 5, windowMs: 15 * 60_000, lockMs: 15 * 60_000 };
 // 同一個 IP 15 分鐘內錯 5 次就鎖 15 分鐘
 const loginLimiter = createFailureLimiter(LOCK_OPTIONS);
-// 改密碼依帳號計算 偷到 cookie 的人換 IP 也不能一直猜
-const passwordLimiter = createFailureLimiter(LOCK_OPTIONS);
 const FAILURE_DELAY_MS = 1000;
+
+const passwordKey = (userId: string) => createHash("sha256").update(userId).digest("hex");
+
+/**
+ * 再輸入密碼之前先在資料庫記一次 跟登入一樣 同時送出很多次也只有前 5 次驗得到密碼
+ * 擋下時回給畫面的訊息
+ */
+async function reservePasswordCheck(userId: string): Promise<string | null> {
+  const gate = await recordAttempt(PASSWORD_ATTEMPTS, passwordKey(userId));
+  return gate.allowed ? null : tooManyAttempts(gate.retryAfterMs, "錯誤");
+}
 
 const guest = (ip: string): AuditActor => ({ id: null, name: ANONYMOUS_ACTOR, ip });
 const REGISTER_FAILURES = { invite: "邀請連結無效", taken: "帳號已被使用", invalid: "資料不符合規定" } as const;
@@ -176,16 +186,12 @@ export async function logout(): Promise<void> {
  */
 export async function logoutOtherDevicesAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
-  const gate = passwordLimiter.check(session.id);
-  if (!gate.allowed) return { error: tooManyAttempts(gate.retryAfterMs, "錯誤") };
-
   return runAction({ module: "auth", action: "登出其他裝置" }, async () => {
+    const blocked = await reservePasswordCheck(session.id);
+    if (blocked) return { error: blocked };
     const result = await logoutOtherSessions(session.id, formText(formData, "password"));
-    if (!result.ok) {
-      if (result.reason === "wrong_password") passwordLimiter.recordFailure(session.id);
-      return { error: result.error };
-    }
-    passwordLimiter.reset(session.id);
+    if (!result.ok) return { error: result.error };
+    await clearAttempts(PASSWORD_ATTEMPTS, passwordKey(session.id));
     await createSession(session.id, result.sessionVersion);
     // 其他手機的通知跟著舊的登入一起失效 這支留著
     await removeOtherSubscriptions(session.id, formText(formData, "pushEndpoint") || null);
@@ -196,16 +202,12 @@ export async function logoutOtherDevicesAction(_prev: FormState, formData: FormD
 /** 要再輸入密碼 次數限制跟改密碼共用 最後一個站長由 deleteOwnAccount 擋下 */
 export async function deleteAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
-  const gate = passwordLimiter.check(session.id);
-  if (!gate.allowed) return { error: tooManyAttempts(gate.retryAfterMs, "錯誤") };
-
   const state = await runAction({ module: "auth", action: "刪除帳號" }, async () => {
+    const blocked = await reservePasswordCheck(session.id);
+    if (blocked) return { error: blocked };
     const result = await deleteOwnAccount(session.id, formText(formData, "password"));
-    if (!result.ok) {
-      if (result.reason === "wrong_password") passwordLimiter.recordFailure(session.id);
-      return { error: result.error };
-    }
-    passwordLimiter.reset(session.id);
+    if (!result.ok) return { error: result.error };
+    await clearAttempts(PASSWORD_ATTEMPTS, passwordKey(session.id));
     updateTags(authTags.users, authTags.invites);
     await deleteSession();
   });
@@ -255,18 +257,17 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   const session = await requireSession();
   const newPassword = formText(formData, "newPassword");
   if (newPassword !== formText(formData, "confirmPassword")) return { error: "兩次輸入的新密碼不一樣" };
-
-  const gate = passwordLimiter.check(session.id);
-  if (!gate.allowed) return { error: tooManyAttempts(gate.retryAfterMs, "錯誤") };
+  // 新密碼打錯規則不用掉驗密碼的次數
+  const problem = newPasswordProblem(newPassword);
+  if (problem) return { error: problem };
 
   // 密碼錯誤與不合規則會用結果回傳 丟出來的都是預期外的錯誤
   return runAction({ module: "auth", action: "變更密碼" }, async () => {
+    const blocked = await reservePasswordCheck(session.id);
+    if (blocked) return { error: blocked };
     const result = await changePassword(session.id, formText(formData, "currentPassword"), newPassword);
-    if (!result.ok) {
-      if (result.reason === "wrong_password") passwordLimiter.recordFailure(session.id);
-      return { error: result.error };
-    }
-    passwordLimiter.reset(session.id);
+    if (!result.ok) return { error: result.error };
+    await clearAttempts(PASSWORD_ATTEMPTS, passwordKey(session.id));
     // 版本已遞增 其他裝置的 cookie 失效 這台換發新的 cookie 繼續登入
     await createSession(session.id, result.sessionVersion);
     await removeOtherSubscriptions(session.id, formText(formData, "pushEndpoint") || null);

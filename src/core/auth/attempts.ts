@@ -21,6 +21,11 @@ export const REGISTER_ATTEMPTS = { scope: "register", max: 10, windowMs: HOUR_MS
 export const INVITE_FAILURES = { scope: "invite", max: 10, windowMs: HOUR_MS } satisfies AttemptRule;
 /** 同一個 IP 送出重設密碼的次數 成功失敗都算 每次都可能要算一次 scrypt */
 export const RESET_ATTEMPTS = { scope: "password-reset", max: 10, windowMs: HOUR_MS } satisfies AttemptRule;
+/**
+ * 改密碼 登出其他裝置 刪除帳號要再輸入密碼 依帳號算 三個共用
+ * 偷到 cookie 的人換 IP 或碰到別的執行個體也不能一直猜 密碼對了才歸零
+ */
+export const PASSWORD_ATTEMPTS = { scope: "password-check", max: 5, windowMs: 15 * 60_000 } satisfies AttemptRule;
 
 /**
  * IPv4 只有 40 億個 單純的 sha256 很快就能反查
@@ -73,6 +78,13 @@ export async function releaseOnce(scope: string, key: string): Promise<void> {
   await db()
     .delete(coreRateLimits)
     .where(and(eq(coreRateLimits.scope, scope), eq(coreRateLimits.keyHash, key)));
+}
+
+/** 做成了就把次數歸零 例如再輸入的密碼對了 */
+export async function clearAttempts(rule: AttemptRule, key: string): Promise<void> {
+  await db()
+    .delete(coreRateLimits)
+    .where(and(eq(coreRateLimits.scope, rule.scope), eq(coreRateLimits.keyHash, key)));
 }
 
 /**
