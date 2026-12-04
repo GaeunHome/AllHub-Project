@@ -1,5 +1,6 @@
 import { useLayoutEffect, type ReactElement } from "react";
 import { useHydrated } from "./client-value";
+import { scriptValue } from "./inline-script";
 
 // 伺服器讀不到存在瀏覽器的偏好 所以標在 html 的屬性上
 // 整頁載入靠同步腳本 站內換頁靠 layout effect
@@ -8,7 +9,7 @@ export type HtmlRoot = { setAttribute(name: string, value: string): void; remove
 
 /** 存著的值是 value 時標上 attribute 讀不到 localStorage 時什麼都不做 */
 export const htmlFlagScript = (key: string, value: string, attribute: string): string =>
-  `(function(){try{if(localStorage.getItem(${JSON.stringify(key)})===${JSON.stringify(value)})document.documentElement.setAttribute(${JSON.stringify(attribute)},"")}catch(e){}})()`;
+  `(function(){try{if(localStorage.getItem(${scriptValue(key)})===${scriptValue(value)})document.documentElement.setAttribute(${scriptValue(attribute)},"")}catch(e){}})()`;
 
 export function setHtmlFlag(root: HtmlRoot, attribute: string, on: boolean): void {
   if (on) root.setAttribute(attribute, "");

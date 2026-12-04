@@ -49,6 +49,10 @@ describe("關掉跑馬燈（使用者要的：可以關掉 有新的或改過的
 
     for (const [stored, keys] of [["1:100,2:200", ["1:100", "2:200"]], ["1:100", ["1:100", "3:300"]], [null, ["1:100"]], ["", ["1:100"]]] as const) expect(run(stored, [...keys])).toBe(isTickerDismissed(stored, keys));
   });
+
+  it("腳本放在 HTML 的 script 標籤裡：key 裡有 </script> 也不會提早結束標籤", () => {
+    expect(tickerScript(["</script><script>alert(1)//"])).not.toContain("</script");
+  });
 });
 
 describe("跑馬燈的速度（使用者要的：不管長短都要跑）", () => {

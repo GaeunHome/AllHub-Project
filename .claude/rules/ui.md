@@ -102,6 +102,7 @@ paths:
 - `local-pref.ts`（`createLocalPref()`，存在瀏覽器的偏好，跨分頁同步）
 - `client-value.ts`（`useClientValue(read, serverValue)`：只有瀏覽器讀得到的值，伺服器與 hydration 時用 `serverValue`，兩邊不會不一致；`useHydrated()`：hydration 完成後才是 true。不要再自己寫 `useSyncExternalStore` 配空的 subscribe）
 - `html-flag.tsx`（存在瀏覽器的偏好標在 html 的屬性上，樣式依它排版：`htmlFlagScript()` 是整頁載入時第一次繪製前跑的同步腳本、`setHtmlFlag()` 標上或拿掉、`useHtmlFlagSync()` 只在伺服器算繪與 hydration 時放腳本，站內換頁時由 layout effect 在繪製前標好，Activity 藏起來或卸載時拿掉；YouTube 的劇院模式與交通的側邊欄共用）
+- `inline-script.ts`（`scriptValue()`：整頁載入時的同步腳本把值寫成 JS 字面值，`<` 寫成 `\u003c`，值裡有 `</script>` 也不會提早結束標籤；主題、跑馬燈、`htmlFlagScript()` 與理財總覽的同步腳本都用它，不直接用 `JSON.stringify`）
 - `header-menus.tsx`（導覽列右上角的鈴鐺面板與人像選單，同時只開一個：`useHeaderMenuRoot()` 只給包住按鈕與面板的外框用、每個面板一個，掛點外面與 Esc 收起的監聽；面板裡的項目要收起面板（選單裡的連結）用不掛監聽的 `useHeaderMenu()`。項目用了外框的版本時 ref 沒接上，按哪裡都算外面，按下的瞬間選單就收起、項目全都點不到（v0.1.1～v0.1.2 的人像選單），`header-menus.test.ts` 檢查）
 - `delete-menu-item.tsx`（`DeleteMenuItem`：⋮ 選單裡先確認的刪除項目，所有模組共用，新的不要自己用 `ActionButton` 組；`fields` 是跟著送出的欄位，`deletedMessage` 是提示視窗的備援，沒給時那一列不見就是結果）
 - `form-buttons.tsx`（`FormButtons`：視窗表單最下面的取消與送出，所有模組共用，預設寫「儲存」）

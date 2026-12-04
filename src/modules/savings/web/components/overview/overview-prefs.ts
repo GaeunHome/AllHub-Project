@@ -1,3 +1,4 @@
+import { scriptValue } from "@/core/ui/inline-script";
 import { createLocalPref, onOff } from "@/core/ui/local-pref";
 import { SETUP_STEPS, parseSkippedSteps, serializeSkippedSteps, type SetupStep } from "../../../lib/setup";
 
@@ -39,6 +40,6 @@ export function clearOverviewPrefs(root: Root): void {
 
 /** 整頁載入時放在總覽最前面的同步腳本 跟 applyOverviewPrefs 做一樣的事 */
 export function overviewPrefsScript(pending: readonly SetupStep[]): string {
-  const json = JSON.stringify;
+  const json = scriptValue;
   return `(function(){try{var d=document.documentElement,l=localStorage,p=${json(pending)},a=(l.getItem(${json(SETUP_SKIPPED_KEY)})||"").split(","),s=${json(SETUP_STEPS)}.filter(function(x){return a.indexOf(x)>=0});if(s.length)d.setAttribute(${json(SKIP_ATTRIBUTE)},s.join(" "));if(p.length&&p.every(function(x){return s.indexOf(x)>=0}))d.setAttribute(${json(SETUP_ATTRIBUTE)},"hidden");else if(l.getItem(${json(SETUP_COLLAPSED_KEY)})==="on")d.setAttribute(${json(SETUP_ATTRIBUTE)},"collapsed")}catch(e){}})()`;
 }
