@@ -426,8 +426,9 @@
 }
 
 /* 課的頁面 寬螢幕左邊說明右邊練習 手機單欄 */
+/* 手機的單欄也要 minmax 0 起算 太寬的變化表在表格裡橫捲 不撐開整頁 */
 .kr-lesson {
-  @apply grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)];
+  @apply grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)];
 }
 .kr-steps {
   @apply flex gap-1.5;

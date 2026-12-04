@@ -8,7 +8,7 @@ import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
-import { COURSE_STAGES, LOCKED_STAGES } from "../../lib/lessons";
+import { COURSE_STAGES } from "../../lib/lessons";
 import { SHADOW_SETS } from "../../lib/shadowing";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
@@ -22,7 +22,7 @@ import { courseView, shadowView, todayView, type CourseStageView, type ShadowVie
 /** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
 
-const STAGE_NUMBERS = ["一", "二", "三", "四", "五"];
+const STAGE_NUMBERS = ["一", "二", "三", "四", "五", "六"];
 
 /** 字母表入口的一排字母 */
 const STRIP = ["ㄱ", "ㄴ", "ㄷ", "ㅏ", "ㅓ", "ㅗ"];
@@ -178,18 +178,6 @@ function CourseMap({ stages }: { stages: CourseStageView[] }) {
                 </li>
               ))}
             </ul>
-          </li>
-        ))}
-        {LOCKED_STAGES.map((stage) => (
-          <li key={stage.no} className="kr-stage">
-            <span aria-hidden="true" className="kr-stage-no">
-              {STAGE_NUMBERS[stage.no - 1]}
-            </span>
-            <div className="kr-stage-body">
-              <span className="font-semibold text-ink">{stage.title}</span>
-              <span className="text-sm text-ink">{stage.sub}</span>
-            </div>
-            <span className="text-sm font-semibold text-ink">之後開放</span>
           </li>
         ))}
       </ol>
