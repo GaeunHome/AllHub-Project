@@ -18,7 +18,8 @@ export function pickKoreanVoice<T extends VoiceLike>(voices: readonly T[]): T | 
 /** getVoices 一開始可能是空的 等 voiceschanged 再多等一下 還沒有才算沒有 */
 const WAIT_MS = 1500;
 
-export type KoreanVoice = { status: "loading" | "ready" | "missing"; speak: (text: string) => boolean };
+/** rate 是語速 平常 0.9 慢速練習用 0.75 倍 */
+export type KoreanVoice = { status: "loading" | "ready" | "missing"; speak: (text: string, rate?: number) => boolean };
 
 export function useKoreanVoice(): KoreanVoice {
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
@@ -42,14 +43,14 @@ export function useKoreanVoice(): KoreanVoice {
   }, []);
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, rate = 0.9) => {
       const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
       if (!synth || !voice) return false;
       synth.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.voice = voice;
       utterance.lang = voice.lang.replace("_", "-");
-      utterance.rate = 0.9;
+      utterance.rate = rate;
       synth.speak(utterance);
       return true;
     },

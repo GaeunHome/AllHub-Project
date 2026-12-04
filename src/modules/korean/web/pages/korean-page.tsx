@@ -8,26 +8,23 @@ import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
+import { COURSE_STAGES, LOCKED_STAGES } from "../../lib/lessons";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
-import { cachedSummary } from "../../service/cached";
+import { cachedProgress, cachedSummary } from "../../service/cached";
 import { DailyNewPicker } from "../components/daily-new-picker";
 import { KoreanBanner } from "../components/korean-banner";
 import { PendingChip } from "../components/pending-chip";
 import { WeekDots } from "../components/week-dots";
-import { todayView, type TodayView } from "../korean-view";
+import { courseView, todayView, type CourseStageView, type TodayView } from "../korean-view";
 
 /** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
 
-/** 第一階段只有單字複習 其他段寫之後開放 */
-const COURSE: { title: string; sub: string }[] = [
-  { title: "韓文字母", sub: "子音、母音、組字" },
-  { title: "收音與發音規則", sub: "連音、硬音化、鼻音化" },
-  { title: "文法 1 級", sub: "基本句型、時間與否定" },
-  { title: "文法 2 級", sub: "連接與理由" },
-];
 const STAGE_NUMBERS = ["一", "二", "三", "四", "五"];
+
+/** 字母表入口的一排字母 */
+const STRIP = ["ㄱ", "ㄴ", "ㄷ", "ㅏ", "ㅓ", "ㅗ"];
 
 /** web 層不能 import 模組根目錄 所以 info 由 src/app 傳進來 */
 export function KoreanPage({ info }: { info: ModuleInfo }) {
@@ -47,7 +44,9 @@ export function KoreanPage({ info }: { info: ModuleInfo }) {
 
 async function KoreanOverview() {
   const user = await requireModule("korean");
-  const view = todayView(await cachedSummary(user.id), VOCAB_TOTAL, new Date());
+  const [summary, progress] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id)]);
+  const view = todayView(summary, VOCAB_TOTAL, new Date());
+  const course = courseView(COURSE_STAGES, progress);
   return (
     <div className="kr-columns">
       <div className="page-stack gap-6">
@@ -56,12 +55,13 @@ async function KoreanOverview() {
         <div className="lg:hidden">
           <StreakCard id="kr-streak-narrow" view={view} />
         </div>
-        <CourseMap />
+        <CourseMap stages={course.stages} />
       </div>
       <div className="page-stack gap-6">
         <div className="max-lg:hidden">
           <StreakCard id="kr-streak-wide" view={view} />
         </div>
+        <HangulCard />
         <VocabCard view={view} />
       </div>
     </div>
@@ -138,20 +138,50 @@ function StreakCard({ id, view }: { id: string; view: TodayView }) {
   );
 }
 
-function CourseMap() {
+/** 課不鎖順序 建議的下一課是主色 那一段的編號是朱紅 */
+function CourseMap({ stages }: { stages: CourseStageView[] }) {
   return (
     <section aria-labelledby="kr-course" className="card stack">
       <h2 id="kr-course" className="kr-heading flex items-center gap-2 text-lg">
         <Icon name="book-open" className="size-5" />
         課程地圖
       </h2>
-      <ol className="stack">
-        {COURSE.map((stage, i) => (
-          <li key={stage.title} className="kr-stage">
+      <ol className="stack gap-5">
+        {stages.map((stage) => (
+          <li key={stage.no} className="stack gap-3">
+            <div className="kr-stage" data-now={stage.current ? "" : undefined}>
+              <span aria-hidden="true" className="kr-stage-no">
+                {STAGE_NUMBERS[stage.no - 1]}
+              </span>
+              <div className="kr-stage-body">
+                <span className="font-semibold text-ink">{stage.title}</span>
+                <span className="text-sm text-ink">{stage.sub}</span>
+                <div className="kr-meter mt-1.5" role="progressbar" aria-label={`${stage.title}完成的課`} aria-valuemin={0} aria-valuemax={stage.total} aria-valuenow={stage.done}>
+                  <span style={{ width: `${Math.round((stage.done / stage.total) * 100)}%` }} />
+                </div>
+              </div>
+              <span className="text-sm font-semibold tabular-nums">
+                {stage.done} / {stage.total}
+              </span>
+            </div>
+            <ul className="kr-pills" aria-label={`${stage.title}的課`}>
+              {stage.lessons.map((lesson) => (
+                <li key={lesson.id}>
+                  <Link href={`/korean/lessons/${lesson.id}`} className="kr-pill" data-done={lesson.done ? "" : undefined} data-next={lesson.next ? "" : undefined} aria-label={`${lesson.label}${lesson.done ? "，已完成" : lesson.next ? "，建議的下一課" : ""}`}>
+                    {lesson.done && <Icon name="check" className="size-3.5" />}
+                    <span lang="ko">{lesson.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+        {LOCKED_STAGES.map((stage) => (
+          <li key={stage.no} className="kr-stage">
             <span aria-hidden="true" className="kr-stage-no">
-              {STAGE_NUMBERS[i]}
+              {STAGE_NUMBERS[stage.no - 1]}
             </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="kr-stage-body">
               <span className="font-semibold text-ink">{stage.title}</span>
               <span className="text-sm text-ink">{stage.sub}</span>
             </div>
@@ -159,6 +189,30 @@ function CourseMap() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+function HangulCard() {
+  return (
+    <section aria-labelledby="kr-hangul" className="card stack">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="kr-hangul" className="kr-heading flex items-center gap-2 text-lg">
+          <Icon name="hangul" className="size-5" />
+          韓文字母表
+        </h2>
+        <Link href="/korean/hangul" className="card-header-link">
+          打開
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
+      <div className="kr-jamo-strip" aria-hidden="true" lang="ko">
+        {STRIP.map((jamo) => (
+          <span key={jamo} className="kr-jamo-mini">
+            {jamo}
+          </span>
+        ))}
+      </div>
     </section>
   );
 }

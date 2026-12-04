@@ -256,3 +256,285 @@
 .kr-big {
   @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;
 }
+
+/* 課程地圖的課 完成的打勾是綠 建議的下一課是主色 */
+.kr-pills {
+  @apply flex flex-wrap gap-2;
+}
+.kr-pill {
+  @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold sm:min-h-9;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+.kr-pill:hover {
+  border-color: var(--line-strong);
+}
+.kr-pill[data-done] {
+  color: var(--success);
+  border-color: var(--success-line);
+  background-color: var(--success-soft);
+}
+.kr-pill[data-next] {
+  color: var(--on-brand);
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+.kr-stage-body {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+
+/* 字母表入口的一排小字母 */
+.kr-jamo-strip {
+  @apply flex flex-wrap gap-2;
+}
+.kr-jamo-mini {
+  @apply inline-flex size-11 items-center justify-center rounded-[0.625rem] text-[1.375rem];
+  font-family: var(--kr-display);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+
+/* 字母表的分頁是連結 選到的跟 segmented 按下去的樣子一樣 */
+.kr-tabs .segmented-option[aria-current="page"] {
+  @apply font-semibold;
+  color: var(--ink);
+  background-color: var(--surface-solid);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.12);
+}
+
+/* 字母格 點了念出來 */
+.kr-jamo-grid {
+  @apply grid grid-cols-4 gap-2.5 sm:grid-cols-7;
+}
+.kr-jamo {
+  @apply flex min-h-24 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[0.875rem] px-1 py-2;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+}
+.kr-jamo:hover {
+  border-color: var(--line-strong);
+}
+.kr-jamo b {
+  @apply text-[2.125rem] leading-tight font-semibold;
+  font-family: var(--kr-display);
+}
+.kr-jamo-rom {
+  @apply text-[0.8125rem] font-bold;
+  color: var(--brand-ink);
+}
+.kr-jamo-name {
+  @apply text-xs;
+}
+
+/* 收音的七種聲音 */
+.kr-finals {
+  @apply grid gap-2 sm:grid-cols-2;
+}
+.kr-final {
+  @apply grid min-h-13 grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2.5 rounded-xl px-3.5 py-2 text-left;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+}
+.kr-final b {
+  @apply text-[1.375rem];
+  font-family: var(--kr-display);
+}
+.kr-final span {
+  @apply text-[1.0625rem] tracking-[0.08em];
+}
+
+/* 組字 三個格子加上結果 點格子換要選的位置 */
+.kr-builder {
+  @apply flex flex-wrap items-start gap-1.5 sm:gap-2.5;
+}
+.kr-builder-sign {
+  @apply self-center pb-5 text-sm font-semibold;
+}
+.kr-slot-col {
+  @apply inline-flex flex-col items-center gap-1 text-xs font-semibold;
+}
+.kr-slot {
+  @apply inline-flex size-13 cursor-pointer items-center justify-center rounded-xl text-2xl sm:size-16 sm:text-[1.875rem];
+  font-family: var(--kr-display);
+  color: var(--ink);
+  border: 2px dashed var(--line-strong);
+  background-color: var(--surface-solid);
+}
+.kr-slot[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+}
+.kr-result {
+  @apply inline-flex size-16 items-center justify-center rounded-[0.875rem] text-[2.375rem] sm:size-21 sm:text-[2.875rem];
+  font-family: var(--kr-display);
+  color: var(--ink);
+  border: 2px solid var(--brand);
+  background-color: var(--brand-soft);
+}
+.kr-pick-grid {
+  @apply grid grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))] gap-2;
+}
+.kr-pick {
+  @apply min-h-13 cursor-pointer rounded-xl text-2xl font-semibold;
+  font-family: var(--kr-display);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+.kr-pick[aria-pressed="true"] {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.kr-pick-none {
+  @apply text-sm;
+  font-family: inherit;
+}
+.kr-split-input {
+  @apply h-13 w-15 rounded-xl text-center text-[1.75rem] sm:h-16 sm:w-21 sm:text-[2.125rem];
+  font-family: var(--kr-display);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+}
+
+/* 規則的示意與拆開的字 一個字一格 念法那邊是主色的淡底 */
+.kr-syls {
+  @apply flex flex-wrap items-center gap-1.5 sm:gap-2;
+}
+.kr-syl {
+  @apply inline-flex h-13 min-w-12 items-center justify-center rounded-xl px-1.5 text-2xl sm:h-16 sm:min-w-15 sm:px-2.5 sm:text-[1.875rem];
+  font-family: var(--kr-display);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+}
+.kr-syl[data-said] {
+  border-color: var(--brand-line);
+  background-color: var(--brand-soft);
+}
+.kr-pron-text {
+  @apply font-bold;
+  color: var(--brand-ink);
+}
+.kr-accent {
+  color: var(--accent-ink);
+}
+
+/* 課的頁面 寬螢幕左邊說明右邊練習 手機單欄 */
+.kr-lesson {
+  @apply grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)];
+}
+.kr-steps {
+  @apply flex gap-1.5;
+}
+.kr-steps > span {
+  @apply h-1.5 flex-1 rounded-full;
+  background-color: var(--surface-sunken);
+}
+.kr-steps > span[data-on] {
+  background-color: var(--brand);
+}
+
+/* 說明裡可以念的字表 */
+.kr-cmp {
+  @apply w-full border-collapse;
+}
+.kr-cmp th {
+  @apply px-2.5 py-2 text-left text-[0.8125rem] font-semibold;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+.kr-cmp td {
+  @apply p-1;
+  border-bottom: 1px solid var(--line);
+}
+.kr-say {
+  @apply inline-flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-left;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+.kr-say:hover {
+  border-color: var(--line-strong);
+}
+.kr-say b {
+  @apply text-[1.375rem] font-semibold;
+  font-family: var(--kr-display);
+}
+.kr-say small {
+  @apply text-xs font-semibold;
+  color: var(--brand-ink);
+}
+.kr-say .icon {
+  @apply ml-auto size-4 shrink-0;
+  color: var(--brand-ink);
+}
+.kr-say[data-mute] {
+  @apply cursor-default justify-center text-[0.9375rem] font-medium tracking-[0.08em];
+  border-style: dashed;
+  background-color: transparent;
+}
+
+/* 例詞一列 念的按鈕 寫法 念法 中文 */
+.kr-ex {
+  @apply grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 py-3;
+  border-top: 1px solid var(--line);
+}
+.kr-ex:first-child {
+  @apply border-t-0 pt-0;
+}
+.kr-ex-word {
+  @apply text-lg font-semibold;
+}
+
+/* 練習 聽音選字的大喇叭 四個選項 答對綠色 答錯紅色 */
+.kr-listen {
+  @apply flex flex-wrap items-center gap-4;
+}
+.kr-big-play {
+  @apply inline-flex size-21 shrink-0 cursor-pointer items-center justify-center rounded-full;
+  color: var(--on-brand);
+  background-color: var(--brand);
+  box-shadow: 0 0 0 6px var(--brand-soft);
+}
+.kr-big-play .icon {
+  @apply size-8;
+}
+.kr-quiz-word {
+  @apply text-[1.875rem] leading-tight font-semibold;
+  font-family: var(--kr-display);
+}
+.kr-options {
+  @apply grid grid-cols-2 gap-2.5;
+}
+.kr-option {
+  @apply inline-flex min-h-13 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-lg font-semibold;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+}
+.kr-option[data-result="right"] {
+  color: var(--success);
+  border-color: var(--success);
+  background-color: var(--success-soft);
+}
+.kr-option[data-result="wrong"] {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
+.kr-feedback {
+  @apply py-1.5 pl-3 text-sm;
+  border-left: 3px solid var(--success);
+}
+.kr-feedback[data-wrong] {
+  border-left-color: var(--danger);
+}
+.kr-score {
+  @apply text-[2.75rem] leading-none font-bold tabular-nums;
+}

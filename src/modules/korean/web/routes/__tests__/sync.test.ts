@@ -17,6 +17,8 @@ const request = (body: unknown, headers: Record<string, string> = {}) =>
 const justNow = () => new Date(Date.now() - 60_000).toISOString();
 // web 層的測試只能 import data 的型別 所以直接查
 const cardsOf = async (userId: string) => (await getDb().execute<{ card_id: string }>(sql`select card_id from korean_cards where user_id = ${userId}`)).rows.map((row) => row.card_id);
+const lessonsOf = async (userId: string) => (await getDb().execute<{ item_id: string }>(sql`select item_id from korean_progress where user_id = ${userId}`)).rows.map((row) => row.item_id);
+const LESSON = "lesson:rule-liaison";
 
 beforeEach(async () => {
   currentSession.mockReset().mockResolvedValue(TEST_SESSION);
@@ -52,6 +54,24 @@ describe("POST /api/korean/sync", () => {
 
     expect((await POST(request({ answers }))).status).toBe(400);
     expect(await cardsOf(TEST_SESSION.id)).toEqual([]);
+  });
+
+  it("課的分數記在登入者身上；只送課的分數也可以", async () => {
+    const response = await POST(request({ progress: [{ item: LESSON, score: 90, at: justNow() }, { item: "lesson:rule-unknown", score: 90, at: justNow() }] }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).progress).toEqual({ saved: 1, skipped: 0, rejected: 1 });
+    expect(await lessonsOf(TEST_SESSION.id)).toEqual([LESSON]);
+    expect(await lessonsOf(OTHER_SESSION.id)).toEqual([]);
+  });
+
+  it("分數只收 0 到 100 的整數、不收多的欄位；一次超過 100 筆回 400", async () => {
+    for (const entry of [{ item: LESSON, score: 101, at: justNow() }, { item: LESSON, score: 85.5, at: justNow() }, { item: LESSON, score: 90, at: justNow(), userId: OTHER_SESSION.id }]) {
+      expect((await POST(request({ progress: [entry] }))).status).toBe(400);
+    }
+    const progress = Array.from({ length: 101 }, () => ({ item: LESSON, score: 90, at: justNow() }));
+    expect((await POST(request({ progress }))).status).toBe(400);
+    expect(await lessonsOf(TEST_SESSION.id)).toEqual([]);
   });
 
   it("沒登入回 401", async () => {

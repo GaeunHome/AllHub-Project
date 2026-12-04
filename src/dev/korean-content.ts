@@ -4,12 +4,15 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Lesson, LessonContent } from "../modules/korean/lib/lesson-rules.ts";
 import type { VocabEntry, VocabExample, VocabIndex, VocabLevel } from "../modules/korean/lib/vocab.ts";
 import { SIMPLIFIED_CHARS } from "./korean-simplified.ts";
 
 export const CONTENT_DIR = fileURLToPath(new URL("../modules/korean/lib/content/", import.meta.url));
 const VOCAB_DIR = join(CONTENT_DIR, "vocab");
 const LOCK_FILE = join(CONTENT_DIR, "ids.lock");
+const LESSONS_FILE = join(CONTENT_DIR, "lessons.json");
+const LESSON_LOCK_FILE = join(CONTENT_DIR, "lessons.lock");
 /** 一個檔大約這麼多詞 打開複習頁只載入要用的那幾個檔 */
 const FILE_SIZE = 200;
 const MAX_EXAMPLE_LENGTH = 40;
@@ -392,6 +395,199 @@ export function readVocabFiles(index: VocabIndex): Record<string, VocabEntry[]> 
   );
 }
 
+// ---------- 字母課與發音規則課 ----------
+
+// 課是 AI 在開發時寫好的 JSON 不經 build 這裡檢查格式 念法另外用 verify-pron 對辭典
+
+const SYLLABLES = /^[가-힣]+$/;
+const LESSON_ID = /^(?:letters|rule)-[a-z-]{2,30}$/;
+const KRDICT_SRC = /^krdict:\d+$/;
+
+export function readLessons(): LessonContent {
+  return existsSync(LESSONS_FILE) ? (JSON.parse(readFileSync(LESSONS_FILE, "utf8")) as LessonContent) : { lessons: [], retired: [] };
+}
+
+export function readLessonLock(): string[] {
+  if (!existsSync(LESSON_LOCK_FILE)) return [];
+  return readFileSync(LESSON_LOCK_FILE, "utf8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+}
+
+// 念法要是音標形式 照韓文的讀法念出來就是它自己 不然選項會跟答案或彼此念起來一樣
+// 純 node 載入不了 lib/hangul.ts 引的 JSON 拆字照 Unicode 的公式在這裡另外算
+const INITIAL_JAMO = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+const FINAL_JAMO = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+const REPRESENTATIVE = new Set(["", "ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅇ"]);
+const OBSTRUENT = new Set(["ㄱ", "ㄷ", "ㅂ"]);
+const LENIS = new Set(["ㄱ", "ㄷ", "ㅂ", "ㅅ", "ㅈ"]);
+/** 中聲的編號 ㅔ ㅖ ㅚ ㅞ 現在念得跟 ㅐ ㅒ ㅙ 一樣 */
+const MERGED_MEDIAL: Record<number, number> = { 5: 1, 7: 3, 11: 10, 15: 10 };
+
+function splitSyllable(char: string): { initial: string; medial: number; final: string } | null {
+  const code = char.codePointAt(0) ?? 0;
+  if (code < 0xac00 || code > 0xd7a3) return null;
+  const offset = code - 0xac00;
+  return { initial: INITIAL_JAMO[Math.floor(offset / 588)], medial: Math.floor(offset / 28) % 21, final: FINAL_JAMO[offset % 28] };
+}
+
+/** 不是音標形式的原因 空的就是 收音只有 7 個代表音 也沒有一念就會變的連接 */
+export function phoneticProblems(text: string): string[] {
+  const syllables = [...text].map(splitSyllable);
+  if (syllables.some((syllable) => syllable === null)) return ["有韓文音節以外的字"];
+  const problems: string[] = [];
+  syllables.forEach((syllable, i) => {
+    const { final } = syllable!;
+    if (!REPRESENTATIVE.has(final)) problems.push(`收音 ${final} 不是代表音`);
+    const next = syllables[i + 1]?.initial;
+    if (!next || !final) return;
+    if (final !== "ㅇ" && next === "ㅇ") problems.push(`收音 ${final} 後面接 ㅇ 會連音`);
+    if (OBSTRUENT.has(final) && LENIS.has(next)) problems.push(`收音 ${final} 後面的 ${next} 會變成硬音`);
+    if (OBSTRUENT.has(final) && (next === "ㄴ" || next === "ㅁ")) problems.push(`收音 ${final} 遇到 ${next} 會鼻音化`);
+    if (OBSTRUENT.has(final) && next === "ㅎ") problems.push(`收音 ${final} 遇到 ㅎ 會變成激音`);
+    if ((final === "ㄴ" && next === "ㄹ") || (final === "ㄹ" && next === "ㄴ")) problems.push(`${final} 和 ${next} 會流音化`);
+    if (final !== "ㄴ" && final !== "ㄹ" && next === "ㄹ") problems.push(`收音 ${final} 後面的 ㄹ 會念成 ㄴ`);
+  });
+  return problems;
+}
+
+/** 比選項有沒有重複用的 念起來一樣的母音當成同一個 */
+export function soundKey(text: string): string {
+  return [...text]
+    .map((char) => {
+      const syllable = splitSyllable(char);
+      return syllable ? `${syllable.initial}${MERGED_MEDIAL[syllable.medial] ?? syllable.medial}${syllable.final}|` : char;
+    })
+    .join("");
+}
+
+/** 中文欄 說明 題目的解說與表格的標題 */
+function chineseTexts(lesson: Lesson): string[] {
+  const quiz = lesson.quiz.kind === "listen" ? [lesson.quiz.tip] : lesson.quiz.items.flatMap((item) => [item.zh, item.explain]);
+  const table = lesson.table ? [...(lesson.table.columns ?? []), ...lesson.table.rows.flatMap((row) => [row.label ?? "", ...row.cells.map((cell) => cell?.note ?? "")])] : [];
+  const review = (lesson.review ?? []).flatMap((round) => [round.scope, round.resolution]);
+  return [lesson.title, lesson.heading, ...lesson.body, lesson.demo?.note ?? "", ...(lesson.examples ?? []).map((example) => example.zh), ...quiz, ...table, ...review];
+}
+
+/** 課的格式與內容 回傳問題的清單 空的就是通過 */
+export function checkLessons(content: LessonContent, lock: string[]): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const lockSet = new Set(lock);
+  if (lockSet.size !== lock.length) problems.push("lessons.lock 有重複的 id");
+  for (const lesson of content.lessons) {
+    const at = `${lesson.id}`;
+    const item = `lesson:${lesson.id}`;
+    if (!LESSON_ID.test(lesson.id)) problems.push(`${at}：id 格式不對`);
+    if (seen.has(item)) problems.push(`${at}：id 重複`);
+    seen.add(item);
+    if (!lockSet.has(item)) problems.push(`${at}：沒有寫進 lessons.lock`);
+    if (lesson.stage !== 1 && lesson.stage !== 2) problems.push(`${at}：stage 只能是 1 或 2`);
+    if (!lesson.title || !lesson.heading || lesson.body.length === 0) problems.push(`${at}：名稱、標題或說明是空的`);
+    if (lesson.ko !== undefined && !/^[가-힣ㄱ-ㅎ]+$/.test(lesson.ko)) problems.push(`${at}：韓文名稱有別的字`);
+    (lesson.review ?? []).forEach((round, i) => {
+      if (round.round !== i + 1) problems.push(`${at}：盲審紀錄要照第 1 輪起依序排`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(round.date) || !round.reviewer || !round.scope || !round.resolution) problems.push(`${at}：第 ${round.round} 輪的盲審紀錄缺日期、模型、範圍或處理`);
+      if (!Number.isInteger(round.issues) || round.issues < 0) problems.push(`${at}：第 ${round.round} 輪的問題數不是整數`);
+    });
+    for (const text of chineseTexts(lesson)) {
+      const simplified = simplifiedIn(text);
+      if (simplified.length > 0) problems.push(`${at}：有簡體字 ${simplified.join("")}（${text.slice(0, 20)}）`);
+      if (text.includes("·")) problems.push(`${at}：有「·」（${text.slice(0, 20)}）`);
+    }
+    for (const row of lesson.table?.rows ?? []) {
+      if (lesson.table?.columns && row.cells.length !== lesson.table.columns.length) problems.push(`${at}：表格的欄數跟標題對不上`);
+      for (const cell of row.cells) {
+        if (!cell || cell.mute) continue;
+        if (!SYLLABLES.test(cell.say ?? cell.text)) problems.push(`${at}：表格的「${cell.text}」念的不是韓文音節`);
+      }
+    }
+    if (lesson.demo && (lesson.demo.from.length !== lesson.demo.to.length || ![...lesson.demo.from, ...lesson.demo.to].every((text) => SYLLABLES.test(text)))) problems.push(`${at}：示意的字不是韓文音節或前後字數不同`);
+    if (lesson.demo) for (const problem of phoneticProblems(lesson.demo.to.join(""))) problems.push(`${at}：示意的念法 ${lesson.demo.to.join("")} ${problem}`);
+    for (const example of lesson.examples ?? []) {
+      if (!SYLLABLES.test(example.ko) || !SYLLABLES.test(example.pron)) problems.push(`${at}：例詞 ${example.ko} 的寫法或念法有韓文音節以外的字`);
+      for (const problem of phoneticProblems(example.pron)) problems.push(`${at}：例詞 ${example.ko} 的念法 [${example.pron}] ${problem}`);
+      if (!KRDICT_SRC.test(example.src)) problems.push(`${at}：例詞 ${example.ko} 沒有記辭典的詞條編號`);
+      if (!example.zh) problems.push(`${at}：例詞 ${example.ko} 沒有中文`);
+    }
+    if (lesson.quiz.kind === "listen") {
+      if (lesson.quiz.count < 1 || lesson.quiz.count > 20) problems.push(`${at}：題數要在 1 到 20 題`);
+      for (const group of lesson.quiz.groups) {
+        if (group.length !== 4 || new Set(group).size !== 4) problems.push(`${at}：聽音選字的一組要是四個不同的字（${group.join(" ")}）`);
+        if (!group.every((text) => SYLLABLES.test(text))) problems.push(`${at}：聽音選字有韓文音節以外的字（${group.join(" ")}）`);
+      }
+    } else {
+      if (lesson.quiz.items.length === 0) problems.push(`${at}：沒有練習題`);
+      for (const quiz of lesson.quiz.items) {
+        if (!SYLLABLES.test(quiz.ko)) problems.push(`${at}：題目 ${quiz.ko} 有韓文音節以外的字`);
+        if (quiz.options.length !== 4 || new Set(quiz.options.map(soundKey)).size !== 4) problems.push(`${at}：題目 ${quiz.ko} 的選項要是四個念起來不同的念法`);
+        for (const option of quiz.options) for (const problem of phoneticProblems(option)) problems.push(`${at}：題目 ${quiz.ko} 的選項 [${option}] ${problem} 不是音標形式`);
+        if (!quiz.options.includes(quiz.answer)) problems.push(`${at}：題目 ${quiz.ko} 的答案不在選項裡`);
+        if (!quiz.options.every((option) => SYLLABLES.test(option))) problems.push(`${at}：題目 ${quiz.ko} 的選項有韓文音節以外的字`);
+        if (!KRDICT_SRC.test(quiz.src)) problems.push(`${at}：題目 ${quiz.ko} 沒有記辭典的詞條編號`);
+        if (!quiz.zh || !quiz.explain) problems.push(`${at}：題目 ${quiz.ko} 沒有中文或解說`);
+      }
+    }
+  }
+  for (const id of content.retired) {
+    if (seen.has(`lesson:${id}`)) problems.push(`${id}：retired 了還在課程裡`);
+    if (!lockSet.has(`lesson:${id}`)) problems.push(`${id}：retired 的 id 不在 lessons.lock`);
+  }
+  const retired = new Set(content.retired.map((id) => `lesson:${id}`));
+  for (const item of lock) if (!seen.has(item) && !retired.has(item)) problems.push(`${item}：在 lessons.lock 裡卻不見了 拿掉的課要標 retired`);
+  return problems;
+}
+
+/** 例詞與題目的念法 跟辭典的詞條一樣才算數 */
+type PronClaim = { lesson: string; ko: string; pron: string; code: string };
+
+export function pronClaims(content: LessonContent): PronClaim[] {
+  return content.lessons.flatMap((lesson) => [
+    ...(lesson.examples ?? []).map((example) => ({ lesson: lesson.id, ko: example.ko, pron: example.pron, code: example.src.slice("krdict:".length) })),
+    ...(lesson.quiz.kind === "pron" ? lesson.quiz.items.map((item) => ({ lesson: lesson.id, ko: item.ko, pron: item.answer, code: item.src.slice("krdict:".length) })) : []),
+  ]);
+}
+
+/** 辭典很大 一次讀一個檔 只留要核對的詞條 一個詞條可能有好幾種念法 */
+export function verifyPronunciations(dictDir: string, content: LessonContent): string[] {
+  const claims = pronClaims(content);
+  const wanted = new Set(claims.map((claim) => claim.code));
+  const found = new Map<string, { ko: string; prons: string[] }>();
+  for (const name of readdirSync(dictDir).filter((n) => n.endsWith(".json")).sort()) {
+    const data = JSON.parse(readFileSync(join(dictDir, name), "utf8")) as { LexicalResource: { Lexicon: { LexicalEntry: RawEntry[] } } };
+    for (const raw of data.LexicalResource.Lexicon.LexicalEntry) {
+      // 慣用語與俗語另外編號 會跟單字的編號撞到 只看單字
+      if (!wanted.has(raw.val) || featMap(raw.feat).lexicalUnit !== "단어") continue;
+      const prons = listOf(raw.WordForm)
+        .map((w) => featMap(w.feat))
+        .filter((w) => w.type === "발음" && w.pronunciation)
+        .map((w) => w.pronunciation.replace(/ː/g, ""));
+      found.set(raw.val, { ko: lemmaOf(raw) ?? "", prons });
+    }
+  }
+  return claims.flatMap((claim) => {
+    const entry = found.get(claim.code);
+    const at = `${claim.lesson} ${claim.ko}（krdict:${claim.code}）`;
+    if (!entry) return [`${at}：辭典裡沒有這個詞條`];
+    if (entry.ko !== claim.ko) return [`${at}：詞條是 ${entry.ko} 不是 ${claim.ko}`];
+    if (!entry.prons.includes(claim.pron)) return [`${at}：念法寫 [${claim.pron}] 辭典是 [${entry.prons.join("/") || "沒有"}]`];
+    return [];
+  });
+}
+
+/** 給另一個 AI 盲審 只有題目與選項 沒有答案與解說 選項照字排 看不出哪個是寫題目的人放第一個的 */
+export function quizForReview(content: LessonContent): unknown[] {
+  return content.lessons.map((lesson) => ({
+    lesson: lesson.id,
+    title: lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title,
+    kind: lesson.quiz.kind,
+    ...(lesson.quiz.kind === "listen"
+      ? { task: "聽到其中一個字的錄音 從同一組的四個字裡選出聽到的字 請檢查每一組裡有沒有現代首爾話念起來分不出來的字", groups: lesson.quiz.groups }
+      : { task: "選出這個詞的標準念法", questions: lesson.quiz.items.map((item, i) => ({ id: `${lesson.id}#${i + 1}`, word: item.ko, meaning: item.zh, options: [...item.options].sort() })) }),
+  }));
+}
+
 // ---------- 命令列 ----------
 
 const USAGE = [
@@ -399,6 +595,8 @@ const USAGE = [
   "  node --max-old-space-size=4096 src/dev/korean-content.ts extract <詞表 txt> <辭典 json 資料夾> <Tatoeba 資料夾> <工作檔> [等級 A]",
   "  node src/dev/korean-content.ts build <工作檔> <中文檔>",
   "  node src/dev/korean-content.ts check",
+  "  node --max-old-space-size=4096 src/dev/korean-content.ts verify-pron <辭典 json 資料夾>",
+  "  node src/dev/korean-content.ts quiz-export <輸出檔>",
 ].join("\n");
 
 function main(args: string[]): number {
@@ -420,10 +618,22 @@ function main(args: string[]): number {
   }
   if (command === "check") {
     const index = readIndex();
-    const problems = checkVocab(index, readVocabFiles(index), readLock());
+    const problems = [...checkVocab(index, readVocabFiles(index), readLock()), ...checkLessons(readLessons(), readLessonLock())];
     for (const problem of problems) console.error(problem);
-    console.log(problems.length === 0 ? "詞庫檢查通過" : `${problems.length} 個問題`);
+    console.log(problems.length === 0 ? "詞庫與課程檢查通過" : `${problems.length} 個問題`);
     return problems.length === 0 ? 0 : 1;
+  }
+  if (command === "verify-pron" && rest.length === 1) {
+    const content = readLessons();
+    const problems = verifyPronunciations(rest[0], content);
+    for (const problem of problems) console.error(problem);
+    console.log(problems.length === 0 ? `${pronClaims(content).length} 個念法都跟辭典一樣` : `${problems.length} 個問題`);
+    return problems.length === 0 ? 0 : 1;
+  }
+  if (command === "quiz-export" && rest.length === 1) {
+    writeFileSync(rest[0], `${JSON.stringify(quizForReview(readLessons()), null, 1)}\n`);
+    console.log(`寫好 ${rest[0]}`);
+    return 0;
   }
   console.error(USAGE);
   return 2;

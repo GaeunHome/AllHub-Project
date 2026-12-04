@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { insertTestUsers, logStatements, setupTestDb } from "@/dev/test-db";
-import { koreanCards, koreanDays, koreanSettings } from "../../data/schema";
+import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../../data/schema";
 import { VOCAB_ORDER } from "../../lib/vocab-index";
-import { cachedSummary } from "../cached";
-import { syncAnswers, type Answer } from "../sync";
+import { cachedProgress, cachedSummary } from "../cached";
+import { syncAnswers, syncStudy, type Answer, type ProgressEntry } from "../sync";
 
 const getDb = setupTestDb();
 
@@ -158,12 +158,83 @@ describe("每天的學習量留 400 天", () => {
   });
 });
 
+describe("課的分數（korean_progress）", () => {
+  const LESSON = "lesson:rule-liaison";
+  const lesson = (score: number, minutes: number, item = LESSON): ProgressEntry => ({ item, score, at: at(minutes) });
+  const sync = (userId: string, progress: ProgressEntry[]) => syncStudy(userId, { answers: [], progress }, NOW);
+  const progressOf = async (userId: string, item = LESSON) => (await getDb().select().from(koreanProgress).where(and(eq(koreanProgress.userId, userId), eq(koreanProgress.itemId, item))))[0];
+  const lessonsOf = async (userId: string) => (await getDb().select({ day: koreanDays.day, lessons: koreanDays.lessons }).from(koreanDays).where(eq(koreanDays.userId, userId))).sort((a, b) => a.day.localeCompare(b.day));
+
+  it("上了三次 60、90、70 分：最高分 90、三次，第一次及格（80 分以上）是 90 分那一次", async () => {
+    const result = await sync(alice, [lesson(60, -30), lesson(90, -20), lesson(70, -10)]);
+
+    expect(result.progress).toEqual({ saved: 3, skipped: 0, rejected: 0 });
+    const row = await progressOf(alice);
+    expect(row).toMatchObject({ bestScore: 90, attempts: 3 });
+    expect(row.completedAt?.toISOString()).toBe(at(-20));
+  });
+
+  it("沒及格的只記最高分與次數，completed_at 是空的；之後及格才記下", async () => {
+    await sync(alice, [lesson(50, -30)]);
+    expect(await progressOf(alice)).toMatchObject({ bestScore: 50, attempts: 1, completedAt: null });
+
+    await sync(alice, [lesson(80, -5)]);
+    expect((await progressOf(alice)).completedAt?.toISOString()).toBe(at(-5));
+  });
+
+  it("重送同一批只算一次：次數與每天上了幾課不變", async () => {
+    const batch = [lesson(85, -10)];
+    await sync(alice, batch);
+
+    const again = await sync(alice, batch);
+
+    expect(again.progress).toEqual({ saved: 0, skipped: 1, rejected: 0 });
+    expect(await progressOf(alice)).toMatchObject({ bestScore: 85, attempts: 1 });
+    expect(await lessonsOf(alice)).toEqual([{ day: "2026-12-03", lessons: 1 }]);
+  });
+
+  it("不認得的課、時間超過 14 天前或 5 分鐘後的那一筆丟掉，其他照收", async () => {
+    const result = await sync(alice, [lesson(90, -1), lesson(90, -1, "lesson:rule-unknown"), lesson(90, -1, "w:1"), lesson(90, -15 * 24 * 60, "lesson:letters-vowels"), lesson(90, 6, "lesson:letters-vowels")]);
+
+    expect(result.progress).toEqual({ saved: 1, skipped: 0, rejected: 4 });
+    expect((await getDb().select().from(koreanProgress)).map((row) => row.itemId)).toEqual([LESSON]);
+  });
+
+  it("上完一課算那天有學：每天上了幾課加一，連續天數也算", async () => {
+    await getDb().insert(koreanSettings).values({ userId: alice, streakDays: 2, bestStreak: 2, lastStudyOn: "2026-12-02" });
+
+    await sync(alice, [lesson(90, -1)]);
+
+    expect(await lessonsOf(alice)).toEqual([{ day: "2026-12-03", lessons: 1 }]);
+    expect(await settingsOf(alice)).toMatchObject({ streakDays: 3, lastStudyOn: "2026-12-03" });
+  });
+
+  it("作答與課的分數同一批送來：兩邊都存，同一天的作答與課分開累加", async () => {
+    const result = await syncStudy(alice, { answers: [answer(3, -2)], progress: [lesson(90, -1)] }, NOW);
+
+    expect(result).toMatchObject({ saved: 1, progress: { saved: 1 } });
+    expect(await daysOf(alice)).toEqual([{ day: "2026-12-03", reviews: 1, newCards: 1 }]);
+    expect(await lessonsOf(alice)).toEqual([{ day: "2026-12-03", lessons: 1 }]);
+  });
+
+  it("擁有權：A 上同一課只改到 A 自己的列，B 的分數與次數不變，A 讀不到 B 的進度", async () => {
+    await sync(bob, [lesson(95, -30)]);
+    const bobBefore = await progressOf(bob);
+
+    await sync(alice, [lesson(40, -1)]);
+
+    expect(await progressOf(bob)).toEqual(bobBefore);
+    expect(await cachedProgress(alice)).toEqual([{ item: LESSON, bestScore: 40, attempts: 1, completedAt: null }]);
+    expect(await cachedProgress(bob)).toEqual([{ item: LESSON, bestScore: 95, attempts: 1, completedAt: at(-30) }]);
+  });
+});
+
 describe("資料庫的參數", () => {
   it("SQL 裡的時間都是 ISO 字串：正式環境的 postgres-js 不轉 Date 物件", async () => {
     await getDb().insert(koreanDays).values({ userId: alice, day: "2025-01-01", reviews: 1 });
     const statements = logStatements(getDb());
 
-    await syncAnswers(alice, [answer(3, -12), answer(3, -2)], NOW);
+    await syncStudy(alice, { answers: [answer(3, -12), answer(3, -2)], progress: [{ item: "lesson:rule-liaison", score: 90, at: at(-1) }] }, NOW);
 
     expect(statements.length).toBeGreaterThan(3);
     expect(statements.flatMap((statement) => statement.params).filter((param) => param instanceof Date)).toEqual([]);
