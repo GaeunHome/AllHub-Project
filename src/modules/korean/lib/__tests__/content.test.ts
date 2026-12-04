@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkLessons, checkShadowing, checkVocab, phoneticProblems, pronClaims, pronProblems, readIndex, readLessonLock, readLessons, readLock, readShadowing, readVocabFiles, simplifiedIn } from "@/dev/korean-content";
 import { sourceNote, type LessonContent, type PronItem } from "../lesson-rules";
+import { COURSE_STAGES } from "../lessons";
 import type { ShadowContent, ShadowSet } from "../shadowing-rules";
 import { VOCAB_LOADERS } from "../content/vocab/loaders";
 import type { VocabEntry, VocabIndex } from "../vocab";
@@ -92,6 +93,26 @@ describe("字母課與發音規則課的內容", () => {
 
     expect(grammar.filter((lesson) => lesson.stage === 3)).toHaveLength(12);
     expect(grammar.filter((lesson) => lesson.stage === 4)).toHaveLength(12);
+  });
+
+  it("文法 2 級兩段各 12 課（站長定的課綱，2026-12-04）：連接與經驗、能力義務與請求", () => {
+    const grammar = content.lessons.filter((lesson) => lesson.quiz.kind === "grammar");
+
+    expect(grammar.filter((lesson) => lesson.stage === 5)).toHaveLength(12);
+    expect(grammar.filter((lesson) => lesson.stage === 6)).toHaveLength(12);
+  });
+
+  it("課程地圖六段都開放，每一課都在地圖上（文法 2 級不再寫之後開放）", () => {
+    expect(COURSE_STAGES.map((stage) => [stage.no, stage.lessons.length])).toEqual([
+      [1, 5],
+      [2, 10],
+      [3, 12],
+      [4, 12],
+      [5, 12],
+      [6, 12],
+    ]);
+    expect(COURSE_STAGES.slice(4).map((stage) => stage.title)).toEqual(["文法 2 級：連接與經驗", "文法 2 級：能力、義務與請求"]);
+    expect(COURSE_STAGES.flatMap((stage) => stage.lessons).length).toBe(content.lessons.length);
   });
 
   it("Tatoeba 的例句都記了句子編號與作者帳號（CC BY 2.0 FR 要標出處），其他的標 ai", () => {
@@ -213,6 +234,12 @@ describe("文法課的檢查擋得住", () => {
 
   it("寫好的通過", () => {
     expect(check({})).toEqual([]);
+  });
+
+  it("文法 2 級的兩段（stage 5、6）也算文法課；文法課放到字母或發音規則的段擋下", () => {
+    expect(check({ stage: 5 })).toEqual([]);
+    expect(check({ stage: 6 })).toEqual([]);
+    expect(check({ stage: 2 }).length).toBeGreaterThan(0);
   });
 
   it("例句沒有這一課的形式、標的字不在句子裡、Tatoeba 的例句沒有作者", () => {

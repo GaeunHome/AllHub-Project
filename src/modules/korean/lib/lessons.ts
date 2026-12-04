@@ -15,7 +15,7 @@ const ITEMS = new Set(LESSONS.map((lesson) => lessonItemId(lesson.id)));
 
 export const findLesson = (id: string): Lesson | undefined => (LESSON_ID_PATTERN.test(id) ? BY_ID.get(id) : undefined);
 
-/** 課程地圖的一段 文法兩段之後開放 */
+/** 課程地圖的一段 */
 export type CourseStage = { no: number; title: string; sub: string; lessons: readonly Lesson[] };
 
 const STAGE_TITLES: Record<LessonStage, { title: string; sub: string }> = {
@@ -23,12 +23,11 @@ const STAGE_TITLES: Record<LessonStage, { title: string; sub: string }> = {
   2: { title: "收音與發音規則", sub: "連音、硬音化、鼻音化" },
   3: { title: "文法 1 級：基本句型", sub: "-입니다、은/는、해요體" },
   4: { title: "文法 1 級：時間與否定", sub: "過去、否定、-고 싶다" },
+  5: { title: "文法 2 級：連接與經驗", sub: "-아서/어서、-(으)면、-고 있다" },
+  6: { title: "文法 2 級：能力、義務與請求", sub: "-(으)ㄹ 수 있다、-아/어 주세요" },
 };
 
-export const COURSE_STAGES: readonly CourseStage[] = ([1, 2, 3, 4] as const).map((stage) => ({ no: stage, ...STAGE_TITLES[stage], lessons: LESSONS.filter((lesson) => lesson.stage === stage) }));
-
-/** 還沒開放的段 只寫名稱 */
-export const LOCKED_STAGES = [{ no: 5, title: "文法 2 級", sub: "連接與理由" }] as const;
+export const COURSE_STAGES: readonly CourseStage[] = ([1, 2, 3, 4, 5, 6] as const).map((stage) => ({ no: stage, ...STAGE_TITLES[stage], lessons: LESSONS.filter((lesson) => lesson.stage === stage) }));
 
 /** 進度只收現在有的課 拿掉的課不再收 */
 export const isKnownProgressItem = (item: string): boolean => ITEMS.has(item);
