@@ -62,11 +62,13 @@ export function todayView(summary: StudySummary, total: number, now: Date): Toda
   };
 }
 
-/** 課程地圖的一課 next 是建議的下一課 */
-export type CourseLesson = { id: string; label: string; done: boolean; next: boolean };
+/** 課程地圖的一課 next 是建議的下一課 name 給報讀器 文法課的膠囊只寫形式 */
+export type CourseLesson = { id: string; label: string; name: string; done: boolean; next: boolean };
 export type CourseStageView = { no: number; title: string; sub: string; lessons: CourseLesson[]; done: number; total: number; current: boolean };
 
-type StageInput = { no: number; title: string; sub: string; lessons: readonly Pick<Lesson, "id" | "title" | "ko">[] };
+type StageInput = { no: number; title: string; sub: string; lessons: readonly (Pick<Lesson, "id" | "title" | "ko"> & { stage?: number })[] };
+
+const fullName = (lesson: Pick<Lesson, "title" | "ko">) => (lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title);
 
 /** 課不鎖順序 照課程地圖的順序 第一個還沒及格的是建議的下一課 都完成了就沒有 */
 export function courseView(stages: readonly StageInput[], progress: readonly ProgressRow[]): { stages: CourseStageView[]; next: string | null } {
@@ -75,7 +77,7 @@ export function courseView(stages: readonly StageInput[], progress: readonly Pro
   return {
     next,
     stages: stages.map((stage) => {
-      const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, label: lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title, done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
+      const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, label: (lesson.stage ?? 0) >= 3 && lesson.ko ? lesson.ko : fullName(lesson), name: fullName(lesson), done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
       return { no: stage.no, title: stage.title, sub: stage.sub, lessons, done: lessons.filter((lesson) => lesson.done).length, total: lessons.length, current: lessons.some((lesson) => lesson.next) };
     }),
   };

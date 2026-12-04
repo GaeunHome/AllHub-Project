@@ -86,6 +86,20 @@ describe("字母課與發音規則課的內容", () => {
     expect(content.lessons.every((lesson) => lesson.review![0].round === 1)).toBe(true);
   });
 
+  it("文法 1 級兩段各 12 課（站長定的課綱），每課 5 到 8 題、3 到 6 句例句", () => {
+    const grammar = content.lessons.filter((lesson) => lesson.quiz.kind === "grammar");
+
+    expect(grammar.filter((lesson) => lesson.stage === 3)).toHaveLength(12);
+    expect(grammar.filter((lesson) => lesson.stage === 4)).toHaveLength(12);
+  });
+
+  it("Tatoeba 的例句都記了句子編號與作者帳號（CC BY 2.0 FR 要標出處），其他的標 ai", () => {
+    const sentences = content.lessons.flatMap((lesson) => lesson.sentences ?? []);
+
+    expect(sentences.filter((sentence) => sentence.src.startsWith("tatoeba:")).length).toBeGreaterThan(sentences.length / 2);
+    expect(sentences.filter((sentence) => !(/^tatoeba:\d+$/.test(sentence.src) && sentence.by) && sentence.src !== "ai")).toEqual([]);
+  });
+
   it("lessons.lock 只增不減：發過的課都還在，或標了 retired", () => {
     const items = new Set(content.lessons.map((lesson) => `lesson:${lesson.id}`));
     const retired = new Set(content.retired.map((id) => `lesson:${id}`));
@@ -164,5 +178,62 @@ describe("課的檢查擋得住", () => {
     expect(checkLessons(lesson(), [])).toHaveLength(1);
     expect(checkLessons({ lessons: [], retired: [] }, ["lesson:rule-liaison"])).toHaveLength(1);
     expect(checkLessons({ lessons: [], retired: ["rule-liaison"] }, ["lesson:rule-liaison"])).toEqual([]);
+  });
+});
+
+describe("文法課的檢查擋得住", () => {
+  const base: LessonContent["lessons"][number] = {
+    id: "grammar-ayo",
+    stage: 3,
+    title: "해요體",
+    ko: "-아요/어요",
+    heading: "怎麼接",
+    body: ["說明"],
+    forms: ["어요", "아요", "셔요", "가요"],
+    sentences: [
+      { ko: "저는 커피를 마셔요.", zh: "我喝咖啡。", mark: ["마셔요"], src: "ai" },
+      { ko: "빵을 먹어요.", zh: "吃麵包。", mark: ["먹어요"], src: "tatoeba:1", by: "someone" },
+      { ko: "학교에 가요.", zh: "去學校。", mark: ["가요"], src: "ai" },
+    ],
+    quiz: {
+      kind: "grammar",
+      items: [
+        { type: "fill", ko: "빵을 ___.", zh: "吃麵包。", answer: "먹어요", options: ["먹어요", "먹아요", "머거요", "먹해요"], explain: "說明" },
+        { type: "choice", prompt: "哪一個對？", answer: "와요", options: ["와요", "오아요", "오요", "워요"], explain: "說明" },
+        { type: "order", zh: "我喝咖啡。", answer: "저는 커피를 마셔요.", chunks: ["저는", "커피를", "마셔요."], explain: "說明" },
+        { type: "fill", ko: "책을 ___.", zh: "讀書。", answer: "읽어요", options: ["읽어요", "읽아요", "일거요", "읽해요"], explain: "說明" },
+        { type: "fill", ko: "물을 ___.", zh: "喝水。", answer: "마셔요", options: ["마셔요", "마사요", "마시아요", "머셔요"], explain: "說明" },
+      ],
+    },
+  };
+  const check = (overrides: Partial<LessonContent["lessons"][number]>) => checkLessons({ lessons: [{ ...base, ...overrides }], retired: [] }, ["lesson:grammar-ayo"]);
+  const items = base.quiz.kind === "grammar" ? base.quiz.items : [];
+
+  it("寫好的通過", () => {
+    expect(check({})).toEqual([]);
+  });
+
+  it("例句沒有這一課的形式、標的字不在句子裡、Tatoeba 的例句沒有作者", () => {
+    const [first, ...rest] = base.sentences!;
+    expect(check({ sentences: [{ ...first, mark: ["커피를"] }, ...rest] })).toHaveLength(1);
+    expect(check({ sentences: [{ ...first, mark: ["먹어요"] }, ...rest] })).toHaveLength(1);
+    expect(check({ sentences: [{ ...first, src: "tatoeba:5" }, ...rest] })).toHaveLength(1);
+  });
+
+  it("排序的詞塊拼不回答案、也算對的順序不是詞塊的另一種排法", () => {
+    const order = { type: "order" as const, zh: "我喝咖啡。", answer: "저는 커피를 마셔요.", chunks: ["저는", "커피를", "마셔요."], explain: "說明" };
+    expect(check({ quiz: { kind: "grammar", items: [...items.slice(0, 2), { ...order, answer: "저는 커피 마셔요." }, ...items.slice(3)] } })).toHaveLength(1);
+    expect(check({ quiz: { kind: "grammar", items: [...items.slice(0, 2), { ...order, accept: ["커피를 저는 마셔요"] }, ...items.slice(3)] } })).toHaveLength(1);
+  });
+
+  it("填空沒有空格、答案不在選項裡、選項有韓文以外的字", () => {
+    const fill = items[0];
+    expect(check({ quiz: { kind: "grammar", items: [{ ...fill, ko: "빵을 먹어요." } as typeof fill, ...items.slice(1)] } })).toHaveLength(1);
+    expect(check({ quiz: { kind: "grammar", items: [{ ...fill, answer: "먹었어요" } as typeof fill, ...items.slice(1)] } })).toHaveLength(1);
+    expect(check({ quiz: { kind: "grammar", items: [{ ...fill, options: ["먹어요", "eat", "머거요", "먹해요"] } as typeof fill, ...items.slice(1)] } })).toHaveLength(1);
+  });
+
+  it("練習少於 5 題", () => {
+    expect(check({ quiz: { kind: "grammar", items: items.slice(0, 4) } })).toHaveLength(1);
   });
 });

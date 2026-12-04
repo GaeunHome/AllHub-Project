@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerPractice, buildQuestions, isPassed, isRetry, practiceScore, startPractice, type ListenQuiz, type PronQuiz } from "../lesson-rules";
+import { answerPractice, buildQuestions, isCorrect, isPassed, isRetry, practiceScore, startPractice, type GrammarQuiz, type ListenQuiz, type PronQuiz } from "../lesson-rules";
 
 // 規劃的〈韓文字母 收音與發音規則〉 答錯的題目在這一課最後再出一次 分數是第一次就答對的比例 80 分以上算完成
 
@@ -71,5 +71,39 @@ describe("每一輪的題目", () => {
 
     expect(question).toMatchObject({ kind: "pron", ko: "직업", say: "직업", answer: "지겁" });
     expect([...question.options].sort()).toEqual(["지겁", "지컵", "직업", "진업"].sort());
+  });
+});
+
+describe("文法課的題目", () => {
+  const quiz: GrammarQuiz = {
+    kind: "grammar",
+    items: [
+      { type: "choice", prompt: "「我是學生。」", answer: "저는 학생이에요.", options: ["저는 학생이에요.", "저은 학생이에요.", "저를 학생이에요.", "저는 학생예요."], explain: "說明" },
+      { type: "fill", ko: "저는 매일 아침 빵을 ___.", zh: "我每天早上吃麵包。", hint: "먹다", answer: "먹어요", options: ["먹어요", "먹아요", "머거요", "먹해요"], explain: "說明" },
+      { type: "order", zh: "我星期天休息。", answer: "저는 일요일에 쉬어요.", chunks: ["저는", "일요일에", "쉬어요."], accept: ["일요일에 저는 쉬어요."], explain: "說明" },
+    ],
+  };
+
+  it("填空答完可以念整句：空格換成答案", () => {
+    const [, fill] = buildQuestions(quiz);
+
+    expect(fill).toMatchObject({ kind: "fill", say: "저는 매일 아침 빵을 먹어요.", hint: "먹다" });
+    expect([...fill.options].sort()).toEqual(["먹어요", "먹아요", "머거요", "먹해요"].sort());
+  });
+
+  it("排序的詞塊打亂過，不會一開始就是答案或也算對的順序", () => {
+    for (let i = 0; i < 20; i++) {
+      const order = buildQuestions(quiz)[2];
+      expect([...order.options].sort()).toEqual(["쉬어요.", "일요일에", "저는"].sort());
+      expect(isCorrect(order, order.options.join(" "))).toBe(false);
+    }
+  });
+
+  it("也算對的其他順序算答對，其他順序算錯", () => {
+    const order = buildQuestions(quiz)[2];
+
+    expect(isCorrect(order, "저는 일요일에 쉬어요.")).toBe(true);
+    expect(isCorrect(order, "일요일에 저는 쉬어요.")).toBe(true);
+    expect(isCorrect(order, "쉬어요. 저는 일요일에")).toBe(false);
   });
 });

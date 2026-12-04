@@ -538,3 +538,82 @@
 .kr-score {
   @apply text-[2.75rem] leading-none font-bold tabular-nums;
 }
+
+/* 文法課的變化表 跟樣稿一樣是平的表 變化後的欄是主色粗體 手機太寬時表自己橫捲 */
+.kr-conj-wrap {
+  @apply -mx-1 overflow-x-auto px-1;
+}
+.kr-conj {
+  @apply w-full border-collapse text-[0.9375rem];
+}
+.kr-conj th {
+  @apply px-3 py-2.5 text-left text-[0.8125rem] font-semibold whitespace-nowrap;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+.kr-conj td {
+  @apply px-3 py-2.5 text-[1.0625rem] whitespace-nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.kr-conj td.kr-hl {
+  @apply font-bold;
+  color: var(--brand-ink);
+}
+
+/* 例句 這一課的形式用主色的淡底標出來 */
+.kr-sent {
+  @apply text-lg font-semibold;
+}
+.kr-sent mark {
+  @apply rounded px-0.5;
+  color: var(--brand-ink);
+  background-color: var(--brand-soft);
+}
+
+/* 填空 空格是一條主色的底線 答完放進選的字 */
+.kr-quiz-sent {
+  @apply text-xl leading-relaxed font-semibold;
+}
+.kr-blank {
+  @apply mx-1 inline-block min-w-18 text-center;
+  border-bottom: 2px solid var(--brand);
+  color: var(--brand-ink);
+}
+.kr-options-wide {
+  @apply grid-cols-1;
+}
+.kr-options-wide .kr-option {
+  @apply justify-start px-4 text-left;
+}
+
+/* 排序 上面是排好的句子 下面是還沒用的詞塊 */
+.kr-order-line {
+  @apply flex min-h-16 flex-wrap items-center gap-2 rounded-xl p-2.5;
+  border: 1px dashed var(--line-strong);
+  background-color: var(--surface-muted);
+}
+.kr-order-line[data-result="right"] {
+  border-style: solid;
+  border-color: var(--success);
+  background-color: var(--success-soft);
+}
+.kr-order-line[data-result="wrong"] {
+  border-style: solid;
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
+.kr-order-empty {
+  @apply px-1 text-sm font-semibold;
+}
+.kr-chunks {
+  @apply flex flex-wrap gap-2;
+}
+.kr-chunk {
+  @apply inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3.5 text-lg font-semibold;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+}
+.kr-chunk:hover {
+  border-color: var(--brand);
+}

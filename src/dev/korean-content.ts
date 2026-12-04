@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Lesson, LessonContent } from "../modules/korean/lib/lesson-rules.ts";
+import type { GrammarItem, Lesson, LessonContent } from "../modules/korean/lib/lesson-rules.ts";
 import type { VocabEntry, VocabExample, VocabIndex, VocabLevel } from "../modules/korean/lib/vocab.ts";
 import { SIMPLIFIED_CHARS } from "./korean-simplified.ts";
 
@@ -12,6 +12,7 @@ export const CONTENT_DIR = fileURLToPath(new URL("../modules/korean/lib/content/
 const VOCAB_DIR = join(CONTENT_DIR, "vocab");
 const LOCK_FILE = join(CONTENT_DIR, "ids.lock");
 const LESSONS_FILE = join(CONTENT_DIR, "lessons.json");
+const GRAMMAR_FILE = join(CONTENT_DIR, "grammar.json");
 const LESSON_LOCK_FILE = join(CONTENT_DIR, "lessons.lock");
 /** 一個檔大約這麼多詞 打開複習頁只載入要用的那幾個檔 */
 const FILE_SIZE = 200;
@@ -400,11 +401,17 @@ export function readVocabFiles(index: VocabIndex): Record<string, VocabEntry[]> 
 // 課是 AI 在開發時寫好的 JSON 不經 build 這裡檢查格式 念法另外用 verify-pron 對辭典
 
 const SYLLABLES = /^[가-힣]+$/;
-const LESSON_ID = /^(?:letters|rule)-[a-z-]{2,30}$/;
+const LESSON_ID = /^(?:letters|rule|grammar)-[a-z-]{1,30}$/;
+/** 文法課的韓文欄 只有韓文音節 空格與標點 */
+const KO_SENTENCE = /^[가-힣 .,!?]+$/;
+const MAX_SENTENCE_LENGTH = 32;
+const BLANK = "___";
 const KRDICT_SRC = /^krdict:\d+$/;
 
+/** 字母與發音規則在 lessons.json 文法在 grammar.json 授權不同所以分開放 這裡合起來檢查 */
 export function readLessons(): LessonContent {
-  return existsSync(LESSONS_FILE) ? (JSON.parse(readFileSync(LESSONS_FILE, "utf8")) as LessonContent) : { lessons: [], retired: [] };
+  const files = [LESSONS_FILE, GRAMMAR_FILE].filter((file) => existsSync(file)).map((file) => JSON.parse(readFileSync(file, "utf8")) as LessonContent);
+  return { lessons: files.flatMap((file) => file.lessons), retired: files.flatMap((file) => file.retired) };
 }
 
 export function readLessonLock(): string[] {
@@ -413,6 +420,78 @@ export function readLessonLock(): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"));
+}
+
+/** 文法課 例句真的含這一課的形式 題目的答案在選項裡 排序的詞塊拼得回答案 */
+function checkGrammar(lesson: Lesson, at: string): string[] {
+  const problems: string[] = [];
+  const forms = lesson.forms ?? [];
+  if (forms.length === 0) problems.push(`${at}：沒有寫這一課的文法形式 forms`);
+  const sentences = lesson.sentences ?? [];
+  if (sentences.length < 3 || sentences.length > 6) problems.push(`${at}：例句要 3 到 6 句`);
+  for (const sentence of sentences) {
+    const where = `${at}：例句「${sentence.ko}」`;
+    if (!KO_SENTENCE.test(sentence.ko)) problems.push(`${where}有韓文與標點以外的字`);
+    if ([...sentence.ko].length > MAX_SENTENCE_LENGTH) problems.push(`${where}太長`);
+    if (!sentence.zh) problems.push(`${where}沒有中文`);
+    if (sentence.mark.length === 0) problems.push(`${where}沒有標出文法形式`);
+    for (const mark of sentence.mark) {
+      if (!sentence.ko.includes(mark)) problems.push(`${where}標的「${mark}」不在句子裡`);
+      if (!forms.some((form) => mark.includes(form))) problems.push(`${where}標的「${mark}」不是這一課的形式`);
+    }
+    if (/^tatoeba:\d+$/.test(sentence.src) ? !sentence.by : sentence.src !== "ai" || sentence.by !== undefined) problems.push(`${where}的來源要是 tatoeba:<句子 id> 加作者 或 ai`);
+  }
+  if (lesson.quiz.kind !== "grammar") return problems;
+  const items = lesson.quiz.items;
+  if (items.length < 5 || items.length > 8) problems.push(`${at}：練習要 5 到 8 題`);
+  items.forEach((item, i) => {
+    const where = `${at}：第 ${i + 1} 題`;
+    if (!item.explain) problems.push(`${where}沒有解說`);
+    if (item.type === "order") {
+      if (item.chunks.length < 3) problems.push(`${where}排序的詞塊少於 3 個`);
+      if (!item.chunks.every((chunk) => KO_SENTENCE.test(chunk) && !chunk.includes(" "))) problems.push(`${where}排序的詞塊要是不含空格的韓文`);
+      if (item.chunks.join(" ") !== item.answer) problems.push(`${where}排序的詞塊拼不回答案`);
+      if (new Set(item.chunks).size !== item.chunks.length) problems.push(`${where}排序的詞塊重複`);
+      for (const other of item.accept ?? []) {
+        if (other === item.answer || [...other.split(" ")].sort().join() !== [...item.chunks].sort().join()) problems.push(`${where}也算對的「${other}」不是詞塊的另一種排法`);
+      }
+      if (!item.zh) problems.push(`${where}沒有中文`);
+      return;
+    }
+    if (item.options.length !== 4 || new Set(item.options).size !== 4) problems.push(`${where}的選項要是四個不同的`);
+    if (!item.options.includes(item.answer)) problems.push(`${where}的答案不在選項裡`);
+    if (!item.options.every((option) => KO_SENTENCE.test(option))) problems.push(`${where}的選項有韓文與標點以外的字`);
+    if (item.type === "choice") {
+      if (!item.prompt) problems.push(`${where}沒有題目`);
+      return;
+    }
+    if (item.ko.split(BLANK).length !== 2) problems.push(`${where}的句子要剛好一個空格 ${BLANK}`);
+    const filled = item.ko.replace(BLANK, item.answer);
+    if (!KO_SENTENCE.test(filled) || [...filled].length > MAX_SENTENCE_LENGTH) problems.push(`${where}填好的句子有別的字或太長`);
+    if (!item.zh) problems.push(`${where}沒有中文`);
+  });
+  return problems;
+}
+
+/** Tatoeba 的例句 句子與作者要跟原始檔一樣 */
+export function verifyTatoeba(tatoebaDir: string, content: LessonContent): string[] {
+  const rows = new Map(
+    readFileSync(join(tatoebaDir, "kor_sentences_detailed.tsv"), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split("\t"))
+      .map(([id, , ko, by]) => [id, { ko, by }] as const),
+  );
+  return content.lessons.flatMap((lesson) =>
+    (lesson.sentences ?? [])
+      .filter((sentence) => sentence.src.startsWith("tatoeba:"))
+      .flatMap((sentence) => {
+        const row = rows.get(sentence.src.slice("tatoeba:".length));
+        if (!row) return [`${lesson.id} ${sentence.src}：Tatoeba 裡沒有這一句`];
+        if (row.ko !== sentence.ko || row.by !== sentence.by) return [`${lesson.id} ${sentence.src}：句子或作者跟 Tatoeba 不一樣（${row.ko} ${row.by}）`];
+        return [];
+      }),
+  );
 }
 
 // 念法要是音標形式 照韓文的讀法念出來就是它自己 不然選項會跟答案或彼此念起來一樣
@@ -462,12 +541,18 @@ export function soundKey(text: string): string {
     .join("");
 }
 
+function grammarTexts(item: GrammarItem): string[] {
+  if (item.type === "choice") return [item.prompt, item.explain];
+  return [item.zh, item.explain];
+}
+
 /** 中文欄 說明 題目的解說與表格的標題 */
 function chineseTexts(lesson: Lesson): string[] {
-  const quiz = lesson.quiz.kind === "listen" ? [lesson.quiz.tip] : lesson.quiz.items.flatMap((item) => [item.zh, item.explain]);
-  const table = lesson.table ? [...(lesson.table.columns ?? []), ...lesson.table.rows.flatMap((row) => [row.label ?? "", ...row.cells.map((cell) => cell?.note ?? "")])] : [];
+  const quiz = lesson.quiz.kind === "listen" ? [lesson.quiz.tip] : lesson.quiz.kind === "pron" ? lesson.quiz.items.flatMap((item) => [item.zh, item.explain]) : lesson.quiz.items.flatMap(grammarTexts);
+  const table = lesson.table ? [...(lesson.table.columns ?? []), ...lesson.table.rows.flatMap((row) => [row.label ?? "", ...row.cells.flatMap((cell) => [cell?.note ?? "", lesson.table?.conj ? (cell?.text ?? "") : ""])])] : [];
+  const sentences = (lesson.sentences ?? []).map((sentence) => sentence.zh);
   const review = (lesson.review ?? []).flatMap((round) => [round.scope, round.resolution]);
-  return [lesson.title, lesson.heading, ...lesson.body, lesson.demo?.note ?? "", ...(lesson.examples ?? []).map((example) => example.zh), ...quiz, ...table, ...review];
+  return [lesson.title, lesson.heading, ...lesson.body, lesson.demo?.note ?? "", ...(lesson.examples ?? []).map((example) => example.zh), ...sentences, ...quiz, ...table, ...review];
 }
 
 /** 課的格式與內容 回傳問題的清單 空的就是通過 */
@@ -483,9 +568,12 @@ export function checkLessons(content: LessonContent, lock: string[]): string[] {
     if (seen.has(item)) problems.push(`${at}：id 重複`);
     seen.add(item);
     if (!lockSet.has(item)) problems.push(`${at}：沒有寫進 lessons.lock`);
-    if (lesson.stage !== 1 && lesson.stage !== 2) problems.push(`${at}：stage 只能是 1 或 2`);
+    // id 的開頭決定是哪一段 字母 1 發音規則 2 文法 1 級的兩段 3 4
+    const expected = lesson.id.startsWith("letters-") ? [1] : lesson.id.startsWith("rule-") ? [2] : [3, 4];
+    if (!expected.includes(lesson.stage)) problems.push(`${at}：stage 跟 id 的開頭對不上`);
+    if ((lesson.stage >= 3) !== (lesson.quiz.kind === "grammar")) problems.push(`${at}：文法的課才用文法的練習`);
     if (!lesson.title || !lesson.heading || lesson.body.length === 0) problems.push(`${at}：名稱、標題或說明是空的`);
-    if (lesson.ko !== undefined && !/^[가-힣ㄱ-ㅎ]+$/.test(lesson.ko)) problems.push(`${at}：韓文名稱有別的字`);
+    if (lesson.ko !== undefined && !/^[가-힣ㄱ-ㅎ/()\- ]+$/.test(lesson.ko)) problems.push(`${at}：韓文名稱或文法形式有別的字`);
     (lesson.review ?? []).forEach((round, i) => {
       if (round.round !== i + 1) problems.push(`${at}：盲審紀錄要照第 1 輪起依序排`);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(round.date) || !round.reviewer || !round.scope || !round.resolution) problems.push(`${at}：第 ${round.round} 輪的盲審紀錄缺日期、模型、範圍或處理`);
@@ -511,7 +599,8 @@ export function checkLessons(content: LessonContent, lock: string[]): string[] {
       if (!KRDICT_SRC.test(example.src)) problems.push(`${at}：例詞 ${example.ko} 沒有記辭典的詞條編號`);
       if (!example.zh) problems.push(`${at}：例詞 ${example.ko} 沒有中文`);
     }
-    if (lesson.quiz.kind === "listen") {
+    if (lesson.quiz.kind === "grammar") problems.push(...checkGrammar(lesson, at));
+    else if (lesson.quiz.kind === "listen") {
       if (lesson.quiz.count < 1 || lesson.quiz.count > 20) problems.push(`${at}：題數要在 1 到 20 題`);
       for (const group of lesson.quiz.groups) {
         if (group.length !== 4 || new Set(group).size !== 4) problems.push(`${at}：聽音選字的一組要是四個不同的字（${group.join(" ")}）`);
@@ -576,6 +665,12 @@ export function verifyPronunciations(dictDir: string, content: LessonContent): s
   });
 }
 
+function grammarQuestionForReview(item: GrammarItem, id: string): unknown {
+  if (item.type === "choice") return { id, type: "選擇題", prompt: item.prompt, options: [...item.options].sort() };
+  if (item.type === "fill") return { id, type: "填空", sentence: item.ko, meaning: item.zh, ...(item.hint ? { hint: item.hint } : {}), options: [...item.options].sort() };
+  return { id, type: "排序", meaning: item.zh, chunks: [...item.chunks].sort() };
+}
+
 /** 給另一個 AI 盲審 只有題目與選項 沒有答案與解說 選項照字排 看不出哪個是寫題目的人放第一個的 */
 export function quizForReview(content: LessonContent): unknown[] {
   return content.lessons.map((lesson) => ({
@@ -584,9 +679,25 @@ export function quizForReview(content: LessonContent): unknown[] {
     kind: lesson.quiz.kind,
     ...(lesson.quiz.kind === "listen"
       ? { task: "聽到其中一個字的錄音 從同一組的四個字裡選出聽到的字 請檢查每一組裡有沒有現代首爾話念起來分不出來的字", groups: lesson.quiz.groups }
-      : { task: "選出這個詞的標準念法", questions: lesson.quiz.items.map((item, i) => ({ id: `${lesson.id}#${i + 1}`, word: item.ko, meaning: item.zh, options: [...item.options].sort() })) }),
+      : lesson.quiz.kind === "pron"
+        ? { task: "選出這個詞的標準念法", questions: lesson.quiz.items.map((item, i) => ({ id: `${lesson.id}#${i + 1}`, word: item.ko, meaning: item.zh, options: [...item.options].sort() })) }
+        : { task: "每題作答 選擇題與填空選一個選項 排序把詞塊排成跟中文意思一樣的自然句子 另外寫出有沒有兩個以上的正確答案或不自然的地方", questions: lesson.quiz.items.map((item, i) => grammarQuestionForReview(item, `${lesson.id}#${i + 1}`)) }),
   }));
 }
+
+/** 給盲審的第二步 說明 變化表與例句 檢查說明對不對 韓文自不自然 中文翻得對不對 */
+export function contentForReview(content: LessonContent): unknown[] {
+  return content.lessons.map((lesson) => ({
+    lesson: lesson.id,
+    title: lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title,
+    body: lesson.body,
+    ...(lesson.table ? { table: { columns: lesson.table.columns ?? [], rows: lesson.table.rows.map((row) => row.cells.map((cell) => cell?.text ?? "")) } } : {}),
+    ...(lesson.sentences ? { sentences: lesson.sentences.map((sentence) => ({ ko: sentence.ko, zh: sentence.zh, highlighted: sentence.mark, source: sentence.src === "ai" ? "AI 撰寫" : "Tatoeba" })) } : {}),
+  }));
+}
+
+/** 只留 id 開頭符合的課 例如 grammar- */
+const onlyLessons = (content: LessonContent, prefix?: string): LessonContent => (prefix ? { ...content, lessons: content.lessons.filter((lesson) => lesson.id.startsWith(prefix)) } : content);
 
 // ---------- 命令列 ----------
 
@@ -596,7 +707,9 @@ const USAGE = [
   "  node src/dev/korean-content.ts build <工作檔> <中文檔>",
   "  node src/dev/korean-content.ts check",
   "  node --max-old-space-size=4096 src/dev/korean-content.ts verify-pron <辭典 json 資料夾>",
-  "  node src/dev/korean-content.ts quiz-export <輸出檔>",
+  "  node src/dev/korean-content.ts verify-tatoeba <Tatoeba 資料夾>",
+  "  node src/dev/korean-content.ts quiz-export <輸出檔> [課 id 的開頭]",
+  "  node src/dev/korean-content.ts content-export <輸出檔> [課 id 的開頭]",
 ].join("\n");
 
 function main(args: string[]): number {
@@ -630,9 +743,17 @@ function main(args: string[]): number {
     console.log(problems.length === 0 ? `${pronClaims(content).length} 個念法都跟辭典一樣` : `${problems.length} 個問題`);
     return problems.length === 0 ? 0 : 1;
   }
-  if (command === "quiz-export" && rest.length === 1) {
-    writeFileSync(rest[0], `${JSON.stringify(quizForReview(readLessons()), null, 1)}\n`);
-    console.log(`寫好 ${rest[0]}`);
+  if (command === "verify-tatoeba" && rest.length === 1) {
+    const problems = verifyTatoeba(rest[0], readLessons());
+    for (const problem of problems) console.error(problem);
+    console.log(problems.length === 0 ? "Tatoeba 的例句與作者都跟原始檔一樣" : `${problems.length} 個問題`);
+    return problems.length === 0 ? 0 : 1;
+  }
+  if ((command === "quiz-export" || command === "content-export") && (rest.length === 1 || rest.length === 2)) {
+    const content = onlyLessons(readLessons(), rest[1]);
+    const data = command === "quiz-export" ? quizForReview(content) : contentForReview(content);
+    writeFileSync(rest[0], `${JSON.stringify(data, null, 1)}\n`);
+    console.log(`寫好 ${rest[0]}（${content.lessons.length} 課）`);
     return 0;
   }
   console.error(USAGE);

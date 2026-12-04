@@ -13,10 +13,12 @@ import { LessonPlayer } from "../components/lesson-player";
 
 type LessonPageProps = { info: ModuleInfo; params: Promise<{ id: string }> };
 
-/** 標題旁 i 圓圈 盲審只看題目與選項 有紀錄才寫題目經另一個 AI 盲審 */
+/** 標題旁 i 圓圈 有盲審紀錄才寫 字母與發音規則的盲審只看題目 文法課連說明與例句一起看 */
 function lessonNote(lesson: Lesson): string {
-  const reviewed = lesson.review?.length ? " 題目經另一個 AI 盲審" : "";
-  return lesson.stage === 2 ? `說明與題目由 AI 撰寫${reviewed} 念法照韓國語基礎辭典 有錯請回報站長` : `說明與題目由 AI 撰寫${reviewed} 有錯請回報站長`;
+  const reviewed = Boolean(lesson.review?.length);
+  if (lesson.stage >= 3) return `說明與題目由 AI 撰寫${reviewed ? " 經另一個 AI 盲審" : ""} 有錯請回報站長`;
+  const quiz = reviewed ? " 題目經另一個 AI 盲審" : "";
+  return lesson.stage === 2 ? `說明與題目由 AI 撰寫${quiz} 念法照韓國語基礎辭典 有錯請回報站長` : `說明與題目由 AI 撰寫${quiz} 有錯請回報站長`;
 }
 
 /** 字母課與發音規則課共用 題目在伺服器產生好 交給畫面 */
@@ -41,7 +43,7 @@ async function LessonBody({ params }: { params: Promise<{ id: string }> }) {
   const progress = await cachedProgress(user.id);
   const best = progress.find((row) => row.item === lessonItemId(lesson.id))?.bestScore ?? null;
   // 題目另外產生 答案不跟著說明送到畫面
-  const shown = { id: lesson.id, stage: lesson.stage, title: lesson.title, ko: lesson.ko, heading: lesson.heading, body: lesson.body, table: lesson.table, demo: lesson.demo, examples: lesson.examples };
+  const shown = { id: lesson.id, stage: lesson.stage, title: lesson.title, ko: lesson.ko, heading: lesson.heading, body: lesson.body, table: lesson.table, demo: lesson.demo, examples: lesson.examples, sentences: lesson.sentences };
   return <LessonPlayer userId={user.id} lesson={shown} questions={buildQuestions(lesson.quiz)} best={best} note={lessonNote(lesson)} />;
 }
 
