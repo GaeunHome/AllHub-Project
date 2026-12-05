@@ -8,6 +8,7 @@ import type { GrammarItem, Lesson, LessonContent, LessonReview } from "../module
 import type { ShadowContent } from "../modules/korean/lib/shadowing-rules.ts";
 import type { VocabEntry, VocabExample, VocabIndex, VocabLevel } from "../modules/korean/lib/vocab.ts";
 import { SIMPLIFIED_CHARS } from "./korean-simplified.ts";
+import { REVIEW_TASKS, checkTopik, readTopik, readTopikLock, splitForReview, topikForReview } from "./korean-topik.ts";
 
 export const CONTENT_DIR = fileURLToPath(new URL("../modules/korean/lib/content/", import.meta.url));
 const VOCAB_DIR = join(CONTENT_DIR, "vocab");
@@ -916,6 +917,7 @@ const USAGE = [
   "  node src/dev/korean-content.ts quiz-export <輸出檔> [課 id 的開頭]",
   "  node src/dev/korean-content.ts content-export <輸出檔> [課 id 的開頭]",
   "  node src/dev/korean-content.ts shadow-export <輸出檔> <pron|content> [上一輪的 content 檔]",
+  "  node src/dev/korean-content.ts topik-export <輸出檔> <quiz|content> [份數]",
 ].join("\n");
 
 function main(args: string[]): number {
@@ -940,9 +942,9 @@ function main(args: string[]): number {
     const index = readIndex();
     const lessons = readLessons();
     const lock = readLessonLock();
-    const problems = [...checkVocab(index, readVocabFiles(index), readLock()), ...checkLessons(lessons, lock), ...checkShadowing(readShadowing(), lock, lessons)];
+    const problems = [...checkVocab(index, readVocabFiles(index), readLock()), ...checkLessons(lessons, lock), ...checkShadowing(readShadowing(), lock, lessons), ...checkTopik(readTopik(), readTopikLock())];
     for (const problem of problems) console.error(problem);
-    console.log(problems.length === 0 ? "詞庫、課程與跟讀檢查通過" : `${problems.length} 個問題`);
+    console.log(problems.length === 0 ? "詞庫、課程、跟讀與 TOPIK 題目檢查通過" : `${problems.length} 個問題`);
     return problems.length === 0 ? 0 : 1;
   }
   if (command === "verify-pron" && rest.length === 1) {
@@ -974,6 +976,17 @@ function main(args: string[]): number {
     const data = shadowingForReview(readShadowing(), rest[1], previous) as { sentences: unknown[] }[];
     writeFileSync(rest[0], `${JSON.stringify(data, null, 1)}\n`);
     console.log(`寫好 ${rest[0]}（${data.length} 組 ${data.reduce((sum, set) => sum + set.sentences.length, 0)} 句）`);
+    return 0;
+  }
+  if (command === "topik-export" && (rest.length === 2 || rest.length === 3) && (rest[1] === "quiz" || rest[1] === "content") && (rest[2] === undefined || /^[1-9]$/.test(rest[2]))) {
+    const kind = rest[1];
+    const items = topikForReview(readTopik(), kind) as ({ set: string } & Record<string, unknown>)[];
+    const parts = splitForReview(items, Number(rest[2] ?? 1));
+    parts.forEach((part, i) => {
+      const file = parts.length === 1 ? rest[0] : rest[0].replace(/(\.json)?$/, `-${"abcdefghi"[i]}.json`);
+      writeFileSync(file, `${JSON.stringify({ task: REVIEW_TASKS[kind], count: part.length, questions: part }, null, 1)}\n`);
+      console.log(`寫好 ${file}（${part.length} 題）`);
+    });
     return 0;
   }
   console.error(USAGE);

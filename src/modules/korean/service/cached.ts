@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { koreanTags } from "./cache-tags";
-import { listDueCards, listLearnedIds, listProgress, readSummary, type ProgressRow, type StudySummary } from "./study";
+import { listDueCards, listLearnedIds, listProgress, listTopikProgress, readSummary, type ProgressRow, type StudySummary } from "./study";
 import type { SyncedCard } from "./sync";
 
 // 只給頁面用 userId 是頁面從 session 拿到的登入者
@@ -36,4 +36,12 @@ export async function cachedProgress(userId: string): Promise<ProgressRow[]> {
   cacheLife("db");
   cacheTag(koreanTags.progress);
   return listProgress(userId);
+}
+
+/** TOPIK 練習的首頁與成績頁共用 */
+export async function cachedTopikProgress(userId: string): Promise<ProgressRow[]> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(koreanTags.progress);
+  return listTopikProgress(userId);
 }
