@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { SYNC_MAX_ANSWERS, SYNC_MAX_PROGRESS } from "../lib/rules";
 import type { Rating } from "../lib/srs";
+import { parseTopikItem } from "../lib/topik-rules";
 
 // 作答與課的分數先存在這台裝置 整批送出 送不出去就留著 下次打開時再送
 // key 帶使用者 id 同一台電腦換人登入時不會送到別人的帳號
@@ -69,8 +70,27 @@ export function addPending(userId: string, answer: PendingAnswer): number {
   return answers.length;
 }
 
-export function addPendingProgress(userId: string, entry: PendingProgress): void {
-  writeList(pendingProgressKey(userId), [...readPendingProgress(userId), entry], storeOf());
+export function addPendingProgress(userId: string, ...entries: PendingProgress[]): void {
+  writeList(pendingProgressKey(userId), [...readPendingProgress(userId), ...entries], storeOf());
+}
+
+/** 一次模擬考的每題要同一次送出 伺服器才算得出整份的分數 照順序取 不把一份拆成兩次 */
+export function progressBatch(entries: readonly PendingProgress[], max = SYNC_MAX_PROGRESS): PendingProgress[] {
+  const groups: PendingProgress[][] = [];
+  for (const entry of entries) {
+    const ref = parseTopikItem(entry.item);
+    const last = groups.at(-1);
+    const sameMock = ref?.kind === "answer" && last !== undefined && last[0].at === entry.at && last[0].item.startsWith(`topik:${ref.paper}:`);
+    if (sameMock) last.push(entry);
+    else groups.push([entry]);
+  }
+  const batch: PendingProgress[] = [];
+  for (const group of groups) {
+    if (batch.length + group.length > max) break;
+    batch.push(...group);
+  }
+  // 一份比上限還大時伺服器反正不收 照樣送出 才不會一直卡在這台裝置
+  return batch.length === 0 ? (groups[0] ?? []).slice(0, max) : batch;
 }
 
 const sameAnswer = (a: PendingAnswer, b: PendingAnswer) => a.card === b.card && a.at === b.at && a.rating === b.rating;
@@ -84,7 +104,7 @@ export type SyncOutcome = { ok: true; saved: number } | { ok: false };
  */
 export async function flushPending(userId: string, { keepalive = false }: { keepalive?: boolean } = {}): Promise<SyncOutcome> {
   const answers = readPending(userId).slice(0, SYNC_MAX_ANSWERS);
-  const progress = readPendingProgress(userId).slice(0, SYNC_MAX_PROGRESS);
+  const progress = progressBatch(readPendingProgress(userId));
   if (answers.length === 0 && progress.length === 0) return { ok: true, saved: 0 };
   try {
     const response = await fetch(SYNC_API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answers, progress }), keepalive });

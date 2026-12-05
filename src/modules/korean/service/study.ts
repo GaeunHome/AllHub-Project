@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, lt, notLike, sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { addDaysToKey } from "@/core/time";
 import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../data/schema";
@@ -86,11 +86,23 @@ export async function listLearnedIds(userId: string): Promise<string[]> {
  */
 export type ProgressRow = { item: string; bestScore: number; attempts: number; completedAt: string | null; updatedAt: string };
 
+const TOPIK_ITEMS = "topik:%";
+
+/** 課程地圖與跟讀用 TOPIK 的列每題一列比較多 另外讀 */
 export async function listProgress(userId: string): Promise<ProgressRow[]> {
+  return readProgress(userId, false);
+}
+
+/** TOPIK 練習的題型 模擬考每題的作答與最高分 */
+export async function listTopikProgress(userId: string): Promise<ProgressRow[]> {
+  return readProgress(userId, true);
+}
+
+async function readProgress(userId: string, topik: boolean): Promise<ProgressRow[]> {
   const rows = await db()
     .select({ item: koreanProgress.itemId, bestScore: koreanProgress.bestScore, attempts: koreanProgress.attempts, completedAt: koreanProgress.completedAt, updatedAt: koreanProgress.updatedAt })
     .from(koreanProgress)
-    .where(eq(koreanProgress.userId, userId))
+    .where(and(eq(koreanProgress.userId, userId), topik ? like(koreanProgress.itemId, TOPIK_ITEMS) : notLike(koreanProgress.itemId, TOPIK_ITEMS)))
     .orderBy(asc(koreanProgress.itemId));
   return rows.map((row) => ({ ...row, completedAt: row.completedAt?.toISOString() ?? null, updatedAt: row.updatedAt.toISOString() }));
 }

@@ -10,14 +10,16 @@ import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { COURSE_STAGES } from "../../lib/lessons";
 import { SHADOW_SETS } from "../../lib/shadowing";
+import { TOPIK_TYPES, levelLabel } from "../../lib/topik-rules";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { levelProgress, VOCAB_TOTAL, type LevelProgress } from "../../lib/vocab-index";
-import { cachedLearnedIds, cachedProgress, cachedSummary } from "../../service/cached";
+import { cachedLearnedIds, cachedProgress, cachedSummary, cachedTopikProgress } from "../../service/cached";
 import { DailyNewPicker } from "../components/daily-new-picker";
 import { KoreanBanner } from "../components/korean-banner";
 import { PendingChip } from "../components/pending-chip";
 import { WeekDots } from "../components/week-dots";
 import { courseView, shadowView, todayView, type CourseStageView, type ShadowView, type TodayView } from "../korean-view";
+import { latestAttempt, type LatestAttempt } from "../../service/topik-results";
 
 /** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
@@ -45,7 +47,7 @@ export function KoreanPage({ info }: { info: ModuleInfo }) {
 
 async function KoreanOverview() {
   const user = await requireModule("korean");
-  const [summary, progress, learned] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id), cachedLearnedIds(user.id)]);
+  const [summary, progress, learned, topik] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id), cachedLearnedIds(user.id), cachedTopikProgress(user.id)]);
   const now = new Date();
   const view = todayView(summary, VOCAB_TOTAL, now);
   const course = courseView(COURSE_STAGES, progress);
@@ -66,6 +68,7 @@ async function KoreanOverview() {
         </div>
         <HangulCard />
         <ShadowCard view={shadow} />
+        <TopikCard latest={latestAttempt(topik)} />
         <VocabCard view={view} levels={levelProgress(learned)} />
       </div>
     </div>
@@ -249,6 +252,37 @@ function ShadowCard({ view }: { view: ShadowView }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** TOPIK I 練習的入口 考過模擬考的寫最近一次的總分與估計級數 */
+function TopikCard({ latest }: { latest: LatestAttempt | null }) {
+  const count = (section: "listen" | "read") => TOPIK_TYPES.filter((type) => type.section === section).length;
+  return (
+    <section aria-labelledby="kr-topik" className="card stack">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="kr-topik" className="kr-heading flex items-center gap-2 text-lg">
+          <Icon name="graduation-cap" className="size-5" />
+          TOPIK I 練習
+        </h2>
+        <Link href="/korean/topik" className="card-header-link">
+          打開
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
+      {latest ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-ink tabular-nums">
+            最近一次 {latest.title} {latest.score.total} / 200
+          </span>
+          <span className="chip chip-accent">{levelLabel(latest.score.level)}</span>
+        </div>
+      ) : (
+        <p className="text-ink">
+          完整與迷你模擬考，聽力 {count("listen")} 種、閱讀 {count("read")} 種題型練習
+        </p>
+      )}
     </section>
   );
 }

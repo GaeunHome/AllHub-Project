@@ -725,3 +725,387 @@
   border-color: var(--brand);
   background-color: var(--brand);
 }
+
+/* TOPIK I 練習的首頁 寬螢幕左邊模擬考與題型練習 右邊最近一次成績 手機照模擬考 成績 聽力 閱讀的順序 */
+.kr-topik-home {
+  @apply grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)];
+}
+@media (min-width: 64rem) {
+  .kr-topik-mock {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .kr-topik-latest {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .kr-topik-types-listen {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .kr-topik-types-read {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+.kr-topik-choices {
+  @apply grid gap-3 sm:grid-cols-2;
+}
+.kr-topik-choice {
+  @apply flex flex-col items-start gap-2.5 rounded-2xl p-4;
+  border: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+.kr-topik-choice > b {
+  @apply text-[1.0625rem];
+}
+.kr-topik-choice > p {
+  @apply text-sm;
+}
+.kr-topik-papers {
+  @apply flex w-full flex-col gap-2;
+}
+.kr-topik-paper {
+  @apply flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5;
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+.kr-topik-paper span {
+  @apply block text-sm;
+}
+
+/* 總分的大數字與朱紅的級數印章 */
+.kr-topik-big {
+  @apply flex items-baseline gap-2.5;
+}
+.kr-topik-big b {
+  @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;
+}
+.kr-topik-big span {
+  @apply font-semibold;
+}
+.kr-topik-stamp {
+  @apply inline-block -rotate-3 rounded-lg px-2.5 py-0.5 text-[1.375rem] font-bold;
+  font-family: var(--kr-heading);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+}
+.kr-topik-cells {
+  @apply grid grid-cols-2 gap-3;
+}
+
+/* 題型練習的清單 一列一個題型 寫題號 名稱與答對率 */
+.kr-topik-type-list {
+  @apply flex flex-col;
+}
+.kr-topik-type {
+  @apply grid min-h-14 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-3;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+}
+.kr-topik-type-list > li:first-child > .kr-topik-type {
+  @apply border-t-0 pt-0;
+}
+.kr-topik-type:hover .kr-topik-name {
+  @apply underline underline-offset-4;
+}
+.kr-topik-no {
+  @apply block text-xs font-bold;
+  color: var(--brand-ink);
+}
+.kr-topik-name {
+  @apply block font-semibold;
+}
+
+/* 題目 考卷上的韓文說明 四個選項 答對綠色 答錯紅色 模擬考選了的是主色 */
+.kr-topik-ask {
+  @apply text-lg font-bold break-keep;
+}
+/* 題目下面框起來的句子 照考卷的樣子 */
+.kr-topik-quote {
+  @apply rounded-md px-4 py-3 text-[1.0625rem] leading-relaxed break-keep;
+  border: 1px solid var(--ink);
+  background-color: var(--surface-solid);
+}
+.kr-topik-tip {
+  @apply leading-relaxed;
+}
+.kr-topik-options {
+  @apply grid grid-cols-[minmax(0,1fr)] gap-2.5;
+}
+.kr-topik-options[data-layout="short"],
+.kr-topik-options[data-layout="pictures"] {
+  @apply grid-cols-2;
+}
+.kr-topik-option {
+  @apply flex min-h-13 cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[1.0625rem] font-semibold;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+}
+.kr-topik-option:hover {
+  border-color: var(--brand-line);
+}
+.kr-topik-options[data-layout="pictures"] .kr-topik-option {
+  @apply flex-col items-start gap-2 p-2;
+}
+.kr-topik-option[aria-pressed="true"] {
+  color: var(--brand-ink);
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+}
+.kr-topik-option[data-result="right"] {
+  color: var(--success);
+  border-color: var(--success);
+  background-color: var(--success-soft);
+}
+.kr-topik-option[data-result="wrong"] {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
+.kr-topik-mark {
+  @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[0.8125rem] tabular-nums;
+  border: 1.5px solid currentColor;
+}
+/* 韓文照詞換行 不從一個詞的中間斷開 */
+.kr-topik-option-text,
+.kr-topik-line-ko,
+.kr-topik-notice,
+.kr-topik-message,
+.kr-topik-text {
+  @apply min-w-0 break-keep;
+}
+.kr-topik-option-pic {
+  @apply w-full;
+}
+
+/* 閱讀的短文 公告與廣告照考卷框起來 訊息是對話框 其他是淡底的一段 */
+.kr-topik-notice {
+  @apply flex flex-col gap-1 rounded-md px-5 py-4 text-base leading-relaxed;
+  border: 2px solid var(--ink);
+  background-color: var(--surface-solid);
+}
+.kr-topik-notice-title {
+  @apply text-center text-xl font-bold;
+}
+.kr-topik-message {
+  @apply flex flex-col gap-1 rounded-2xl rounded-tl-sm px-4 py-3 leading-relaxed;
+  border: 1px solid var(--brand-line);
+  background-color: var(--brand-soft);
+}
+.kr-topik-message-from {
+  @apply flex items-center gap-1.5 text-sm font-bold;
+  color: var(--brand-ink);
+}
+.kr-topik-text {
+  @apply flex flex-col gap-1 rounded-xl px-4 py-3 text-[1.0625rem] leading-relaxed;
+  border: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+.kr-topik-blank {
+  @apply inline-flex w-[4.5em] justify-between;
+}
+.kr-topik-blank::before {
+  content: "(";
+}
+.kr-topik-blank::after {
+  content: ")";
+}
+
+/* 對話稿 說話的人 韓文 中文 */
+.kr-topik-script {
+  @apply flex flex-col gap-3;
+}
+.kr-topik-line {
+  @apply grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2.5;
+}
+.kr-topik-who {
+  @apply pt-0.5 text-[0.8125rem] font-bold;
+  color: var(--brand-ink);
+}
+.kr-topik-line-ko {
+  @apply text-[1.0625rem];
+}
+.kr-topik-rules {
+  @apply flex list-disc flex-col gap-1.5 pl-5;
+}
+
+/* 模擬考 上方貼著導覽列的倒數與交卷 題號格子 */
+.kr-topik-examhead {
+  @apply sticky z-30 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-2xl px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5;
+  top: 4.5rem;
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+  box-shadow: var(--elevation-lift);
+}
+.kr-topik-timer {
+  @apply text-[1.375rem] font-extrabold tabular-nums;
+}
+.kr-topik-examhead > button {
+  @apply justify-self-end;
+}
+.kr-topik-timer[data-low] {
+  color: var(--danger);
+}
+.kr-topik-nav {
+  @apply flex flex-wrap items-center justify-between gap-2;
+}
+.kr-topik-flag[aria-pressed="true"] {
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+  background-color: var(--accent-soft);
+}
+.kr-topik-grid {
+  @apply grid grid-cols-6 gap-1.5 sm:grid-cols-10;
+}
+.kr-topik-qn {
+  @apply flex aspect-square min-h-9 w-full cursor-pointer items-center justify-center rounded-lg text-[0.8125rem] font-bold tabular-nums;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}
+.kr-topik-qn[data-done] {
+  color: var(--brand-ink);
+  border-color: var(--brand-line);
+  background-color: var(--brand-soft);
+}
+.kr-topik-qn[data-flag] {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.kr-topik-qn[aria-current] {
+  border: 2px solid var(--brand);
+}
+@media (pointer: coarse) {
+  .kr-topik-qn {
+    min-height: 2.75rem;
+  }
+}
+
+/* 成績 分數條上兩條朱紅的線是 1 級與 2 級 答對率低的題型紅字 */
+.kr-topik-bar {
+  @apply relative h-2.5 rounded-full;
+  background-color: var(--surface-sunken);
+}
+.kr-topik-bar-fill {
+  @apply absolute inset-y-0 left-0 rounded-full;
+  background-color: var(--brand);
+}
+.kr-topik-cut {
+  @apply absolute -inset-y-1 w-0.5 -translate-x-1/2;
+  background-color: var(--accent);
+}
+.kr-topik-marks {
+  @apply relative h-5 text-xs font-semibold;
+}
+.kr-topik-marks > span {
+  @apply absolute -translate-x-1/2 whitespace-nowrap;
+}
+.kr-topik-rates {
+  @apply flex flex-col;
+}
+.kr-topik-rate {
+  @apply grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 py-2.5;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+}
+.kr-topik-rates > li:first-child > .kr-topik-rate {
+  @apply border-t-0 pt-0;
+}
+.kr-topik-rate:hover > span:first-child {
+  @apply underline underline-offset-4;
+}
+.kr-topik-pct {
+  @apply font-bold tabular-nums;
+}
+.kr-topik-pct[data-low] {
+  color: var(--danger);
+}
+.kr-topik-wrong {
+  @apply pt-5;
+  border-top: 1px solid var(--line);
+}
+
+/* 看圖題的插圖 線條是字色 填色用主題的變數 深色模式跟著換 */
+/* 臉與頭髮兩種外觀都用固定的膚色與深色頭髮 深色模式的線條是淺色 臉照樣看得清楚 */
+.kr-pic {
+  @apply block h-auto w-full overflow-hidden rounded-lg;
+  --kr-pic-skin: #f6dcc4;
+  --kr-pic-hair: #3a2d25;
+  --kr-pic-cloth-w: var(--accent-line);
+  --kr-pic-cloth-m: var(--brand-line);
+  --kr-pic-bag: var(--warning-line);
+  --kr-pic-leaf: var(--success-line);
+  color: var(--ink);
+
+  /* 深色的 -line 是半透明 疊在別的東西上會透出後面 所以先跟底色混成不透明 */
+  @variant dark {
+    --kr-pic-skin: #e8c8aa;
+    --kr-pic-hair: #2b211b;
+    --kr-pic-cloth-w: color-mix(in srgb, var(--accent) 35%, var(--surface-solid));
+    --kr-pic-cloth-m: color-mix(in srgb, var(--brand) 55%, var(--surface-solid));
+    --kr-pic-bag: color-mix(in srgb, var(--warning) 32%, var(--surface-solid));
+    --kr-pic-leaf: color-mix(in srgb, var(--success) 30%, var(--surface-solid));
+  }
+}
+.kr-pic-wall {
+  fill: var(--surface-muted);
+}
+.kr-pic-floor,
+.kr-pic-ground {
+  fill: var(--surface-sunken);
+}
+.kr-pic-sky {
+  fill: var(--brand-soft);
+}
+.kr-pic-window,
+.kr-pic-cloud,
+.kr-pic-cup {
+  fill: var(--surface-solid);
+}
+.kr-pic-skin {
+  fill: var(--kr-pic-skin);
+}
+.kr-pic-eye {
+  fill: var(--kr-pic-hair);
+}
+.kr-pic-sun {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.kr-pic-rain {
+  stroke: var(--brand-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.kr-pic-hair {
+  fill: var(--kr-pic-hair);
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.kr-pic-phone {
+  fill: currentColor;
+}
+.kr-pic-cloth-w {
+  fill: var(--kr-pic-cloth-w);
+}
+.kr-pic-cloth-m {
+  fill: var(--kr-pic-cloth-m);
+}
+.kr-pic-book,
+.kr-pic-bus {
+  fill: var(--brand);
+}
+.kr-pic-bag {
+  fill: var(--kr-pic-bag);
+}
+.kr-pic-umbrella {
+  fill: var(--accent);
+}
+.kr-pic-wood {
+  fill: var(--line-strong);
+}
+.kr-pic-leaf {
+  fill: var(--kr-pic-leaf);
+}
