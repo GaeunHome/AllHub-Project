@@ -18,15 +18,17 @@ describe("TOPIK I 的題目與考卷", () => {
     expect(content.papers.filter((paper) => paper.kind === "full").length).toBeGreaterThan(0);
   });
 
-  it("完整卷的題目不進題型練習與迷你模擬考的題庫，考完整卷時才第一次看到", () => {
-    const inFull = new Set(TOPIK_PAPERS.filter((paper) => paper.kind === "full").flatMap((paper) => [...paper.listen, ...paper.read].map((entry) => entry.q)));
+  it("完整卷的題目不進題型練習與迷你模擬考的題庫，考完整卷時才第一次看到；每一回各自 70 題，不跟別回共用", () => {
+    const fullPapers = TOPIK_PAPERS.filter((paper) => paper.kind === "full");
+    const inFull = new Set(fullPapers.flatMap((paper) => [...paper.listen, ...paper.read].map((entry) => entry.q)));
 
-    expect(inFull.size).toBe(70);
+    expect(fullPapers.map((paper) => paper.id)).toEqual(["full-01", "full-02"]);
+    expect(inFull.size).toBe(70 * fullPapers.length);
     expect(TOPIK_BANK.flatMap((set) => set.questions).filter((id) => inFull.has(id))).toEqual([]);
   });
 
-  it("完整卷的第 57、58 題照正式考卷是兩篇各自獨立的排列題", () => {
-    const items = paperItems(findPaper("full-01")!);
+  it.each(["full-01", "full-02"])("%s 的第 57、58 題照正式考卷是兩篇各自獨立的排列題", (paperId) => {
+    const items = paperItems(findPaper(paperId)!);
     const [q57, q58] = [items[56], items[57]];
 
     expect([q57.ask, q58.ask]).toEqual(["다음을 순서대로 맞게 나열한 것을 고르십시오.", "다음을 순서대로 맞게 나열한 것을 고르십시오."]);
@@ -35,8 +37,8 @@ describe("TOPIK I 的題目與考卷", () => {
     expect(q57.passage?.ko).not.toEqual(q58.passage?.ko);
   });
 
-  it("第 57、58 題的生詞各自用題目自己的，不會把另一篇的生詞混進來（第 2 輪盲審抓到電腦那篇列了搬家的詞）", () => {
-    const items = paperItems(findPaper("full-01")!);
+  it.each(["full-01", "full-02"])("%s 第 57、58 題的生詞各自用題目自己的，不會把另一篇的生詞混進來（第 2 輪盲審抓到電腦那篇列了搬家的詞）", (paperId) => {
+    const items = paperItems(findPaper(paperId)!);
     const [q57, q58] = [items[56], items[57]];
     const set = content.sets.find((item) => item.id === q57.setId)!;
 
