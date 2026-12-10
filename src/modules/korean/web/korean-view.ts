@@ -68,11 +68,11 @@ export function todayView(summary: StudySummary, total: number, now: Date, gramm
   };
 }
 
-/** 課程地圖的一課 next 是建議的下一課 name 給報讀器 文法課的膠囊只寫形式 */
-export type CourseLesson = { id: string; label: string; name: string; done: boolean; next: boolean };
+/** 課程地圖的一課 ko 是韓文形式 字母課沒有 next 是建議的下一課 name 給報讀器 */
+export type CourseLesson = { id: string; ko: string | null; title: string; name: string; done: boolean; next: boolean };
 export type CourseStageView = { no: number; title: string; sub: string; lessons: CourseLesson[]; done: number; total: number; current: boolean };
 
-type StageInput = { no: number; title: string; sub: string; lessons: readonly (Pick<Lesson, "id" | "title" | "ko"> & { stage?: number })[] };
+type StageInput = { no: number; title: string; sub: string; lessons: readonly Pick<Lesson, "id" | "title" | "ko">[] };
 
 const fullName = (lesson: Pick<Lesson, "title" | "ko">) => (lesson.ko ? `${lesson.ko} ${lesson.title}` : lesson.title);
 
@@ -83,7 +83,7 @@ export function courseView(stages: readonly StageInput[], progress: readonly Pro
   return {
     next,
     stages: stages.map((stage) => {
-      const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, label: (lesson.stage ?? 0) >= 3 && lesson.ko ? lesson.ko : fullName(lesson), name: fullName(lesson), done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
+      const lessons = stage.lessons.map((lesson) => ({ id: lesson.id, ko: lesson.ko ?? null, title: lesson.title, name: fullName(lesson), done: completed.has(lessonItemId(lesson.id)), next: lesson.id === next }));
       return { no: stage.no, title: stage.title, sub: stage.sub, lessons, done: lessons.filter((lesson) => lesson.done).length, total: lessons.length, current: lessons.some((lesson) => lesson.next) };
     }),
   };
@@ -91,7 +91,7 @@ export function courseView(stages: readonly StageInput[], progress: readonly Pro
 
 /** 學習首頁的今天的跟讀 卡片寫第一句與中文 每一組練過的打勾 */
 export type ShadowSetView = { id: string; no: number; title: string; done: boolean; today: boolean };
-export type ShadowView = { today: { id: string; no: number; title: string; ko: string; zh: string } | null; practicedToday: boolean; sets: ShadowSetView[] };
+export type ShadowView = { today: { id: string; no: number; title: string; ko: string; zh: string; count: number } | null; practicedToday: boolean; sets: ShadowSetView[] };
 
 type ShadowSetInput = Pick<ShadowSet, "id" | "title"> & { sentences: readonly { ko: string; zh: string }[] };
 
@@ -108,7 +108,7 @@ export function shadowView(sets: readonly ShadowSetInput[], progress: readonly P
   const set = sets[index];
   const last = set ? rows.get(shadowItemId(set.id)) : undefined;
   return {
-    today: set ? { id: set.id, no: index + 1, title: set.title, ko: set.sentences[0]?.ko ?? "", zh: set.sentences[0]?.zh ?? "" } : null,
+    today: set ? { id: set.id, no: index + 1, title: set.title, ko: set.sentences[0]?.ko ?? "", zh: set.sentences[0]?.zh ?? "", count: set.sentences.length } : null,
     practicedToday: last !== undefined && taipeiDateKey(new Date(last.updatedAt)) === today,
     sets: views,
   };
