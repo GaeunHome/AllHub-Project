@@ -1,6 +1,6 @@
 # 韓文學習（korean）的注意事項
 
-全站的規則在根目錄的 `CLAUDE.md` 與 `.claude/rules/`（讀寫相關的檔案時自動載入），這裡只寫這個部分自己的。四個階段（單字複習、字母與發音規則、文法課、跟讀）都做完了，之後加了文法 2 級、單字 B 級與 TOPIK I 練習（見最後一節）；資料來源與授權、各瀏覽器語音辨識與朗讀的查證與來源在 `docs/modules.md` 的〈韓文學習〉最後兩節。
+全站的規則在根目錄的 `CLAUDE.md` 與 `.claude/rules/`（讀寫相關的檔案時自動載入），這裡只寫這個部分自己的。四個階段（單字複習、字母與發音規則、文法課、跟讀）都做完了，之後加了文法 2 級、單字 B 級、TOPIK I 練習（見最後一節）與文法 3 級；資料來源與授權、各瀏覽器語音辨識與朗讀的查證與來源在 `docs/modules.md` 的〈韓文學習〉最後兩節。
 
 - 頁面：學習首頁 `/korean`（`web/pages/korean-page.tsx`）、複習頁 `/korean/review`（`review-page.tsx`，`?mode=new` 只學新單字、`?mode=extra` 今天的量做完後再學 5 個）、單字庫 `/korean/words`（`words-page.tsx`，`?level=b` 是中級 B，見〈單字庫頁〉）、字母表 `/korean/hangul`（`hangul-page.tsx`，第二階段）、課 `/korean/lessons/<課 id>`（`lesson-page.tsx`，第二階段起，文法課也是同一頁）、跟讀 `/korean/shadowing`（`shadowing-page.tsx`，第四階段，`?set=<組 id>` 練指定的一組）、文法複習 `/korean/grammar-review`（`grammar-review-page.tsx`，見〈文法複習〉）、TOPIK I 練習 `/korean/topik`（`topik-page.tsx`，題型練習 `/korean/topik/practice/<題型>`、模擬考 `/korean/topik/mock/<卷 id>`、成績 `/korean/topik/result/<卷 id>`）、首頁卡片（`home-card.tsx`，放在 `compact`，「開始複習」旁邊是「今天的跟讀」）。不發通知（`notifies: false`），沒有排程、沒有外部服務。
 - 資料表（第一個 PR 的 `0003_korean` 一次建好，v2.0.0 併進基準檔，之後的階段不改表）：`korean_cards`（每人每張學過的卡一列，主鍵 `(user_id, card_id)`）、`korean_progress`（課、跟讀與 TOPIK 的進度，item id 是 `lesson:<課 id>`、`shadow:<組 id>` 與 `topik:` 開頭的，見最後一節）、`korean_settings`（每人一列：每日新單字、連續天數，第一次存檔或改設定時才建）、`korean_days`（每人每天一列，留 400 天）。都是依使用者的表，見 `.claude/rules/multi-user.md`。
@@ -26,9 +26,9 @@
 - 畫面：站長選的「韓紙書房」整頁主題 `.theme-korean`（`web/theme.css`、`web/page-background.css`，只換 CSS 變數，導覽列維持全站的樣子）：淺色米白紙配墨色字、深色暖墨色，主色丹青青綠、點綴朱紅，韓文大字用明朝體（系統字型，不載入外部字型），字卡底下是原稿紙格線、右上角朱紅的印章寫詞性的第一個字。元件樣式在 `web/korean.css`，class 前綴 `kr-`。模組的品牌色是 `teal`。首頁不換主題，卡片標題列的圖是 `public/images/scenes/banner-korean.svg`（白字，照全站卡片的做法畫成暮色）。
   - 朗讀用瀏覽器的 `speechSynthesis`（`web/speech.ts`，`speak(text, rate)` 平常 0.9、聽音選字的慢速 0.7），優先挑裝置上的韓文語音；沒有時按下去跳「這台裝置沒有韓文語音」（`speak-button.tsx` 的 `useSay()`，字母格、課與字卡共用）。
   - 字卡：空白鍵翻面、1–4 評分（`listenPageKeys()`，有彈出層時不處理）；「再一次」與學習中的卡排到這一輪的最後。例句來源寫在 i 圓圈。
-  - 課程地圖（`web/korean-view.ts` 的 `courseView()`）：六段都來自 `lib/lessons.ts` 的 `COURSE_STAGES`（字母、收音與發音規則、文法 1 級的基本句型與時間與否定、文法 2 級的連接與經驗與能力義務與請求），站長選的目錄樣稿（2026-12-10）：一段一個 `<details>`（`.kr-toc`），標題列是編號、段名、完成幾課與進度條，正在學的那段（`current`）一開始就展開；課是對齊的清單（`.kr-lesson-row`，容器夠寬時兩欄），寫編號、狀態、韓文形式（`ko`，明朝體）與中文（`title`），報讀器念完整的名稱（`name`）。課不鎖順序（站長的決定，2026-12-04），及格的（`completed_at` 不是 null）打勾，照順序第一個還沒及格的是建議的下一課（主色淡底、寫「下一課」），它那一段的編號是朱紅；文法 2 級加進來以後沒有「之後開放」的段了。右欄多一張字母表的入口。「單字庫」卡片最下面連到 GitHub 上的 `LICENSE.md`。
+  - 課程地圖（`web/korean-view.ts` 的 `courseView()`）：八段都來自 `lib/lessons.ts` 的 `COURSE_STAGES`（字母、收音與發音規則、文法 1 級的基本句型與時間與否定、文法 2 級的連接與經驗與能力義務與請求、文法 3 級的推測原因與時間與變化目的與轉述；段的編號是 `korean-page.tsx` 的 `STAGE_NUMBERS`，加段時一起加），站長選的目錄樣稿（2026-12-10）：一段一個 `<details>`（`.kr-toc`），標題列是編號、段名、完成幾課與進度條，正在學的那段（`current`）一開始就展開；課是對齊的清單（`.kr-lesson-row`，容器夠寬時兩欄），寫編號、狀態、韓文形式（`ko`，明朝體）與中文（`title`），報讀器念完整的名稱（`name`）。課不鎖順序（站長的決定，2026-12-04），及格的（`completed_at` 不是 null）打勾，照順序第一個還沒及格的是建議的下一課（主色淡底、寫「下一課」），它那一段的編號是朱紅；文法 2 級加進來以後沒有「之後開放」的段了。右欄多一張字母表的入口。「單字庫」卡片最下面連到 GitHub 上的 `LICENSE.md`。
 - 字母表（`hangul-page.tsx`）：子音、母音、收音、組字四個分頁是連結（`?tab=`，`.kr-tabs` 讓選到的連結長得跟 `segmented` 按下去一樣），字母表本身不算進度。字母的資料在 `lib/content/hangul.json`，組字、拆字、收音的代表音、單獨念時的念法與羅馬拼音在 `lib/hangul.ts`（Unicode 的音節公式 `0xAC00 + (初聲 × 21 + 中聲) × 28 + 終聲`，不用套件；測試照 Unicode 的碼位與標準發音法）。單獨念字母時語音會念成名稱，子音念配 ㅏ 的字、母音念配 ㅇ 的字（`sayJamo()`）。組字與拆字是 `web/components/syllable-workshop.tsx`。
-- 課（第二階段起，`lib/content/lessons.json` 是字母 5 課＋發音規則 10 課，`lib/content/grammar.json` 是文法 1 級與 2 級各 24 課，見下面的文法課）：
+- 課（第二階段起，`lib/content/lessons.json` 是字母 5 課＋發音規則 10 課，`lib/content/grammar.json` 是文法 1 級、2 級、3 級各 24 課，見下面的文法課）：
   - 形狀與共用的規則在 `lib/lesson-rules.ts`（畫面也能用）：`buildQuestions()` 產生一輪的題目（聽音選字照組輪流、同一組出完才重複；怎麼念的選項打亂），**在伺服器產生好再交給畫面**，hydration 才對得上；`answerPractice()` 第一次答錯的排到最後再出一次（只再出一次）；`practiceScore()` 是第一次就答對的比例、四捨五入，`PASS_SCORE` 80 分算完成。
   - 內容只在伺服器讀（`lib/lessons.ts`），頁面把那一課的說明與題目交給 `web/components/lesson-player.tsx`，client 元件不能 import `lib/lessons.ts`。
   - 課的 id 發出去就不改（`lesson:<課 id>` 是進度表的 key）：`lib/content/lessons.lock` 只增不減，拿掉的課放 `lessons.json` 的 `retired`。
@@ -37,12 +37,13 @@
   - 聽音選字的一組四個字，念起來一樣的（애 에、얘 예、왜 외 웨）不放在同一組。
   - 選項答完不用 `disabled`（全站停用的樣子會把對錯的顏色變淡），改成不理會再按。
   - 課的頁面 `.kr-lesson` 在手機的單欄也是 `minmax(0,1fr)`：變化表太寬時在 `.kr-conj-wrap` 裡橫捲，不撐開整頁（2026-12-04 的 E2E 量到 1 級 10 課、2 級 7 課在 390 寬會整頁橫向捲動）。
-- 文法課（第三階段，站長定的課綱：文法 1 級、2 級各兩段，每段 12 課，2026-12-04）：
-  - 放在 `grammar.json`（跟 `lessons.json` 同樣的形狀，一樣只在伺服器讀、共用 `lessons.lock`）：`lessons.json` 用了辭典的念法，整份是 CC BY-SA，文法課是自己寫的與 Tatoeba（CC BY 2.0 FR）的句子，授權不同所以分開放。課的 id 是 `grammar-<形式>`，`stage` 3 是基本句型、4 是時間與否定、5 是連接與經驗、6 是能力義務與請求。
+- 文法課（第三階段，站長定的課綱：文法 1 級、2 級各兩段，每段 12 課，2026-12-04；3 級兩段 12 課，2026-12-10）：
+  - 放在 `grammar.json`（跟 `lessons.json` 同樣的形狀，一樣只在伺服器讀、共用 `lessons.lock`）：`lessons.json` 用了辭典的念法，整份是 CC BY-SA，文法課是自己寫的與 Tatoeba（CC BY 2.0 FR）的句子，授權不同所以分開放。課的 id 是 `grammar-<形式>`，`stage` 3 是基本句型、4 是時間與否定、5 是連接與經驗、6 是能力義務與請求、7 是推測原因與時間、8 是變化目的與轉述。
   - 一課是「怎麼接」（說明＋變化表 `table.conj`，`highlight` 的欄標主色）、例句 `sentences`（3–6 句，`mark` 是要標色的形式，每個都要含這一課 `forms` 裡的一個；`src` 是 `tatoeba:<句子 id>` 加作者 `by`，或 `ai`；畫面每句旁的 i 圓圈寫來源）與練習 5–8 題：`choice` 看中文選韓文、`fill` 句子裡的 `___` 從選項選一個（不打字）、`order` 點詞塊排成句子（`chunks` 照答案的順序寫，`accept` 是語序可以換時也算對的句子）。
   - 例句優先用 Tatoeba 的韓文原句，不改字，中文自己重寫成繁體與台灣用語；改完跑 `check` 與 `verify-tatoeba <Tatoeba 資料夾>`（句子與作者要跟原始檔一樣）。
   - 盲審分兩步：`quiz-export <檔> grammar-` 只有題目與選項，`content-export <檔> grammar-` 是說明、變化表與例句；結果寫進 `review` 後，i 圓圈寫「說明與題目由 AI 撰寫 經另一個 AI 盲審 有錯請回報站長」。2026-12-04 盲審三輪（每輪是新的一個 Claude Opus 5.5，第一步只拿題目與選項自己作答，第二步才看說明、變化表與例句）：第 1 輪看全部 24 課，第 2、3 輪只看改過的題目與課；照課的順序，例句只用前面教過的文法，沒教過的固定說法在說明裡寫出來。內容有錯時成員直接告訴站長，不做回報功能；不找母語者抽查（站長的決定）。
   - 文法 2 級（2026-12-04 加的 24 課，課綱是站長通過的）：第一課是 ㅂ／ㄷ／르 不規則，之後每課的說明與變化表都寫出不規則的形式；照 1 級的標準寫（例句與題目只用前面教過的文法，干擾選項放進句子後不能也成立，排序題列出所有正確的語序）。2026-12-04 盲審三輪，做法跟 1 級一樣（每輪是新的一個 Claude Opus 5.5，先只拿題目與選項自己作答，再看說明、變化表與例句）：第 1 輪看全部 24 課 148 題，第 2 輪看改過的 6 題與 13 課，第 3 輪看改過的 46 題與 15 課；排序題提出的其他語序（13 題）`accept` 都已經收了，沒有算進各課的 `issues`。2 級的 id 沒有共同的開頭，輸出時一樣用 `grammar-`，再挑出 `stage` 5、6 的課。各課的 `review` 照檢查的規定從第 1 輪起依序編號，沒進第 2 輪的課，第 3 輪記成那一課的第 2 筆，範圍裡註明是整體的第 3 輪。
+  - 文法 3 級（2026-12-10 加的 24 課，TOPIK II 規劃的第一期，課綱是站長通過的）：第七段推測、原因與時間（-(으)ㄴ/는/(으)ㄹ 것 같다 到 -잖아요），第八段變化、目的與轉述（-게 되다 到 -냐고/-자고/-라고 하다）。照 1、2 級的標準寫：例句與題目只用前面教過的文法（3 級照課的順序，前面的課也算），沒教過的固定說法寫在說明；每課的說明與變化表寫出不規則，르 不規則碰到 -(으) 開頭不變也寫明（第 1 輪盲審抓到兩課寫成會變）；干擾選項放進句子後不能也成立，標準的完整形與縮略形都算對（외우어、외워 與 외다 的 외어 都對，第 1、2 輪各抓到一次）；排序題列出所有正確的語序。例句 118 句，Tatoeba 38 句、AI 80 句：Tatoeba 的韓文句子大多是沒教過的半語或 -다 體，能用的해요體、합니다體句子不多。2026-12-10 盲審三輪，做法跟 1、2 級一樣（每輪是新的 Claude Opus 5.5，先只拿題目與選項自己作答，再看說明、變化表與例句）：第 1 輪看全部 24 課 145 題（第七段、第八段各一個 AI），第 2 輪看改過的 29 題與 20 課的說明（共 22 課），第 3 輪看改過的 1 題與 11 課的說明（共 12 課），沒有必須改的，盲審結束，最後一輪的建議照改也記在 `review`；排序題提出的其他語序 `accept` 都已經收了，沒有算進各課的 `issues`。輸出一樣用 `grammar-`，再挑出 `stage` 7、8 的課。
   - 分數、完成與進度跟字母課一樣（80 分、答錯的最後再出一次、`lesson:<課 id>`）；第一次及格後排進文法複習（見下一節）。
 - 文法複習（站長通過的樣稿與規劃，2026-12-10，不改資料表）：
   - 一課一張卡，id 是 `g:<課 id>`（`lib/grammar-review.ts` 的 `grammarCardId()`），跟單字卡放在同一張 `korean_cards`。單字的讀取（`readSummary()` 的到期張數與學過幾張、`listDueCards()`、`listLearnedIds()`）一律排除 `g:` 開頭的，文法另外讀 `listGrammarCards()`／`cachedGrammarCards()`（標 `korean:cards` 與 `korean:progress`）。

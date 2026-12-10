@@ -31,9 +31,11 @@ const STAGE_TITLES: Record<LessonStage, { title: string; sub: string }> = {
   4: { title: "文法 1 級：時間與否定", sub: "過去、否定、-고 싶다" },
   5: { title: "文法 2 級：連接與經驗", sub: "-아서/어서、-(으)면、-고 있다" },
   6: { title: "文法 2 級：能力、義務與請求", sub: "-(으)ㄹ 수 있다、-아/어 주세요" },
+  7: { title: "文法 3 級：推測、原因與時間", sub: "-(으)ㄹ 것 같다、-기 때문에、-(으)ㄹ 때" },
+  8: { title: "文法 3 級：變化、目的與轉述", sub: "-게 되다、-기로 하다、-다고 하다" },
 };
 
-export const COURSE_STAGES: readonly CourseStage[] = ([1, 2, 3, 4, 5, 6] as const).map((stage) => ({ no: stage, ...STAGE_TITLES[stage], lessons: LESSONS.filter((lesson) => lesson.stage === stage) }));
+export const COURSE_STAGES: readonly CourseStage[] = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((stage) => ({ no: stage, ...STAGE_TITLES[stage], lessons: LESSONS.filter((lesson) => lesson.stage === stage) }));
 
 /** 進度只收現在有的課 拿掉的課不再收 */
 export const isKnownProgressItem = (item: string): boolean => ITEMS.has(item);
