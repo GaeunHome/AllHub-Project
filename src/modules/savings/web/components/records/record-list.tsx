@@ -5,7 +5,7 @@ import { Fact, FactList } from "@/core/ui/fact-list";
 import { FOCUS_FRAME } from "@/core/ui/focus-frame";
 import { CardHeader } from "@/core/ui/page-header";
 import { formatDay } from "../../../lib/dates";
-import { CATEGORY_KINDS, CATEGORY_KIND_LABELS, TRANSACTION_KINDS, TRANSACTION_KIND_LABELS } from "../../../lib/kinds";
+import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, CATEGORY_KINDS, CATEGORY_KIND_LABELS, TRANSACTION_KINDS, TRANSACTION_KIND_LABELS } from "../../../lib/kinds";
 import { UNCATEGORIZED_KEY, type MonthTotals } from "../../../lib/ledger";
 import { formatTwd } from "../../../lib/money";
 import { UNCATEGORIZED_LABEL } from "../../entry-display";
@@ -139,17 +139,26 @@ type RecordFilterSelectsProps = {
   firstRef: RefObject<HTMLSelectElement | null>;
 };
 
-/** 帳戶 分類與類型 手機上三個選單並排很窄 不篩選時只寫欄位名 選了才寫名稱 */
+/** 帳戶 分類與類型 手機上三個選單並排很窄 不篩選時只寫欄位名 選了才寫名稱 帳戶與分類照種類分組 */
 function RecordFilterSelects({ filters, onChange, accounts, categories, firstRef }: RecordFilterSelectsProps) {
   return (
     <div role="group" aria-label="篩選紀錄" className="grid w-full grid-cols-3 gap-2 lg:flex lg:w-auto">
       <select ref={firstRef} aria-label="帳戶" value={filters.account} onChange={onChange("account")} className="input min-w-0 lg:w-auto">
         <option value="">帳戶</option>
-        {accounts.map((account) => (
-          <option key={account.id} value={account.id}>
-            {pausedName(account.name, account.active)}
-          </option>
-        ))}
+        {ACCOUNT_KINDS.map((kind) => {
+          const ofKind = accounts.filter((account) => account.kind === kind);
+          return (
+            ofKind.length > 0 && (
+              <optgroup key={kind} label={ACCOUNT_KIND_LABELS[kind]}>
+                {ofKind.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {pausedName(account.name, account.active)}
+                  </option>
+                ))}
+              </optgroup>
+            )
+          );
+        })}
       </select>
       <select aria-label="分類" value={filters.category} onChange={onChange("category")} className="input min-w-0 lg:w-auto">
         <option value="">分類</option>
