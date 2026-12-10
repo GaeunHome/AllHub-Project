@@ -1,5 +1,5 @@
 import { groupDigits } from "@/core/number";
-import { formatTaipeiShortDate } from "@/core/time";
+import { formatTaipeiShortDate, taipeiInstant } from "@/core/time";
 import { CURRENCIES, EXPENSE_CATEGORIES, HOME_CURRENCY, amountInput, expenseParts, isCurrency, minimalTransfers, personTotals, rateInput, twdOf, type ExpenseCategory, type SplitMode } from "../lib/expenses";
 import type { TripExpense } from "../service/expenses";
 import type { TripDetail, TripMember } from "../service/trips";
@@ -107,7 +107,7 @@ function inDisplayOrder(expenses: readonly TripExpense[], startDate: string): Tr
   });
 }
 
-const dayLabel = (key: string) => (key === NO_DATE ? "沒有日期" : key === BEFORE_TRIP ? "出發前" : formatTaipeiShortDate(new Date(`${key}T12:00:00+08:00`)));
+const dayLabel = (key: string) => (key === NO_DATE ? "沒有日期" : key === BEFORE_TRIP ? "出發前" : formatTaipeiShortDate(taipeiInstant(key)));
 
 function categoryTotals(expenses: readonly TripExpense[]): CategoryTotal[] {
   const totals = new Map<ExpenseCategory, number>();

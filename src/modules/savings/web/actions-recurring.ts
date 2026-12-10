@@ -2,7 +2,7 @@
 
 import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
-import { INVALID_FORM_MESSAGE, formId } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFields, formId } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { formatNumber, formatTwd } from "../lib/money";
 import { formatMonthShort } from "../lib/month";
@@ -10,7 +10,7 @@ import { recurringTitle, scheduleText } from "../lib/recurring";
 import { parsePeriod } from "../lib/validation";
 import { savingsTags } from "../service/cache-tags";
 import { confirmOccurrence, createRecurring, deleteRecurring, setRecurringActive, skipOccurrence, updateRecurring } from "../service/recurring";
-import { attempt, readFields, readNames, remove, setActive, type Names } from "./action-helpers";
+import { attempt, readNames, remove, setActive, type Names } from "./action-helpers";
 import { plannedAmount } from "./format";
 
 // 固定收支 與確認或略過這個月要做的事的一期
@@ -45,7 +45,7 @@ export async function createRecurringAction(_prev: FormState, formData: FormData
   const { id: userId } = await requireModule("savings");
   return attempt("新增固定收支", async () => {
     const names = await readNames(userId, { holdings: true });
-    const rule = await createRecurring(userId, readFields(formData, RECURRING_FIELDS));
+    const rule = await createRecurring(userId, formFields(formData, RECURRING_FIELDS));
     updateTags(savingsTags.recurring);
     return `已新增固定收支${describeRule(rule, names)}`;
   });
@@ -57,7 +57,7 @@ export async function updateRecurringAction(_prev: FormState, formData: FormData
   if (id === null) return { error: INVALID_FORM_MESSAGE };
   return attempt("儲存固定收支", async () => {
     const names = await readNames(userId, { holdings: true });
-    const rule = await updateRecurring(userId, id, readFields(formData, RECURRING_FIELDS));
+    const rule = await updateRecurring(userId, id, formFields(formData, RECURRING_FIELDS));
     updateTags(savingsTags.recurring);
     return `已儲存固定收支${describeRule(rule, names)}`;
   });
@@ -78,7 +78,7 @@ export async function confirmOccurrenceAction(_prev: FormState, formData: FormDa
   const { id: userId } = await requireModule("savings");
   return attempt("確認固定收支", async () => {
     const names = await readNames(userId, { holdings: true });
-    const { rule, transaction } = await confirmOccurrence(userId, readFields(formData, CONFIRM_FIELDS));
+    const { rule, transaction } = await confirmOccurrence(userId, formFields(formData, CONFIRM_FIELDS));
     // 定期定額走買進 持股也變了
     updateTags(...(transaction.holdingId === null ? [savingsTags.transactions, savingsTags.recurring] : [savingsTags.transactions, savingsTags.recurring, savingsTags.holdings]));
     if (transaction.holdingId !== null) {
@@ -95,7 +95,7 @@ export async function skipOccurrenceAction(_prev: FormState, formData: FormData)
   const { id: userId } = await requireModule("savings");
   return attempt("略過這一期", async () => {
     const names = await readNames(userId, { holdings: true });
-    const fields = readFields(formData, SKIP_FIELDS);
+    const fields = formFields(formData, SKIP_FIELDS);
     const rule = await skipOccurrence(userId, fields);
     updateTags(savingsTags.recurring);
     const period = parsePeriod(fields.period);

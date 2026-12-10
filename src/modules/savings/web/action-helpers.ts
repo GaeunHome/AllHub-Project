@@ -2,7 +2,7 @@ import "server-only";
 import { refresh } from "next/cache";
 import { runAction } from "@/core/action";
 import { updateTags, type CacheTag } from "@/core/cache";
-import { INVALID_FORM_MESSAGE, formFlag, formId, formText } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFlag, formId } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { TRANSACTION_KIND_LABELS, type TransactionKind } from "../lib/kinds";
 import { formatTwd } from "../lib/money";
@@ -15,10 +15,6 @@ import { plannedAmount } from "./format";
 
 // 理財各個 actions*.ts 共用 這個檔不是 use server 畫面叫不到
 // 表單的 id 只決定操作哪一筆 一律用登入者的 id 呼叫 service
-
-export function readFields<K extends string>(formData: FormData, names: readonly K[]): Record<K, string> {
-  return Object.fromEntries(names.map((name) => [name, formText(formData, name)])) as Record<K, string>;
-}
 
 function formDirection(formData: FormData): Direction | null {
   const direction = formData.get("direction");

@@ -123,24 +123,20 @@
 .sr-member-element {
   @apply absolute top-0.5 left-0.5;
 }
+/* 小卡放大時星魂與等級的字跟著放大 */
 .sr-member-eidolon {
-  @apply absolute top-0.5 right-0.5 rounded-sm px-1 text-[0.5625rem] leading-[0.875rem] font-bold;
+  @apply absolute top-0.5 right-0.5 rounded-sm px-1 font-bold;
+  font-size: max(0.5625rem, calc(var(--sr-team, 3rem) * 0.14));
+  line-height: 1.5;
   color: var(--sr-gold-ink);
   background-color: rgb(8 11 32 / 0.8);
 }
 /* 頭像下緣壓暗一點 白字的等級才看得清楚 */
 .sr-member-level {
-  @apply absolute inset-x-0 bottom-0 pt-2.5 pb-0.5 text-center text-[0.6875rem] leading-none font-semibold;
+  @apply absolute inset-x-0 bottom-0 pt-2.5 pb-0.5 text-center leading-none font-semibold;
+  font-size: max(0.6875rem, calc(var(--sr-team, 3rem) * 0.16));
   color: #fff;
   background: linear-gradient(to top, rgb(5 8 26 / 0.88), transparent);
-}
-/* 小卡放大時星魂與等級的字跟著放大 */
-.sr-member-eidolon {
-  font-size: max(0.5625rem, calc(var(--sr-team, 3rem) * 0.14));
-  line-height: 1.5;
-}
-.sr-member-level {
-  font-size: max(0.6875rem, calc(var(--sr-team, 3rem) * 0.16));
 }
 /* 終局戰績一層的隊伍 使用者選的 兩隊兩欄 星啟模式的三隊三欄 */
 /* 欄數與小卡大小看這一層卡片的寬度 手機一隊一列 */

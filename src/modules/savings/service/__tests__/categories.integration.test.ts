@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { insertTestUsers, setupTestDb } from "@/dev/test-db";
+import { insertTestUsers, logStatements, setupTestDb } from "@/dev/test-db";
 import { savingsAccounts, savingsCategories, savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
@@ -171,6 +171,24 @@ describe("moveCategory", () => {
     await moveCategory(me, 2_147_483_648, "up");
 
     expect(await namesOf(me)).toEqual(["餐飲"]);
+  });
+
+  // PGlite 只有一條連線 交易本來就一個一個跑 所以看送出的 SQL
+  // 連線池不能管線化 一列一句要等好幾個來回 見 core/db/reorder.ts
+  it("先鎖住自己那一列使用者再讀順序_兩個分頁同時排時一個一個來_改了位置的列一句 update 寫完", async () => {
+    await insertCategory({ name: "餐飲", sortOrder: 0 });
+    await insertCategory({ name: "交通", sortOrder: 1 });
+    const rent = await insertCategory({ name: "房租", sortOrder: 2 });
+    const statements = logStatements(getDb());
+
+    await moveCategory(me, rent.id, "up");
+
+    const lock = statements.findIndex(({ sql, params }) => sql.includes('from "core_users"') && sql.includes("for no key update") && params.includes(me));
+    const reading = statements.findIndex(({ sql }) => sql.includes('from "savings_categories"') && sql.includes("order by"));
+    expect(lock).toBeGreaterThan(-1);
+    expect(reading).toBeGreaterThan(lock);
+    expect(statements.filter(({ sql }) => sql.startsWith('update "savings_categories"'))).toHaveLength(1);
+    expect(await namesOf(me)).toEqual(["餐飲", "房租", "交通"]);
   });
 });
 

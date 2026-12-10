@@ -51,12 +51,6 @@
 .scene-button:hover {
   background-color: rgb(255 255 255 / 0.28);
 }
-/* 場景圖上的 FactList 只換這個區塊的字色與線色 */
-.scene-facts {
-  --ink: #fff;
-  --ink-soft: rgb(255 255 255 / 0.88);
-  --line: rgb(255 255 255 / 0.26);
-}
 .page-banner {
   @apply flex flex-col gap-6 p-5 sm:p-7;
 }

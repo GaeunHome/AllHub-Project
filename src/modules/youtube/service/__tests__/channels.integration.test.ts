@@ -402,6 +402,28 @@ describe("renewSubscriptions", () => {
     expect(rows.map((r) => r.subscriptionStatus)).toEqual(["訂閱失敗：發生錯誤（Error）", "pending"]);
   });
 
+  // hub 變慢時一個頻道最多等 15 秒 頻道一多會撞到 Vercel 的 300 秒被砍掉 連排程狀態都記不到
+  it("hub 很慢、已經過了很久_不再開始新的頻道，沒輪到的明天再續，後面照樣刪掉沒人追蹤的頻道", async () => {
+    await getDb().insert(youtubeChannels).values([
+      { channelId: "UC" + "1".repeat(22), title: "A", subscriptionStatus: "pending" },
+      { channelId: "UC" + "2".repeat(22), title: "B", subscriptionStatus: "pending" },
+      { channelId: "UC" + "3".repeat(22), title: "沒人追蹤", subscriptionStatus: "subscribed" },
+    ]);
+    for (const n of "12") await follow(me, "UC" + n.repeat(22));
+    api.hubRequest.mockImplementation(async (mode: string) => {
+      if (mode === "subscribe") vi.setSystemTime(Date.now() + 200_000);
+    });
+
+    const summary = await renewSubscriptions();
+
+    expect(api.hubRequest.mock.calls).toEqual([
+      ["subscribe", "UC" + "1".repeat(22)],
+      ["unsubscribe", "UC" + "3".repeat(22)],
+    ]);
+    expect(summary).toContain("1 個超過時間，明天再試");
+    expect(summary).toContain("刪除 1 個沒有人追蹤的頻道");
+  });
+
   it("沒有人追蹤的頻道（例如最後一位追蹤者刪除了帳號）_不再續訂，取消訂閱並刪除", async () => {
     await insertChannel({ subscriptionStatus: "subscribed", leaseExpiresAt: new Date(NOW.getTime() + 24 * 3600_000) });
 

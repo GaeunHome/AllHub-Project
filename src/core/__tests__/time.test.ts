@@ -14,7 +14,9 @@ import {
   isRealDateKey,
   taipeiDateKey,
   taipeiDayOffset,
+  taipeiInstant,
   taipeiMonthKey,
+  weekdayNameOfKey,
   weekdayOfKey,
 } from "../time";
 
@@ -150,6 +152,26 @@ describe("isRealDateKey：YYYY-MM-DD 而且日曆上真的有這一天", () => {
 
   it.each(["", "明天", "2026-1-05", "2026-01-5", "26-01-05", "2026/01/05", "20260105", "2026-01-05T00:00:00Z", " 2026-01-05", "2026-01-05\n"])("格式不對（%j）不算", (date) => {
     expect(isRealDateKey(date)).toBe(false);
+  });
+});
+
+describe("taipeiInstant：表單與時刻表的日期時間沒有時區，一律是台北的那一刻", () => {
+  it.each<[string, string | undefined, string, string]>([
+    ["2026-12-10", undefined, "2026-12-09T16:00:00.000Z", "沒給時間是台北的午夜"],
+    ["2026-12-10", "08:30", "2026-12-10T00:30:00.000Z", "早上八點半"],
+    ["2026-12-31", "23:59", "2026-12-31T15:59:00.000Z", "跨年前一分鐘"],
+  ])("%s %s_是 %s（%s）", (key, clock, expected) => {
+    expect(taipeiInstant(key, clock).toISOString()).toBe(expected);
+  });
+});
+
+describe("weekdayNameOfKey：日期字串是星期幾，不看時區", () => {
+  it.each([
+    ["2026-12-10", "四"],
+    ["2026-12-13", "日"],
+    ["2028-02-29", "二"],
+  ])("%s_是星期%s", (key, expected) => {
+    expect(weekdayNameOfKey(key)).toBe(expected);
   });
 });
 

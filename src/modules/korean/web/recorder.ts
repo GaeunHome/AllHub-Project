@@ -133,12 +133,12 @@ export function useRecorder() {
     [releaseMic, forget],
   );
 
-  // 錄音中每 0.25 秒更新秒數 太久自己停
+  // 錄音中每 0.25 秒看一次 秒數變了才更新 整句的畫面不用跟著重畫 太久自己停
   useEffect(() => {
     if (phase !== "recording") return;
     const timer = window.setInterval(() => {
       const ms = performance.now() - startedRef.current;
-      setElapsed(ms);
+      setElapsed(ms - (ms % 1000));
       if (ms >= MAX_MS) stop();
     }, 250);
     return () => window.clearInterval(timer);

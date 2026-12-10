@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, isNotNull, like, lt, notLike, sql } from "drizzle-orm";
 import { db } from "@/core/db";
-import { addDaysToKey } from "@/core/time";
+import { addDaysToKey, taipeiInstant } from "@/core/time";
 import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../data/schema";
 import { grammarCardId, lessonOfGrammarCard, type GrammarCard } from "../lib/grammar-review";
 import { findGrammarLesson } from "../lib/lessons";
@@ -62,7 +62,7 @@ export async function readSummary(userId: string): Promise<StudySummary> {
 
 /** 到期日在 today 當天或更早的卡 照到期時間排 學習中的卡今天稍晚到期的也算 */
 export async function listDueCards(userId: string, today: string): Promise<SyncedCard[]> {
-  const tomorrow = new Date(`${addDaysToKey(today, 1)}T00:00:00+08:00`);
+  const tomorrow = taipeiInstant(addDaysToKey(today, 1));
   const rows = await db()
     .select({
       card: koreanCards.cardId,

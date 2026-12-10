@@ -59,7 +59,7 @@ async function kindOf(userId: string, id: number) {
 export async function moveCategory(userId: string, id: number, direction: Direction): Promise<void> {
   const kind = isRowId(id) ? await kindOf(userId, id) : null;
   if (kind === null) return;
-  await moveWithin(savingsCategories, allOf(eq(savingsCategories.userId, userId), eq(savingsCategories.kind, kind)), id, direction);
+  await moveWithin(savingsCategories, userId, allOf(eq(savingsCategories.userId, userId), eq(savingsCategories.kind, kind)), id, direction);
 }
 
 /** 紀錄與固定收支靠外鍵 set null 改成未分類 回傳刪掉的名稱 找不到是 null */

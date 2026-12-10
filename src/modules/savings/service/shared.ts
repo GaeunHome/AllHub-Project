@@ -1,6 +1,8 @@
 import "server-only";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
+import { changedPositions, integerById } from "@/core/db/reorder";
+import { lockUserRow } from "@/core/db/users";
 import { valueOrThrow, type Parsed } from "@/core/parsed";
 import { savingsAccounts, savingsCategories, savingsHoldings } from "../data/schema";
 import type { DateKey } from "../lib/dates";
@@ -52,8 +54,10 @@ export function nextSortOrder(table: OrderedTable, scope: SQL): SQL {
  * 只在範圍裡找 別人的 id 找不到就不動
  * 整批重新編號 排序值重複的舊資料也順便整理成畫面上的順序
  */
-export async function moveWithin(table: OrderedTable, scope: SQL, id: number, direction: Direction): Promise<void> {
+export async function moveWithin(table: OrderedTable, userId: string, scope: SQL, id: number, direction: Direction): Promise<void> {
   await db().transaction(async (tx) => {
+    // 先鎖使用者 兩個分頁同時排時一個一個來 才不會寫出重複的排序值
+    await lockUserRow(tx, userId, "no key update");
     const rows = await tx.select({ id: table.id, sortOrder: table.sortOrder }).from(table).where(scope).orderBy(asc(table.sortOrder), asc(table.id));
     const order = moveInOrder(
       rows.map((row) => row.id),
@@ -61,10 +65,8 @@ export async function moveWithin(table: OrderedTable, scope: SQL, id: number, di
       direction,
     );
     if (!order) return;
-    const current = new Map(rows.map((row) => [row.id, row.sortOrder]));
-    for (const [sortOrder, rowId] of order.entries()) {
-      if (current.get(rowId) !== sortOrder) await tx.update(table).set({ sortOrder }).where(eq(table.id, rowId));
-    }
+    const changed = changedPositions(order, new Map(rows.map((row) => [row.id, row.sortOrder])));
+    if (changed.size > 0) await tx.update(table).set({ sortOrder: integerById(table.id, changed) }).where(and(scope, inArray(table.id, [...changed.keys()])));
   });
 }
 

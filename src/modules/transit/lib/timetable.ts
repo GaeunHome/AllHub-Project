@@ -1,4 +1,4 @@
-import { DAY_MS } from "@/core/time";
+import { DAY_MS, taipeiInstant } from "@/core/time";
 import { asArray, asRecord, numberOf, text } from "@/core/json";
 import { clockMinutes, serviceWeekday } from "./clock";
 
@@ -17,7 +17,7 @@ export type MetroLine = { id: string; stationIds: string[] };
 const OVERNIGHT_BEFORE_MINUTES = 180;
 
 /** 時刻表的時間都是台灣時間 */
-const stamp = (date: string, minutes: number) => Date.parse(`${date}T00:00:00+08:00`) + minutes * 60_000;
+const stamp = (date: string, minutes: number) => taipeiInstant(date).getTime() + minutes * 60_000;
 
 const zhName = (value: unknown) => text(asRecord(value)?.Zh_tw);
 

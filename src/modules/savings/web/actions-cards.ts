@@ -2,12 +2,13 @@
 
 import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
+import { formFields } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { formatSlashDate } from "../lib/dates";
 import { formatTwd } from "../lib/money";
 import { savingsTags } from "../service/cache-tags";
 import { enterCardBill, payCard } from "../service/cards";
-import { attempt, readFields } from "./action-helpers";
+import { attempt } from "./action-helpers";
 
 // 信用卡的填帳單與已繳
 
@@ -24,7 +25,7 @@ function billDifferenceText(difference: number): string {
 export async function enterCardBillAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("savings");
   return attempt("填帳單", async () => {
-    const { bill, card, difference } = await enterCardBill(userId, readFields(formData, CARD_BILL_FIELDS));
+    const { bill, card, difference } = await enterCardBill(userId, formFields(formData, CARD_BILL_FIELDS));
     updateTags(savingsTags.bills, savingsTags.transactions);
     return `已記下${card.name} ${formatSlashDate(bill.statementDate)} 結帳的帳單 ${formatTwd(bill.amount)}${billDifferenceText(difference)}`;
   });
@@ -33,7 +34,7 @@ export async function enterCardBillAction(_prev: FormState, formData: FormData):
 export async function payCardAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("savings");
   return attempt("記下繳卡費", async () => {
-    const { transaction, card, bill, difference } = await payCard(userId, readFields(formData, PAY_CARD_FIELDS));
+    const { transaction, card, bill, difference } = await payCard(userId, formFields(formData, PAY_CARD_FIELDS));
     // 一起填了帳單時帳單也變了
     updateTags(...(bill === null ? [savingsTags.transactions] : [savingsTags.bills, savingsTags.transactions]));
     // 跟按鈕一樣寫已繳

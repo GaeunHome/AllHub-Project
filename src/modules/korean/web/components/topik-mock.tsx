@@ -12,7 +12,7 @@ import { InfoTip } from "@/core/ui/info-tip";
 import { useClockStep } from "@/core/ui/live-clock";
 import { useToast } from "@/core/ui/toast";
 import type { TopikItem } from "../../lib/topik";
-import { SECTION_LABELS, SPEAKER_PITCH, answerItemId, formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type TopikSection } from "../../lib/topik-rules";
+import { SECTION_LABELS, SPEAKER_PITCH, answerItemId, formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type ExamClock, type TopikSection } from "../../lib/topik-rules";
 import { addPendingProgress, flushPending } from "../pending-answers";
 import { useKoreanVoice } from "../speech";
 import { clearMockSession, parseMockSession, rawMockSession, sameExam, writeMockSession, type MockSession } from "../topik-session";
@@ -215,29 +215,53 @@ type MockExamProps = {
   onSubmit: (timeUp: boolean) => void;
 };
 
-function MockExam({ userId, paper, session, setSession, playing, submittedRef, onGoTo, onPlay, onSubmit }: MockExamProps) {
+/** 倒數自己每秒重畫 作答畫面只在作答 換題與標記時重畫 時間到自動交卷 */
+function ExamTimer({ clock, onSubmit }: { clock: ExamClock; onSubmit: (timeUp: boolean) => void }) {
   const now = useClockStep(1000);
+  const left = now === null ? clock.leftMs : remainingMs(clock, now);
+  useEffect(() => {
+    if (now !== null && isTimeUp(clock, now)) onSubmit(true);
+  }, [now, clock, onSubmit]);
+  return (
+    <span className="kr-topik-timer" role="timer" aria-label="剩下的時間" data-low={left < 5 * 60_000 ? "" : undefined}>
+      {formatClock(left)}
+    </span>
+  );
+}
+
+/** 交卷視窗裡的剩下時間 視窗開著時才算繪 */
+function ExamTimeLeft({ clock }: { clock: ExamClock }) {
+  const now = useClockStep(1000);
+  return formatClock(now === null ? clock.leftMs : remainingMs(clock, now));
+}
+
+/** 定時把剩下的時間存起來 不畫東西 作答畫面才不用跟著重畫 */
+function MockAutosave({ save }: { save: () => void }) {
+  const slot = useClockStep(SAVE_EVERY_MS);
+  useEffect(() => {
+    if (slot !== null) save();
+  }, [slot, save]);
+  return null;
+}
+
+function MockExam({ userId, paper, session, setSession, playing, submittedRef, onGoTo, onPlay, onSubmit }: MockExamProps) {
   const dialog = useDialog();
   const [tab, setTab] = useState<TopikSection | null>(null);
   const latest = useRef(session);
   const hiddenAt = useRef<number | null>(null);
   const item = paper.items[session.current];
-  const left = now === null ? session.clock.leftMs : remainingMs(session.clock, now);
-  const saveSlot = now === null ? null : Math.floor(now / SAVE_EVERY_MS);
   const answered = paper.items.filter((entry) => entry.id in session.chosen).length;
   const sectionItems = (section: TopikSection) => paper.items.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.section === section);
   const shownTab = tab ?? item.section;
 
-  // 作答一改就存 也定時存剩下的時間 存的時鐘一律是暫停的
+  // 存的時鐘一律是暫停的 作答一改就存 剩下的時間由 MockAutosave 定時存
+  const save = useCallback(() => {
+    if (!submittedRef.current) writeMockSession(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
+  }, [userId, submittedRef]);
   useEffect(() => {
     latest.current = session;
-    if (!submittedRef.current) writeMockSession(userId, { ...session, clock: pauseClock(session.clock, Date.now()) });
-  }, [userId, session, saveSlot, submittedRef]);
-
-  // 時間到自動交卷
-  useEffect(() => {
-    if (now !== null && isTimeUp(session.clock, now)) onSubmit(true);
-  }, [now, session.clock, onSubmit]);
+    save();
+  }, [session, save]);
 
   // 離開這一頁 關掉分頁或 Activity 藏起頁面時暫停計時 回來時把藏起來的時間補回去
   useEffect(() => {
@@ -288,9 +312,8 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
             </span>
           </span>
         </div>
-        <span className="kr-topik-timer" role="timer" aria-label="剩下的時間" data-low={left < 5 * 60_000 ? "" : undefined}>
-          {formatClock(left)}
-        </span>
+        <ExamTimer clock={session.clock} onSubmit={onSubmit} />
+        <MockAutosave save={save} />
         <button {...dialog.triggerProps} className="btn-secondary btn-sm">
           交卷
         </button>
@@ -375,7 +398,9 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
         <div className="stack">
           <p>{answered < paper.items.length ? `還有 ${paper.items.length - answered} 題沒答。` : "每一題都答了。"}</p>
           {session.flags.length > 0 && <p>標記了 {session.flags.length} 題。</p>}
-          <p>交卷後就不能再改，剩下的時間是 {formatClock(left)}。</p>
+          <p>
+            交卷後就不能再改，剩下的時間是 <ExamTimeLeft clock={session.clock} />。
+          </p>
           <div className="button-row justify-end">
             <button type="button" className="btn-secondary" onClick={dialog.close}>
               繼續作答

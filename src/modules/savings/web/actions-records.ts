@@ -2,12 +2,12 @@
 
 import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
-import { INVALID_FORM_MESSAGE, formId, formText } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFields, formId, formText } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { formatSignedTwd, formatTwd } from "../lib/money";
 import { savingsTags } from "../service/cache-tags";
 import { addTransaction, allocateSalary, deleteTransaction, updateBalance, updateTransaction } from "../service/transactions";
-import { attempt, describeEntry, readFields, readNames, remove } from "./action-helpers";
+import { attempt, describeEntry, readNames, remove } from "./action-helpers";
 
 // 記一筆 修改與刪除紀錄 更新餘額與發薪分配
 
@@ -18,7 +18,7 @@ export async function addTransactionAction(_prev: FormState, formData: FormData)
   const { id: userId } = await requireModule("savings");
   return attempt("記帳", async () => {
     const names = await readNames(userId);
-    const entry = await addTransaction(userId, readFields(formData, ENTRY_FIELDS));
+    const entry = await addTransaction(userId, formFields(formData, ENTRY_FIELDS));
     updateTags(savingsTags.transactions);
     return `${entry.kind === "transfer" ? "已轉帳" : "已記錄"}：${describeEntry(entry, names)}`;
   });
@@ -30,7 +30,7 @@ export async function updateTransactionAction(_prev: FormState, formData: FormDa
   if (id === null) return { error: INVALID_FORM_MESSAGE };
   return attempt("儲存紀錄", async () => {
     const names = await readNames(userId);
-    const entry = await updateTransaction(userId, id, readFields(formData, ENTRY_FIELDS));
+    const entry = await updateTransaction(userId, id, formFields(formData, ENTRY_FIELDS));
     updateTags(savingsTags.transactions);
     return `已儲存：${describeEntry(entry, names)}`;
   });
@@ -64,7 +64,7 @@ export async function allocateSalaryAction(_prev: FormState, formData: FormData)
   const transfers = accountIds.map((accountId, i) => ({ accountId, amount: amounts[i].trim() === "" ? "0" : amounts[i] }));
   return attempt("入帳並分配", async () => {
     const names = await readNames(userId, { categories: false });
-    const fields = readFields(formData, SALARY_FIELDS);
+    const fields = formFields(formData, SALARY_FIELDS);
     const result = await allocateSalary(userId, { ...fields, transfers });
     // 從待處理確認時也推了固定收支的游標
     updateTags(...(fields.ruleId.trim() === "" ? [savingsTags.transactions] : [savingsTags.transactions, savingsTags.recurring]));

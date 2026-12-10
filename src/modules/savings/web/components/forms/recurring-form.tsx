@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useReducer, useState, type Dispatch, type ReactNode } from "react";
+import { taipeiInstant } from "@/core/time";
 import { useDialogForm } from "@/core/ui/dialog";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
@@ -81,7 +82,7 @@ export function RecurringForm(props: RecurringFormProps) {
   const isRegular = form.type === "regular";
   const cannotRegular = isRegular && (holdings.length === 0 || deposits.length === 0);
   // 新增的從今天起算 之前的日期不補 用伺服器給的台北今天才跟伺服器算的一樣
-  const createdAt = rule ? new Date(rule.createdAt) : new Date(`${today}T00:00:00+08:00`);
+  const createdAt = rule ? new Date(rule.createdAt) : taipeiInstant(today);
   const startMonth = form.intervalMonths === 1 ? null : monthToDate(form.startMonth);
   const next =
     rule && !rule.active

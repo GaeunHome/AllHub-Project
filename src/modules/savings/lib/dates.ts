@@ -1,4 +1,4 @@
-import { addDaysToKey, daysBetweenKeys, isRealDateKey, taipeiDateKey, weekdayOfKey } from "@/core/time";
+import { addDaysToKey, daysBetweenKeys, isRealDateKey, taipeiDateKey, weekdayNameOfKey, weekdayOfKey } from "@/core/time";
 import type { MonthKey } from "./month";
 
 /** 台北時間的 YYYY-MM-DD 字串 跟資料庫的 date 欄位與日期輸入框同一種格式 */
@@ -6,8 +6,6 @@ export type DateKey = string;
 
 // 更早的日期多半是打錯 資料庫也有同樣的 check
 export const MIN_DATE: DateKey = "2000-01-01";
-
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
 // 伺服器是 UTC 晚上八點後會差一天 所以今天用台北時間算
 export const taipeiToday: (now: Date) => DateKey = taipeiDateKey;
@@ -25,7 +23,7 @@ export function parseDate(raw: unknown): DateKey | null {
 /** 月日加上括號裡的星期 */
 export function formatDay(date: DateKey): string {
   const [, month, day] = date.split("-").map(Number);
-  return `${month} 月 ${day} 日（${WEEKDAYS[weekdayOfDate(date)]}）`;
+  return `${month} 月 ${day} 日（${weekdayNameOfKey(date)}）`;
 }
 
 /** 跟 reference 不同年時寫出年份 才不會看錯是哪一年 */
