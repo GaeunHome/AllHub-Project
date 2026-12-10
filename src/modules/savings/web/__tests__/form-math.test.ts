@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceHint, choosableAccounts, defaultIncomeCategory, salaryFormReducer, salaryPreview, suggestLines } from "../form-math";
+import { balanceHint, choosableAccounts, defaultIncomeCategory, salaryFormReducer, salaryPreview, splitPreview, suggestLines } from "../form-math";
 
 describe("更新餘額的說明", () => {
   it("輸入銀行 App 上的餘額：寫出要記的調整是實際減記錄的（12,000 → 11,650 是 -$350）", () => {
@@ -138,5 +138,23 @@ describe("choosableAccounts：表單裡選得到的帳戶", () => {
   it("修改舊紀錄或固定收支：它原本的帳戶（轉出或轉入）停用了也留著，儲存時才不會默默換掉；其他停用的不列", () => {
     expect(choosableAccounts(ACCOUNTS, 4, null).map((account) => account.id)).toEqual([1, 3, 4]);
     expect(choosableAccounts(ACCOUNTS, 1, 2).map((account) => account.id)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("splitPreview：股票分割視窗的試算（總成本不變，均價跟著重算）", () => {
+  it("500 股、總成本 60,250 分割 1 股變成 4 股_股數 500 → 2,000，均價 $120.50 → $30.13（30.125 四捨五入到分）", () => {
+    expect(splitPreview({ shares: 500, cost: 60_250 }, "split", "4")).toEqual({ shares: "500", average: "$120.50", after: { shares: "2,000", average: "$30.13" } });
+  });
+
+  it("2,000 股、總成本 60,250 反分割 4 股併成 1 股_股數 2,000 → 500，均價 $30.13 → $120.50", () => {
+    expect(splitPreview({ shares: 2000, cost: 60_250 }, "reverse", "4")).toEqual({ shares: "2,000", average: "$30.13", after: { shares: "500", average: "$120.50" } });
+  });
+
+  it("1,003 股、總成本 100,000 反分割 10 股併成 1 股_零股捨去剩 100 股，均價 $1,000.00", () => {
+    expect(splitPreview({ shares: 1003, cost: 100_000 }, "reverse", "10").after).toEqual({ shares: "100", average: "$1,000.00" });
+  });
+
+  it.each(["", "1", "2.5", "abc"])("比例 %j 還沒填或伺服器不收_沒有換算後的值", (ratio) => {
+    expect(splitPreview({ shares: 500, cost: 60_250 }, "split", ratio).after).toBeNull();
   });
 });

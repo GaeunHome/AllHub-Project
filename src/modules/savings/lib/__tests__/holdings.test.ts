@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsWithHoldings, estimateRegularBuy, investmentTotals, removedCost, tradeNote, valueHolding, type HoldingLike } from "../holdings";
+import { accountsWithHoldings, estimateRegularBuy, investmentTotals, removedCost, splitShares, tradeNote, valueHolding, type HoldingLike } from "../holdings";
 import type { Quote } from "../quotes";
 
 const holding = (values: Partial<HoldingLike> & Pick<HoldingLike, "symbol" | "shares" | "cost">): HoldingLike => ({ id: 1, accountId: 7, name: values.symbol, sortOrder: 0, ...values });
@@ -127,5 +127,23 @@ describe("estimateRegularBuy（定期定額確認前先估股數與成本）", (
 describe("tradeNote（買賣紀錄沒填備註時的寫法）", () => {
   it("SPEC 的寫法：買進 006208 12 股、賣出時寫賣出", () => {
     expect([tradeNote("buy", "006208", 12), tradeNote("sell", "0050", 5)]).toEqual(["買進 006208 12 股", "賣出 0050 5 股"]);
+  });
+});
+
+describe("splitShares（股票分割：股數照比例換算，不是整數時無條件捨去）", () => {
+  it("分割 1 股變成 4 股：500 股_2,000 股", () => {
+    expect(splitShares(500, { kind: "split", ratio: 4 })).toBe(2000);
+  });
+
+  it("反分割 4 股併成 1 股：2,000 股_500 股", () => {
+    expect(splitShares(2000, { kind: "reverse", ratio: 4 })).toBe(500);
+  });
+
+  it.each([
+    [1003, 10, 100],
+    [7, 2, 3],
+    [3, 4, 0],
+  ])("反分割：%i 股每 %i 股併成 1 股_%i 股（零股無條件捨去，照券商處理）", (shares, ratio, expected) => {
+    expect(splitShares(shares, { kind: "reverse", ratio })).toBe(expected);
   });
 });

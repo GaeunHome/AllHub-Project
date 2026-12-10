@@ -1,11 +1,14 @@
 import { formatSlashDate, type DateKey } from "../lib/dates";
+import { parseSplitFields, type SplitKind } from "../lib/holding-fields";
+import { splitShares } from "../lib/holdings";
 import type { CategoryKind, RecurringMode } from "../lib/kinds";
 import { suggestAllocation, type AccountBalance, type AllocationLine } from "../lib/ledger";
-import { formatSignedTwd } from "../lib/money";
+import { formatNumber, formatSignedTwd } from "../lib/money";
 import { addMonths, dateToMonth, monthIndex } from "../lib/month";
 import { firstPeriod, nextRunDate, occurrenceDate, scheduledDate, type RecurringLike } from "../lib/recurring";
 import { amountFromText } from "../lib/validation";
 import type { SalaryAccountOption } from "./components/forms/options";
+import { averagePriceText } from "./format";
 
 // 視窗裡的即時試算與預設值 送出後一律以伺服器的驗證與計算為準
 
@@ -15,6 +18,20 @@ export function balanceHint(balance: number, text: string): string {
   if (figure === null) return "差額會記成一筆今天的「調整」，不算收入也不算支出。";
   if (figure === balance) return "跟記錄的一樣，不會多記一筆。";
   return `會記一筆今天的調整：${formatSignedTwd(figure - balance)}`;
+}
+
+/** 股數與均價換算前後的寫法 比例還沒填或伺服器不收時 after 是 null 均價在 0 股時是 null */
+export type SplitPreview = { shares: string; average: string | null; after: { shares: string; average: string | null } | null };
+
+/** 總成本不變 所以均價跟著股數重算 規則跟伺服器同一套 */
+export function splitPreview(holding: { shares: number; cost: number }, kind: SplitKind, ratioText: string): SplitPreview {
+  const parsed = parseSplitFields({ kind, ratio: ratioText });
+  const shares = parsed.ok ? splitShares(holding.shares, parsed.value) : null;
+  return {
+    shares: formatNumber(holding.shares),
+    average: averagePriceText(holding),
+    after: shares === null ? null : { shares: formatNumber(shares), average: averagePriceText({ shares, cost: holding.cost }) },
+  };
 }
 
 /** 選項都是啟用中的帳戶 薪水還沒填時用 0 試算 */

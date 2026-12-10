@@ -5,7 +5,7 @@ import { savingsAccounts, savingsHoldings, savingsRecurring } from "../../data/s
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import type { Quote } from "../../lib/quotes";
-import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
+import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, splitHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
 import { accountMonthFlows } from "../flows";
@@ -128,6 +128,98 @@ describe("updateHolding 與 deleteHolding", () => {
     expect(await userError(updateHolding(me, theirs.id, { shares: "1", cost: "1" }))).toBe(HOLDING_NOT_FOUND);
     expect(await deleteHolding(me, theirs.id)).toBeNull();
     expect(await holdingOf(theirs.id)).toMatchObject({ shares: 12, cost: 3000 });
+  });
+});
+
+describe("splitHolding（股票分割：股數照比例換算、總成本不變，不產生紀錄）", () => {
+  async function splitSetup(shares: number, cost: number) {
+    const bank = await insertAccount({ name: "台銀" });
+    const broker = await insertAccount({ name: "臺銀證券", kind: "investment" });
+    const etf = await insertHolding({ accountId: broker.id, shares, cost });
+    return { bank, broker, etf };
+  }
+
+  it("500 股、總成本 60,250 分割 1 股變成 4 股_2,000 股，總成本照舊 60,250；回傳換算前的股數；不產生紀錄", async () => {
+    const { etf } = await splitSetup(500, 60_250);
+
+    const result = await splitHolding(me, etf.id, { kind: "split", ratio: "4" });
+
+    expect(result).toMatchObject({ before: 500, holding: { id: etf.id, shares: 2000, cost: 60_250 } });
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 2000, cost: 60_250 });
+    expect(await transactions()).toEqual([]);
+  });
+
+  it("反分割：2,000 股每 4 股併成 1 股_500 股；1,003 股每 10 股併成 1 股_零股捨去剩 100 股；總成本都不變", async () => {
+    const { etf } = await splitSetup(2000, 60_250);
+    await splitHolding(me, etf.id, { kind: "reverse", ratio: "4" });
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 500, cost: 60_250 });
+
+    await getDb().update(savingsHoldings).set({ shares: 1003, cost: 100_000 }).where(eq(savingsHoldings.id, etf.id));
+    await splitHolding(me, etf.id, { kind: "reverse", ratio: "10" });
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 100, cost: 100_000 });
+  });
+
+  it("這一檔的定期定額不用改：規則照舊", async () => {
+    const { bank, broker, etf } = await splitSetup(500, 60_250);
+    const [rule] = await getDb()
+      .insert(savingsRecurring)
+      .values({ userId: me, kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, amount: 5000, dayOfMonth: 5, mode: "confirm" })
+      .returning();
+
+    await splitHolding(me, etf.id, { kind: "split", ratio: "4" });
+
+    expect((await getDb().select().from(savingsRecurring).where(eq(savingsRecurring.id, rule.id)))[0]).toEqual(rule);
+  });
+
+  it("換算後不到 1 股或超過 10 億股_擋下，股數不變", async () => {
+    const { etf } = await splitSetup(3, 300);
+    expect(await userError(splitHolding(me, etf.id, { kind: "reverse", ratio: "4" }))).toContain("不到 1 股");
+
+    await getDb().update(savingsHoldings).set({ shares: 600_000_000 }).where(eq(savingsHoldings.id, etf.id));
+    expect(await userError(splitHolding(me, etf.id, { kind: "split", ratio: "2" }))).toContain("10 億股");
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 600_000_000, cost: 300 });
+  });
+
+  it("比例不對（1、小數）_擋下，股數不變", async () => {
+    const { etf } = await splitSetup(500, 60_250);
+
+    for (const ratio of ["1", "2.5"]) expect(await userError(splitHolding(me, etf.id, { kind: "split", ratio }))).toContain("比例");
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 500, cost: 60_250 });
+  });
+
+  it("投資帳戶停用了_不能分割（跟修改持股一樣），資料不變", async () => {
+    const { broker, etf } = await splitSetup(500, 60_250);
+    await getDb().update(savingsAccounts).set({ active: false }).where(eq(savingsAccounts.id, broker.id));
+
+    expect(await userError(splitHolding(me, etf.id, { kind: "split", ratio: "4" }))).toBe("這個帳戶已停用，請先恢復");
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 500 });
+  });
+
+  it("別人的持股（IDOR）_當作找不到，他的股數與成本不變；id 不是資料 id 也是找不到", async () => {
+    const theirBroker = await insertAccount({ name: "別人的證券", kind: "investment", userId: other });
+    const theirs = await insertHolding({ userId: other, accountId: theirBroker.id, shares: 500, cost: 60_250 });
+
+    expect(await userError(splitHolding(me, theirs.id, { kind: "split", ratio: "4" }))).toBe(HOLDING_NOT_FOUND);
+    expect(await userError(splitHolding(me, 0, { kind: "split", ratio: "4" }))).toBe(HOLDING_NOT_FOUND);
+    expect(await holdingOf(theirs.id)).toMatchObject({ shares: 500, cost: 60_250 });
+  });
+
+  it("先鎖使用者、再鎖帳戶（for share）、最後鎖持股（for update），然後才改股數", async () => {
+    const { etf } = await splitSetup(500, 60_250);
+    const statements = logQueries(getDb());
+
+    await splitHolding(me, etf.id, { kind: "split", ratio: "4" });
+
+    const at = (pattern: RegExp) => statements.findIndex((sql) => pattern.test(sql));
+    const order = [
+      at(/^begin$/),
+      at(/from "core_users" where .* for key share$/i),
+      at(/from "savings_accounts" where .* for share$/i),
+      at(/from "savings_holdings" where .* for update$/i),
+      at(/^update "savings_holdings"/i),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 });
 

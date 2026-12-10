@@ -17,7 +17,7 @@ const categories = mocksOf(await import("../../service/categories"), "listCatego
 const setup = mocksOf(await import("../../service/setup"), "setupDefaults");
 const transactions = mocksOf(await import("../../service/transactions"), "addTransaction", "updateTransaction", "deleteTransaction", "updateBalance", "allocateSalary");
 const recurring = mocksOf(await import("../../service/recurring"), "createRecurring", "updateRecurring", "setRecurringActive", "deleteRecurring", "confirmOccurrence", "skipOccurrence");
-const holdings = mocksOf(await import("../../service/holdings"), "listHoldings", "addHolding", "updateHolding", "deleteHolding", "buyHolding", "sellHolding");
+const holdings = mocksOf(await import("../../service/holdings"), "listHoldings", "addHolding", "updateHolding", "splitHolding", "deleteHolding", "buyHolding", "sellHolding");
 const cards = mocksOf(await import("../../service/cards"), "payCard", "enterCardBill");
 const actions = { ...(await import("../actions")), ...(await import("../actions-records")), ...(await import("../actions-recurring")), ...(await import("../actions-investments")), ...(await import("../actions-cards")) };
 
@@ -57,6 +57,7 @@ beforeEach(() => {
   holdings.listHoldings.mockResolvedValue([HOLDING]);
   holdings.addHolding.mockResolvedValue(HOLDING);
   holdings.updateHolding.mockResolvedValue(HOLDING);
+  holdings.splitHolding.mockResolvedValue({ holding: { ...HOLDING, shares: 124 }, before: 31 });
   holdings.deleteHolding.mockResolvedValue("006208 富邦台50");
   holdings.buyHolding.mockResolvedValue({ holding: HOLDING, transaction: TRADE });
   holdings.sellHolding.mockResolvedValue({ holding: HOLDING, transaction: { ...TRADE, shares: -5 } });
@@ -100,6 +101,8 @@ describe("理財的 Server Action：寫入成功後用 updateTag 讓改到的表
     ["deleteRecurringAction", ["savings:recurring", "savings:transactions"], () => actions.deleteRecurringAction({}, form({ id: "30" }))],
     ["createHoldingAction", ["savings:holdings"], () => actions.createHoldingAction({}, form({ accountId: "4", symbol: "006208", shares: "12", cost: "3000" }))],
     ["updateHoldingAction", ["savings:holdings"], () => actions.updateHoldingAction({}, form({ id: "21", shares: "31", cost: "7916" }))],
+    // 只改持股的股數 定期定額與買賣紀錄不動
+    ["splitHoldingAction", ["savings:holdings"], () => actions.splitHoldingAction({}, form({ id: "21", kind: "split", ratio: "4" }))],
     // 定期定額跟著刪 買賣紀錄的代號是讀取時 join 的
     ["deleteHoldingAction", ["savings:holdings", "savings:recurring", "savings:transactions"], () => actions.deleteHoldingAction({}, form({ id: "21" }))],
     ["buyHoldingAction", ["savings:holdings", "savings:transactions"], () => actions.buyHoldingAction({}, form({ holdingId: "21", fromAccountId: "1", shares: "19", amount: "4916", date: "2026-10-05" }))],

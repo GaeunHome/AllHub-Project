@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHoldingFields, parseHoldingUpdateFields, parseTradeFields } from "../holding-fields";
+import { parseHoldingFields, parseHoldingUpdateFields, parseSplitFields, parseTradeFields } from "../holding-fields";
 import { NOT_FOUND } from "../validation";
 
 const TODAY = "2026-10-14";
@@ -55,5 +55,20 @@ describe("parseTradeFields（買進與賣出）", () => {
     [{ date: "2026-10-15" }, "buy", "未來"],
   ] as const)("%j（%s）_錯誤提到「%s」", (fields, side, keyword) => {
     expect(parseTradeFields(trade(fields), side, TODAY)).toEqual({ ok: false, error: expect.stringContaining(keyword) });
+  });
+});
+
+describe("parseSplitFields（股票分割：分割是 1 股變成 N 股，反分割是 N 股併成 1 股）", () => {
+  it("分割 1 股變成 4 股、反分割 4 股併成 1 股；前後的空白不算", () => {
+    expect(parseSplitFields({ kind: "split", ratio: " 4 " })).toEqual({ ok: true, value: { kind: "split", ratio: 4 } });
+    expect(parseSplitFields({ kind: "reverse", ratio: "4" })).toEqual({ ok: true, value: { kind: "reverse", ratio: 4 } });
+  });
+
+  it.each(["", "1", "0", "-4", "2.5", "4.0", "四", "1000000", "99999999999999999999"])("比例 %j_擋下，錯誤提到比例（N 要是 2 以上的整數，太大的是打錯）", (ratio) => {
+    expect(parseSplitFields({ kind: "split", ratio })).toEqual({ ok: false, error: expect.stringContaining("比例") });
+  });
+
+  it.each(["", "merge", "SPLIT"])("種類 %j 不是分割或反分割（表單被改過）_擋下", (kind) => {
+    expect(parseSplitFields({ kind, ratio: "4" })).toMatchObject({ ok: false });
   });
 });

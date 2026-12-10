@@ -1,7 +1,8 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
+import { formatNumber } from "./money";
 import { normalizeSymbol } from "./quotes";
-import { NOT_FOUND, labelled, parseAmount, parseBalance, parseEntryDate, parseNote, parseRowId, parseShares, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, labelled, oneOf, parseAmount, parseBalance, parseEntryDate, parseNote, parseRowId, parseShares, requiredId, type Fields } from "./validation";
 
 // 持股與買進賣出的表單
 
@@ -29,6 +30,27 @@ export function parseHoldingUpdateFields(fields: Fields<"shares" | "cost">): Par
   const cost = labelled("總成本", parseBalance(fields.cost));
   if (!cost.ok) return cost;
   return ok({ shares: shares.value, cost: cost.value });
+}
+
+/** split 是 1 股變成 ratio 股 reverse 是 ratio 股併成 1 股 */
+export const SPLIT_KINDS = ["split", "reverse"] as const;
+export type SplitKind = (typeof SPLIT_KINDS)[number];
+export type SplitInput = { kind: SplitKind; ratio: number };
+
+// 實際的分割比例最多幾十 再大多半是多打了幾個 0
+export const MAX_SPLIT_RATIO = 1000;
+const RATIO_PATTERN = /^\d+$/;
+
+export function parseSplitFields(fields: Fields<"kind" | "ratio">): Parsed<SplitInput> {
+  const kind = oneOf(SPLIT_KINDS, fields.kind);
+  if (kind === null) return fail("分割的種類不正確");
+  const text = fields.ratio.trim();
+  if (text === "") return fail("請輸入比例");
+  if (!RATIO_PATTERN.test(text)) return fail("比例只能是整數");
+  const ratio = Number(text);
+  if (ratio < 2) return fail("比例至少是 2");
+  if (ratio > MAX_SPLIT_RATIO) return fail(`比例不能超過 ${formatNumber(MAX_SPLIT_RATIO)}`);
+  return ok({ kind, ratio });
 }
 
 /** accountId 買進是扣款的帳戶 賣出是入帳的帳戶 amount 是實際扣款或入帳 含手續費 */

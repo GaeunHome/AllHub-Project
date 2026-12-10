@@ -21,7 +21,7 @@ const categories = mocksOf(await import("../../service/categories"), "listCatego
 const setup = mocksOf(await import("../../service/setup"), "setupDefaults");
 const transactions = mocksOf(await import("../../service/transactions"), "addTransaction", "updateTransaction", "deleteTransaction", "updateBalance", "allocateSalary");
 const recurring = mocksOf(await import("../../service/recurring"), "createRecurring", "updateRecurring", "setRecurringActive", "deleteRecurring", "confirmOccurrence", "skipOccurrence");
-const holdings = mocksOf(await import("../../service/holdings"), "listHoldings", "addHolding", "updateHolding", "deleteHolding", "buyHolding", "sellHolding");
+const holdings = mocksOf(await import("../../service/holdings"), "listHoldings", "addHolding", "updateHolding", "splitHolding", "deleteHolding", "buyHolding", "sellHolding");
 const cards = mocksOf(await import("../../service/cards"), "payCard", "enterCardBill");
 const services = [accounts, categories, setup, transactions, recurring, holdings, cards];
 const allMocks = () => services.flatMap((service) => Object.values(service));
@@ -151,6 +151,7 @@ beforeEach(() => {
   holdings.listHoldings.mockResolvedValue([holding()]);
   holdings.addHolding.mockResolvedValue(holding({ shares: 12, cost: 3000 }));
   holdings.updateHolding.mockResolvedValue(holding());
+  holdings.splitHolding.mockResolvedValue({ holding: holding({ shares: 124 }), before: 31 });
   holdings.deleteHolding.mockResolvedValue("006208 富邦台50");
   holdings.buyHolding.mockResolvedValue({ holding: holding(), transaction: tx({ kind: "transfer", counterAccountId: 4, categoryId: null, amount: 4916, holdingId: 21, shares: 19, costChange: 4916 }) });
   holdings.sellHolding.mockResolvedValue({ holding: holding(), transaction: tx({ kind: "transfer", accountId: 4, counterAccountId: 1, categoryId: null, amount: 1300, holdingId: 21, shares: -5, costChange: -1250 }) });
@@ -186,6 +187,7 @@ const CASES: [string, Action, () => FormData, Mock][] = [
   ["skipOccurrenceAction", actions.skipOccurrenceAction, () => form({ ruleId: "30", period: "2026-10" }), recurring.skipOccurrence],
   ["createHoldingAction", actions.createHoldingAction, () => form(HOLDING_FIELDS), holdings.addHolding],
   ["updateHoldingAction", actions.updateHoldingAction, () => form({ id: "21", shares: "31", cost: "7,916" }), holdings.updateHolding],
+  ["splitHoldingAction", actions.splitHoldingAction, () => form({ id: "21", kind: "split", ratio: "4" }), holdings.splitHolding],
   ["deleteHoldingAction", actions.deleteHoldingAction, () => form({ id: "21" }), holdings.deleteHolding],
   ["buyHoldingAction", actions.buyHoldingAction, () => form(BUY_FIELDS), holdings.buyHolding],
   ["sellHoldingAction", actions.sellHoldingAction, () => form(SELL_FIELDS), holdings.sellHolding],
@@ -247,6 +249,7 @@ describe("id 與旗標的檢查：Server Action 可以被直接 POST", () => {
     ["setRecurringActiveAction", actions.setRecurringActiveAction, (id) => form({ id, active: "true" })],
     ["deleteRecurringAction", actions.deleteRecurringAction, (id) => form({ id })],
     ["updateHoldingAction", actions.updateHoldingAction, (id) => form({ id, shares: "1", cost: "1" })],
+    ["splitHoldingAction", actions.splitHoldingAction, (id) => form({ id, kind: "split", ratio: "4" })],
     ["deleteHoldingAction", actions.deleteHoldingAction, (id) => form({ id })],
   ];
 
@@ -441,6 +444,7 @@ describe("持股、買賣、待處理與繳卡費：FormData 的欄位名稱照 
   it.each([
     ["createHoldingAction", () => actions.createHoldingAction({}, form(HOLDING_FIELDS)), () => holdings.addHolding, [HOLDING_FIELDS]],
     ["updateHoldingAction", () => actions.updateHoldingAction({}, form({ id: "21", shares: "31", cost: "7,916" })), () => holdings.updateHolding, [21, { shares: "31", cost: "7,916" }]],
+    ["splitHoldingAction", () => actions.splitHoldingAction({}, form({ id: "21", kind: "reverse", ratio: "4" })), () => holdings.splitHolding, [21, { kind: "reverse", ratio: "4" }]],
     ["buyHoldingAction", () => actions.buyHoldingAction({}, form(BUY_FIELDS)), () => holdings.buyHolding, [BUY_FIELDS]],
     ["sellHoldingAction", () => actions.sellHoldingAction({}, form(SELL_FIELDS)), () => holdings.sellHolding, [SELL_FIELDS]],
     ["confirmOccurrenceAction", () => actions.confirmOccurrenceAction({}, form(CONFIRM_FIELDS)), () => recurring.confirmOccurrence, [CONFIRM_FIELDS]],

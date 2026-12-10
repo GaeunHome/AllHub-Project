@@ -1,4 +1,5 @@
 import type { DateKey } from "./dates";
+import type { SplitInput } from "./holding-fields";
 import { formatNumber } from "./money";
 import type { Quote } from "./quotes";
 
@@ -82,6 +83,11 @@ export function investmentTotals(holdings: HoldingLike[], quotes: readonly Quote
 export function removedCost(holding: Pick<HoldingLike, "shares" | "cost">, sold: number): number {
   if (sold >= holding.shares) return holding.cost;
   return mulDivRound(holding.cost, sold, holding.shares);
+}
+
+/** 總成本不變 反分割不是整數的零股無條件捨去 照券商另外處理 */
+export function splitShares(shares: number, { kind, ratio }: SplitInput): number {
+  return kind === "split" ? shares * ratio : Math.floor(shares / ratio);
 }
 
 /**
