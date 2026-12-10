@@ -88,6 +88,24 @@ export function nextCard(card: CardState, rating: Rating, now: Date): CardState 
   return { ...next, reps: card.reps + 1 };
 }
 
+/** 文法複習沒有四個按鈕 1 忘記 2 困難 3 記得 照第一次答對幾題算 */
+export type GrammarRating = 1 | 2 | 3;
+
+/** 全對是記得 錯一題是困難 錯兩題以上是忘記 */
+export function grammarRating(right: number, total: number): GrammarRating {
+  const wrong = total - right;
+  return wrong <= 0 ? 3 : wrong === 1 ? 2 : 1;
+}
+
+/** 課及格了就是會了 直接當成畢業的複習卡 不走單字的分鐘步驟 */
+export const passedGrammarCard = (passedAt: Date): CardState => ({ ...NEW_CARD, state: 1, intervalDays: GRADUATING_DAYS, dueAt: afterDays(passedAt, GRADUATING_DAYS) });
+
+/** 忘記的課隔天再考 同一輪答錯的題目已經在最後再出一次 不用 10 分鐘後再出 */
+export function nextGrammarCard(card: CardState, rating: GrammarRating, now: Date): CardState {
+  if (rating !== 1) return nextCard({ ...card, state: 1 }, rating, now);
+  return { ...card, state: 1, step: 0, intervalDays: LAPSE_DAYS, ease: Math.max(MIN_EASE, card.ease - EASE_DROP_LAPSE), lapses: card.lapses + 1, reps: card.reps + 1, dueAt: afterDays(now, LAPSE_DAYS) };
+}
+
 /** 四個按鈕各自多久後再出現 單位是毫秒 */
 export function previewDelays(card: CardState, now: Date): number[] {
   return RATINGS.map((rating) => nextCard(card, rating, now).dueAt.getTime() - now.getTime());

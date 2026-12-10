@@ -6,9 +6,10 @@ import { useId, useState } from "react";
 import { BackLink } from "@/core/ui/back-link";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import { BLANK, answerPractice, isCorrect, isPassed, isRetry, lessonItemId, practiceScore, sourceNote, startPractice, type GrammarSentence, type Lesson, type LessonTable, type QuizKind, type QuizQuestion, type SayCell } from "../../lib/lesson-rules";
+import { answerPractice, isCorrect, isPassed, isRetry, lessonItemId, practiceScore, sourceNote, startPractice, type GrammarSentence, type Lesson, type LessonTable, type QuizQuestion, type SayCell } from "../../lib/lesson-rules";
 import { addPendingProgress, flushPending } from "../pending-answers";
 import { SPEECH_RATES, useKoreanVoice, type SpeechRateId } from "../speech";
+import { FillSentence, KIND_LABELS, OrderBoard, QuizFeedback, QuizOptions } from "./quiz-parts";
 import { useSay } from "./speak-button";
 
 export type LessonPlayerProps = {
@@ -61,7 +62,7 @@ export function LessonPlayer({ userId, lesson, questions, best, note }: LessonPl
           {lesson.examples && <Examples examples={lesson.examples} say={say} />}
           {lesson.sentences && <Sentences sentences={lesson.sentences} say={say} />}
         </div>
-        <Practice key={questions.map((question) => question.key + question.answer).join()} userId={userId} lessonId={lesson.id} questions={questions} best={best} say={say} />
+        <Practice key={questions.map((question) => question.key + question.answer).join()} userId={userId} lessonId={lesson.id} grammar={lesson.stage >= 3} questions={questions} best={best} say={say} />
       </div>
     </div>
   );
@@ -262,71 +263,10 @@ function Sentences({ sentences, say }: { sentences: GrammarSentence[]; say: Say 
   );
 }
 
-const KIND_LABELS: Record<QuizKind, string> = { listen: "聽音選字", pron: "怎麼念", choice: "選擇題", fill: "填空", order: "排序" };
-
-/** 排序 點下面的詞塊排到上面 點上面的拿回來 排完按檢查 */
-function OrderBoard({ question, chosen, onCheck }: { question: QuizQuestion; chosen: string | null; onCheck: (sentence: string) => void }) {
-  const [picked, setPicked] = useState<number[]>([]);
-  const answered = chosen !== null;
-  const result = !answered ? undefined : isCorrect(question, chosen) ? "right" : "wrong";
-  return (
-    <div className="stack gap-3">
-      <div className="kr-order-line" data-result={result} lang="ko" aria-label="排好的句子" role="group">
-        {picked.length === 0 && <span className="kr-order-empty">點下面的詞塊排成句子</span>}
-        {picked.map((index) => (
-          <button key={index} type="button" className="kr-chunk" onClick={() => !answered && setPicked(picked.filter((i) => i !== index))}>
-            {question.options[index]}
-          </button>
-        ))}
-      </div>
-      {!answered && (
-        <>
-          <div role="group" aria-label="詞塊" className="kr-chunks" lang="ko">
-            {question.options.map((chunk, index) =>
-              picked.includes(index) ? null : (
-                <button key={index} type="button" className="kr-chunk" onClick={() => setPicked([...picked, index])}>
-                  {chunk}
-                </button>
-              ),
-            )}
-          </div>
-          <div className="button-row">
-            <button type="button" className="btn-primary" disabled={picked.length < question.options.length} onClick={() => onCheck(picked.map((index) => question.options[index]).join(" "))}>
-              檢查
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** 填空的句子 答完把選的放進空格 */
-function FillSentence({ question, chosen }: { question: QuizQuestion; chosen: string | null }) {
-  const [before, after] = (question.ko ?? "").split(BLANK);
-  return (
-    <div className="stack gap-1">
-      <p lang="ko" className="kr-quiz-sent">
-        {before}
-        <span className="kr-blank">{chosen ?? ""}</span>
-        {after}
-      </p>
-      <p className="font-semibold">
-        {question.hint && (
-          <>
-            （<span lang="ko">{question.hint}</span>）
-          </>
-        )}
-        {question.zh}
-      </p>
-    </div>
-  );
-}
-
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 /** 第一次答錯的題目排到最後再出一次 分數只看第一次 做完存在這台裝置再送出 */
-function Practice({ userId, lessonId, questions, best, say }: { userId: string; lessonId: string; questions: QuizQuestion[]; best: number | null; say: Say }) {
+function Practice({ userId, lessonId, grammar, questions, best, say }: { userId: string; lessonId: string; grammar: boolean; questions: QuizQuestion[]; best: number | null; say: Say }) {
   const router = useRouter();
   const headingId = useId();
   const [practice, setPractice] = useState(() => startPractice(questions.length));
@@ -370,7 +310,7 @@ function Practice({ userId, lessonId, questions, best, say }: { userId: string; 
           練習完成
         </h2>
         <p className="kr-score">{score} 分</p>
-        <p className="font-semibold">{isPassed(score) ? "完成了，這一課在課程地圖上打勾。" : "80 分就算完成，再練一次吧。"}</p>
+        <p className="font-semibold">{isPassed(score) ? (grammar ? "完成了，這一課在課程地圖上打勾，之後會排進文法複習。" : "完成了，這一課在課程地圖上打勾。") : "80 分就算完成，再練一次吧。"}</p>
         {best !== null && <p>之前最高 {best} 分</p>}
         <p role="status">{saving === "saving" ? "存檔中…" : saving === "failed" ? "還沒存檔，下次打開韓文學習時會再送一次" : saving === "saved" ? "已存檔" : ""}</p>
         <div className="button-row">
@@ -391,7 +331,6 @@ function Practice({ userId, lessonId, questions, best, say }: { userId: string; 
   const answered = chosen !== null;
   const right = answered && isCorrect(question, chosen);
   const shownAnswered = firstDone + (answered && !retry ? 1 : 0);
-  const label = (option: string) => (question.kind === "pron" ? `[${option}]` : option);
 
   return (
     <section aria-labelledby={headingId} className="card stack">
@@ -433,41 +372,8 @@ function Practice({ userId, lessonId, questions, best, say }: { userId: string; 
           <p className="font-semibold">{question.zh}。這個詞怎麼念？</p>
         </div>
       ) : null}
-      {question.kind === "order" ? (
-        <OrderBoard key={question.key + practice.queue.length} question={question} chosen={chosen} onCheck={setChosen} />
-      ) : (
-        <div role="group" aria-label="選項" className={question.kind === "choice" ? "kr-options kr-options-wide" : "kr-options"} lang="ko">
-          {question.options.map((option) => {
-            const result = !answered ? undefined : option === question.answer ? "right" : option === chosen ? "wrong" : undefined;
-            return (
-              // 答完不停用 停用的樣子會把對錯的顏色變淡 改成不理會再按
-              <button key={option} type="button" className="kr-option" data-result={result} aria-pressed={option === chosen} onClick={() => !answered && setChosen(option)}>
-                {result === "right" && <Icon name="check" className="size-4" />}
-                {result === "wrong" && <Icon name="x" className="size-4" />}
-                {label(option)}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <div role="status">
-        {answered && (
-          <p className="kr-feedback" data-wrong={right ? undefined : ""}>
-            <b>{right ? "答對了。" : retry ? "答錯了。" : "答錯了，這題等一下會再出一次。"}</b>
-            {question.kind === "listen" && !right && (
-              <>
-                剛剛念的是 <span lang="ko">{question.answer}</span>。
-              </>
-            )}
-            {question.kind === "order" && !right && (
-              <>
-                正確的句子是 <span lang="ko">{question.answer}</span>。
-              </>
-            )}
-            {question.explain}
-          </p>
-        )}
-      </div>
+      {question.kind === "order" ? <OrderBoard key={question.key + practice.queue.length} question={question} chosen={chosen} onCheck={setChosen} /> : <QuizOptions question={question} chosen={chosen} onChoose={setChosen} />}
+      <QuizFeedback question={question} chosen={chosen} retry={retry} />
       {answered && (
         <div className="button-row">
           {question.kind !== "listen" && (

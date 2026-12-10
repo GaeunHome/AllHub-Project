@@ -1,10 +1,12 @@
 import "server-only";
-import { and, asc, count, desc, eq, like, lt, notLike, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, like, lt, notLike, sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { addDaysToKey } from "@/core/time";
 import { koreanCards, koreanDays, koreanProgress, koreanSettings } from "../data/schema";
+import { grammarCardId, lessonOfGrammarCard, type GrammarCard } from "../lib/grammar-review";
+import { findGrammarLesson } from "../lib/lessons";
 import { DEFAULT_DAILY_NEW, type DailyNew, type Streak } from "../lib/rules";
-import type { CardStage } from "../lib/srs";
+import { passedGrammarCard, type CardStage } from "../lib/srs";
 import type { SyncedCard } from "./sync";
 
 // userId 一律是登入者 每個讀取都只看自己的列
@@ -26,12 +28,16 @@ const RECENT_DAYS = 14;
 
 const taipeiDayOf = sql<string>`to_char(${koreanCards.dueAt} at time zone 'Asia/Taipei', 'YYYY-MM-DD')`;
 
+// 文法卡跟單字卡放在同一張表 單字的到期張數與學過幾張不算文法卡
+const GRAMMAR_CARDS = "g:%";
+const ownWords = (userId: string) => and(eq(koreanCards.userId, userId), notLike(koreanCards.cardId, GRAMMAR_CARDS));
+
 export async function readSummary(userId: string): Promise<StudySummary> {
   const [groups, days, [settings], [{ learned }]] = await Promise.all([
     db()
       .select({ day: taipeiDayOf, count: count() })
       .from(koreanCards)
-      .where(and(eq(koreanCards.userId, userId), eq(koreanCards.known, false)))
+      .where(and(ownWords(userId), eq(koreanCards.known, false)))
       .groupBy(taipeiDayOf),
     db()
       .select({ day: koreanDays.day, reviews: koreanDays.reviews, newCards: koreanDays.newCards, lessons: koreanDays.lessons })
@@ -43,7 +49,7 @@ export async function readSummary(userId: string): Promise<StudySummary> {
       .select({ dailyNew: koreanSettings.dailyNew, days: koreanSettings.streakDays, best: koreanSettings.bestStreak, last: koreanSettings.lastStudyOn })
       .from(koreanSettings)
       .where(eq(koreanSettings.userId, userId)),
-    db().select({ learned: count() }).from(koreanCards).where(eq(koreanCards.userId, userId)),
+    db().select({ learned: count() }).from(koreanCards).where(ownWords(userId)),
   ]);
   return {
     dueByDay: Object.fromEntries(groups.map((group) => [group.day, group.count])),
@@ -69,15 +75,53 @@ export async function listDueCards(userId: string, today: string): Promise<Synce
       dueAt: koreanCards.dueAt,
     })
     .from(koreanCards)
-    .where(and(eq(koreanCards.userId, userId), eq(koreanCards.known, false), lt(koreanCards.dueAt, tomorrow)))
+    .where(and(ownWords(userId), eq(koreanCards.known, false), lt(koreanCards.dueAt, tomorrow)))
     .orderBy(asc(koreanCards.dueAt), asc(koreanCards.cardId));
   return rows.map((row) => ({ ...row, state: row.state as CardStage, dueAt: row.dueAt.toISOString() }));
 }
 
 /** 這個人學過的卡 挑新單字時跳過 */
 export async function listLearnedIds(userId: string): Promise<string[]> {
-  const rows = await db().select({ card: koreanCards.cardId }).from(koreanCards).where(eq(koreanCards.userId, userId));
+  const rows = await db().select({ card: koreanCards.cardId }).from(koreanCards).where(ownWords(userId));
   return rows.map((row) => row.card);
+}
+
+/**
+ * 文法複習的卡 現在還有的文法課才算
+ * 上線前及格 還沒有卡的課當成及格那一刻排進來 lastReviewedAt 是 null
+ */
+export async function listGrammarCards(userId: string): Promise<GrammarCard[]> {
+  const [cards, passed] = await Promise.all([
+    db()
+      .select({
+        card: koreanCards.cardId,
+        state: koreanCards.state,
+        step: koreanCards.step,
+        intervalDays: koreanCards.intervalDays,
+        ease: koreanCards.ease,
+        reps: koreanCards.reps,
+        lapses: koreanCards.lapses,
+        dueAt: koreanCards.dueAt,
+        lastReviewedAt: koreanCards.lastReviewedAt,
+      })
+      .from(koreanCards)
+      .where(and(eq(koreanCards.userId, userId), like(koreanCards.cardId, GRAMMAR_CARDS))),
+    db()
+      .select({ item: koreanProgress.itemId, completedAt: koreanProgress.completedAt })
+      .from(koreanProgress)
+      .where(and(eq(koreanProgress.userId, userId), like(koreanProgress.itemId, "lesson:grammar-%"), isNotNull(koreanProgress.completedAt))),
+  ]);
+  const existing: GrammarCard[] = cards
+    .filter((row) => findGrammarLesson(lessonOfGrammarCard(row.card) ?? "") !== undefined)
+    .map((row) => ({ ...row, state: row.state as CardStage, dueAt: row.dueAt.toISOString(), lastReviewedAt: row.lastReviewedAt.toISOString() }));
+  const has = new Set(existing.map((card) => card.card));
+  const waiting: GrammarCard[] = passed.flatMap(({ item, completedAt }) => {
+    const card = grammarCardId(item.slice("lesson:".length));
+    if (has.has(card) || !findGrammarLesson(item.slice("lesson:".length))) return [];
+    const { state, step, intervalDays, ease, reps, lapses, dueAt } = passedGrammarCard(completedAt!);
+    return [{ card, state, step, intervalDays, ease, reps, lapses, dueAt: dueAt.toISOString(), lastReviewedAt: null }];
+  });
+  return [...existing, ...waiting];
 }
 
 /**
