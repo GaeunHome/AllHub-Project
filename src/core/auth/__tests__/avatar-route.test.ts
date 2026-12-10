@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_SESSION, currentSession } from "@/dev/session-stub";
-import { mocksOf } from "@/dev/test-helpers";
+import { captureErrorLog, loggedText, mocksOf } from "@/dev/test-helpers";
 
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("../index", () => import("@/dev/session-stub"));
@@ -38,5 +38,26 @@ describe("GET /api/avatars/<id>", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("cache-control")).toContain("private");
     expect(response.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("讀資料庫出錯_回 500，log 只記錯誤種類：沒接住的錯誤 Next 會連訊息原文印出，可能帶著 SQL 參數", async () => {
+    const log = captureErrorLog();
+    readAvatarImage.mockRejectedValue(new Error("Failed query: select image from core_avatar_images params: secret-param"));
+
+    const response = await get();
+
+    expect(response.status).toBe(500);
+    expect(log).toHaveBeenCalled();
+    expect(loggedText(log)).not.toContain("secret-param");
+  });
+
+  it("登入檢查出錯也一樣_回 500，不印出原文", async () => {
+    const log = captureErrorLog();
+    currentSession.mockRejectedValue(new Error("connection to db failed password=secret-pass"));
+
+    const response = await get();
+
+    expect(response.status).toBe(500);
+    expect(loggedText(log)).not.toContain("secret-pass");
   });
 });
