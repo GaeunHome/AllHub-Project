@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAME_MAX_LENGTH, NOTE_MAX_LENGTH } from "../kinds";
-import { amountFromText, isRowId, parseAccountKind, parseAmount, parseBalance, parseCategoryKind, parseEntryDate, parseName, parseNote, parseRowId, parseShares } from "../validation";
+import { amountFromText, parseAccountKind, parseAmount, parseBalance, parseCategoryKind, parseEntryDate, parseName, parseNote, parseShares } from "../validation";
 
 const TODAY = "2026-10-14";
 
@@ -126,35 +126,6 @@ describe("amountFromText（瀏覽器試算用：跟伺服器同一套數字與�
       expect(balance.ok ? balance.value : null).toBe(value);
       expect(amount.ok).toBe(value !== null && value >= 1);
     }
-  });
-});
-
-describe("parseRowId 與 isRowId（表單送來的資料 id）", () => {
-  it.each([
-    ["1", 1],
-    ["42", 42],
-    [" 7 ", 7],
-    ["2147483647", 2_147_483_647],
-  ])("%j_是 %i", (raw, expected) => {
-    expect(parseRowId(raw)).toBe(expected);
-  });
-
-  it.each(["", "0", "-1", "1.5", "1e3", "0x10", "007", "abc", "2147483648", "99999999999999999999"])("%j_不是資料 id", (raw) => {
-    expect(parseRowId(raw)).toBeNull();
-  });
-
-  it("非字串_不是資料 id", () => {
-    expect(parseRowId(12)).toBeNull();
-    expect(parseRowId(null)).toBeNull();
-  });
-
-  it("超過資料庫 integer 範圍的數字_不是資料 id（查詢時資料庫會丟錯，不能變成「失敗（詳見伺服器 log）」）", () => {
-    expect(isRowId(1)).toBe(true);
-    expect(isRowId(2_147_483_647)).toBe(true);
-    expect(isRowId(2_147_483_648)).toBe(false);
-    expect(isRowId(0)).toBe(false);
-    expect(isRowId(1.5)).toBe(false);
-    expect(isRowId(Number.NaN)).toBe(false);
   });
 });
 

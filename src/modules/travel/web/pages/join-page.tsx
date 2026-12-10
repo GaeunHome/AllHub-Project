@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
+import { parseSerialId } from "@/core/ids";
 import type { ModuleInfo } from "@/core/module";
 import { Icon } from "@/core/ui/icon";
 import { PageBanner } from "@/core/ui/page-banner";
@@ -29,8 +30,7 @@ export function JoinPage({ info, params }: JoinPageProps) {
 export async function JoinBody({ params }: Pick<JoinPageProps, "params">) {
   const user = await requireModule("travel");
   const { id, token } = await params;
-  const tripId = Number(id);
-  if (!Number.isInteger(tripId) || tripId <= 0) notFound();
+  const tripId = parseSerialId(id) ?? notFound();
   const preview = await joinPreview(user.id, tripId, token);
   if (!preview) {
     return (

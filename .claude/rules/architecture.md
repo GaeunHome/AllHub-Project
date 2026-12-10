@@ -39,7 +39,7 @@ paths:
   - `text.ts`（`tidyText()`：NFC、連續空白縮成一個、去頭尾，名稱與標題存檔前用；`charLength()`：用 code point 算字數；只 trim 的公告、邀請備註不用 `tidyText`；不 import 任何東西）。
   - `token-cache.ts`（`createTokenCache(fetchToken, refreshMarginMs)`：外部服務的 OAuth token 記在記憶體，快到期前重拿，同時要的共用一個請求；`invalidate()` 給對方提早作廢時用（TDX 這次照樣失敗、下次重拿，Twitch 馬上重拿再送一次），`reset()` 給測試，連拿到一半的請求一起清掉）。
   - `number.ts`（`groupDigits()`：千分位，不依賴 ICU）。
-  - `ids.ts`（`USER_ID_PATTERN`、`MODULE_ID_PATTERN`；proxy 用的 `auth/session.ts` 也用，不 import 任何東西）。
+  - `ids.ts`（`USER_ID_PATTERN`、`MODULE_ID_PATTERN`；資料表 serial id 的 `isSerialId()`、網址與欄位字串用的 `parseSerialId()`（超過 integer 範圍查資料庫會丟錯，一律當成找不到；`form.ts` 的 `toId()`、`formId()`，理財的表單與旅遊的頁面都用它，模組不另外寫上限）；proxy 用的 `auth/session.ts` 與瀏覽器的表單也用，不 import 任何東西）。
   - `module.ts`（`ModuleInfo`（`icon` 必填，`cover` 是首頁入口的背景圖，`services` 是系統狀態頁列出的外部服務，`crons` 是排程的中文名稱與 `vercel.json` 排的 UTC 小時 `hours`，每小時的用 `EVERY_HOUR`）、`CronTask`、頁面元件收的 `SearchParams` 型別）。
   - `time.ts`（台北時間的顯示，導覽列時鐘的 `formatTaipeiHourMinuteSecond()`、首頁日期的 `formatTaipeiLongDate()` 也在這裡；`taipeiDateKey()`、`taipeiMonthKey()`、`taipeiDayOffset(date, now)`（台北日曆上差幾天）；`isRealDateKey()`（YYYY-MM-DD 是真實存在的日期，2 月 30 日這種不算）；`formatRelativeTime()` 寫成「3 小時前」，通知用 `largestUnit: "day"` 只寫到幾天前；`DAY_MS`、`HOUR_MS`；`addDaysToKey()`、`daysBetweenKeys()`、`weekdayOfKey()`（0 是星期日）、`dateKeyOf(year, month, day)`（補零，那個月沒有這一天時算月底）：YYYY-MM-DD 的日曆運算，模組不另外寫 `Date.parse(...) / DAY_MS`）。
   - `errors.ts`（`errorKind()`、`logError()`（錯誤帶數字的 `status` 時自動印出狀態碼）、`connectionProblem()`：逾時、連不上這類連線錯誤給畫面看的中文摘要）。

@@ -1,5 +1,5 @@
+import { parseSerialId } from "@/core/ids";
 import { UNCATEGORIZED_KEY } from "../lib/ledger";
-import { parseRowId } from "../lib/validation";
 import type { TransactionView } from "../service/records";
 
 /**
@@ -40,13 +40,13 @@ type Raw = string | string[] | undefined;
 /** 網址的 category 參數只認自己的分類 id 或未分類 其他一律不篩選 */
 export function categoryFilterFrom(raw: Raw, categories: readonly { id: number }[]): string {
   if (raw === UNCATEGORIZED_KEY) return UNCATEGORIZED_KEY;
-  const id = parseRowId(raw);
+  const id = parseSerialId(raw);
   return id !== null && categories.some((category) => category.id === id) ? String(id) : "";
 }
 
 /** 網址的 account 參數 總覽的帳戶詳情連過來 只認自己的帳戶 */
 export function accountFilterFrom(raw: Raw, accounts: readonly { id: number }[]): string {
-  const id = parseRowId(raw);
+  const id = parseSerialId(raw);
   return id !== null && accounts.some((account) => account.id === id) ? String(id) : "";
 }
 

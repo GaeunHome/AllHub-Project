@@ -11,7 +11,8 @@ import { listTrips, todayTrip, tripDetail, type TripDetail, type TripSummary } f
 export async function cachedTrips(userId: string): Promise<TripSummary[]> {
   "use cache: remote";
   cacheLife("db");
-  cacheTag(travelTags.trips, travelTags.members);
+  // 成員刪除帳號時跟著外鍵刪 只有 core:users 失效 人數才會更新
+  cacheTag(travelTags.trips, travelTags.members, usersTag);
   return listTrips(userId);
 }
 

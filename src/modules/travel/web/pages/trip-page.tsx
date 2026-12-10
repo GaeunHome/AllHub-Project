@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
+import { parseSerialId } from "@/core/ids";
 import type { ModuleInfo } from "@/core/module";
 import { taipeiDateKey } from "@/core/time";
 import { Icon } from "@/core/ui/icon";
@@ -23,8 +24,6 @@ import { TRAVEL_BANNER } from "./travel-page";
 
 type TripPageProps = { info: ModuleInfo; params: Promise<{ id: string }> };
 
-const SERIAL_MAX = 2_147_483_647;
-
 export function TripPage({ info, params }: TripPageProps) {
   return (
     <div data-accent={info.accent} className="page-stack">
@@ -38,8 +37,7 @@ export function TripPage({ info, params }: TripPageProps) {
 /** 不是成員跟不存在一樣 都是找不到頁面 */
 export async function TripBody({ info, params }: TripPageProps) {
   const user = await requireModule("travel");
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0 || id > SERIAL_MAX) notFound();
+  const id = parseSerialId((await params).id) ?? notFound();
   const trip = await cachedTrip(user.id, id);
   if (!trip) notFound();
   const today = taipeiDateKey(new Date());

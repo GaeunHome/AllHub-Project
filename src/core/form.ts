@@ -1,5 +1,5 @@
 import { logError } from "./errors";
-import { USER_ID_PATTERN } from "./ids";
+import { USER_ID_PATTERN, isSerialId } from "./ids";
 
 // 不能加 use server 加了每個 export 都會變成可以直接 POST 的 action
 
@@ -10,12 +10,9 @@ export function formText(formData: FormData, name: string): string {
   return String(formData.get(name) ?? "");
 }
 
-// serial 的上限 更大的數字查資料庫會丟錯
-const MAX_SERIAL_ID = 2_147_483_647;
-
 /** 直接呼叫的 Server Action 收到的 id 參數可能被改過 不是範圍內的正整數就回 null 字串也不收 */
 export function toId(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= MAX_SERIAL_ID ? value : null;
+  return isSerialId(value) ? value : null;
 }
 
 /** 資料表的 serial id 不是範圍內的正整數就回 null */

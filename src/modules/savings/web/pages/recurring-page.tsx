@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { requireModule } from "@/core/auth";
+import { parseSerialId } from "@/core/ids";
 import type { ModuleInfo, SearchParams } from "@/core/module";
 import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { taipeiToday } from "../../lib/dates";
 import { accountBalances } from "../../lib/ledger";
 import { quoteSymbols } from "../../lib/quotes";
-import { parseRowId } from "../../lib/validation";
 import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
 import { KeyFiguresSkeleton } from "../components/dashboard/skeletons";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
@@ -60,7 +60,7 @@ export async function RecurringSection({ searchParams }: { searchParams: SearchP
   const quotes = symbols.length > 0 ? await cachedQuotes(symbols) : null;
   const view = recurringPageView({ accounts, rules, categories, holdings, quotes, balances: accountBalances(accounts, flows), today });
   const add = presetFrom(params.add);
-  const editId = parseRowId(params.edit);
+  const editId = parseSerialId(params.edit);
   const openEditId = rules.some((rule) => rule.id === editId) ? editId : null;
 
   return (

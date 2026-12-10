@@ -1,11 +1,11 @@
+import { parseSerialId } from "@/core/ids";
 import { createLocalPref } from "@/core/ui/local-pref";
-import { parseRowId } from "../lib/validation";
 
 // 每台裝置各自記得上次用的帳戶 記帳時預設帶入 不必每次重選
 
 /** 跟伺服器一樣只認資料表的 id 認不得回 undefined 改用預設值 */
 function parseStoredId(stored: string): number | undefined {
-  return parseRowId(stored) ?? undefined;
+  return parseSerialId(stored) ?? undefined;
 }
 
 const idPref = (key: string) => createLocalPref<number>({ key, defaultValue: 0, parse: parseStoredId });
