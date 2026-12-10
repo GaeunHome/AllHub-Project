@@ -99,6 +99,13 @@ describe("文法課的題目", () => {
     }
   });
 
+  it("亂數每次打亂都剛好排回答案的順序時，出的仍然不是答案或也算對的順序", () => {
+    const order = buildQuestions(quiz, () => 0.99)[2];
+
+    expect([...order.options].sort()).toEqual(["쉬어요.", "일요일에", "저는"].sort());
+    expect(isCorrect(order, order.options.join(" "))).toBe(false);
+  });
+
   it("也算對的其他順序算答對，其他順序算錯", () => {
     const order = buildQuestions(quiz)[2];
 
