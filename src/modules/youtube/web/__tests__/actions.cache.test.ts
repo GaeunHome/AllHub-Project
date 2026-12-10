@@ -125,10 +125,33 @@ describe("continueTranslationAction：每批寫回不能重繪頁面", () => {
 
     await deferred.tasks[0]();
 
-    expect(vi.mocked(revalidateTag).mock.calls.sort()).toEqual([
-      ["youtube:translation:dQw4w9WgXcQ", { expire: 0 }],
-      ["youtube:translations", { expire: 0 }],
-    ]);
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([["youtube:translation:dQw4w9WgXcQ", { expire: 0 }]]);
+  });
+
+  it("還在翻（queued、running）_只讓這支影片的觀看頁失效：清單上兩種都寫翻譯中，每批都讓整張翻譯表失效的話，有人在翻時所有人的清單、首頁卡片與保留清單都要一直重讀", async () => {
+    for (const status of ["queued", "running"]) {
+      vi.mocked(revalidateTag).mockClear();
+      deferred.tasks = [];
+      translation.continueTranslation.mockResolvedValue({ ...QUEUED, status });
+
+      await actions.continueTranslationAction(VIDEO, 0);
+      await deferred.tasks[0]();
+
+      expect(expiredTags()).toEqual(["youtube:translation:dQw4w9WgXcQ"]);
+    }
+  });
+
+  it("翻完或失敗_清單上的標籤會變成已翻譯或翻譯失敗，整張翻譯表跟著失效", async () => {
+    for (const status of ["done", "failed"]) {
+      vi.mocked(revalidateTag).mockClear();
+      deferred.tasks = [];
+      translation.continueTranslation.mockResolvedValue({ ...QUEUED, status });
+
+      await actions.continueTranslationAction(VIDEO, 0);
+      await deferred.tasks[0]();
+
+      expect(expiredTags()).toEqual(["youtube:translation:dQw4w9WgXcQ", "youtube:translations"]);
+    }
   });
 
   it("翻譯途中出錯_一樣在回應後失效：出錯前可能已經寫回幾批", async () => {
@@ -149,7 +172,7 @@ describe("continueTranslationAction：每批寫回不能重繪頁面", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
     await deferred.tasks[0]();
-    expect(expiredTags()).toEqual(["youtube:saved_videos", "youtube:translation:dQw4w9WgXcQ", "youtube:translations"]);
+    expect(expiredTags()).toEqual(["youtube:saved_videos", "youtube:translation:dQw4w9WgXcQ"]);
   });
 
   it("帶 join 但續翻失敗、或清單滿了而且都是手動保留的_沒有加入，只讓翻譯的 tag 失效", async () => {
