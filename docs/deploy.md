@@ -340,6 +340,15 @@ fork 這個 repo 部署的，照版本標籤升級：
 - **打開 Supabase 的強制加密（建議）**：升級到有這項檢查的版本（v1.6.0 起）、確認網站與 db-migrate 都正常之後，到 Supabase 的專案 → **Database** → **Settings** → **SSL Configuration**，打開 **Enforce SSL on incoming connections**。之後資料庫拒絕所有沒加密的連線。打開後再點幾個頁面、手動跑一次 db-migrate 確認。畫面跟這裡不一樣時，以官方說明為準：[SSL Enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement)。
 - **根憑證 2031-04-26 到期**：要在那之前換成 Supabase 新的根憑證（同一頁的 **Download certificate**），換掉 `src/core/db/supabase-ca.ts`，`src/core/db/__tests__/tls.test.ts` 的指紋與到期日也一起改成新憑證的。沒換的話到期後網站與 db-migrate 都連不上資料庫。
 
+### 網站覺得慢時看資料庫的耗時
+
+Vercel 的專案 → **Logs**，搜尋 `[db]`。網站只記耗時、指令與資料表名稱，不記 SQL 的條件與參數：
+
+- `[db] 建立連線 120ms`：新的執行個體第一次連資料庫（冷啟動），每條連線一行。這個數字很大、又常出現時，慢在連線。
+- `[db] 最近 200 個查詢 中位數 4ms p95 15ms 最久 80ms`：每 200 個查詢一行，是送出到收完結果的時間。中位數接近 Vercel 到 Supabase 一個來回的時間時，查詢本身不慢，慢在來回的次數。
+- `[db] 慢查詢 select travel_items 共 450ms 送出後 350ms`：從排隊到收完結果超過 300ms 的查詢。「共」比「送出後」大很多時，是在等連線池或同一條連線上的前一個查詢。
+- `[db] 等連線池 150ms`：同時的查詢比連線多（`DATABASE_POOL_MAX`，預設 5）。常出現時再考慮調高。
+
 ## 防機器人與被攻擊時
 
 網址是公開的，難免有機器人來掃。網站本身已經做了這些（細節見 [架構 › 安全](architecture.md#安全)）：
