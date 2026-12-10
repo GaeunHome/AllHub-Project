@@ -1,4 +1,5 @@
 import "server-only";
+import { jsonResponse } from "./api-route";
 import { auditCron } from "./audit/cron";
 import { alertCronProblems } from "./cron-alerts";
 import type { CronPlan } from "./cron-schedule";
@@ -33,14 +34,14 @@ export function cronPlans(modules: readonly Pick<ModuleInfo, "crons">[]): Record
 export async function runCron(request: Request, task: string, moduleTasks: Record<string, CronTask>, modules: readonly Pick<ModuleInfo, "crons">[] = []): Promise<Response> {
   const auth = request.headers.get("authorization") ?? "";
   if (!safeEqual(auth, `Bearer ${coreEnv().CRON_SECRET}`)) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
+    return jsonResponse({ error: "unauthorized" }, 401);
   }
 
   const cronTasks: Record<string, CronTask> = { ...moduleTasks, ...CORE_TASKS };
   // 名稱來自網址 只認自己登記的
   // constructor 這類名稱直接查會拿到 Object 原型上的函式
   if (!Object.hasOwn(cronTasks, task)) {
-    return Response.json({ error: `未知的排程：${task}`, tasks: Object.keys(cronTasks) }, { status: 404 });
+    return jsonResponse({ error: `未知的排程：${task}`, tasks: Object.keys(cronTasks) }, 404);
   }
 
   const startedAt = new Date();
@@ -56,5 +57,5 @@ export async function runCron(request: Request, task: string, moduleTasks: Recor
   await recordCronRun({ task, startedAt, durationMs: Date.now() - startedAt.getTime(), ok: run.ok, summary: run.summary });
   // 被 300 秒上限砍掉的排程連紀錄都寫不進去 只能靠其他排程跑完時發現它太久沒跑
   await alertCronProblems({ task, failure: run.ok ? null : run.summary, plans: cronPlans(modules), now: new Date() });
-  return Response.json({ results: { [task]: run.shown } });
+  return jsonResponse({ results: { [task]: run.shown } });
 }

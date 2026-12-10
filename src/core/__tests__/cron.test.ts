@@ -76,6 +76,18 @@ describe("runCron", () => {
     expect(body).not.toContain("top_secret");
   });
 
+  it("每種回應都是 private, no-store：摘要每次都要重跑，跟其他 API 一樣不讓瀏覽器與中間的快取存下來", async () => {
+    captureErrorLog();
+    const responses = [
+      await runCron(new Request("https://hub.test/api/cron/demo:ok"), "demo:ok", tasks),
+      await runCron(authed(), "nope", tasks),
+      await runCron(authed(), "demo:ok", tasks),
+      await runCron(authed(), "demo:boom", tasks),
+    ];
+
+    for (const response of responses) expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("排程丟錯_log 也只記錯誤種類_不帶錯誤原文", async () => {
     const log = captureErrorLog();
 
