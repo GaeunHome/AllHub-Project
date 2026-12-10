@@ -250,6 +250,16 @@ describe("紀錄清單", () => {
     expect(markup).toMatch(/<select aria-label="類型"[\s\S]*調整/);
   });
 
+  it("帳戶選單照存款、投資、信用卡分組（站長要的：跟分類一樣縮排），停用的留在自己那一組；沒有的種類不列", () => {
+    expect(list([LUNCH])).toMatch(
+      /<optgroup label="存款"><option value="1">國泰<\/option><option value="2">郵局<\/option><option value="9">舊帳戶（已停用）<\/option><\/optgroup><optgroup label="投資"><option value="4">臺銀證券<\/option><\/optgroup><optgroup label="信用卡"><option value="3">國泰信用卡<\/option><\/optgroup><\/select>/,
+    );
+
+    const depositsOnly = render(createElement(RecordList, { records: [LUNCH], accounts: ACCOUNTS.filter((account) => account.kind === "deposit"), categories: CATEGORIES, today: TODAY, monthSwitcher: MONTH_SWITCHER, monthLabel: "本月" }));
+    expect(depositsOnly).toContain('<optgroup label="存款">');
+    expect(depositsOnly).not.toMatch(/<optgroup label="(投資|信用卡)">/);
+  });
+
   it("從帳戶頁的卡片連過來（?account=）：一開始就篩選那個帳戶，轉入與轉出都算", () => {
     const markup = list([LUNCH, BUY, TRANSFER, ADJUST], { initialAccount: "2" });
 
