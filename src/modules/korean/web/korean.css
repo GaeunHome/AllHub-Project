@@ -298,6 +298,85 @@
   background-color: var(--success-soft);
 }
 
+/* 單字庫頁 站長通過的樣稿 一列一個單字 左邊韓文 念法 詞性的印章與中文 右邊是狀態與已經會了 */
+.kr-lib-levels {
+  @apply flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold;
+  color: var(--ink);
+}
+.kr-lib-tools {
+  @apply flex flex-wrap items-center gap-3;
+}
+/* 整列都點得到 已經會了的按鈕疊在上面 */
+.kr-lib-head {
+  @apply relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2.5;
+}
+.kr-lib-head:hover {
+  background-color: var(--surface-muted);
+}
+.kr-lib-open {
+  @apply flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-md text-left;
+}
+.kr-lib-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kr-lib-line {
+  @apply flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5;
+}
+.kr-lib-ko {
+  @apply text-xl leading-snug font-semibold;
+  font-family: var(--kr-display);
+}
+.kr-lib-pron {
+  @apply text-sm font-bold;
+  color: var(--brand-ink);
+}
+.kr-lib-pos {
+  @apply inline-flex items-center justify-center self-center rounded px-1 text-xs leading-4 font-bold;
+  font-family: var(--kr-heading);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.kr-lib-zh {
+  @apply text-[0.9375rem];
+  color: var(--ink);
+}
+.kr-lib-side {
+  @apply flex flex-col items-end gap-1;
+}
+.kr-lib-status {
+  @apply text-sm font-semibold whitespace-nowrap;
+  color: var(--ink-soft);
+}
+.kr-lib-status[data-known] {
+  color: var(--success);
+}
+.kr-known {
+  @apply relative z-1;
+}
+.kr-known[aria-pressed="true"] {
+  color: var(--success);
+  border-color: var(--success-line);
+  background-color: var(--success-soft);
+}
+.kr-known[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: color-mix(in srgb, var(--success) 14%, var(--surface-solid));
+}
+/* 展開的那一列是淡底 例句用紙的白底 */
+.kr-lib-row[data-open] {
+  background-color: var(--surface-muted);
+}
+.kr-lib-row[data-open] .kr-example {
+  background-color: var(--surface-solid);
+}
+.kr-lib-detail {
+  @apply flex flex-col gap-3 pt-0 pb-4;
+}
+.kr-lib-paging {
+  @apply flex flex-wrap items-center justify-between gap-3;
+}
+
 /* 首頁卡片的大數字 */
 .kr-big {
   @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;

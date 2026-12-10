@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import index from "../content/vocab/index.json";
-import { levelProgress, nextNewCards } from "../vocab-index";
+import { levelFiles, levelOfCard, levelProgress, nextNewCards, vocabLevelOf } from "../vocab-index";
 
 // 站長的決定 新單字照舊 A 級學完才輪到 B 級 單字庫的卡片 A 與 B 各一列
 
@@ -34,5 +34,25 @@ describe("單字庫的進度：初級 A 與中級 B 各算各的", () => {
       { level: "A", learned: 2, total: 962 },
       { level: "B", learned: 0, total: 2067 },
     ]);
+  });
+});
+
+describe("單字庫頁的等級：網址的 ?level= 選初級 A 或中級 B，只載入那一級的詞庫檔", () => {
+  it("沒帶或認不得的是初級 A，b 或 B 是中級 B", () => {
+    expect([undefined, "", "c", "x", ["b"]].map(vocabLevelOf)).toEqual(["A", "A", "A", "A", "A"]);
+    expect(["b", "B"].map(vocabLevelOf)).toEqual(["B", "B"]);
+  });
+
+  it("初級 A 的檔裝的剛好是 A 級 962 個，中級 B 的是 B 級 2067 個", () => {
+    const files: Record<string, string[]> = index.files;
+    const idsOfFiles = (names: string[]) => names.flatMap((name) => files[name]);
+
+    expect(idsOfFiles(levelFiles("A"))).toEqual(A);
+    expect(idsOfFiles(levelFiles("B"))).toEqual(B);
+    expect([A.length, B.length]).toEqual([962, 2067]);
+  });
+
+  it("每張卡屬於哪一級，認不得的卡（拿掉的詞、文法卡）沒有等級", () => {
+    expect([A[0], B[0], "w:1", "g:grammar-ipnida"].map(levelOfCard)).toEqual(["A", "B", undefined, undefined]);
   });
 });

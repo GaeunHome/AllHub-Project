@@ -342,11 +342,17 @@ function TopikCard({ latest }: { latest: LatestAttempt | null }) {
 function VocabCard({ view, levels }: { view: TodayView; levels: LevelProgress[] }) {
   return (
     <section aria-labelledby="kr-vocab" className="card stack">
-      <h2 id="kr-vocab" className="kr-heading flex items-center gap-2 text-lg">
-        <Icon name="bookmark" className="size-5" />
-        單字庫
-        <InfoTip label="單字庫的來源">國立國語院學習用詞彙的 A 級與 B 級 中文意思來自韓國語基礎辭典</InfoTip>
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="kr-vocab" className="kr-heading flex items-center gap-2 text-lg">
+          <Icon name="bookmark" className="size-5" />
+          單字庫
+          <InfoTip label="單字庫的來源">國立國語院學習用詞彙的 A 級與 B 級 中文意思來自韓國語基礎辭典</InfoTip>
+        </h2>
+        <Link href="/korean/words" className="card-header-link">
+          看全部
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
       {levels.map((row) => (
         <div key={row.level} className="stack gap-2">
           <div className="flex items-center justify-between gap-3">

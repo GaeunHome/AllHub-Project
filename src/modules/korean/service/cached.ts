@@ -4,6 +4,7 @@ import { koreanTags } from "./cache-tags";
 import type { GrammarCard } from "../lib/grammar-review";
 import { listDueCards, listGrammarCards, listLearnedIds, listProgress, listTopikProgress, readSummary, type ProgressRow, type StudySummary } from "./study";
 import type { SyncedCard } from "./sync";
+import { listWordCards, type WordCard } from "./words";
 
 // 只給頁面用 userId 是頁面從 session 拿到的登入者
 // 今天由頁面用目前的台北日期算好再傳進來 過了午夜不會多算一天
@@ -29,6 +30,14 @@ export async function cachedLearnedIds(userId: string): Promise<string[]> {
   cacheLife("db");
   cacheTag(koreanTags.cards);
   return listLearnedIds(userId);
+}
+
+/** 單字庫頁 標了已經會了的也在裡面 */
+export async function cachedWordCards(userId: string): Promise<WordCard[]> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(koreanTags.cards);
+  return listWordCards(userId);
 }
 
 /** 課程地圖與課的頁面共用 */

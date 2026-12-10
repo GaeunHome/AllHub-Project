@@ -25,7 +25,7 @@ export const koreanCards = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
     // 瀏覽器記下的作答時間 不晚於它的作答是重送或另一台裝置晚送的
     lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }).notNull(),
-    // 使用者標了已經會了 之後的單字庫頁用
+    // 使用者在單字庫頁標了已經會了 不排進新單字與複習
     known: boolean("known").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
