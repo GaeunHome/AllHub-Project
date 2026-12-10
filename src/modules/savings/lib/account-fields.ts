@@ -1,8 +1,9 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
+import { charLength } from "@/core/text";
 import { parseDate, type DateKey } from "./dates";
 import { CARD_STYLES, LABEL_MAX_LENGTH, type AccountKind, type CardStyle } from "./kinds";
 import { balanceFromFigure } from "./ledger";
-import { NOT_FOUND, charCount, checked, labelled, normalizeName, oneOf, optional, optionalId, parseAmount, parseBalance, parseDay, parseName, parseRowId, type Fields } from "./validation";
+import { NOT_FOUND, checked, labelled, normalizeName, oneOf, optional, optionalId, parseAmount, parseBalance, parseDay, parseName, parseRowId, type Fields } from "./validation";
 
 // 帳戶與修改分配的表單 共用的金額 id 名稱檢查在 validation.ts
 
@@ -10,7 +11,7 @@ import { NOT_FOUND, charCount, checked, labelled, normalizeName, oneOf, optional
 function parseLabel(raw: string): Parsed<string | null> {
   const label = normalizeName(raw);
   if (label === "") return ok(null);
-  if (charCount(label) > LABEL_MAX_LENGTH) return fail(`用途最多 ${LABEL_MAX_LENGTH} 個字`);
+  if (charLength(label) > LABEL_MAX_LENGTH) return fail(`用途最多 ${LABEL_MAX_LENGTH} 個字`);
   return ok(label);
 }
 

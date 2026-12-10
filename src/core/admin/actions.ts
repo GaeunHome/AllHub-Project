@@ -18,11 +18,11 @@ import { formatTaipeiHourMinute } from "../time";
 import type { FormState } from "../ui/form-message";
 import { deleteUser, issuePasswordReset, setModuleAccess, setUserDisabled, unlockUser, usernameOf } from "./service";
 
-/** 資料庫只存雜湊 link 只在建立當下的回應裡 重新整理就拿不回來 */
-export type InviteFormState = FormState & { link?: string };
-
-/** 重設密碼連結不存資料庫 跟邀請一樣只在這次回應裡 */
-export type ResetLinkFormState = FormState & { link?: string };
+/**
+ * 邀請連結資料庫只存雜湊 重設密碼連結不存資料庫
+ * link 只在產生當下的回應裡 重新整理就拿不回來
+ */
+export type LinkFormState = FormState & { link?: string };
 
 const USER_GONE = "找不到這個帳號，可能已經被刪除";
 
@@ -95,7 +95,7 @@ export async function deleteAnnouncementAction(_prev: FormState, formData: FormD
   });
 }
 
-export async function createInviteAction(_prev: InviteFormState, formData: FormData): Promise<InviteFormState> {
+export async function createInviteAction(_prev: LinkFormState, formData: FormData): Promise<LinkFormState> {
   const owner = await requireOwner();
   const days = optionOf(INVITE_DAY_OPTIONS, formText(formData, "days"));
   const maxUses = optionOf(INVITE_USE_OPTIONS, formText(formData, "uses"));
@@ -158,7 +158,7 @@ export async function unlockUserAction(_prev: FormState, formData: FormData): Pr
   });
 }
 
-export async function createResetLinkAction(_prev: ResetLinkFormState, formData: FormData): Promise<ResetLinkFormState> {
+export async function createResetLinkAction(_prev: LinkFormState, formData: FormData): Promise<LinkFormState> {
   const owner = await requireOwner();
   const userId = formUuid(formData, "userId");
   if (userId === null) return { error: INVALID_FORM_MESSAGE };

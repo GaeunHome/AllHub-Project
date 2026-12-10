@@ -2,11 +2,11 @@ import "server-only";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { valueOrThrow, type Parsed } from "@/core/parsed";
-import { savingsAccounts, savingsCategories, savingsHoldings, savingsTransactions } from "../data/schema";
+import { savingsAccounts, savingsCategories, savingsHoldings } from "../data/schema";
 import type { DateKey } from "../lib/dates";
 import { accountsWithHoldings } from "../lib/holdings";
 import { accountIdsOf } from "../lib/ledger";
-import type { AccountKind, EntryKind, TransactionKind } from "../lib/kinds";
+import type { AccountKind, EntryKind } from "../lib/kinds";
 import { moveInOrder, type Direction } from "../lib/order";
 import { NOT_FOUND } from "../lib/validation";
 import { CATEGORY_KIND_MISMATCH, HELD_INVESTMENT_TRANSFER, INACTIVE_ACCOUNT, SavingsUserError } from "./errors";
@@ -132,52 +132,4 @@ export async function checkEntryReferences(executor: Executor, userId: string, i
   for (const id of ids) requireAccount(accounts, id, !alreadyUsed.includes(id));
   if (input.categoryId !== null) await requireCategory(executor, userId, input.categoryId, input.kind);
   if (input.kind === "transfer" && !input.holdingId) await rejectHeldInvestments(executor, userId, ids);
-}
-
-const t = savingsTransactions;
-// sum 的結果是 bigint 驅動程式回字串 累計可能超過 int 所以不在 SQL 轉型
-const sumOf = (kind: TransactionKind) => sql<number>`coalesce(sum(${t.amount}) filter (where ${t.kind} = ${kind}), 0)`.mapWith(Number);
-
-type FlowSide = typeof t.accountId | typeof t.counterAccountId;
-
-/**
- * 算進餘額的紀錄 只有那一邊帳戶開始記帳那天與之後的 更早的已經包含在起始餘額裡
- * 開始記帳日跟 lib/ledger 的 accountStartDate 同一個規則 沒選過的舊帳戶照建立的台北日期
- */
-export function countsInBalance(side: FlowSide): SQL {
-  const a = savingsAccounts;
-  return sql`${t.date} >= (select coalesce(${a.startDate}, (${a.createdAt} at time zone 'Asia/Taipei')::date) from ${a} where ${a.id} = ${side})`;
-}
-
-/** 一個帳戶一段時間的合計 金額都是正數 只有調整帶正負號 */
-export type FlowRow = { accountId: number; period: string; income: number; expense: number; transferIn: number; transferOut: number; adjust: number };
-
-/**
- * 轉出算 account_id 轉入算 counter_account_id 兩邊各查再合起來
- * period 例如月份或日期 filter 給兩邊加一樣的條件
- */
-export async function flowsBy(executor: Executor, period: SQL<string> | typeof t.date, filter: (side: FlowSide) => SQL | undefined): Promise<FlowRow[]> {
-  const [outgoing, incoming] = await Promise.all([
-    executor
-      .select({ accountId: t.accountId, period, income: sumOf("income"), expense: sumOf("expense"), transferOut: sumOf("transfer"), adjust: sumOf("adjust") })
-      .from(t)
-      .where(filter(t.accountId))
-      .groupBy(t.accountId, period),
-    executor
-      .select({ accountId: t.counterAccountId, period, transferIn: sql<number>`sum(${t.amount})`.mapWith(Number) })
-      .from(t)
-      .where(and(eq(t.kind, "transfer"), filter(t.counterAccountId)))
-      .groupBy(t.counterAccountId, period),
-  ]);
-
-  const flows = new Map<string, FlowRow>();
-  const flowOf = (accountId: number, period: string) => {
-    const key = `${accountId}|${period}`;
-    let flow = flows.get(key);
-    if (!flow) flows.set(key, (flow = { accountId, period, income: 0, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 }));
-    return flow;
-  };
-  for (const row of outgoing) Object.assign(flowOf(row.accountId, row.period), { income: row.income, expense: row.expense, transferOut: row.transferOut, adjust: row.adjust });
-  for (const row of incoming) if (row.accountId !== null) flowOf(row.accountId, row.period).transferIn = row.transferIn;
-  return [...flows.values()].sort((a, b) => a.period.localeCompare(b.period) || a.accountId - b.accountId);
 }

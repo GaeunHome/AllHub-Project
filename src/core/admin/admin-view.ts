@@ -1,18 +1,40 @@
 import type { UserRole } from "../db/schema";
 import { taipeiDayOffset } from "../time";
+import type { StatusTone } from "../ui/status-chip";
+import type { CronView, ServiceView } from "./status-view";
 
 // 管理頁畫面要的算法 不碰資料庫 使用者表格在瀏覽器裡也用
 
-export type HealthTone = "success" | "warning" | "danger";
+/** 系統狀態的燈號 還沒有紀錄是灰色的 idle */
+export type StateTone = StatusTone | "idle";
 
-// 系統狀態頁的燈號 紅色的是失敗 黃色的是太久沒跑
-const DANGER_STATES = new Set(["problem", "failed", "warning"]);
-const WARNING_STATES = new Set(["stale"]);
+// 紅色的是失敗 黃色的是太久沒跑 上次的結果可能還是成功的
+// 系統狀態頁的燈號 管理頁的格子與提示列都照這張表
+const STATE_TONES: Record<ServiceView["state"] | CronView["state"], StateTone> = {
+  problem: "danger",
+  failed: "danger",
+  warning: "danger",
+  stale: "warning",
+  ok: "success",
+  none: "idle",
+};
+
+/** 認不得的狀態跟還沒有紀錄一樣不算異常 */
+export function stateTone({ state }: { state: string }): StateTone {
+  return Object.hasOwn(STATE_TONES, state) ? STATE_TONES[state as keyof typeof STATE_TONES] : "idle";
+}
+
+/** 有問題時是紅或黃 沒問題是 null */
+export function issueTone(view: { state: string }): "danger" | "warning" | null {
+  const tone = stateTone(view);
+  return tone === "danger" || tone === "warning" ? tone : null;
+}
 
 /** 還沒有紀錄的跟系統狀態頁的總覽一樣不算異常 */
-export function statusTile(views: readonly { state: string }[]): { normal: number; total: number; problems: number; tone: HealthTone } {
-  const danger = views.filter((view) => DANGER_STATES.has(view.state)).length;
-  const problems = danger + views.filter((view) => WARNING_STATES.has(view.state)).length;
+export function statusTile(views: readonly { state: string }[]): { normal: number; total: number; problems: number; tone: StatusTone } {
+  const tones = views.map(issueTone);
+  const danger = tones.filter((tone) => tone === "danger").length;
+  const problems = tones.filter((tone) => tone !== null).length;
   const tone = danger > 0 ? "danger" : problems > 0 ? "warning" : "success";
   return { normal: views.length - problems, total: views.length, problems, tone };
 }

@@ -70,10 +70,6 @@ export async function issuePasswordReset(actorId: string, userId: string, now = 
   return { username: user.username, token, expiresAt };
 }
 
-/**
- * 登入失敗寫入鎖定時不讓快取失效 回應時間才不會透露帳號是否存在
- * 所以管理頁每次直接讀
- */
 /** 操作紀錄寫帳號名稱才看得懂 找不到時寫 id */
 export async function usernameOf(userId: string): Promise<string> {
   try {
@@ -123,6 +119,10 @@ export async function listAuditActors(): Promise<string[]> {
   return rows.map((row) => row.name);
 }
 
+/**
+ * 登入失敗寫入鎖定時不讓快取失效 回應時間才不會透露帳號是否存在
+ * 所以管理頁每次直接讀
+ */
 export async function listLockedUsers(now = new Date()): Promise<LockedUser[]> {
   const rows = await db().select({ id: coreUsers.id, lockedUntil: coreUsers.lockedUntil }).from(coreUsers).where(gt(coreUsers.lockedUntil, now));
   return rows.flatMap(({ id, lockedUntil }) => (lockedUntil ? [{ id, lockedUntil }] : []));

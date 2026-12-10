@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { valueOrThrow } from "@/core/parsed";
 import { externalFetch } from "@/core/external-url";
 import { logError } from "@/core/errors";
+import { movedIds, sameOrder } from "@/core/order";
 import { travelItems } from "../data/schema";
 import { isFullMapsUrl, isShortMapsUrl, parseMapsUrl, type MapsPlace } from "../lib/maps";
 import { ITEM_LIMIT, parseItem, type ItemValues } from "../lib/rules";
@@ -98,19 +99,10 @@ export async function moveItem(userId: string, tripId: number, itemId: number, t
       .where(and(eq(travelItems.id, itemId), eq(travelItems.tripId, tripId)));
     if (!item) throw new TravelUserError("找不到這一項，可能已經被刪除");
     const target = dayIn(toDay, trip);
-    const rows = await tx
-      .select({ id: travelItems.id })
-      .from(travelItems)
-      .where(and(inList(tripId, target), ne(travelItems.id, itemId)))
-      .orderBy(asc(travelItems.position), asc(travelItems.id));
-    const others = rows.map((row) => row.id);
-    const index = beforeId === null ? -1 : others.indexOf(beforeId);
-    const at = index === -1 ? others.length : index;
-    if (item.day === target) {
-      const current = await tx.select({ id: travelItems.id }).from(travelItems).where(inList(tripId, target)).orderBy(asc(travelItems.position), asc(travelItems.id));
-      if (current.findIndex((row) => row.id === itemId) === at) return false;
-    }
-    const ids = others.toSpliced(at, 0, itemId);
+    const rows = await tx.select({ id: travelItems.id }).from(travelItems).where(inList(tripId, target)).orderBy(asc(travelItems.position), asc(travelItems.id));
+    const current = rows.map((row) => row.id);
+    const ids = movedIds(current, itemId, beforeId);
+    if (item.day === target && sameOrder(ids, current)) return false;
     await tx.update(travelItems).set({ day: target }).where(eq(travelItems.id, itemId));
     for (const [position, id] of ids.entries()) await tx.update(travelItems).set({ position }).where(eq(travelItems.id, id));
     return true;

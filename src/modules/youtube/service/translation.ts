@@ -100,7 +100,6 @@ async function resetSource(userId: string, videoId: string, title: string | null
     sourceKind,
     sourceCues: cues,
     translated: cues.map(() => null),
-    // 翻譯順序由 pickNextBatch 決定 這份規劃只用來記錄從頭連續翻好的批數
     error: null,
     lockId: null,
     updatedAt: new Date(),
@@ -184,7 +183,7 @@ export async function restartTranslation(actor: TranslationActor, input: string)
     .set({
       status: "queued",
       translated: emptyTranslation,
-        error: null,
+      error: null,
       lockId: null,
       updatedAt: new Date(),
       requestedBy: actor.id,

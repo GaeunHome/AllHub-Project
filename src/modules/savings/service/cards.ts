@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { savingsAccounts, savingsCardBills, savingsTransactions, type SavingsAccount, type SavingsCardBill, type SavingsTransaction } from "../data/schema";
 import { billCutoff, billDifference, billPayments, fillStatementDate, isStatementDate, lastStatementDate, type CardStatement } from "../lib/cards";
 import { addDays, earliestOf, taipeiToday, type DateKey } from "../lib/dates";
-import { accountStartDate, type AccountDayFlow } from "../lib/ledger";
+import { accountStartDate } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
 import { checkBillDueDate, parseCardBillFields, parsePayCardFields } from "../lib/card-fields";
 import { NOT_FOUND } from "../lib/validation";
@@ -19,7 +19,8 @@ import {
   STATEMENT_DAY_MISMATCH,
   SavingsUserError,
 } from "./errors";
-import { countsInBalance, flowsBy, ownAccounts, requireAccount, requireCategory, valid, type AccountRef } from "./shared";
+import { countsInBalance } from "./flows";
+import { ownAccounts, requireAccount, requireCategory, valid, type AccountRef } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在
 // 鎖的順序 使用者 帳戶 分類 帳單 最後才寫紀錄 跟刪除帳號與帳戶的連帶刪除一樣
@@ -56,13 +57,6 @@ const cardColumns = {
   createdAt: savingsAccounts.createdAt,
   startDate: savingsAccounts.startDate,
 };
-
-/** 信用卡每天的流量 since 當天也算 帳單只要看上次結帳日之後 */
-export async function cardDailyFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
-  const cards = db().select({ id: savingsAccounts.id }).from(savingsAccounts).where(eq(savingsAccounts.kind, "credit"));
-  const flows = await flowsBy(db(), t.date, (side) => and(eq(t.userId, userId), gte(t.date, since), inArray(side, cards)));
-  return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
-}
 
 /** 每張卡最新 5 張 照結帳日新到舊 繳了多少看結帳後轉進卡的錢 */
 export async function listCardBills(userId: string): Promise<CardBillRecord[]> {

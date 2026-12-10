@@ -6,7 +6,7 @@ import { Icon } from "../ui/icon";
 import { NoticeItem, NoticeStrip } from "../ui/notice-strip";
 import { StatusChip } from "../ui/status-chip";
 import { unlockUserAction } from "./actions";
-import { statusTile } from "./admin-view";
+import { issueTone, statusTile } from "./admin-view";
 import type { CronView, ServiceView } from "./status-view";
 
 const STATUS_HREF = "/admin/status";
@@ -64,8 +64,12 @@ export function HealthTiles({ services, crons, users, locked, invites, expiryDay
 
 export type LockedNotice = { id: string; name: string; lockedUntil: Date };
 
-const isServiceProblem = (view: ServiceView) => view.state === "problem";
-const isCronProblem = (view: CronView) => view.state !== "ok" && view.state !== "none";
+type Problem = { key: string; tone: "danger" | "warning"; title: string; detail: string | null };
+
+function problemOf(view: { state: string }, problem: Omit<Problem, "tone">): Problem[] {
+  const tone = issueTone(view);
+  return tone ? [{ ...problem, tone }] : [];
+}
 
 function cronDetail(view: CronView): string | null {
   if (view.state === "stale") return view.overdue ?? "太久沒跑";
@@ -75,8 +79,8 @@ function cronDetail(view: CronView): string | null {
 /** 有問題時才出現 外部服務與排程到系統狀態頁看詳情 被鎖的帳號直接解除 */
 export function AdminNotices({ services, crons, locked }: { services: ServiceView[]; crons: CronView[]; locked: LockedNotice[] }) {
   const problems = [
-    ...services.filter(isServiceProblem).map((view) => ({ key: `service:${view.id}`, tone: "danger" as const, title: view.label, detail: view.error })),
-    ...crons.filter(isCronProblem).map((view) => ({ key: `cron:${view.task}`, tone: view.state === "stale" ? ("warning" as const) : ("danger" as const), title: view.label, detail: cronDetail(view) })),
+    ...services.flatMap((view) => problemOf(view, { key: `service:${view.id}`, title: view.label, detail: view.error })),
+    ...crons.flatMap((view) => problemOf(view, { key: `cron:${view.task}`, title: view.label, detail: cronDetail(view) })),
   ];
   if (problems.length === 0 && locked.length === 0) return null;
   const shown = problems.slice(0, STATUS_NOTICE_LIMIT);

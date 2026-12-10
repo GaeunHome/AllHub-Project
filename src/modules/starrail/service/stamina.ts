@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { sendOrRelease } from "@/core/claim";
+import { eachGroupBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
 import { reportService } from "@/core/status";
@@ -14,7 +15,7 @@ import {
   byHoyolabAccount,
   cookieOf,
   CRON_BUDGET_MS,
-  eachGroupBefore,
+  HOYOLAB_CONCURRENCY,
   isolate,
   listAccounts,
   setCookieInvalid,
@@ -51,7 +52,7 @@ export async function checkStaminaAll(now = new Date()): Promise<string> {
   let failed = 0;
 
   const left = await trackingAccountChanges((changes) =>
-    eachGroupBefore(deadline, byHoyolabAccount(accounts), async (account) => {
+    eachGroupBefore(deadline, byHoyolabAccount(accounts), HOYOLAB_CONCURRENCY, async (account) => {
       const result = await isolate(account, () => checkStamina(account, now, changes));
       if (!result.ok) failed += 1;
     }),

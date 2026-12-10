@@ -10,29 +10,27 @@ import { InfoTip } from "../ui/info-tip";
 import { PageBanner } from "../ui/page-banner";
 import { SectionTitle } from "../ui/page-header";
 import { ListSkeleton } from "../ui/skeleton";
+import { stateTone, type StateTone } from "./admin-view";
 import { cronViews, serviceViews, statusSummary, type CronView, type ServiceView } from "./status-view";
 
 export type StatusPageProps = { modules: ModuleInfo[]; tasks: string[]; cronLabels?: Record<string, string> };
 
 // 使用者要的 正常是綠色圓圈 異常是紅色圓圈 旁邊一定有字 不能只靠顏色
-// 太久沒跑是黃色的提醒 上次的結果可能還是成功的
-type Light = { label: string; dot: "success" | "warning" | "danger" | "idle" };
-
-const SERVICE_LIGHTS: Record<ServiceView["state"], Light> = {
-  problem: { label: "異常", dot: "danger" },
-  ok: { label: "正常", dot: "success" },
-  none: { label: "還沒有紀錄", dot: "idle" },
+const SERVICE_LABELS: Record<ServiceView["state"], string> = {
+  problem: "異常",
+  ok: "正常",
+  none: "還沒有紀錄",
 };
 
-const CRON_LIGHTS: Record<CronView["state"], Light> = {
-  failed: { label: "失敗", dot: "danger" },
-  warning: { label: "部分失敗", dot: "danger" },
-  stale: { label: "太久沒跑", dot: "warning" },
-  ok: { label: "正常", dot: "success" },
-  none: { label: "還沒有紀錄", dot: "idle" },
+const CRON_LABELS: Record<CronView["state"], string> = {
+  failed: "失敗",
+  warning: "部分失敗",
+  stale: "太久沒跑",
+  ok: "正常",
+  none: "還沒有紀錄",
 };
 
-function StatusLight({ dot, large = false }: { dot: Light["dot"]; large?: boolean }) {
+function StatusLight({ dot, large = false }: { dot: StateTone; large?: boolean }) {
   return <span aria-hidden="true" className={`status-dot ${large ? "status-dot-lg" : "status-dot-md"} ${dot === "idle" ? "" : `status-dot-${dot}`}`} />;
 }
 
@@ -99,7 +97,7 @@ function Summary({ problems, services, crons }: ReturnType<typeof statusSummary>
 }
 
 /** 名稱前面是燈號 異常的原因或排程的摘要接在結果下面 */
-function NameCell({ dot, label, code }: { dot: Light["dot"]; label: string; code?: string }) {
+function NameCell({ dot, label, code }: { dot: StateTone; label: string; code?: string }) {
   return (
     <th scope="row" className="status-name">
       <span className="flex items-center gap-2.5">
@@ -141,8 +139,8 @@ function ServiceSection({ views }: { views: ServiceView[] }) {
           <tbody>
             {views.map(({ id, label, state, at, error }) => (
               <tr key={id}>
-                <NameCell dot={SERVICE_LIGHTS[state].dot} label={label} />
-                <ResultCell label={SERVICE_LIGHTS[state].label} detail={error} />
+                <NameCell dot={stateTone({ state })} label={label} />
+                <ResultCell label={SERVICE_LABELS[state]} detail={error} />
                 <td className="status-when">{at && formatTaipeiDateTime(at)}</td>
               </tr>
             ))}
@@ -170,8 +168,8 @@ function CronSection({ views }: { views: CronView[] }) {
           <tbody>
             {views.map(({ task, label, state, at, durationMs, summary, overdue }) => (
               <tr key={task}>
-                <NameCell dot={CRON_LIGHTS[state].dot} label={label} code={task} />
-                <ResultCell label={CRON_LIGHTS[state].label} note={overdue} detail={summary} />
+                <NameCell dot={stateTone({ state })} label={label} code={task} />
+                <ResultCell label={CRON_LABELS[state]} note={overdue} detail={summary} />
                 <td className="status-took">{durationMs !== null && `${(durationMs / 1000).toFixed(1)} 秒`}</td>
                 <td className="status-when">{at && formatTaipeiDateTime(at)}</td>
               </tr>
