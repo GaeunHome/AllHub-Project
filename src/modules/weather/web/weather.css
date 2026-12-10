@@ -36,6 +36,15 @@
   color: #fff;
   background-color: rgb(255 255 255 / 0.18);
 }
+/* 手機捲動時每顆模糊的膠囊都要重算 觸控裝置改成深一點的半透明 不模糊也蓋得住後面的照片 */
+@media (pointer: coarse) {
+  .wx-chip,
+  .wx-places:has([data-pending]) .wx-chip[aria-current="page"]:not(:has(> [data-pending])) {
+    background-image: linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.18));
+    background-color: rgb(15 23 42 / 0.25);
+    backdrop-filter: none;
+  }
+}
 /* 管理視窗的一列 手機從底部升起時按鈕要留在拇指按得到的右邊 */
 .wx-place {
   @apply flex min-h-12 items-center justify-between gap-3 border-t border-line py-1.5 first:border-t-0;

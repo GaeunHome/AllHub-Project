@@ -379,6 +379,15 @@ html[data-fin-skip~="recurring"] .fin-setup:not([data-required]) [data-step="rec
   background-color: rgb(255 255 255 / 0.12);
   backdrop-filter: blur(6px);
 }
+/* 手機捲動時每個模糊的格子都要重算 觸控裝置改成深一點的半透明 不模糊也蓋得住後面的照片 */
+@media (pointer: coarse) {
+  .fin-glass,
+  .fin-banner-fact {
+    background-image: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12));
+    background-color: rgb(15 23 42 / 0.35);
+    backdrop-filter: none;
+  }
+}
 
 /* 底線式的分頁 目前這一頁是強調色 線畫在框裡 橫向捲動時才不會被切掉 */
 .fin-tabs {

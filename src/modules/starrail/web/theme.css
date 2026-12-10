@@ -63,3 +63,10 @@
   color: var(--ink);
   accent-color: var(--brand);
 }
+
+/* 觸控裝置的角色詳情標題列不模糊 改成不透明 捲到底下的內容才不會透出來 */
+@media (pointer: coarse) {
+  .theme-starrail {
+    --sr-detail-bar: #0d1233;
+  }
+}

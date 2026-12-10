@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { DRAG_PX } from "@/core/ui/drag-scroll";
 import { Icon } from "@/core/ui/icon";
 import { LABEL_EM, LABEL_GAP, LABEL_SLANT_GAP, type MapPoint, type MapStation, type MetroMap } from "../../lib/metro-map";
@@ -77,6 +77,10 @@ function MapLines({ map }: { map: MetroMap }) {
     </svg>
   );
 }
+
+// 兩指縮放時每次手指移動都會重畫外框 站與線的 props 沒變 跳過才不用每次比對一百多個按鈕
+const StationButtons = memo(MapStations);
+const LineLayer = memo(MapLines);
 
 /** 先對準選好的站 再來是另一端的站 都沒有就對準台北車站 */
 function focusOf({ stations, center }: MetroMap, value: string, except: Station | null): MapPoint {
@@ -259,8 +263,8 @@ export function StationMap(props: MapProps) {
     <div role="group" aria-label="捷運路線圖" className="trn-map">
       <div ref={viewportRef} className="trn-map-viewport" {...dragScroll}>
         <div ref={canvasRef} className="trn-map-canvas" style={canvasStyle}>
-          <MapLines map={map} />
-          <MapStations {...props} />
+          <LineLayer map={map} />
+          <StationButtons {...props} />
         </div>
       </div>
       {/* 到底了不用 disabled 焦點才不會掉到視窗外 */}

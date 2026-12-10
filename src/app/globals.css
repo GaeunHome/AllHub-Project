@@ -262,6 +262,9 @@
 :root:has(.theme-starrail:not([data-activity-hidden])) .app-header {
   background-color: var(--bg-base);
   background-image: linear-gradient(var(--header-bg), var(--header-bg));
+  /* 不透明了看不到模糊 拿掉才不用每次捲動都重算 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @import "../modules/youtube/web/theme.css";
@@ -477,9 +480,10 @@
 }
 
 /* 交通頁路線上的光點 動畫名稱是全域的 跟其他 keyframes 放一起 */
+/* 只動 transform 由合成器處理 100cqw 是整條線的寬度 */
 @keyframes trn-ride {
   from {
-    left: 0;
+    transform: translateX(0);
     opacity: 0;
   }
   12% {
@@ -489,7 +493,7 @@
     opacity: 1;
   }
   to {
-    left: 100%;
+    transform: translateX(100cqw);
     opacity: 0;
   }
 }
