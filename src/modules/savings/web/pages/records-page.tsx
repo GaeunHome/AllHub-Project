@@ -10,7 +10,7 @@ import { resolveMonth, selectableMonths } from "../../lib/month";
 import type { PendingRuleRow } from "../../lib/pending";
 import { revertsPeriod } from "../../lib/recurring";
 import { cachedAccounts, cachedCategories, cachedCategoryTotals, cachedEarliestMonth, cachedHoldings, cachedMonthTransactions, cachedRecurring } from "../../service/cached";
-import type { TransactionView } from "../../service/transactions";
+import type { TransactionView } from "../../service/records";
 import { QuickAddButton } from "../components/forms/quick-add";
 import { MonthSwitcher } from "../components/month-switcher";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";

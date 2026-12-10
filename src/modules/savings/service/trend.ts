@@ -10,8 +10,8 @@ import { investmentTotals } from "../lib/holdings";
 import { accountBalances, assetSummary } from "../lib/ledger";
 import type { Quote } from "../lib/quotes";
 import { trendStart, TREND_DAYS, type AssetSnapshot } from "../lib/trend";
+import { accountMonthFlows } from "./flows";
 import { fetchQuotes } from "./quotes";
-import { accountMonthFlows } from "./transactions";
 
 // 資產走勢 使用者選的近 60 天每天記一筆 存款照紀錄回推 只存投資的市值
 

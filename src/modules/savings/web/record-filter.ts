@@ -1,6 +1,6 @@
 import { UNCATEGORIZED_KEY } from "../lib/ledger";
 import { parseRowId } from "../lib/validation";
-import type { TransactionView } from "../service/transactions";
+import type { TransactionView } from "../service/records";
 
 /**
  * 瀏覽器只在這上面篩選 不帶 userId 與 createdAt

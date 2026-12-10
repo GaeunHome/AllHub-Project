@@ -1,3 +1,4 @@
+import { movedIds, sameOrder, swapTarget } from "@/core/order";
 import type { TripItem } from "../service/trips";
 
 export type Move = { itemId: number; toDay: string | null; beforeId: number | null };
@@ -6,37 +7,32 @@ const byPosition = (a: TripItem, b: TripItem) => a.position - b.position || a.id
 
 export const itemsOfDay = (items: readonly TripItem[], day: string | null) => items.filter((item) => item.day === day).sort(byPosition);
 
-/** 放開時畫面先換好 等伺服器回來 算法要跟 service 的 moveItem 一樣 */
+const idsOfDay = (items: readonly TripItem[], day: string | null) => itemsOfDay(items, day).map((item) => item.id);
+
+/** 放開時畫面先換好 等伺服器回來 service 的 moveItem 也用 core/order 的 movedIds */
 export function moveInBoard(items: readonly TripItem[], { itemId, toDay, beforeId }: Move): TripItem[] {
-  const moving = items.find((item) => item.id === itemId);
-  if (!moving) return [...items];
-  const target = itemsOfDay(items, toDay).filter((item) => item.id !== itemId);
-  const index = beforeId === null ? -1 : target.findIndex((item) => item.id === beforeId);
-  target.splice(index === -1 ? target.length : index, 0, { ...moving, day: toDay });
-  const placed = new Map(target.map((item, position) => [item.id, { ...item, position }]));
-  return items.map((item) => placed.get(item.id) ?? item);
+  if (!items.some((item) => item.id === itemId)) return [...items];
+  const positions = new Map(movedIds(idsOfDay(items, toDay), itemId, beforeId).map((id, position) => [id, position]));
+  return items.map((item) => {
+    const position = positions.get(item.id);
+    return position === undefined ? item : { ...item, day: toDay, position };
+  });
 }
 
 /** 上移下移是拖曳的替代方式 鍵盤與手機都用得到 回傳放在哪一項前面 到頭了回 undefined */
 export function neighbourMove(items: readonly TripItem[], itemId: number, direction: -1 | 1): Move | undefined {
   const moving = items.find((item) => item.id === itemId);
   if (!moving) return undefined;
-  const list = itemsOfDay(items, moving.day);
-  const index = list.findIndex((item) => item.id === itemId);
-  const next = index + direction;
-  if (next < 0 || next >= list.length) return undefined;
-  const others = list.filter((item) => item.id !== itemId);
-  return { itemId, toDay: moving.day, beforeId: others[next]?.id ?? null };
+  const target = swapTarget(idsOfDay(items, moving.day), itemId, direction);
+  return target ? { itemId, toDay: moving.day, beforeId: target.beforeId } : undefined;
 }
 
-/** 放回原位時不送出 不然白白通知同行的人 算法要跟 service 的 moveItem 一樣 */
+/** 放回原位時不送出 不然白白通知同行的人 service 的 moveItem 也照這樣回 false */
 export function isSamePlace(items: readonly TripItem[], { itemId, toDay, beforeId }: Move): boolean {
   const moving = items.find((item) => item.id === itemId);
   if (!moving || moving.day !== toDay) return false;
-  const list = itemsOfDay(items, toDay);
-  const others = list.filter((item) => item.id !== itemId);
-  const index = beforeId === null ? -1 : others.findIndex((item) => item.id === beforeId);
-  return list.findIndex((item) => item.id === itemId) === (index === -1 ? others.length : index);
+  const ids = idsOfDay(items, toDay);
+  return sameOrder(movedIds(ids, itemId, beforeId), ids);
 }
 
 export type CardBox = { id: number; top: number; height: number };

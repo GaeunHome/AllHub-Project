@@ -1,6 +1,7 @@
 import { overdueNote } from "../cron-schedule";
 import type { ModuleInfo } from "../module";
 import type { CronStatusRow, ServiceStatusRow } from "../status";
+import { issueTone } from "./admin-view";
 
 // 系統狀態頁要的形狀 有問題的排最前面 一打開就看得到
 
@@ -48,7 +49,7 @@ export function cronViews(tasks: readonly string[], rows: readonly CronStatusRow
 
 type Stated = { state: string };
 
-const hasIssue = ({ state }: Stated) => state === "problem" || state === "failed" || state === "warning" || state === "stale";
+const hasIssue = (view: Stated) => issueTone(view) !== null;
 
 /** 最上面的總結 還沒有紀錄的不算異常 */
 export function statusSummary(services: readonly Stated[], crons: readonly Stated[]) {

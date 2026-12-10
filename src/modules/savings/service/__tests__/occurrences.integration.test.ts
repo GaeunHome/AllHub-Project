@@ -7,7 +7,8 @@ import { userError } from "../../dev/fixtures";
 import { confirmOccurrence, skipOccurrence, type ConfirmFields } from "../recurring";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountMonthFlows, allocateSalary, deleteTransaction, type SalaryFields } from "../transactions";
+import { accountMonthFlows } from "../flows";
+import { allocateSalary, deleteTransaction, type SalaryFields } from "../transactions";
 
 // 待處理的確認與略過 照順序處理 每個人只能動自己的
 
