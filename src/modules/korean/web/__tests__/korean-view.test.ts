@@ -94,17 +94,17 @@ describe("課程地圖（站長的決定：課不鎖順序，主色標建議的�
       [1, 3, true],
       [1, 2, false],
     ]);
-    expect(view.stages[1].lessons.map((lesson) => [lesson.label, lesson.done])).toEqual([
-      ["代表音", false],
-      ["연음 連音", true],
+    expect(view.stages[1].lessons.map((lesson) => [lesson.ko, lesson.title, lesson.done])).toEqual([
+      [null, "代表音", false],
+      ["연음", "連音", true],
     ]);
   });
 
-  it("文法課的膠囊只寫文法形式，報讀器念完整的名稱", () => {
-    const grammar = [{ no: 3, title: "文法 1 級：基本句型", sub: "", lessons: [{ id: "grammar-ayo", title: "해요體", ko: "-아요/어요", stage: 3 }] }];
+  it("每一課分開給韓文形式與中文（站長選的目錄樣稿：韓文用明朝體、中文接在後面），報讀器念完整的名稱", () => {
+    const grammar = [{ no: 3, title: "文法 1 級：基本句型", sub: "", lessons: [{ id: "grammar-ayo", title: "해요體", ko: "-아요/어요" }] }];
     const [lesson] = courseView(grammar, []).stages[0].lessons;
 
-    expect([lesson.label, lesson.name]).toEqual(["-아요/어요", "-아요/어요 해요體"]);
+    expect([lesson.ko, lesson.title, lesson.name]).toEqual(["-아요/어요", "해요體", "-아요/어요 해요體"]);
   });
 
   it("第一段都完成了，建議第二段的第一課；全部完成就沒有建議", () => {
@@ -127,7 +127,7 @@ describe("今天的跟讀（學習首頁的卡片，快取外面用目前的台�
   it("還沒練過：今天是第一組，卡片寫第一句與中文", () => {
     const view = shadowView(sets, [], LATE_NIGHT);
 
-    expect(view.today).toEqual({ id: "set-01", no: 1, title: "自我介紹", ko: "저는 대학생입니다.", zh: "我是大學生。" });
+    expect(view.today).toEqual({ id: "set-01", no: 1, title: "自我介紹", ko: "저는 대학생입니다.", zh: "我是大學生。", count: 1 });
     expect(view.practicedToday).toBe(false);
   });
 

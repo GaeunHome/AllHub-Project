@@ -29,6 +29,9 @@ export type ShadowPlayerProps = {
 type Say = (text: string, rate?: number, events?: SpeakEvents) => boolean;
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
+/** 主卡上面的四個步驟 */
+const SHADOW_STEPS = ["聽", "錄", "比對", "自評"] as const;
+
 /** 交替播放 示範與自己的錄音輪流兩次 中間停一下 */
 const ALTERNATE = ["demo", "mine", "demo", "mine"] as const;
 const ALTERNATE_GAP_MS = 400;
@@ -90,30 +93,65 @@ export function ShadowPlayer({ userId, set, next, note }: ShadowPlayerProps) {
             <InfoTip label="這一組的內容">{note}</InfoTip>
           </div>
           {!done && (
-            <span className="font-semibold tabular-nums">
+            <div className="flex items-center gap-2.5 font-semibold tabular-nums">
+              <span aria-hidden="true" className="kr-shadow-progress">
+                {set.sentences.map((sentence, i) => (
+                  <span key={sentence.ko} data-done={i < index ? "" : undefined} data-now={i === index ? "" : undefined} />
+                ))}
+              </span>
               第 {index + 1} 句，共 {total} 句
-            </span>
+            </div>
           )}
         </div>
       </div>
-      {done ? (
-        <Finished setNo={set.no} ratings={ratings} saving={saving} next={next} onRestart={restart} />
-      ) : (
-        <SentenceStep
-          // 換句時整個重來 錄音與辨識的結果跟著卸載清掉
-          key={index}
-          sentence={set.sentences[index]}
-          last={index + 1 === total}
-          focusOnMount={index > 0}
-          rate={rate}
-          onRate={setRate}
-          say={say}
-          recognition={recognition}
-          rating={ratings[index]}
-          onRating={(score) => setRatings(ratings.map((rating, i) => (i === index ? score : rating)))}
-          onNext={goNext}
-        />
-      )}
+      {/* 站長選的樣稿 主卡照聽錄比對自評由上往下 右欄是這一組的句子與錄音的設定 手機上右欄排到下面 */}
+      <div className="kr-shadow">
+        {done ? (
+          <Finished setNo={set.no} ratings={ratings} saving={saving} next={next} onRestart={restart} />
+        ) : (
+          <SentenceStep
+            // 換句時整個重來 錄音與辨識的結果跟著卸載清掉
+            key={index}
+            sentence={set.sentences[index]}
+            last={index + 1 === total}
+            focusOnMount={index > 0}
+            rate={rate}
+            onRate={setRate}
+            say={say}
+            recognition={recognition}
+            rating={ratings[index]}
+            onRating={(score) => setRatings(ratings.map((rating, i) => (i === index ? score : rating)))}
+            onNext={goNext}
+          />
+        )}
+        <aside aria-label="這一組" className="page-stack gap-6">
+          <section aria-labelledby="kr-shadow-list" className="card stack">
+            <h2 id="kr-shadow-list" className="kr-heading text-lg">
+              這一組的句子
+            </h2>
+            <ol className="kr-shadow-list">
+              {set.sentences.map((sentence, i) => (
+                <li key={sentence.ko} data-done={done || i < index ? "" : undefined} data-now={!done && i === index ? "" : undefined} aria-current={!done && i === index ? "step" : undefined}>
+                  <span aria-hidden="true" className="kr-lesson-no">
+                    {i + 1}
+                  </span>
+                  <span lang="ko" className="kr-display truncate">
+                    {sentence.ko}
+                  </span>
+                  {(done || i < index) && <Icon name="check" className="kr-lesson-mark size-4" />}
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section aria-label="錄音與辨識" className="card stack">
+            <RecognitionSwitch recognition={recognition} />
+            <p className="kr-privacy">
+              <Icon name="shield-check" className="size-4 shrink-0" />
+              錄音只留在這個分頁，不上傳也不存檔，換句就清掉。
+            </p>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -140,12 +178,13 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
   const [playing, setPlaying] = useState<Playing>(null);
   const [demoSeconds, setDemoSeconds] = useState<Partial<Record<SpeechRateId, number>>>({});
   const [heard, setHeard] = useState<{ text: string; error: string | null } | null>(null);
+  const [listened, setListened] = useState(false);
+  const [compared, setCompared] = useState(false);
   const tokenRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const listeningRef = useRef<Listening | null>(null);
   const demoRef = useRef<HTMLButtonElement>(null);
-  const leftId = useId();
-  const rightId = useId();
+  const headingId = useId();
   const speed = SPEECH_RATES.find((option) => option.id === rate)!.rate;
   const mine = recorder.recording;
   const recordingNow = recorder.phase !== "idle";
@@ -224,7 +263,10 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
     stopPlayback();
     const token = tokenRef.current;
     const finish = () => setPlaying(null);
-    if (mode === "demo" ? playDemo(token, finish) : playMine(token, finish)) setPlaying({ mode, now: mode });
+    if (!(mode === "demo" ? playDemo(token, finish) : playMine(token, finish))) return;
+    setPlaying({ mode, now: mode });
+    if (mode === "demo") setListened(true);
+    else setCompared(true);
   };
 
   const alternate = () => {
@@ -233,6 +275,8 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
       return;
     }
     stopPlayback();
+    setListened(true);
+    setCompared(true);
     const token = tokenRef.current;
     const run = (step: number) => {
       if (token !== tokenRef.current) return;
@@ -268,50 +312,54 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
   const mineSeconds = mine ? (mine.voicedSeconds ?? mine.seconds) : null;
   const elapsed = Math.floor(recorder.elapsed / 1000);
 
+  // 四個步驟 做過的打勾 第一個還沒做的是現在這一步
+  const steps = [listened, Boolean(mine), compared, rating !== null];
+  const now = steps.indexOf(false);
+
   return (
-    <div className="kr-shadow">
-      <section aria-labelledby={leftId} className="card stack">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={leftId} className="kr-heading text-lg">
-            跟讀
-          </h2>
-          <div role="group" aria-label="示範的語速" className="segmented">
-            {SPEECH_RATES.map((option) => (
-              <button key={option.id} type="button" aria-pressed={option.id === rate} onClick={() => onRate(option.id)} className="segmented-option">
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
+    <section aria-labelledby={headingId} className="card stack">
+      <h2 id={headingId} className="sr-only">
+        這一句
+      </h2>
+      <ol aria-hidden="true" className="kr-shadow-steps">
+        {SHADOW_STEPS.map((label, i) => (
+          <li key={label} data-done={steps[i] ? "" : undefined} data-now={i === now ? "" : undefined}>
+            {label}
+          </li>
+        ))}
+      </ol>
+      <div className="stack gap-1">
         <p lang="ko" className="kr-shadow-sent">
           {sentence.ko}
         </p>
-        <div className="stack gap-1">
-          <p lang="ko" className="kr-shadow-pron">
-            [{sentence.pron}]
+        <p lang="ko" className="kr-shadow-pron">
+          [{sentence.pron}]
+        </p>
+        {sentence.alt && (
+          <p>
+            也可以念 <span lang="ko">[{sentence.alt}]</span>
           </p>
-          {sentence.alt && (
-            <p>
-              也可以念 <span lang="ko">[{sentence.alt}]</span>
-            </p>
-          )}
-          {sentence.note && <p>{sentence.note}</p>}
-        </div>
-        <div className="flex items-center gap-1.5">
+        )}
+        {sentence.note && <p>{sentence.note}</p>}
+        <div className="flex items-center gap-1.5 font-semibold">
           <span>{sentence.zh}</span>
           <InfoTip label="句子來源">{sentence.source}</InfoTip>
         </div>
-        <div className="button-row">
-          <button ref={demoRef} type="button" className="btn-primary" disabled={recordingNow} onClick={() => play("demo")}>
-            <Icon name="play" className="size-4" />
-            聽示範
-          </button>
-          <button type="button" className="btn-secondary" disabled={!mine || recordingNow} onClick={alternate}>
-            <Icon name="repeat" className="size-4" />
-            {playing?.mode === "alternate" ? "停止交替" : "交替播放"}
-          </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button ref={demoRef} type="button" className="btn-primary" disabled={recordingNow} onClick={() => play("demo")}>
+          <Icon name="play" className="size-4" />
+          聽示範
+        </button>
+        <div role="group" aria-label="示範的語速" className="segmented">
+          {SPEECH_RATES.map((option) => (
+            <button key={option.id} type="button" aria-pressed={option.id === rate} onClick={() => onRate(option.id)} className="segmented-option">
+              {option.label}
+            </button>
+          ))}
         </div>
-        <hr className="kr-sep" />
+      </div>
+      <div className="kr-shadow-rec">
         <div className="kr-rec">
           <button type="button" className="kr-rec-button" aria-label={recorder.phase === "recording" ? "停止錄音" : "開始錄音"} onClick={() => void record()}>
             <span aria-hidden="true" className={recorder.phase === "recording" ? "kr-rec-stop" : "kr-rec-dot"} />
@@ -323,22 +371,19 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
             {recorder.phase === "recording" ? "錄音中，再按一次停止" : mine ? "錄好了" : ""}
           </span>
         </div>
-        <p className="kr-privacy">
-          <Icon name="shield-check" className="size-4 shrink-0" />
-          錄音只留在這個分頁，不上傳也不存檔，換句就清掉。
-        </p>
-      </section>
-
-      <section aria-labelledby={rightId} className="card stack">
-        <h2 id={rightId} className="kr-heading text-lg">
-          重播比對
-        </h2>
-        <div className="stack gap-3">
+        <div className="stack min-w-0 gap-2.5">
           <WaveRow label="示範" tone="model" seconds={demoSeconds[rate] ?? null} fraction={fraction(demoSeconds[rate])} bars={syllableBars(sentence.ko)} playing={playing?.now === "demo"} disabled={recordingNow} playLabel="播放示範" onPlay={() => play("demo")} />
           <WaveRow label="我的" tone="me" seconds={mineSeconds} fraction={fraction(mineSeconds)} bars={mine ? (mine.bars ?? []) : null} playing={playing?.now === "mine"} disabled={!mine || recordingNow} playLabel="播放我的錄音" onPlay={() => play("mine")} />
+          <div>
+            <button type="button" className="btn-secondary btn-sm" disabled={!mine || recordingNow} onClick={alternate}>
+              <Icon name="repeat" className="size-4" />
+              {playing?.mode === "alternate" ? "停止交替" : "交替播放"}
+            </button>
+          </div>
         </div>
-        <Recognition recognition={recognition} on={asrOn} heard={heard} target={sentence.ko} />
-        <hr className="kr-sep" />
+      </div>
+      <RecognitionResult recognition={recognition} on={asrOn} heard={heard} target={sentence.ko} />
+      <div className="kr-shadow-rate">
         <h3 className="kr-heading">自己覺得</h3>
         <div role="group" aria-label="自己覺得" className="kr-self">
           {SELF_RATINGS.map((option) => (
@@ -347,13 +392,11 @@ function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recogni
             </button>
           ))}
         </div>
-        <div className="button-row">
-          <button type="button" className="btn-primary" disabled={rating === null} onClick={onNext}>
-            {last ? "看結果" : "下一句"}
-          </button>
-        </div>
-      </section>
-    </div>
+        <button type="button" className="btn-primary" disabled={rating === null} onClick={onNext}>
+          {last ? "看結果" : "下一句"}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -414,12 +457,15 @@ function WaveRow({ label, tone, seconds, fraction, bars, playing, disabled, play
   );
 }
 
-/** 只在保證裝置上辨識的瀏覽器出現 預設關 存在這台裝置 */
-function Recognition({ recognition, on, heard, target }: { recognition: LocalRecognition; on: boolean; heard: { text: string; error: string | null } | null; target: string }) {
+const recognitionShown = (status: LocalRecognition["status"]) => status === "available" || status === "downloadable" || status === "downloading";
+
+/** 只在保證裝置上辨識的瀏覽器出現 預設關 存在這台裝置 放在右欄 */
+function RecognitionSwitch({ recognition }: { recognition: LocalRecognition }) {
   const toast = useToast();
   const statusId = useId();
+  const on = asrPref.useValue();
   const { status } = recognition;
-  if (status !== "available" && status !== "downloadable" && status !== "downloading") return null;
+  if (!recognitionShown(status)) return null;
 
   const toggle = async () => {
     if (on) {
@@ -432,52 +478,54 @@ function Recognition({ recognition, on, heard, target }: { recognition: LocalRec
   };
 
   const text = !on ? (status === "available" ? "關著，只用耳朵比對" : "關著，打開時要先下載韓文的辨識語言包（幾十到幾百 MB）") : status === "available" ? "開著，錄音時在這台裝置上一起辨識" : status === "downloading" ? "韓文語言包下載中，好了才會辨識" : "要先下載韓文語言包，關掉再打開一次";
-  const result = heard && !heard.error && heard.text ? compareSpoken(target, heard.text) : null;
 
   return (
-    <>
-      <hr className="kr-sep" />
-      <div className="kr-asr">
-        <button type="button" role="switch" aria-checked={on} aria-describedby={statusId} className="kr-asr-switch" onClick={() => void toggle()}>
-          <span aria-hidden="true" className="switch-visual" />
-          <b>語音辨識</b>
-        </button>
-        <InfoTip label="語音辨識">只在這台裝置上辨識 不送到雲端 結果也不存檔</InfoTip>
-        <p id={statusId} className="kr-asr-status">
-          {text}
-        </p>
-      </div>
-      {on && heard && (
-        <div role="status" className="stack gap-1.5">
-          {result ? (
-            <>
-              <p lang="ko" className="kr-diff">
-                {result.parts.map((part, i) =>
-                  part.miss ? (
-                    <span key={i} className="kr-miss">
-                      {part.text}
-                    </span>
-                  ) : (
-                    <span key={i}>{part.text}</span>
-                  ),
-                )}
-              </p>
-              <p>
-                {result.missed.length === 0 ? (
-                  "每個字都對上了"
-                ) : (
-                  <>
-                    沒對上的字：<span lang="ko">{result.missed.join("、")}</span>
-                  </>
-                )}
-              </p>
-            </>
-          ) : (
-            <p>這次沒有辨識出來，再錄一次試試</p>
-          )}
-        </div>
+    <div className="kr-asr">
+      <button type="button" role="switch" aria-checked={on} aria-describedby={statusId} className="kr-asr-switch" onClick={() => void toggle()}>
+        <span aria-hidden="true" className="switch-visual" />
+        <b>語音辨識</b>
+      </button>
+      <InfoTip label="語音辨識">只在這台裝置上辨識 不送到雲端 結果也不存檔</InfoTip>
+      <p id={statusId} className="kr-asr-status">
+        {text}
+      </p>
+    </div>
+  );
+}
+
+/** 辨識開著而且錄完時 在主卡寫哪些字沒對上 */
+function RecognitionResult({ recognition, on, heard, target }: { recognition: LocalRecognition; on: boolean; heard: { text: string; error: string | null } | null; target: string }) {
+  if (!recognitionShown(recognition.status) || !on || !heard) return null;
+  const result = !heard.error && heard.text ? compareSpoken(target, heard.text) : null;
+  return (
+    <div role="status" className="stack gap-1.5">
+      {result ? (
+        <>
+          <p lang="ko" className="kr-diff">
+            {result.parts.map((part, i) =>
+              part.miss ? (
+                <span key={i} className="kr-miss">
+                  {part.text}
+                </span>
+              ) : (
+                <span key={i}>{part.text}</span>
+              ),
+            )}
+          </p>
+          <p>
+            {result.missed.length === 0 ? (
+              "每個字都對上了"
+            ) : (
+              <>
+                沒對上的字：<span lang="ko">{result.missed.join("、")}</span>
+              </>
+            )}
+          </p>
+        </>
+      ) : (
+        <p>這次沒有辨識出來，再錄一次試試</p>
       )}
-    </>
+    </div>
   );
 }
 

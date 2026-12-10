@@ -136,9 +136,39 @@
   border-color: var(--brand);
 }
 
-/* 課程地圖 一段一列 */
-.kr-stage {
-  @apply grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3.5;
+/* 課程地圖 站長選的目錄樣稿 一段一列 點了展開 正在學的那段一開始就展開 */
+.kr-toc {
+  @apply @container flex flex-col;
+}
+.kr-toc > li + li {
+  border-top: 1px solid var(--line);
+}
+.kr-toc-head {
+  @apply grid cursor-pointer list-none grid-cols-[2.25rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3.5 gap-y-1.5 rounded-lg py-3.5;
+}
+.kr-toc-head::-webkit-details-marker {
+  display: none;
+}
+.kr-toc-head .kr-stage-no {
+  @apply row-span-2;
+}
+.kr-toc-title {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+.kr-toc-count {
+  @apply inline-flex items-center gap-1 text-sm font-semibold tabular-nums;
+}
+.kr-toc-head[data-full] .kr-toc-count {
+  color: var(--success);
+}
+.kr-toc-meter {
+  @apply col-start-2 col-end-4 h-1.5;
+}
+.kr-toc-chevron {
+  @apply col-start-4 row-span-2 row-start-1 transition-transform;
+}
+.kr-toc-stage[open] .kr-toc-chevron {
+  @apply rotate-180;
 }
 .kr-stage-no {
   @apply inline-flex size-9 items-center justify-center rounded-full font-bold;
@@ -146,7 +176,7 @@
   border: 1px solid var(--line);
   background-color: var(--surface-muted);
 }
-.kr-stage[data-now] .kr-stage-no {
+.kr-toc-head[data-now] .kr-stage-no {
   color: #fffcf5;
   border-color: var(--accent);
   background-color: var(--accent);
@@ -273,31 +303,92 @@
   @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;
 }
 
-/* 課程地圖的課 完成的打勾是綠 建議的下一課是主色 */
-.kr-pills {
-  @apply flex flex-wrap gap-2;
+/* 課程地圖展開後的課 對齊的清單 完成的打勾是綠 建議的下一課是主色淡底 */
+.kr-lessons {
+  @apply grid grid-cols-1 gap-1.5 pb-4 @xl:grid-cols-2 sm:pl-12;
 }
-.kr-pill {
-  @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold sm:min-h-9;
+.kr-lesson-row {
+  @apply flex min-h-11 items-center gap-2.5 rounded-[0.625rem] px-3 py-1.5;
   color: var(--ink);
-  border: 1px solid var(--line);
-  background-color: var(--surface-solid);
+  border: 1px solid transparent;
 }
-.kr-pill:hover {
-  border-color: var(--line-strong);
+.kr-lesson-row:hover {
+  background-color: var(--surface-muted);
 }
-.kr-pill[data-done] {
+.kr-lesson-row[data-done] {
+  color: var(--ink-soft);
+}
+.kr-lesson-row[data-next] {
+  border-color: var(--brand-line);
+  background-color: var(--brand-soft);
+}
+.kr-lesson-no {
+  @apply w-5 shrink-0 text-xs font-bold tabular-nums;
+  color: var(--ink-soft);
+}
+.kr-lesson-mark {
+  @apply shrink-0;
   color: var(--success);
-  border-color: var(--success-line);
-  background-color: var(--success-soft);
 }
-.kr-pill[data-next] {
+.kr-lesson-dot {
+  @apply size-4 shrink-0 rounded-full;
+  border: 1.5px solid var(--line-strong);
+}
+.kr-lesson-row[data-next] .kr-lesson-dot {
+  border: 2px solid var(--brand);
+  background-color: var(--brand);
+  box-shadow: inset 0 0 0 2.5px var(--surface-solid);
+}
+.kr-lesson-name {
+  @apply flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden whitespace-nowrap;
+}
+.kr-lesson-name .kr-display {
+  @apply text-[1.0625rem] font-semibold;
+}
+.kr-lesson-zh {
+  @apply min-w-0 truncate text-sm;
+}
+.kr-lesson-name > .kr-lesson-zh:only-child {
+  @apply text-base;
+}
+.kr-lesson-next {
+  @apply shrink-0 text-xs font-bold;
+  color: var(--brand-ink);
+}
+
+/* 今天的跟讀 每一組一個圓點 練過的實心打勾 今天的朱紅圈 跟這週的圓圈同一種樣子 */
+.kr-sets {
+  @apply flex flex-col gap-2 pt-3;
+  border-top: 1px solid var(--line);
+}
+.kr-set-dots {
+  @apply grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1.5;
+}
+.kr-set-dot {
+  @apply inline-flex aspect-square w-full max-w-9 items-center justify-center rounded-full text-sm font-bold tabular-nums;
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+}
+.kr-set-dot:hover {
+  border-color: var(--brand);
+}
+.kr-set-dot[data-done] {
   color: var(--on-brand);
   border-color: var(--brand);
   background-color: var(--brand);
 }
-.kr-stage-body {
-  @apply flex min-w-0 flex-col gap-0.5;
+.kr-set-dot[data-today] {
+  color: var(--accent-ink);
+  border: 2px solid var(--accent);
+}
+/* 觸控裝置上圓點放大到 44px 放不下就換行 */
+@media (pointer: coarse) {
+  .kr-set-dots {
+    @apply grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))];
+  }
+  .kr-set-dot {
+    @apply max-w-11;
+  }
 }
 
 /* 字母表入口的一排小字母 */
@@ -665,7 +756,75 @@
 
 /* 跟讀 寬螢幕左邊句子與錄音 右邊重播比對與自評 手機單欄 */
 .kr-shadow {
-  @apply grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)];
+  @apply grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)];
+}
+/* 標題旁一句一段 練過的主色 現在這句朱紅 */
+.kr-shadow-progress {
+  @apply flex gap-1;
+}
+.kr-shadow-progress > span {
+  @apply h-1.5 w-5 rounded-full;
+  background-color: var(--surface-sunken);
+}
+.kr-shadow-progress > span[data-done] {
+  background-color: var(--brand);
+}
+.kr-shadow-progress > span[data-now] {
+  background-color: var(--accent);
+}
+/* 主卡上面的聽 錄 比對 自評 做過的主色 現在這一步朱紅 */
+.kr-shadow-steps {
+  @apply grid grid-cols-4 gap-1.5;
+  counter-reset: kr-step;
+}
+.kr-shadow-steps > li {
+  @apply flex items-center gap-1.5 pt-2 text-sm font-semibold;
+  color: var(--ink-soft);
+  border-top: 3px solid var(--surface-sunken);
+  counter-increment: kr-step;
+}
+.kr-shadow-steps > li::before {
+  @apply inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs;
+  content: counter(kr-step);
+  background-color: var(--surface-muted);
+}
+.kr-shadow-steps > li[data-done] {
+  color: var(--ink);
+  border-top-color: var(--brand);
+}
+.kr-shadow-steps > li[data-now] {
+  color: var(--ink);
+  border-top-color: var(--accent);
+}
+.kr-shadow-steps > li[data-now]::before {
+  color: #fffcf5;
+  background-color: var(--accent);
+}
+/* 錄音鈕與兩條波形放在一起比對 手機上錄音鈕在上 */
+.kr-shadow-rec {
+  @apply grid items-center gap-4 rounded-xl p-4 sm:grid-cols-[auto_minmax(0,1fr)];
+  background-color: var(--surface-muted);
+}
+.kr-shadow-rate {
+  @apply flex flex-col gap-3 pt-4;
+  border-top: 1px solid var(--line);
+}
+.kr-shadow-rate > .btn-primary {
+  @apply self-start;
+}
+/* 右欄這一組的句子 練過的打勾 現在這句朱紅淡底 */
+.kr-shadow-list {
+  @apply flex flex-col gap-1;
+}
+.kr-shadow-list > li {
+  @apply grid min-h-10 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2 rounded-[0.625rem] px-2.5 py-1;
+}
+.kr-shadow-list > li[data-done] {
+  color: var(--ink-soft);
+}
+.kr-shadow-list > li[data-now] {
+  @apply font-semibold;
+  background-color: var(--accent-soft);
 }
 .kr-shadow-sent {
   @apply text-[1.625rem] leading-snug font-bold sm:text-[1.875rem];
@@ -674,10 +833,6 @@
 .kr-shadow-pron {
   @apply text-lg font-semibold;
   color: var(--brand-ink);
-}
-.kr-sep {
-  border: 0;
-  border-top: 1px solid var(--line);
 }
 
 /* 錄音的大紅按鈕 平常是圓點 錄音中是方塊 圖形用表面色 深色的淡紅底上才看得清楚 */

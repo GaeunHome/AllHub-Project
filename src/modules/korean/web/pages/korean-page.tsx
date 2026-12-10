@@ -172,34 +172,54 @@ function CourseMap({ stages }: { stages: CourseStageView[] }) {
         <Icon name="book-open" className="size-5" />
         課程地圖
       </h2>
-      <ol className="stack gap-5">
+      {/* 站長選的目錄樣稿 一段一列 只展開正在學的那一段 其他點了才展開 */}
+      <ol className="kr-toc">
         {stages.map((stage) => (
-          <li key={stage.no} className="stack gap-3">
-            <div className="kr-stage" data-now={stage.current ? "" : undefined}>
-              <span aria-hidden="true" className="kr-stage-no">
-                {STAGE_NUMBERS[stage.no - 1]}
-              </span>
-              <div className="kr-stage-body">
-                <span className="font-semibold text-ink">{stage.title}</span>
-                <span className="text-sm text-ink">{stage.sub}</span>
-                <div className="kr-meter mt-1.5" role="progressbar" aria-label={`${stage.title}完成的課`} aria-valuemin={0} aria-valuemax={stage.total} aria-valuenow={stage.done}>
+          <li key={stage.no}>
+            <details className="kr-toc-stage" open={stage.current}>
+              <summary className="kr-toc-head" data-now={stage.current ? "" : undefined} data-full={stage.done === stage.total ? "" : undefined}>
+                <span aria-hidden="true" className="kr-stage-no">
+                  {STAGE_NUMBERS[stage.no - 1]}
+                </span>
+                <span className="kr-toc-title">
+                  <span className="font-semibold text-ink">{stage.title}</span>
+                  <span className="text-sm text-ink-soft">{stage.sub}</span>
+                </span>
+                <span className="kr-toc-count">
+                  {stage.done === stage.total && <Icon name="check" className="size-4" />}
+                  {stage.done} / {stage.total}
+                </span>
+                <span className="kr-meter kr-toc-meter" role="progressbar" aria-label={`${stage.title}完成的課`} aria-valuemin={0} aria-valuemax={stage.total} aria-valuenow={stage.done}>
                   <span style={{ width: `${Math.round((stage.done / stage.total) * 100)}%` }} />
-                </div>
-              </div>
-              <span className="text-sm font-semibold tabular-nums">
-                {stage.done} / {stage.total}
-              </span>
-            </div>
-            <ul className="kr-pills" aria-label={`${stage.title}的課`}>
-              {stage.lessons.map((lesson) => (
-                <li key={lesson.id}>
-                  <Link href={`/korean/lessons/${lesson.id}`} className="kr-pill" data-done={lesson.done ? "" : undefined} data-next={lesson.next ? "" : undefined} aria-label={`${lesson.name}${lesson.done ? "，已完成" : lesson.next ? "，建議的下一課" : ""}`}>
-                    {lesson.done && <Icon name="check" className="size-3.5" />}
-                    <span lang="ko">{lesson.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                </span>
+                <Icon name="chevron-down" className="kr-toc-chevron size-4" />
+              </summary>
+              <ol className="kr-lessons" aria-label={`${stage.title}的課`}>
+                {stage.lessons.map((lesson, i) => (
+                  <li key={lesson.id}>
+                    <Link href={`/korean/lessons/${lesson.id}`} className="kr-lesson-row" data-done={lesson.done ? "" : undefined} data-next={lesson.next ? "" : undefined} aria-label={`${lesson.name}${lesson.done ? "，已完成" : lesson.next ? "，建議的下一課" : ""}`}>
+                      <span aria-hidden="true" className="kr-lesson-no">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      {lesson.done ? <Icon name="check" className="kr-lesson-mark size-4" /> : <span aria-hidden="true" className="kr-lesson-dot" />}
+                      <span className="kr-lesson-name">
+                        {lesson.ko && (
+                          <span lang="ko" className="kr-display">
+                            {lesson.ko}
+                          </span>
+                        )}
+                        <span className="kr-lesson-zh">{lesson.title}</span>
+                      </span>
+                      {lesson.next && (
+                        <span aria-hidden="true" className="kr-lesson-next">
+                          下一課
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </li>
         ))}
       </ol>
@@ -234,6 +254,7 @@ function HangulCard() {
 /** 今天的跟讀 寫第一句與中文 下面每一組一顆膠囊 練過的打勾 今天的是主色 */
 function ShadowCard({ view }: { view: ShadowView }) {
   if (!view.today) return null;
+  const practiced = view.sets.filter((set) => set.done).length;
   return (
     <section aria-labelledby="kr-shadow" className="card stack">
       <div className="flex items-center justify-between gap-3">
@@ -241,36 +262,47 @@ function ShadowCard({ view }: { view: ShadowView }) {
           <Icon name="message-circle" className="size-5" />
           今天的跟讀
         </h2>
-        <Link href="/korean/shadowing" className="card-header-link" aria-label={`開始今天的跟讀 第 ${view.today.no} 組 ${view.today.title}`}>
-          開始
-          <Icon name="chevron-right" className="size-4" />
-        </Link>
+        <span className="font-semibold text-ink-soft">第 {view.today.no} 組</span>
       </div>
-      <div className="stack gap-1.5">
-        <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-          第 {view.today.no} 組 {view.today.title}
-          {view.practicedToday && (
-            <span className="inline-flex items-center gap-1 text-sm text-success">
-              <Icon name="check" className="size-4" />
-              今天練過了
-            </span>
-          )}
-        </span>
+      <div className="stack gap-1">
+        <span className="font-semibold text-ink">{view.today.title}</span>
         <p lang="ko" className="kr-display text-xl font-semibold">
           {view.today.ko}
         </p>
         <p>{view.today.zh}</p>
       </div>
-      <ul className="kr-pills" aria-label="跟讀的每一組">
-        {view.sets.map((set) => (
-          <li key={set.id}>
-            <Link href={`/korean/shadowing?set=${set.id}`} className="kr-pill" data-done={set.done ? "" : undefined} data-next={set.today ? "" : undefined} aria-label={`第 ${set.no} 組 ${set.title}${set.done ? "，練過了" : ""}${set.today ? "，今天的跟讀" : ""}`}>
-              {set.done && <Icon name="check" className="size-3.5" />}
-              {set.no} {set.title}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="button-row items-center">
+        <Link href="/korean/shadowing" className={view.practicedToday ? "btn-secondary" : "btn-primary"}>
+          {view.practicedToday ? "再練一次" : "開始跟讀"}
+        </Link>
+        {view.practicedToday ? (
+          <span className="inline-flex items-center gap-1 font-semibold text-success">
+            <Icon name="check" className="size-4" />
+            今天練過了
+          </span>
+        ) : (
+          <span className="font-semibold">{view.today.count} 句</span>
+        )}
+      </div>
+      {/* 站長選的樣稿 每一組一個圓點 跟這週的圓圈同一種樣子 組名給報讀器與滑過 */}
+      <div className="kr-sets">
+        <div className="flex justify-between gap-2 text-sm font-semibold">
+          <span>{view.sets.length} 組</span>
+          <span>練過 {practiced} 組</span>
+        </div>
+        <ul className="kr-set-dots" aria-label="跟讀的每一組">
+          {view.sets.map((set) => {
+            const name = `第 ${set.no} 組 ${set.title}${set.done ? "，練過了" : ""}${set.today ? "，今天的跟讀" : ""}`;
+            return (
+              <li key={set.id}>
+                <Link href={`/korean/shadowing?set=${set.id}`} className="kr-set-dot" data-done={set.done ? "" : undefined} data-today={set.today ? "" : undefined} aria-label={name} title={`第 ${set.no} 組 ${set.title}`}>
+                  {set.done ? <Icon name="check" className="size-3.5" /> : set.no}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }
