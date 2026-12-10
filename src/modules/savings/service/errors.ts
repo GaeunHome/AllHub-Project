@@ -32,6 +32,8 @@ export const NOT_ENOUGH_SHARES = (shares: number) => `目前只有 ${formatNumbe
 export const DUPLICATE_HOLDING = (symbol: string) => `這個帳戶已經有 ${symbol} 了，要改股數請修改那一檔`;
 export const HOLDING_COST_TOO_LARGE = "持股的總成本不能超過 1 億元";
 export const SHARES_REQUIRED = "請輸入買到的股數";
+export const SPLIT_UNDER_ONE_SHARE = "換算後不到 1 股，請確認比例";
+export const SPLIT_TOO_MANY_SHARES = "換算後超過 10 億股，請確認比例";
 
 export const PAY_CARD_NOT_CREDIT = "繳卡費要選信用卡";
 export const CARD_BILL_NOT_CREDIT = "帳單要填在信用卡";

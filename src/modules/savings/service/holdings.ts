@@ -4,13 +4,13 @@ import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { savingsHoldings, savingsTransactions, type SavingsHolding, type SavingsTransaction } from "../data/schema";
 import { taipeiToday, type DateKey } from "../lib/dates";
-import { removedCost, tradeNote } from "../lib/holdings";
+import { removedCost, splitShares, tradeNote } from "../lib/holdings";
 import { MAX_SHARES } from "../lib/kinds";
 import { MAX_AMOUNT } from "../lib/money";
 import type { MonthKey } from "../lib/month";
 import { monthToDate } from "../lib/month";
 import type { Quote } from "../lib/quotes";
-import { SYMBOL_NOT_FOUND, parseHoldingFields, parseHoldingUpdateFields, parseTradeFields, type TradeInput } from "../lib/holding-fields";
+import { SYMBOL_NOT_FOUND, parseHoldingFields, parseHoldingUpdateFields, parseSplitFields, parseTradeFields, type TradeInput } from "../lib/holding-fields";
 import { NOT_FOUND, isRowId } from "../lib/validation";
 import {
   DUPLICATE_HOLDING,
@@ -18,6 +18,8 @@ import {
   HOLDING_NOT_INVESTMENT,
   NOT_ENOUGH_SHARES,
   QUOTES_UNAVAILABLE,
+  SPLIT_TOO_MANY_SHARES,
+  SPLIT_UNDER_ONE_SHARE,
   SavingsUserError,
   TRADE_ACCOUNT_NOT_DEPOSIT,
 } from "./errors";
@@ -31,12 +33,16 @@ import { nextSortOrder, ownAccounts, requireAccount, valid, withUniqueName, type
 export type HoldingFields = { accountId: string; symbol: string; shares: string; cost: string };
 /** 對帳用 直接改目前的股數與總成本 不產生紀錄 */
 export type HoldingUpdateFields = { shares: string; cost: string };
+/** kind 是 split 或 reverse ratio 是 1 股變成幾股或幾股併成 1 股 */
+export type SplitFields = { kind: string; ratio: string };
 /** fromAccountId 是扣款的存款帳戶 amount 是實際扣款 含手續費 */
 export type BuyFields = { holdingId: string; fromAccountId: string; shares: string; amount: string; date: string; note: string };
 /** toAccountId 是入帳的存款帳戶 amount 是實際入帳 */
 export type SellFields = { holdingId: string; toAccountId: string; shares: string; amount: string; date: string; note: string };
 
 export type TradeResult = { holding: SavingsHolding; transaction: SavingsTransaction };
+/** before 是換算前的股數 */
+export type SplitResult = { holding: SavingsHolding; before: number };
 
 /** 代號查不到時 complete 說兩個清單是不是都讀到了 */
 export type QuoteLookup = (symbol: string) => Promise<{ quote: Quote } | { quote: null; complete: boolean }>;
@@ -86,6 +92,27 @@ export async function updateHolding(userId: string, id: number, fields: HoldingU
   const [holding] = await db().update(savingsHoldings).set(input).where(own(userId, id)).returning();
   if (!holding) throw new SavingsUserError(NOT_FOUND.holding);
   return holding;
+}
+
+/**
+ * 分割或反分割生效後照比例換算股數 總成本不變 均價跟著重算 跟修改一樣不產生紀錄
+ * 定期定額是約定金額 不用改 鎖的順序跟買賣一樣 使用者 帳戶 持股
+ */
+export async function splitHolding(userId: string, id: number, fields: SplitFields): Promise<SplitResult> {
+  if (!isRowId(id)) throw new SavingsUserError(NOT_FOUND.holding);
+  const input = valid(parseSplitFields(fields));
+  return db().transaction(async (tx) => {
+    const [found] = await tx.select({ accountId: savingsHoldings.accountId }).from(savingsHoldings).where(own(userId, id));
+    if (!found) throw new SavingsUserError(NOT_FOUND.holding);
+    await lockUserRow(tx, userId, "key share");
+    requireAccount(await ownAccounts(tx, userId, [found.accountId], "share"), found.accountId, true);
+    const holding = await lockOwnHolding(tx, userId, id);
+    const shares = splitShares(holding.shares, input);
+    if (shares < 1) throw new SavingsUserError(SPLIT_UNDER_ONE_SHARE);
+    if (shares > MAX_SHARES) throw new SavingsUserError(SPLIT_TOO_MANY_SHARES);
+    const [updated] = await tx.update(savingsHoldings).set({ shares }).where(own(userId, id)).returning();
+    return { holding: updated, before: holding.shares };
+  });
 }
 
 /** 定期定額跟著刪 買賣紀錄留著 holding_id 改成 null 回傳代號與名稱 找不到是 null */

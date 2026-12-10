@@ -11,7 +11,7 @@ vi.mock("@/core/ui/action-button", { spy: true });
 vi.mock("@/core/ui/more-menu", () => import("@/dev/more-menu-stub"));
 vi.mock("../../../actions", () => ({ createAccountAction: vi.fn(), updateAccountAction: vi.fn(), setAccountActiveAction: vi.fn(), moveAccountAction: vi.fn(), deleteAccountAction: vi.fn() }));
 vi.mock("../../../actions-records", () => ({ updateBalanceAction: vi.fn() }));
-vi.mock("../../../actions-investments", () => ({ createHoldingAction: vi.fn(), updateHoldingAction: vi.fn(), deleteHoldingAction: vi.fn(), buyHoldingAction: vi.fn(), sellHoldingAction: vi.fn() }));
+vi.mock("../../../actions-investments", () => ({ createHoldingAction: vi.fn(), updateHoldingAction: vi.fn(), splitHoldingAction: vi.fn(), deleteHoldingAction: vi.fn(), buyHoldingAction: vi.fn(), sellHoldingAction: vi.fn() }));
 // 只看新增證券帳戶的按鈕收到什麼
 vi.mock("../../accounts/add-account-button", () => ({ AddAccountButton: vi.fn(() => createElement("button", { "data-add": "investment" }, "新增證券帳戶")) }));
 
@@ -20,7 +20,7 @@ const { ActionButton } = await import("@/core/ui/action-button");
 const actions = { ...(await import("../../../actions")), ...(await import("../../../actions-records")), ...(await import("../../../actions-investments")) };
 const { AddAccountButton } = await import("../../accounts/add-account-button");
 const { Holdings } = await import("../holdings");
-const { AddHoldingForm, EditHoldingForm, BuySellForm } = await import("../holding-forms");
+const { AddHoldingForm, EditHoldingForm, SplitHoldingForm, BuySellForm } = await import("../holding-forms");
 const { BrokerageCard } = await import("../brokerage-card");
 const { BrokerageList } = await import("../brokerage-list");
 const { SummaryCard } = await import("../summary-card");
@@ -72,6 +72,15 @@ describe("持股的表單", () => {
     expect(formActions()).toEqual([actions.updateHoldingAction]);
   });
 
+  it("股票分割：種類（預設分割）與比例送到 splitHoldingAction；試算先寫目前的股數、均價（95,000 ÷ 1,000 是 $95.00），總成本不變", () => {
+    const markup = render(createElement(SplitHoldingForm, { holding: HOLDING, ...done }));
+
+    expect(fieldNames(markup)).toEqual(["id", "kind", "ratio"]);
+    expect([valueOf(markup, "id"), valueOf(markup, "kind")]).toEqual(["9", "split"]);
+    expect(textOf(markup, { spaced: true })).toContain("股數 1,000 → — 均價 $95.00 → — 總成本 $95,000 → 不變");
+    expect(formActions()).toEqual([actions.splitHoldingAction]);
+  });
+
   it("買進：從存款帳戶扣款（預設定期定額的扣款帳戶），金額是實際扣款含手續費，送到 buyHoldingAction", () => {
     const markup = render(createElement(BuySellForm, { side: "buy", holding: HOLDING, accounts: DEPOSITS, today: TODAY, ...done }));
 
@@ -109,12 +118,12 @@ describe("持股清單", () => {
     expect(text).not.toContain("損益");
   });
 
-  it("買進、賣出直接在每一列上，不用打開 ⋮；⋮ 只有修改股數與成本與刪除", () => {
+  it("買進、賣出直接在每一列上，不用打開 ⋮；⋮ 依序是修改股數與成本、股票分割、刪除", () => {
     const markup = holdings();
 
     expect(buttonsOf(outsideMenus(markup))).toEqual(expect.arrayContaining(["買進", "賣出"]));
-    expect(buttonsOf(menuOf(markup, MENU))).toEqual(["修改股數與成本", "刪除"]);
-    expect(formActions()).toEqual([actions.buyHoldingAction, actions.sellHoldingAction, actions.updateHoldingAction]);
+    expect(buttonsOf(menuOf(markup, MENU))).toEqual(["修改股數與成本", "股票分割", "刪除"]);
+    expect(formActions()).toEqual([actions.buyHoldingAction, actions.sellHoldingAction, actions.updateHoldingAction, actions.splitHoldingAction]);
   });
 
   it("視窗都放在 ⋮ 選單外面（選單收起時不會跟著卸載），打開視窗的按鈕都標成會打開視窗", () => {
@@ -123,14 +132,16 @@ describe("持股清單", () => {
 
     expect(markup).toContain('name="shares"');
     expect(menu).not.toContain('name="shares"');
-    expect([...menu.matchAll(/<button[^>]*aria-haspopup="dialog"[^>]*>(.*?)<\/button>/g)].map((m) => textOf(m[1]))).toEqual(["修改股數與成本"]);
+    expect([...menu.matchAll(/<button[^>]*aria-haspopup="dialog"[^>]*>(.*?)<\/button>/g)].map((m) => textOf(m[1]))).toEqual(["修改股數與成本", "股票分割"]);
   });
 
-  it("賣光了（0 股）_不能再賣出，買進還在", () => {
-    const buttons = buttonsOf(outsideMenus(holdings([{ ...HOLDING, shares: 0 }])));
+  it("賣光了（0 股）_不能再賣出，也沒有股數可以分割，買進還在", () => {
+    const markup = holdings([{ ...HOLDING, shares: 0 }]);
+    const buttons = buttonsOf(outsideMenus(markup));
 
     expect(buttons).toContain("買進");
     expect(buttons).not.toContain("賣出");
+    expect(buttonsOf(menuOf(markup, MENU))).toEqual(["修改股數與成本", "刪除"]);
   });
 
   it("刪除先確認，提醒這一檔的定期定額會一起刪除（買賣紀錄留著）", () => {

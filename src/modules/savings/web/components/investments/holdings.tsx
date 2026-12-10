@@ -14,7 +14,7 @@ import { CARD_GRID } from "../dashboard/layout";
 import type { AccountOption } from "../forms/options";
 import { DialogMenuItem } from "../row-controls";
 import { Ticker } from "../visuals";
-import { BuySellForm, EditHoldingForm } from "./holding-forms";
+import { BuySellForm, EditHoldingForm, SplitHoldingForm } from "./holding-forms";
 
 type HoldingsProps = {
   holdings: HoldingView[];
@@ -25,7 +25,7 @@ type HoldingsProps = {
   addTile?: ReactNode;
 };
 
-/** 一檔一張卡 買進賣出在卡片上 修改與刪除收在 ⋮ */
+/** 一檔一張卡 買進賣出在卡片上 修改 股票分割與刪除收在 ⋮ */
 export function Holdings({ holdings, accounts, today, addTile }: HoldingsProps) {
   return (
     <ul className={CARD_GRID}>
@@ -44,6 +44,7 @@ function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
   const buy = useDialog();
   const sell = useDialog();
   const edit = useDialog();
+  const split = useDialog();
   const nameId = useId();
   const label = `${holding.symbol} ${holding.name}`;
   const close = holding.priced && holding.closeCents !== null ? priceText(holding.closeCents) : null;
@@ -83,6 +84,7 @@ function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
         </div>
         <MoreMenu label={`「${label}」的選項`}>
           <DialogMenuItem trigger={edit.triggerProps} icon="pencil" label="修改股數與成本" />
+          {holding.shares > 0 && <DialogMenuItem trigger={split.triggerProps} icon="percent" label="股票分割" />}
           <DeleteMenuItem
             action={deleteHoldingAction}
             fields={{ id: holding.id }}
@@ -100,6 +102,9 @@ function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
       </Dialog>
       <Dialog {...edit.dialogProps} title={`修改 ${label}`} size="sm">
         <EditHoldingForm holding={holding} onDone={edit.done} onCancel={edit.close} />
+      </Dialog>
+      <Dialog {...split.dialogProps} title={`股票分割：${label}`} size="sm">
+        <SplitHoldingForm holding={holding} onDone={split.done} onCancel={split.close} />
       </Dialog>
     </li>
   );

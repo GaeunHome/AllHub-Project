@@ -6,13 +6,14 @@ import { INVALID_FORM_MESSAGE, formId } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { formatNumber, formatTwd } from "../lib/money";
 import { savingsTags } from "../service/cache-tags";
-import { addHolding, buyHolding, deleteHolding, sellHolding, updateHolding } from "../service/holdings";
+import { addHolding, buyHolding, deleteHolding, sellHolding, splitHolding, updateHolding } from "../service/holdings";
 import { attempt, readFields, remove } from "./action-helpers";
 
 // 持股與買進賣出
 
 const HOLDING_FIELDS = ["accountId", "symbol", "shares", "cost"] as const;
 const HOLDING_UPDATE_FIELDS = ["shares", "cost"] as const;
+const SPLIT_FIELDS = ["kind", "ratio"] as const;
 const BUY_FIELDS = ["holdingId", "fromAccountId", "shares", "amount", "date", "note"] as const;
 const SELL_FIELDS = ["holdingId", "toAccountId", "shares", "amount", "date", "note"] as const;
 
@@ -33,6 +34,18 @@ export async function updateHoldingAction(_prev: FormState, formData: FormData):
     const holding = await updateHolding(userId, id, readFields(formData, HOLDING_UPDATE_FIELDS));
     updateTags(savingsTags.holdings);
     return `已儲存「${holding.symbol} ${holding.name}」：${formatNumber(holding.shares)} 股，總成本 ${formatTwd(holding.cost)}`;
+  });
+}
+
+export async function splitHoldingAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId } = await requireModule("savings");
+  const id = formId(formData, "id");
+  if (id === null) return { error: INVALID_FORM_MESSAGE };
+  return attempt("股票分割", async () => {
+    const { holding, before } = await splitHolding(userId, id, readFields(formData, SPLIT_FIELDS));
+    // 只改股數 定期定額與買賣紀錄不動
+    updateTags(savingsTags.holdings);
+    return `已換算「${holding.symbol} ${holding.name}」：${formatNumber(before)} 股變成 ${formatNumber(holding.shares)} 股，總成本不變`;
   });
 }
 

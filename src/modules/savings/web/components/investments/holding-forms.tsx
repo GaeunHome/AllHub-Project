@@ -1,13 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useDialogForm } from "@/core/ui/dialog";
 import { Fact, FactList } from "@/core/ui/fact-list";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
+import { SegmentedControl } from "@/core/ui/segmented-control";
 import { formatSlashDate, type DateKey } from "../../../lib/dates";
+import type { SplitKind } from "../../../lib/holding-fields";
+import { formatTwd } from "../../../lib/money";
 import type { HoldingView } from "../../account-details";
-import { buyHoldingAction, createHoldingAction, sellHoldingAction, updateHoldingAction } from "../../actions-investments";
+import { buyHoldingAction, createHoldingAction, sellHoldingAction, splitHoldingAction, updateHoldingAction } from "../../actions-investments";
+import { splitPreview } from "../../form-math";
 import { formatShares, priceText } from "../../format";
 import { pickAccount } from "../../last-used";
 import { AccountSelect, AmountField, DateField, NoteField } from "../forms/fields";
@@ -89,6 +93,73 @@ export function EditHoldingForm({ holding, onDone, onCancel }: { holding: Holdin
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label="儲存" pendingLabel="儲存中…" />
     </form>
+  );
+}
+
+const SPLIT_OPTIONS = [
+  { id: "split", label: "分割（股數變多）" },
+  { id: "reverse", label: "反分割（股數變少）" },
+] as const satisfies readonly { id: SplitKind; label: string }[];
+
+/** 分割或反分割生效後照比例換算股數 總成本不變 不產生紀錄 */
+export function SplitHoldingForm({ holding, onDone, onCancel }: { holding: HoldingView } & DoneProps) {
+  const { state, pending, formProps } = useDialogForm(splitHoldingAction, onDone);
+  const [kind, setKind] = useState<SplitKind>("split");
+  const [ratio, setRatio] = useState("");
+  const ratioId = useId();
+  const split = kind === "split";
+  const preview = splitPreview(holding, kind, ratio);
+
+  return (
+    <form {...formProps} className="stack">
+      <input type="hidden" name="id" value={holding.id} />
+      <div className="field">
+        <span className="field-label">種類</span>
+        <SegmentedControl variant="field" label="種類" name="kind" options={SPLIT_OPTIONS} value={kind} onChange={setKind} />
+      </div>
+      <div className="field">
+        <label htmlFor={ratioId} className="field-label">
+          比例<span className="sr-only">：{split ? "1 股變成幾股" : "幾股併成 1 股"}</span>
+        </label>
+        <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          {split && <span aria-hidden>1 股變成</span>}
+          <input
+            id={ratioId}
+            name="ratio"
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            value={ratio}
+            onChange={(event) => setRatio(event.target.value)}
+            data-autofocus
+            className="input w-24 text-center text-lg font-semibold tabular-nums"
+          />
+          <span aria-hidden>{split ? "股" : "股併成 1 股"}</span>
+        </div>
+      </div>
+      <dl aria-live="polite" className="panel grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-ink tabular-nums">
+        <SplitRow label="股數" before={preview.shares} after={preview.after?.shares} />
+        <SplitRow label="均價" before={preview.average ?? "—"} after={preview.after ? (preview.after.average ?? "—") : undefined} />
+        <SplitRow label="總成本" before={formatTwd(holding.cost)} after="不變" />
+      </dl>
+      <p className="text-sm text-ink">照券商帳上的股數確認一次；股數不是整數時無條件捨去（零股照券商處理）。</p>
+      {!pending && <FormFeedback state={{ error: state.error }} />}
+      <FormButtons pending={pending} onCancel={onCancel} label="儲存" pendingLabel="儲存中…" />
+    </form>
+  );
+}
+
+/** 比例還沒填好時換算後寫一條線 */
+function SplitRow({ label, before, after }: { label: string; before: string; after: string | undefined }) {
+  return (
+    <div className="contents">
+      <dt>{label}</dt>
+      <dd className="contents">
+        <span className="font-semibold">{before}</span>
+        <span className="font-bold text-brand">→</span>
+        <span className="font-semibold">{after ?? "—"}</span>
+      </dd>
+    </div>
   );
 }
 
