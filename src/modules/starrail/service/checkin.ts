@@ -1,5 +1,6 @@
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
+import { eachGroupBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
 import { reportService } from "@/core/status";
@@ -11,7 +12,7 @@ import {
   cookieOf,
   hoyolabAccountKey,
   CRON_BUDGET_MS,
-  eachGroupBefore,
+  HOYOLAB_CONCURRENCY,
   isolate,
   listAccounts,
   ownAccount,
@@ -87,7 +88,7 @@ export async function checkinAll(): Promise<string> {
 
   const seen = new Map<string, CheckinResult>();
   await trackingAccountChanges((changes) =>
-    eachGroupBefore(deadline, groups, async (account) => {
+    eachGroupBefore(deadline, groups, HOYOLAB_CONCURRENCY, async (account) => {
       // 同一個人同一個 HoYoLAB 帳號只送一次簽到 其餘角色沿用結果
       const key = hoyolabAccountKey(account);
       if (!seen.has(key)) seen.set(key, await isolate(account, () => checkin(account, changes)));

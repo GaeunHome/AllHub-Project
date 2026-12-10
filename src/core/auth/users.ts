@@ -37,6 +37,20 @@ export type UpdateAvatarResult = { ok: true; avatar: string | null } | { ok: fal
 
 const NOT_FOUND_MESSAGE = "找不到這個帳號，請重新登入";
 
+type PasswordCheck = { ok: true; passwordHash: string } | { ok: false; reason: "wrong_password" | "not_found"; error: string };
+
+/**
+ * 改密碼 登出其他裝置與刪除帳號前要再輸入一次
+ * 只讀密碼雜湊 部署時新程式比 migration 先上線 整列讀會碰到還不存在的欄位
+ */
+async function checkPassword(userId: string, password: string, wrongMessage: string): Promise<PasswordCheck> {
+  const [user] = await db().select({ passwordHash: coreUsers.passwordHash }).from(coreUsers).where(eq(coreUsers.id, userId));
+  if (!(await verifyPassword(password, user?.passwordHash ?? null)) || !user) {
+    return user ? { ok: false, reason: "wrong_password", error: wrongMessage } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
+  }
+  return { ok: true, passwordHash: user.passwordHash };
+}
+
 /** 帳號不存在 格式不對或鎖定中都跑一次假驗證 回應時間不透露帳號是否存在 */
 export async function authenticate(usernameInput: string, password: string, now = new Date()): Promise<AuthResult | null> {
   const username = normalizeUsername(usernameInput);
@@ -130,18 +144,15 @@ export async function changePassword(userId: string, currentPassword: string, ne
   const problem = newPasswordProblem(newPassword);
   if (problem) return { ok: false, reason: "invalid", error: problem };
 
-  // 只讀要用的欄位 部署時新程式比 migration 先上線 整列讀會碰到還不存在的欄位
-  const [user] = await db().select({ passwordHash: coreUsers.passwordHash }).from(coreUsers).where(eq(coreUsers.id, userId));
-  if (!(await verifyPassword(currentPassword, user?.passwordHash ?? null)) || !user) {
-    return user ? { ok: false, reason: "wrong_password", error: "目前的密碼不正確" } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
-  }
+  const check = await checkPassword(userId, currentPassword, "目前的密碼不正確");
+  if (!check.ok) return check;
   if (newPassword.normalize("NFKC") === currentPassword.normalize("NFKC")) return { ok: false, reason: "invalid", error: "新密碼不能跟目前的密碼一樣" };
 
   const [updated] = await db()
     .update(coreUsers)
     .set({ passwordHash: await hashPassword(newPassword), sessionVersion: sql`${coreUsers.sessionVersion} + 1`, updatedAt: new Date() })
     // 驗證完到寫入之間密碼若被別處改掉 就不覆蓋
-    .where(and(eq(coreUsers.id, userId), eq(coreUsers.passwordHash, user.passwordHash)))
+    .where(and(eq(coreUsers.id, userId), eq(coreUsers.passwordHash, check.passwordHash)))
     .returning({ sessionVersion: coreUsers.sessionVersion });
   if (!updated) return { ok: false, reason: "conflict", error: "密碼剛被變更過，請重新登入後再試" };
   return { ok: true, sessionVersion: updated.sessionVersion };
@@ -152,11 +163,8 @@ export async function changePassword(userId: string, currentPassword: string, ne
  * 呼叫端要用回傳的新版本重發這台裝置的 cookie
  */
 export async function logoutOtherSessions(userId: string, password: string): Promise<LogoutOthersResult> {
-  // 只讀密碼雜湊 部署時新程式比 migration 先上線 整列讀會碰到還不存在的欄位
-  const [user] = await db().select({ passwordHash: coreUsers.passwordHash }).from(coreUsers).where(eq(coreUsers.id, userId));
-  if (!(await verifyPassword(password, user?.passwordHash ?? null)) || !user) {
-    return user ? { ok: false, reason: "wrong_password", error: "密碼不正確" } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
-  }
+  const check = await checkPassword(userId, password, "密碼不正確");
+  if (!check.ok) return check;
   const [updated] = await db()
     .update(coreUsers)
     .set({ sessionVersion: sql`${coreUsers.sessionVersion} + 1`, updatedAt: new Date() })
@@ -213,10 +221,8 @@ export async function readAvatarImage(id: string): Promise<Buffer | null> {
  * 最後一個未停用的站長不能刪除自己 否則沒人能管理
  */
 export async function deleteOwnAccount(userId: string, password: string): Promise<DeleteAccountResult> {
-  const [user] = await db().select({ passwordHash: coreUsers.passwordHash }).from(coreUsers).where(eq(coreUsers.id, userId));
-  if (!(await verifyPassword(password, user?.passwordHash ?? null)) || !user) {
-    return user ? { ok: false, reason: "wrong_password", error: "密碼不正確" } : { ok: false, reason: "not_found", error: NOT_FOUND_MESSAGE };
-  }
+  const check = await checkPassword(userId, password, "密碼不正確");
+  if (!check.ok) return check;
 
   return db().transaction(async (tx): Promise<DeleteAccountResult> => {
     // 依 id 順序鎖住所有站長 兩個站長同時刪除自己時

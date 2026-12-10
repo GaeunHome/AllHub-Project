@@ -1,15 +1,13 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
 import { INVITE_DAY_OPTIONS, INVITE_NOTE_MAX_LENGTH, INVITE_USE_OPTIONS } from "../auth/invite-rules";
 import type { ModuleInfo } from "../module";
-import { CopyButton } from "../ui/copy-button";
-import { Dialog, useDialog, useDialogForm } from "../ui/dialog";
+import { Dialog, useDialog } from "../ui/dialog";
 import { FormButtons } from "../ui/form-buttons";
-import { FormFeedback, FormMessage } from "../ui/form-message";
+import { FormFeedback } from "../ui/form-message";
 import { Icon } from "../ui/icon";
-import { useToast } from "../ui/toast";
-import { createInviteAction, type InviteFormState } from "./actions";
+import { createInviteAction } from "./actions";
+import { CreatedLinkDialog, submitLink, useCreatedLink, type CreatedLink, type CreatedLinkDialogProps, type LinkCopy } from "./created-link";
 
 // legend 預設壓在 fieldset 邊框上又不吃 gap 浮動後才跟一般標籤一樣排
 const LEGEND_CLASS = "field-label float-left";
@@ -17,45 +15,11 @@ const LEGEND_CLASS = "field-label float-left";
 /** 關掉視窗後提示一次 連結還能再看一次 */
 const CLOSED_MESSAGE = "已建立邀請連結，可以在清單裡撤銷";
 
-/** 剛建立的連結 資料庫只存雜湊 只留在這一頁的畫面上 */
-export type CreatedInvite = { link: string; message?: string };
+const INVITE_LINK_COPY: LinkCopy = { title: "邀請連結已建立", icon: "link", label: "邀請連結", footnote: "請用私訊傳給對方，不要貼在公開的地方。" };
 
-type Ref<T> = { current: T };
-
-/**
- * 上一次的結果不送回伺服器 完整連結只在建立的回應裡出現一次
- * 連結交給畫面另外記 表單的狀態不留 失敗時上一條也還在
- */
-export function submitInvite(onCreated: (created: CreatedInvite) => void) {
-  return async (_previous: InviteFormState, formData: FormData): Promise<InviteFormState> => {
-    const result = await createInviteAction({}, formData);
-    if (!result.link) return result;
-    onCreated({ link: result.link, message: result.message });
-    return { message: result.message };
-  };
-}
-
-/** 關掉建立結果的視窗時提示一次 再看一次後關掉或頁面藏起來時跟著關掉都不再提示 */
-export function announceOnce(announced: Ref<string | undefined>, link: string | undefined, notify: () => void) {
-  if (!link || announced.current === link) return;
-  announced.current = link;
-  notify();
-}
-
-type ForgetParts = {
-  announced: Ref<string | undefined>;
-  shownLink: Ref<string | undefined>;
-  setCreated: (created: null) => void;
-  setLinkOpen: (open: false) => void;
-};
-
-/** Activity 藏起頁面時的清除函式 連結只在這一頁看得到 回來就沒了 視窗跟著關掉也不提示 */
-export function forgetCreated({ announced, shownLink, setCreated, setLinkOpen }: ForgetParts) {
-  return () => {
-    announced.current = shownLink.current;
-    setCreated(null);
-    setLinkOpen(false);
-  };
+/** 資料庫只存雜湊 完整連結只在建立的回應裡出現一次 */
+export function submitInvite(onCreated: (created: CreatedLink) => void) {
+  return submitLink(createInviteAction, onCreated);
 }
 
 /**
@@ -63,31 +27,15 @@ export function forgetCreated({ announced, shownLink, setCreated, setLinkOpen }:
  * 建立好了自動跳出連結 關掉後還能再看一次
  */
 export function CreateInvite({ modules }: { modules: Pick<ModuleInfo, "id" | "name" | "icon" | "accent">[] }) {
-  const toast = useToast();
   const form = useDialog();
-  const [created, setCreated] = useState<CreatedInvite | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const linkDialogId = useId();
-  const reopenRef = useRef<HTMLButtonElement>(null);
-  const announced = useRef<string | undefined>(undefined);
-  const shownLink = useRef<string | undefined>(undefined);
-  useLayoutEffect(() => {
-    shownLink.current = created?.link;
-  }, [created]);
-  useLayoutEffect(() => forgetCreated({ announced, shownLink, setCreated, setLinkOpen }), []);
-  const { state, pending, formProps } = useDialogForm(
-    submitInvite((next) => {
-      setCreated(next);
-      setLinkOpen(true);
-    }),
-    form.close,
-  );
+  const link = useCreatedLink(createInviteAction, form.close, CLOSED_MESSAGE);
+  const { state, pending, formProps } = link.form;
 
   return (
     <>
       <div className="button-row">
-        {created && (
-          <button ref={reopenRef} type="button" aria-haspopup="dialog" aria-expanded={linkOpen} aria-controls={linkDialogId} onClick={() => setLinkOpen(true)} className="btn-secondary">
+        {link.created && (
+          <button {...link.reopenProps} className="btn-secondary">
             <Icon name="link" className="size-4" />
             再看一次連結
           </button>
@@ -104,16 +52,7 @@ export function CreateInvite({ modules }: { modules: Pick<ModuleInfo, "id" | "na
           <FormButtons pending={pending} onCancel={form.close} label="建立邀請連結" pendingLabel="建立中…" icon="plus" />
         </form>
       </Dialog>
-      <InviteLinkDialog
-        id={linkDialogId}
-        created={created}
-        open={linkOpen}
-        onClose={() => {
-          setLinkOpen(false);
-          reopenRef.current?.focus();
-          announceOnce(announced, created?.link, () => toast.success(CLOSED_MESSAGE));
-        }}
-      />
+      <InviteLinkDialog {...link.dialogProps} />
     </>
   );
 }
@@ -165,51 +104,6 @@ function InviteFields({ modules }: { modules: Pick<ModuleInfo, "id" | "name" | "
   );
 }
 
-/**
- * 建立好的連結 內容跟視窗一起出現 放 live region 來不及念
- * 改用 aria-describedby 跟標題一起念
- */
-export function InviteLinkDialog({ id, created, open, onClose }: { id: string; created: CreatedInvite | null; open: boolean; onClose: () => void }) {
-  return (
-    <Dialog id={id} open={open && created !== null} onClose={onClose} title="邀請連結已建立" icon={<Icon name="link" />} size="lg" describedBy={`${id}-summary ${id}-warning`}>
-      {created?.message && (
-        <FormMessage tone="success" id={`${id}-summary`} live={false}>
-          {created.message}
-        </FormMessage>
-      )}
-      {created && <InviteCreated link={created.link} warningId={`${id}-warning`} />}
-    </Dialog>
-  );
-}
-
-/**
- * 資料庫只存雜湊 完整連結只在建立的這一頁看得到
- * warningId 讓視窗的 aria-describedby 指向提醒
- */
-function InviteCreated({ link, warningId }: { link: string; warningId?: string }) {
-  return (
-    <div className="notice">
-      <Icon name="link" />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p id={warningId} className="font-semibold">
-          只在這一頁看得到，重新整理或離開就沒了
-        </p>
-        {/* 網址很長 單行輸入框會截掉 改用唯讀多行欄位才看得完整
-            不支援 field-sizing 的瀏覽器至少三行 */}
-        <textarea
-          readOnly
-          value={link}
-          rows={3}
-          aria-label="邀請連結"
-          data-autofocus
-          onFocus={(event) => event.currentTarget.select()}
-          className="input field-sizing-content resize-none font-mono text-sm break-all"
-        />
-        <div className="button-row">
-          <CopyButton text={link} label="複製連結" className="btn-primary" />
-        </div>
-        <p>請用私訊傳給對方，不要貼在公開的地方。</p>
-      </div>
-    </div>
-  );
+export function InviteLinkDialog(props: CreatedLinkDialogProps) {
+  return <CreatedLinkDialog {...props} copy={INVITE_LINK_COPY} />;
 }

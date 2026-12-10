@@ -6,7 +6,8 @@ import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import { createAccount, deleteAccount, listAccounts, moveAccount, setAccountActive, updateAccount, updateAllocation, type AccountFields } from "../accounts";
 import { accountBalances } from "../../lib/ledger";
-import { accountMonthFlows, addTransaction, type TransactionFields } from "../transactions";
+import { accountMonthFlows } from "../flows";
+import { addTransaction, type TransactionFields } from "../transactions";
 
 const getDb = setupTestDb();
 let me: string;

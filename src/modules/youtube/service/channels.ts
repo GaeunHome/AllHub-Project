@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, eq, getTableColumns, inArray } from "drizzle-orm";
 import { expireTags } from "@/core/cache";
 import { takeCooldown } from "@/core/cooldown";
-import { db } from "@/core/db";
+import { db, type Executor } from "@/core/db";
 import { youtubeEnv } from "@/core/env";
 import { logError } from "@/core/errors";
 import { notify } from "@/core/notify";
@@ -152,10 +152,7 @@ export async function removeChannel(userId: string, id: number): Promise<{ warni
       .where(and(eq(youtubeFollows.userId, userId), eq(youtubeFollows.channelId, channel.channelId)))
       .returning({ channelId: youtubeFollows.channelId });
     if (removed.length === 0) return null;
-    const [{ followers }] = await tx.select({ followers: count() }).from(youtubeFollows).where(eq(youtubeFollows.channelId, channel.channelId));
-    if (followers > 0) return null;
-    await tx.delete(youtubeChannels).where(eq(youtubeChannels.id, id));
-    return channel;
+    return (await deleteIfUnfollowed(tx, channel)) ? channel : null;
   });
   if (!orphan) return {};
   return (await unsubscribe(orphan)) ? {} : { warning: `已刪除「${orphan.title}」，但 hub 上的訂閱沒有取消（之後的通知會被忽略，租約到期後失效）` };
@@ -325,15 +322,19 @@ export async function renewSubscriptionsFor(userId: string, now = new Date()): P
   return `已檢查你追蹤的 ${mine.length} 個頻道的訂閱${failed ? `，${failed} 個失敗（打開頻道的選單可以看原因）` : ""}`;
 }
 
+/** 呼叫的交易要先鎖住頻道 數完到刪掉之間才不會有人加追蹤 */
+async function deleteIfUnfollowed(tx: Executor, channel: Pick<YoutubeChannel, "id" | "channelId">): Promise<boolean> {
+  const [{ followers }] = await tx.select({ followers: count() }).from(youtubeFollows).where(eq(youtubeFollows.channelId, channel.channelId));
+  if (followers > 0) return false;
+  await tx.delete(youtubeChannels).where(eq(youtubeChannels.id, channel.id));
+  return true;
+}
+
 /** 刪除前在交易裡再確認一次沒人追蹤 剛好有人加追蹤就留著 */
 async function removeUnfollowed(channel: YoutubeChannel): Promise<boolean> {
   const deleted = await db().transaction(async (tx) => {
     const [locked] = await tx.select({ id: youtubeChannels.id }).from(youtubeChannels).where(eq(youtubeChannels.id, channel.id)).for("update");
-    if (!locked) return false;
-    const [{ followers }] = await tx.select({ followers: count() }).from(youtubeFollows).where(eq(youtubeFollows.channelId, channel.channelId));
-    if (followers > 0) return false;
-    await tx.delete(youtubeChannels).where(eq(youtubeChannels.id, channel.id));
-    return true;
+    return locked ? deleteIfUnfollowed(tx, channel) : false;
   });
   if (deleted) await unsubscribe(channel);
   return deleted;

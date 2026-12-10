@@ -27,7 +27,6 @@ export const ANSWER_MAX_AHEAD_MS = 5 * 60_000;
 
 /** 卡片 id 的上限 資料庫有 check */
 export const CARD_ID_MAX_LENGTH = 40;
-export const CARD_ID_PATTERN = /^w:(?:\d{1,12}|x[0-9a-f]{10})$/;
 
 /** 額外再學的新單字 今天的量做完時給 */
 export const EXTRA_NEW = 5;

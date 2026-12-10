@@ -1,4 +1,4 @@
-import { DAY_MS, isRealDateKey, taipeiDateKey } from "@/core/time";
+import { addDaysToKey, daysBetweenKeys, isRealDateKey, taipeiDateKey, weekdayOfKey } from "@/core/time";
 import type { MonthKey } from "./month";
 
 /** 台北時間的 YYYY-MM-DD 字串 跟資料庫的 date 欄位與日期輸入框同一種格式 */
@@ -10,9 +10,7 @@ export const MIN_DATE: DateKey = "2000-01-01";
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
 // 伺服器是 UTC 晚上八點後會差一天 所以今天用台北時間算
-export function taipeiToday(now: Date): DateKey {
-  return taipeiDateKey(now);
-}
+export const taipeiToday: (now: Date) => DateKey = taipeiDateKey;
 
 export function lastDayOfMonth(month: MonthKey): number {
   const [year, m] = month.split("-").map(Number);
@@ -37,25 +35,10 @@ export function formatMonthDay(date: DateKey, reference?: DateKey): string {
   return `${sameYear ? "" : `${year} 年 `}${month} 月 ${day} 日`;
 }
 
-const toUtc = (date: DateKey) => {
-  const [year, month, day] = date.split("-").map(Number);
-  return Date.UTC(year, month - 1, day);
-};
-
-/** 日期字串加減天數 用 UTC 算才不會碰到時區與日光節約 */
-export function addDays(date: DateKey, days: number): DateKey {
-  return new Date(toUtc(date) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** to 比 from 晚幾天 早的話是負的 */
-export function daysBetween(from: DateKey, to: DateKey): number {
-  return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-}
-
-/** 0 是星期日 6 是星期六 日期字串沒有時區 用伺服器或瀏覽器的時區算會差一天 所以用 UTC */
-export function weekdayOfDate(date: DateKey): number {
-  return new Date(toUtc(date)).getUTCDay();
-}
+// 日曆運算只有 core/time 一份 理財沿用原本的名稱
+export const addDays: (date: DateKey, days: number) => DateKey = addDaysToKey;
+export const daysBetween: (from: DateKey, to: DateKey) => number = daysBetweenKeys;
+export const weekdayOfDate: (date: DateKey) => number = weekdayOfKey;
 
 /** 最晚的那一個 都沒有是 null 日期與月份的字串比大小就是比先後 */
 export function latestOf<T extends string>(values: readonly (T | null | undefined)[]): T | null {

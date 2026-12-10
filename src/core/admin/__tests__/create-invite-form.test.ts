@@ -7,7 +7,8 @@ import { toasts } from "@/dev/toast-stub";
 vi.mock("../actions", () => ({ createInviteAction: vi.fn() }));
 vi.mock("../../ui/toast", () => import("@/dev/toast-stub"));
 
-const { CreateInvite, InviteLinkDialog, announceOnce, forgetCreated, submitInvite } = await import("../create-invite-form");
+const { CreateInvite, InviteLinkDialog, submitInvite } = await import("../create-invite-form");
+const { announceOnce, forgetCreated } = await import("../created-link");
 const { createInviteAction } = await import("../actions");
 
 const MODULES = [{ id: "twitch", name: "Twitch", icon: "/icons/brands/twitch.svg" as const }];

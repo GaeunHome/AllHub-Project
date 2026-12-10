@@ -23,11 +23,11 @@
 - 帳號每人一份（`starrail_accounts.user_id`）；UID 全站唯一，別人已經連結的 UID 拒絕。排程（簽到、開拓力與提醒、自動兌換）處理擁有者沒停用的帳號，同一個人同一個 HoYoLAB 帳號只簽到一次，每個擁有者只收到自己帳號的結果。
   - `ltuid` 是貼上的 cookie 自填的 `ltuid_v2`，沒有向 HoYoLAB 確認過，所以排程的分組、簽到去重、自動兌換的冷卻與失敗傳遞一律用 `accounts.ts` 的 `hoyolabAccountKey()`（擁有者加 `ltuid`），不只用 `ltuid`：別人填了跟我一樣的值，也不會讓我的帳號不簽到、被跳過兌換或收到別人的結果（`accounts.integration.test.ts`、`auto-redeem.integration.test.ts` 有兩個人連結同一個 ltuid 的測試）。兩個人真的共用同一個 HoYoLAB 帳號時各簽一次，第二次是「今天已經簽到過了」。
   - `setCookieInvalid()` 收帳號（id 與擁有者），兩個都寫在同一個 WHERE 裡。
-  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個人同一個 HoYoLAB 帳號（`hoyolabAccountKey()`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()`、`eachGroupBefore()`，照 YouTube 清理 Shorts 的寫法），簽到照舊只送一次、其他角色沿用結果。
+  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個人同一個 HoYoLAB 帳號（`hoyolabAccountKey()`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()` 分組，`core/concurrency.ts` 的 `eachGroupBefore()` 跑，跟 YouTube 清理 Shorts 共用），簽到照舊只送一次、其他角色沿用結果。
   - 開始 180 秒後（`CRON_BUDGET_MS`）不開始新的帳號，已經送出的照常做完：最慢的一個帳號約 60 秒（例如便箋、換新、重讀與活動日曆各等 15 秒），做完還在 300 秒內，來得及寄通知與記下排程狀態。
   - 沒輪到的留給下一輪，摘要寫出剩幾個：開拓力是「超過時間，剩 N 個帳號沒輪到，這一輪讀不到便箋」；簽到一天只跑一次，沒輪到等於今天沒簽，寫「超過時間，剩 N 個 HoYoLAB 帳號沒輪到，今天簽到失敗」（站長可以用 `cron.yml` 手動補跑，已簽過的只會是「今天已經簽到過了」），擁有者的簽到通知不列沒輪到的角色。兩種都帶系統狀態頁認得的字（`core/admin/status-view.ts` 的 `PARTIAL_FAILURE`），標成要注意。每次都照帳號 id 的順序，`cron-budget.integration.test.ts` 檢查。
 - service 依用途分檔：
-  - `accounts.ts`（帳號的讀寫與共用的 `pageAccount()`、`cookieOf()`、`setCookieInvalid()`、`trackingAccountChanges()`、排程分組與時間上限的 `byHoyolabAccount()`、`eachGroupBefore()`、`Outcome` 型別）
+  - `accounts.ts`（帳號的讀寫與共用的 `pageAccount()`、`cookieOf()`、`setCookieInvalid()`、`trackingAccountChanges()`、排程分組與同時幾個的 `byHoyolabAccount()`、`HOYOLAB_CONCURRENCY`、`Outcome` 型別）
   - `link.ts`（連結）
   - `login.ts`（帳號密碼登入）
   - `refresh.ts`（用 `stoken` 換新 cookie）

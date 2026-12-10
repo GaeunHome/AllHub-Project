@@ -1,7 +1,8 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { claimKey } from "../claim";
+import { safeEqual } from "../crypto";
 import { coreEnv, devEnv } from "../env";
 import { claimOnce } from "./attempts";
 import { generateCaptchaCode, renderCaptchaSvg } from "./captcha-image";
@@ -33,12 +34,6 @@ function signToken(purpose: CaptchaPurpose, nonce: string, expiresAt: number, se
   return createHmac("sha256", captchaKey(secret)).update(`token|${purpose}|${nonce}|${expiresAt}`).digest("base64url");
 }
 
-function sameMac(expected: string, actual: string): boolean {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(actual);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 /** 不分大小寫 全形也算 空白不算 */
 export function normalizeCaptchaAnswer(input: string): string {
   return input.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
@@ -58,14 +53,14 @@ function issuedToken(purpose: CaptchaPurpose, token: string | undefined, now: Da
   if (!match) return null;
   const [, nonce, expires, mac, tokenMac] = match;
   const expiresAt = Number(expires);
-  if (expiresAt <= now.getTime() || !sameMac(signToken(purpose, nonce, expiresAt, secret), tokenMac)) return null;
+  if (expiresAt <= now.getTime() || !safeEqual(signToken(purpose, nonce, expiresAt, secret), tokenMac)) return null;
   return { nonce, expiresAt, mac };
 }
 
 /** 只驗格式 期限與兩個 HMAC 不碰資料庫 nonce 有沒有用過由 verifyCaptcha 檢查 */
 export function verifyCaptchaToken(purpose: CaptchaPurpose, answer: string, token: string | undefined, now = new Date(), secret = coreEnv().SESSION_SECRET): boolean {
   const parsed = issuedToken(purpose, token, now, secret);
-  return parsed !== null && sameMac(sign(purpose, normalizeCaptchaAnswer(answer), parsed.nonce, parsed.expiresAt, secret), parsed.mac);
+  return parsed !== null && safeEqual(sign(purpose, normalizeCaptchaAnswer(answer), parsed.nonce, parsed.expiresAt, secret), parsed.mac);
 }
 
 /**

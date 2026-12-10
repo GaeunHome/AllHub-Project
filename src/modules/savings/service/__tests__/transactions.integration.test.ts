@@ -6,20 +6,9 @@ import { accountBalances } from "../../lib/ledger";
 import { assetTrend, trendStart } from "../../lib/trend";
 import { dateParams, savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
-import {
-  accountDayFlows,
-  accountMonthFlows,
-  addTransaction,
-  allocateSalary,
-  categoryMonthTotals,
-  deleteTransaction,
-  earliestRecordMonth,
-  listMonthTransactions,
-  updateBalance,
-  updateTransaction,
-  type SalaryFields,
-  type TransactionFields,
-} from "../transactions";
+import { accountDayFlows, accountMonthFlows, categoryMonthTotals, earliestRecordMonth } from "../flows";
+import { listMonthTransactions } from "../records";
+import { addTransaction, allocateSalary, deleteTransaction, updateBalance, updateTransaction, type SalaryFields, type TransactionFields } from "../transactions";
 
 const getDb = setupTestDb();
 let me: string;

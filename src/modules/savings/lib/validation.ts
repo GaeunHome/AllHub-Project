@@ -1,4 +1,5 @@
 import { fail, ok, type Parsed } from "@/core/parsed";
+import { charLength } from "@/core/text";
 import { parseDate, type DateKey } from "./dates";
 import { ACCOUNT_KINDS, CATEGORY_KINDS, MAX_SHARES, NAME_MAX_LENGTH, NOTE_MAX_LENGTH, type AccountKind, type CategoryKind } from "./kinds";
 import { MAX_AMOUNT } from "./money";
@@ -95,9 +96,6 @@ export function parseRowId(raw: unknown): number | null {
   return isRowId(id) ? id : null;
 }
 
-// 用 code point 算字數 emoji 才不會算成兩個字
-export const charCount = (text: string) => [...text].length;
-
 // 看起來一樣的名稱要存成同一個字串 唯一索引才擋得住同名
 // 零寬接合字組成 emoji 時要留著 只拿掉頭尾與貼著空白的
 export function normalizeName(raw: string): string {
@@ -112,13 +110,13 @@ export function normalizeName(raw: string): string {
 export function parseName(raw: string): Parsed<string> {
   const name = normalizeName(raw);
   if (name === "") return fail("請輸入名稱");
-  if (charCount(name) > NAME_MAX_LENGTH) return fail(`名稱最多 ${NAME_MAX_LENGTH} 個字`);
+  if (charLength(name) > NAME_MAX_LENGTH) return fail(`名稱最多 ${NAME_MAX_LENGTH} 個字`);
   return ok(name);
 }
 
 export function parseNote(raw: string): Parsed<string | null> {
   const note = raw.trim();
-  if (charCount(note) > NOTE_MAX_LENGTH) return fail(`備註最多 ${NOTE_MAX_LENGTH} 個字`);
+  if (charLength(note) > NOTE_MAX_LENGTH) return fail(`備註最多 ${NOTE_MAX_LENGTH} 個字`);
   return ok(note === "" ? null : note);
 }
 

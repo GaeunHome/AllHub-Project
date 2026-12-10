@@ -1,7 +1,7 @@
 import type { AnnouncementKind } from "../db/schema";
 import { fail, ok, type Parsed } from "../parsed";
 import { charLength } from "../text";
-import { DAY_MS, formatTaipeiHourMinute, formatTaipeiMonthDay, isRealDateKey, taipeiDateKey } from "../time";
+import { DAY_MS, HOUR_MS, MINUTE_MS, formatTaipeiHourMinute, formatTaipeiMonthDay, isRealDateKey, taipeiDateKey } from "../time";
 
 // 公告的規則 瀏覽器的表單也用 不碰資料庫
 
@@ -68,11 +68,9 @@ export function announcementWhen({ startsAt, endsAt, createdAt }: { startsAt: Da
 
 type TimelineStep = { label: string; time: string; state: "done" | "next" | "later" };
 
-const MINUTE_MS = 60_000;
-
 function startsInText(ms: number): string {
   if (ms >= DAY_MS) return `還有 ${Math.floor(ms / DAY_MS)} 天開始`;
-  if (ms >= 60 * MINUTE_MS) return `還有 ${Math.floor(ms / (60 * MINUTE_MS))} 小時開始`;
+  if (ms >= HOUR_MS) return `還有 ${Math.floor(ms / HOUR_MS)} 小時開始`;
   return `還有 ${Math.max(1, Math.ceil(ms / MINUTE_MS))} 分鐘開始`;
 }
 

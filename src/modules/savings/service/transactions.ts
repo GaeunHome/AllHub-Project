@@ -1,15 +1,13 @@
 import "server-only";
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, min, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import { db, type Executor } from "@/core/db";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
-import { savingsAccounts, savingsCardBills, savingsCategories, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
-import type { ChecklistRecord } from "../lib/checklist";
-import { taipeiToday, type DateKey } from "../lib/dates";
-import type { CategoryKind, TransactionKind } from "../lib/kinds";
-import { accountBalances, accountIdsOf, balanceAdjustment, type AccountDayFlow, type AccountMonthFlow, type CategoryMonthTotal } from "../lib/ledger";
+import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
+import { taipeiToday } from "../lib/dates";
+import type { TransactionKind } from "../lib/kinds";
+import { accountBalances, accountIdsOf, balanceAdjustment } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
-import { addMonths, dateToMonth, monthToDate, parseMonth, type MonthKey } from "../lib/month";
+import { dateToMonth, monthToDate } from "../lib/month";
 import { isPeriodRecord, previousOccurrenceMonth, revertsPeriod } from "../lib/recurring";
 import { parseBalanceFields, parseEntryFields } from "../lib/entry-fields";
 import { parseSalaryFields } from "../lib/salary-fields";
@@ -31,9 +29,10 @@ import {
   SavingsUserError,
   TRADE_NOT_EDITABLE,
 } from "./errors";
+import { monthFlows } from "./flows";
 import { revertTrade } from "./holdings";
 import { claimMonth, lockOwnRule, requireOldestPending } from "./periods";
-import { checkEntryReferences, countsInBalance, flowsBy, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, valid } from "./shared";
+import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestments, requireAccount, requireCategory, valid } from "./shared";
 
 // userId 一律是登入者 別人的 id 當作不存在 now 讓測試固定今天
 
@@ -42,19 +41,6 @@ import { checkEntryReferences, countsInBalance, flowsBy, heldInvestmentIds, ownA
  * 轉帳要 counterAccountId 不能有分類 收支的分類可以留空
  */
 export type TransactionFields = { kind: string; accountId: string; counterAccountId: string; categoryId: string; amount: string; date: string; note: string };
-
-/**
- * recurring 是固定收支記的或確認的
- * holdingSymbol 在持股刪掉後是 null
- */
-export type TransactionView = SavingsTransaction & {
-  accountName: string;
-  counterAccountName: string | null;
-  categoryName: string | null;
-  holdingSymbol: string | null;
-  recurringName: string | null;
-  recurring: boolean;
-};
 
 /** actual 存款填餘額 沒有持股的投資帳戶填市值 */
 export type BalanceFields = { accountId: string; actual: string };
@@ -292,90 +278,4 @@ export async function allocateSalary(userId: string, fields: SalaryFields, now =
     if (rule !== null && input.recurring !== null && !(await claimMonth(tx, rule.id, input.recurring.period))) throw new SavingsUserError(PERIOD_DONE);
     return { income, transfers, remainder: input.amount - transfers.reduce((total, transfer) => total + transfer.amount, 0) };
   });
-}
-
-/** 日期新的在前 同一天時後建立的在前 */
-export async function listMonthTransactions(userId: string, month: MonthKey): Promise<TransactionView[]> {
-  // 格式不對的月份放進 SQL 會讓資料庫丟錯
-  if (parseMonth(month) === null) return [];
-  const counter = alias(savingsAccounts, "counter_account");
-  const rows = await db()
-    .select({
-      ...getTableColumns(savingsTransactions),
-      accountName: savingsAccounts.name,
-      counterAccountName: counter.name,
-      categoryName: savingsCategories.name,
-      holdingSymbol: savingsHoldings.symbol,
-      recurringName: savingsRecurring.name,
-    })
-    .from(savingsTransactions)
-    .innerJoin(savingsAccounts, eq(savingsAccounts.id, savingsTransactions.accountId))
-    .leftJoin(counter, eq(counter.id, savingsTransactions.counterAccountId))
-    .leftJoin(savingsCategories, eq(savingsCategories.id, savingsTransactions.categoryId))
-    .leftJoin(savingsHoldings, eq(savingsHoldings.id, savingsTransactions.holdingId))
-    .leftJoin(savingsRecurring, eq(savingsRecurring.id, savingsTransactions.recurringId))
-    .where(and(eq(savingsTransactions.userId, userId), gte(savingsTransactions.date, monthToDate(month)), lt(savingsTransactions.date, monthToDate(addMonths(month, 1)))))
-    // 同一個交易建立的紀錄 created_at 一樣 例如發薪分配 建立順序要看 id
-    .orderBy(desc(savingsTransactions.date), desc(savingsTransactions.id));
-  return rows.map((row) => ({ ...row, recurring: row.recurringId !== null }));
-}
-
-const MONTH = sql<string>`to_char(${savingsTransactions.date}, 'YYYY-MM')`;
-
-/**
- * 只有算進餘額的紀錄 開始記帳以前的不算 見 countsInBalance
- * 更新餘額時只算一個帳戶 而且要在交易裡讀
- */
-async function monthFlows(executor: Executor, userId: string, accountId?: number): Promise<AccountMonthFlow[]> {
-  const flows = await flowsBy(executor, MONTH, (side) => and(eq(savingsTransactions.userId, userId), accountId === undefined ? undefined : eq(side, accountId), countsInBalance(side)));
-  return flows.map(({ period, ...flow }) => ({ ...flow, month: period }));
-}
-
-/** 每個帳戶每月一列 用來算餘額 資料量是帳戶數乘月數 彙總交給 lib */
-export async function accountMonthFlows(userId: string): Promise<AccountMonthFlow[]> {
-  return monthFlows(db(), userId);
-}
-
-/** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */
-export async function earliestRecordMonth(userId: string): Promise<MonthKey | null> {
-  const [row] = await db()
-    .select({ earliest: min(savingsTransactions.date) })
-    .from(savingsTransactions)
-    .where(eq(savingsTransactions.userId, userId));
-  return row?.earliest ? dateToMonth(row.earliest) : null;
-}
-
-/**
- * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 60 天
- * 開始記帳以前的也在裡面 用法是從目前的餘額往回扣 那天以前的日子才扣得回去
- */
-export async function accountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
-  const flows = await flowsBy(db(), savingsTransactions.date, () => and(eq(savingsTransactions.userId, userId), gte(savingsTransactions.date, since)));
-  return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
-}
-
-/**
- * 固定收支記下的紀錄 since 以後記的 或期別在那之後的
- * 這個月要做的事拿它對每一期有沒有記好
- */
-export async function recurringRecords(userId: string, since: DateKey): Promise<ChecklistRecord[]> {
-  const t = savingsTransactions;
-  const rows = await db()
-    .select({ recurringId: t.recurringId, recurringPeriod: t.recurringPeriod, kind: t.kind, amount: t.amount, date: t.date })
-    .from(t)
-    .where(and(eq(t.userId, userId), isNotNull(t.recurringId), or(gte(t.date, since), gte(t.recurringPeriod, since))))
-    .orderBy(asc(t.date), asc(t.id));
-  return rows.flatMap(({ recurringId, ...row }) => (recurringId === null ? [] : [{ ...row, recurringId }]));
-}
-
-/** 每個分類每月一列 只有收入與支出 */
-export async function categoryMonthTotals(userId: string): Promise<CategoryMonthTotal[]> {
-  const t = savingsTransactions;
-  const rows = await db()
-    .select({ categoryId: t.categoryId, kind: t.kind, month: MONTH, amount: sql<number>`sum(${t.amount})`.mapWith(Number) })
-    .from(t)
-    .where(and(eq(t.userId, userId), inArray(t.kind, ["income", "expense"])))
-    .groupBy(t.categoryId, t.kind, MONTH)
-    .orderBy(asc(MONTH));
-  return rows.map((row) => ({ ...row, kind: row.kind as CategoryKind }));
 }

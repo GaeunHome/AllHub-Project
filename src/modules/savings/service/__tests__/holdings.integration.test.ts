@@ -8,7 +8,8 @@ import type { Quote } from "../../lib/quotes";
 import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountMonthFlows, deleteTransaction, updateTransaction } from "../transactions";
+import { accountMonthFlows } from "../flows";
+import { deleteTransaction, updateTransaction } from "../transactions";
 
 const getDb = setupTestDb();
 let me: string;
