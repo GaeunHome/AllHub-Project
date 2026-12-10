@@ -1,7 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { koreanTags } from "./cache-tags";
-import { listDueCards, listLearnedIds, listProgress, listTopikProgress, readSummary, type ProgressRow, type StudySummary } from "./study";
+import type { GrammarCard } from "../lib/grammar-review";
+import { listDueCards, listGrammarCards, listLearnedIds, listProgress, listTopikProgress, readSummary, type ProgressRow, type StudySummary } from "./study";
 import type { SyncedCard } from "./sync";
 
 // 只給頁面用 userId 是頁面從 session 拿到的登入者
@@ -44,4 +45,12 @@ export async function cachedTopikProgress(userId: string): Promise<ProgressRow[]
   cacheLife("db");
   cacheTag(koreanTags.progress);
   return listTopikProgress(userId);
+}
+
+/** 文法複習 讀了卡片與課的進度 還沒有卡的及格課也算 */
+export async function cachedGrammarCards(userId: string): Promise<GrammarCard[]> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(koreanTags.cards, koreanTags.progress);
+  return listGrammarCards(userId);
 }

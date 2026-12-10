@@ -31,10 +31,10 @@ export const CARD_ID_MAX_LENGTH = 40;
 /** 額外再學的新單字 今天的量做完時給 */
 export const EXTRA_NEW = 5;
 
-/** 估時間 複習一張大約 8 秒 新單字要過幾個步驟大約 30 秒 */
-export function estimateMinutes(due: number, fresh: number): number {
-  if (due + fresh === 0) return 0;
-  return Math.max(1, Math.round((due * 8 + fresh * 30) / 60));
+/** 估時間 複習一張大約 8 秒 新單字要過幾個步驟大約 30 秒 文法一課 3 題大約 1 分鐘 */
+export function estimateMinutes(due: number, fresh: number, grammar = 0): number {
+  if (due + fresh + grammar === 0) return 0;
+  return Math.max(1, Math.round((due * 8 + fresh * 30 + grammar * 60) / 60));
 }
 
 /**

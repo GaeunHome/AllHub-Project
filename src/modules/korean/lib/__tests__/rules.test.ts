@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extendStreak, liveStreak, parseDailyNew, type Streak } from "../rules";
+import { estimateMinutes, extendStreak, liveStreak, parseDailyNew, type Streak } from "../rules";
 
 const fresh: Streak = { days: 0, best: 0, last: null };
 
@@ -37,5 +37,16 @@ describe("連續天數：那一天至少複習一張就算，昨天沒做就歸�
 describe("每日新單字的選項", () => {
   it("只收 5、10、15（站長的決定）", () => {
     expect(["5", "10", "15", "7", "20", "", null].map(parseDailyNew)).toEqual([5, 10, 15, null, null, null, null]);
+  });
+});
+
+describe("今日複習大約幾分鐘", () => {
+  it("複習一張 8 秒、新單字 30 秒、文法一課 3 題大約 1 分鐘：18 張＋10 個＋3 課是 624 秒，約 10 分鐘", () => {
+    expect(estimateMinutes(18, 10, 3)).toBe(10);
+  });
+
+  it("只剩文法 2 課是 2 分鐘；什麼都沒有是 0", () => {
+    expect(estimateMinutes(0, 0, 2)).toBe(2);
+    expect(estimateMinutes(0, 0, 0)).toBe(0);
   });
 });

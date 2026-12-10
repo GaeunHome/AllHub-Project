@@ -8,12 +8,12 @@ import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
-import { COURSE_STAGES } from "../../lib/lessons";
+import { COURSE_STAGES, findGrammarLesson } from "../../lib/lessons";
 import { SHADOW_SETS } from "../../lib/shadowing";
 import { TOPIK_TYPES, levelLabel } from "../../lib/topik-rules";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { levelProgress, VOCAB_TOTAL, type LevelProgress } from "../../lib/vocab-index";
-import { cachedLearnedIds, cachedProgress, cachedSummary, cachedTopikProgress } from "../../service/cached";
+import { cachedGrammarCards, cachedLearnedIds, cachedProgress, cachedSummary, cachedTopikProgress } from "../../service/cached";
 import { DailyNewPicker } from "../components/daily-new-picker";
 import { KoreanBanner } from "../components/korean-banner";
 import { PendingChip } from "../components/pending-chip";
@@ -47,9 +47,9 @@ export function KoreanPage({ info }: { info: ModuleInfo }) {
 
 async function KoreanOverview() {
   const user = await requireModule("korean");
-  const [summary, progress, learned, topik] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id), cachedLearnedIds(user.id), cachedTopikProgress(user.id)]);
+  const [summary, progress, learned, topik, grammar] = await Promise.all([cachedSummary(user.id), cachedProgress(user.id), cachedLearnedIds(user.id), cachedTopikProgress(user.id), cachedGrammarCards(user.id)]);
   const now = new Date();
-  const view = todayView(summary, VOCAB_TOTAL, now);
+  const view = todayView(summary, VOCAB_TOTAL, now, grammar);
   const course = courseView(COURSE_STAGES, progress);
   const shadow = shadowView(SHADOW_SETS, progress, now);
   return (
@@ -100,7 +100,9 @@ function TodayCard({ view, userId }: { view: TodayView; userId: string }) {
       </div>
       {view.finished ? (
         <div className="stack gap-3">
-          <p className="font-semibold text-ink">今天複習完了，明天要複習 {view.tomorrowDue} 張</p>
+          <p className="font-semibold text-ink">
+            {view.grammar.length > 0 ? "單字今天複習完了" : "今天複習完了"}，明天要複習 {view.tomorrowDue} 張
+          </p>
           {view.extraNew > 0 && (
             <div className="button-row">
               <Link href="/korean/review?mode=extra" className="btn-primary">
@@ -119,6 +121,23 @@ function TodayCard({ view, userId }: { view: TodayView; userId: string }) {
               只學新單字
             </Link>
           )}
+        </div>
+      )}
+      {view.grammar.length > 0 && (
+        <div className="kr-grammar-due">
+          <div className="stack gap-2">
+            <p className="font-semibold text-ink">文法複習 {view.grammar.length} 課</p>
+            <ul className="kr-forms" aria-label="今天要複習的文法">
+              {view.grammar.map((id) => (
+                <li key={id} lang="ko" className="kr-form">
+                  {findGrammarLesson(id)?.ko ?? id}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Link href="/korean/grammar-review" className="btn-primary">
+            複習文法
+          </Link>
         </div>
       )}
     </section>
