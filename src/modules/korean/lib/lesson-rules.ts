@@ -133,8 +133,20 @@ export function practiceScore(practice: Practice): number {
 function grammarQuestion(item: GrammarItem, key: string, random: () => number): QuizQuestion {
   if (item.type === "choice") return { key, kind: "choice", say: item.answer, prompt: item.prompt, answer: item.answer, options: shuffled(item.options, random), explain: item.explain };
   if (item.type === "fill") return { key, kind: "fill", say: item.ko.replace(BLANK, item.answer), ko: item.ko, zh: item.zh, hint: item.hint, answer: item.answer, options: shuffled(item.options, random), explain: item.explain };
-  // 打亂後剛好是答案的順序就再打亂 最多試幾次
+  return { key, kind: "order", say: item.answer, zh: item.zh, answer: item.answer, accept: item.accept, options: wrongOrder(item, random), explain: item.explain };
+}
+
+// 打亂後剛好是對的順序就再打亂 幾次都對時換兩塊的位置 只靠亂數偶爾會一開始就排好
+function wrongOrder(item: OrderItem, random: () => number): string[] {
   let chunks = shuffled(item.chunks, random);
   for (let tries = 0; tries < 5 && isCorrect(item, chunks.join(" ")); tries++) chunks = shuffled(item.chunks, random);
-  return { key, kind: "order", say: item.answer, zh: item.zh, answer: item.answer, accept: item.accept, options: chunks, explain: item.explain };
+  if (!isCorrect(item, chunks.join(" "))) return chunks;
+  for (let i = 0; i < chunks.length; i++) {
+    for (let j = i + 1; j < chunks.length; j++) {
+      const swapped = [...chunks];
+      [swapped[i], swapped[j]] = [swapped[j], swapped[i]];
+      if (!isCorrect(item, swapped.join(" "))) return swapped;
+    }
+  }
+  return chunks;
 }
