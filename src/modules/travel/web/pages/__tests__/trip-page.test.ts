@@ -60,4 +60,10 @@ describe("加入旅程頁", () => {
   it("已經是成員時直接給行程的入口", async () => {
     expect(await body({ ...PREVIEW, alreadyMember: true })).toContain("打開行程");
   });
+
+  // 超過 serial 範圍的數字查資料庫會丟錯 變成錯誤畫面而不是找不到
+  it.each(["0", "-1", "abc", "1.5", "2147483648", "9999999999"])("網址的 id 是 %s：找不到頁面，不查資料庫", async (id) => {
+    await expect(JoinBody({ params: Promise.resolve({ id, token: "t" }) })).rejects.toThrow();
+    expect(trips.joinPreview).not.toHaveBeenCalled();
+  });
 });

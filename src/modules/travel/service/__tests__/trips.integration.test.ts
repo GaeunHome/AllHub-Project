@@ -54,6 +54,16 @@ describe("同行的人的頭像", () => {
 
     expect(tagged()).toContain("core:users");
   });
+
+  // 刪除帳號只讓 core:users 失效 成員跟著外鍵刪掉 清單上的人數要跟著變
+  it("清單的快取也標了使用者的 tag：同行的人刪除帳號後，其他人的清單人數會更新", async () => {
+    const { cachedTrips } = await import("../cached");
+    await tripOf();
+
+    await cachedTrips(me);
+
+    expect(tagged()).toContain("core:users");
+  });
 });
 
 describe("成員才碰得到旅程（IDOR）", () => {

@@ -45,7 +45,8 @@ export async function cachedRecurring(userId: string): Promise<SavingsRecurring[
 export async function cachedAccountFlows(userId: string): Promise<AccountMonthFlow[]> {
   "use cache: remote";
   cacheLife("db");
-  cacheTag(savingsTags.transactions);
+  // 只算開始記帳日以後的紀錄 改了帳戶的開始記帳日要重算
+  cacheTag(savingsTags.transactions, savingsTags.accounts);
   return accountMonthFlows(userId);
 }
 

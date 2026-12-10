@@ -1,7 +1,8 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import { ENTRY_KINDS, type EntryKind } from "./kinds";
-import { NOT_FOUND, SAME_ACCOUNT, oneOf, optionalId, parseAmount, parseBalance, parseEntryDate, parseNote, parseRowId, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, SAME_ACCOUNT, oneOf, optionalId, parseAmount, parseBalance, parseEntryDate, parseNote, requiredId, type Fields } from "./validation";
 
 // 記一筆與更新餘額的表單 固定收支也用這裡的收支轉帳檢查
 
@@ -42,7 +43,7 @@ export type BalanceInput = { accountId: number; actual: number };
 
 /** actual 是銀行或券商 App 上的數字 存款與投資都不會是負的 */
 export function parseBalanceFields(fields: Fields<"accountId" | "actual">): Parsed<BalanceInput> {
-  const accountId = parseRowId(fields.accountId);
+  const accountId = parseSerialId(fields.accountId);
   if (accountId === null) return fail(NOT_FOUND.account);
   const actual = parseBalance(fields.actual);
   if (!actual.ok) return actual;

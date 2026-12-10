@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
+import { isSerialId } from "@/core/ids";
 import { savingsHoldings, savingsTransactions, type SavingsHolding, type SavingsTransaction } from "../data/schema";
 import { taipeiToday, type DateKey } from "../lib/dates";
 import { removedCost, splitShares, tradeNote } from "../lib/holdings";
@@ -11,7 +12,7 @@ import type { MonthKey } from "../lib/month";
 import { monthToDate } from "../lib/month";
 import type { Quote } from "../lib/quotes";
 import { SYMBOL_NOT_FOUND, parseHoldingFields, parseHoldingUpdateFields, parseSplitFields, parseTradeFields, type TradeInput } from "../lib/holding-fields";
-import { NOT_FOUND, isRowId } from "../lib/validation";
+import { NOT_FOUND } from "../lib/validation";
 import {
   DUPLICATE_HOLDING,
   HOLDING_COST_TOO_LARGE,
@@ -84,7 +85,7 @@ export async function addHolding(userId: string, fields: HoldingFields, lookup: 
 
 /** 跟新增與買賣一樣 投資帳戶停用了就不能動 */
 export async function updateHolding(userId: string, id: number, fields: HoldingUpdateFields): Promise<SavingsHolding> {
-  if (!isRowId(id)) throw new SavingsUserError(NOT_FOUND.holding);
+  if (!isSerialId(id)) throw new SavingsUserError(NOT_FOUND.holding);
   const input = valid(parseHoldingUpdateFields(fields));
   const [found] = await db().select({ accountId: savingsHoldings.accountId }).from(savingsHoldings).where(own(userId, id));
   if (!found) throw new SavingsUserError(NOT_FOUND.holding);
@@ -99,7 +100,7 @@ export async function updateHolding(userId: string, id: number, fields: HoldingU
  * 定期定額是約定金額 不用改 鎖的順序跟買賣一樣 使用者 帳戶 持股
  */
 export async function splitHolding(userId: string, id: number, fields: SplitFields): Promise<SplitResult> {
-  if (!isRowId(id)) throw new SavingsUserError(NOT_FOUND.holding);
+  if (!isSerialId(id)) throw new SavingsUserError(NOT_FOUND.holding);
   const input = valid(parseSplitFields(fields));
   return db().transaction(async (tx) => {
     const [found] = await tx.select({ accountId: savingsHoldings.accountId }).from(savingsHoldings).where(own(userId, id));
@@ -117,7 +118,7 @@ export async function splitHolding(userId: string, id: number, fields: SplitFiel
 
 /** 定期定額跟著刪 買賣紀錄留著 holding_id 改成 null 回傳代號與名稱 找不到是 null */
 export async function deleteHolding(userId: string, id: number): Promise<string | null> {
-  if (!isRowId(id)) return null;
+  if (!isSerialId(id)) return null;
   const [deleted] = await db().delete(savingsHoldings).where(own(userId, id)).returning({ symbol: savingsHoldings.symbol, name: savingsHoldings.name });
   return deleted ? `${deleted.symbol} ${deleted.name}` : null;
 }
