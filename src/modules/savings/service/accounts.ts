@@ -2,11 +2,12 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
+import { isSerialId } from "@/core/ids";
 import { savingsAccounts, type SavingsAccount } from "../data/schema";
 import { taipeiToday } from "../lib/dates";
 import type { Direction } from "../lib/order";
 import { ALLOCATION_ACCOUNT_INVALID, parseAccountFields, parseAllocationFields, parseStartDate, type AccountInput } from "../lib/account-fields";
-import { NOT_FOUND, isRowId, parseAccountKind } from "../lib/validation";
+import { NOT_FOUND, parseAccountKind } from "../lib/validation";
 import { DUPLICATE_NAME, PAY_FROM_NOT_DEPOSIT, SavingsUserError } from "./errors";
 import { allOf, moveWithin, nextSortOrder, valid, withUniqueName } from "./shared";
 
@@ -77,7 +78,7 @@ export async function createAccount(userId: string, fields: AccountFields, now =
  * 開始記帳日往前往後都可以 那天以前的紀錄當成已經包含在起始餘額裡
  */
 export async function updateAccount(userId: string, id: number, fields: AccountFields, now = new Date()): Promise<SavingsAccount> {
-  if (!isRowId(id)) throw new SavingsUserError(NOT_FOUND.account);
+  if (!isSerialId(id)) throw new SavingsUserError(NOT_FOUND.account);
   const startDate = valid(parseStartDate(fields.startDate, taipeiToday(now)));
   const [existing] = await db().select({ kind: savingsAccounts.kind }).from(savingsAccounts).where(own(userId, id));
   if (!existing) throw new SavingsUserError(NOT_FOUND.account);
@@ -120,7 +121,7 @@ export async function updateAllocation(userId: string, lines: AllocationFields[]
 
 /** 停用後不能再記帳也不算進總覽 紀錄留著 */
 export async function setAccountActive(userId: string, id: number, active: boolean): Promise<void> {
-  const updated = isRowId(id) ? await db().update(savingsAccounts).set({ active }).where(own(userId, id)).returning({ id: savingsAccounts.id }) : [];
+  const updated = isSerialId(id) ? await db().update(savingsAccounts).set({ active }).where(own(userId, id)).returning({ id: savingsAccounts.id }) : [];
   if (updated.length === 0) throw new SavingsUserError(NOT_FOUND.account);
 }
 
@@ -129,14 +130,14 @@ export async function setAccountActive(userId: string, id: number, active: boole
  * 跟別的類型或停用的交換看起來會像沒動
  */
 export async function moveAccount(userId: string, id: number, direction: Direction): Promise<void> {
-  const [account] = isRowId(id) ? await db().select({ kind: savingsAccounts.kind }).from(savingsAccounts).where(own(userId, id)) : [];
+  const [account] = isSerialId(id) ? await db().select({ kind: savingsAccounts.kind }).from(savingsAccounts).where(own(userId, id)) : [];
   if (!account) return;
   await moveWithin(savingsAccounts, allOf(eq(savingsAccounts.userId, userId), eq(savingsAccounts.kind, account.kind), eq(savingsAccounts.active, true)), id, direction);
 }
 
 /** 紀錄與固定收支靠外鍵 cascade 一起刪 回傳刪掉的名稱 找不到是 null */
 export async function deleteAccount(userId: string, id: number): Promise<string | null> {
-  if (!isRowId(id)) return null;
+  if (!isSerialId(id)) return null;
   const [deleted] = await db().delete(savingsAccounts).where(own(userId, id)).returning({ name: savingsAccounts.name });
   return deleted?.name ?? null;
 }

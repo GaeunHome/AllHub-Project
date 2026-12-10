@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/core/db";
+import { isSerialId } from "@/core/ids";
 import { savingsCategories, type SavingsCategory } from "../data/schema";
 import type { Direction } from "../lib/order";
 import { parseCategoryFields } from "../lib/category-fields";
-import { NOT_FOUND, isRowId, parseCategoryKind } from "../lib/validation";
+import { NOT_FOUND, parseCategoryKind } from "../lib/validation";
 import { DUPLICATE_NAME, SavingsUserError } from "./errors";
 import { allOf, moveWithin, nextSortOrder, valid, withUniqueName } from "./shared";
 
@@ -42,7 +43,7 @@ export async function createCategory(userId: string, fields: CategoryFields): Pr
 
 /** 類型建立後不能改 收不收預算看原本的類型 */
 export async function updateCategory(userId: string, id: number, fields: CategoryFields): Promise<SavingsCategory> {
-  const kind = isRowId(id) ? await kindOf(userId, id) : null;
+  const kind = isSerialId(id) ? await kindOf(userId, id) : null;
   if (kind === null) throw new SavingsUserError(NOT_FOUND.category);
   const input = valid(parseCategoryFields(fields, kind));
   const [category] = await withUniqueName(db().update(savingsCategories).set(input).where(own(userId, id)).returning(), DUPLICATE_NAME.category);
@@ -57,14 +58,14 @@ async function kindOf(userId: string, id: number) {
 
 /** 只在支出或收入同一類裡移動 */
 export async function moveCategory(userId: string, id: number, direction: Direction): Promise<void> {
-  const kind = isRowId(id) ? await kindOf(userId, id) : null;
+  const kind = isSerialId(id) ? await kindOf(userId, id) : null;
   if (kind === null) return;
   await moveWithin(savingsCategories, allOf(eq(savingsCategories.userId, userId), eq(savingsCategories.kind, kind)), id, direction);
 }
 
 /** 紀錄與固定收支靠外鍵 set null 改成未分類 回傳刪掉的名稱 找不到是 null */
 export async function deleteCategory(userId: string, id: number): Promise<string | null> {
-  if (!isRowId(id)) return null;
+  if (!isSerialId(id)) return null;
   const [deleted] = await db().delete(savingsCategories).where(own(userId, id)).returning({ name: savingsCategories.name });
   return deleted?.name ?? null;
 }

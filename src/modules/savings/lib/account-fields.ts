@@ -1,9 +1,10 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import { charLength } from "@/core/text";
 import { parseDate, type DateKey } from "./dates";
 import { CARD_STYLES, LABEL_MAX_LENGTH, type AccountKind, type CardStyle } from "./kinds";
 import { balanceFromFigure } from "./ledger";
-import { NOT_FOUND, checked, labelled, normalizeName, oneOf, optional, optionalId, parseAmount, parseBalance, parseDay, parseName, parseRowId, type Fields } from "./validation";
+import { NOT_FOUND, checked, labelled, normalizeName, oneOf, optional, optionalId, parseAmount, parseBalance, parseDay, parseName, type Fields } from "./validation";
 
 // 帳戶與修改分配的表單 共用的金額 id 名稱檢查在 validation.ts
 
@@ -110,7 +111,7 @@ export function parseAllocationFields(lines: Fields<"accountId" | "monthlyPlan" 
   if (lines.length === 0 || (accountNames !== undefined && lines.length > accountNames.size)) return fail(ALLOCATION_ACCOUNT_INVALID);
   const parsed: AllocationInput[] = [];
   for (const line of lines) {
-    const accountId = parseRowId(line.accountId);
+    const accountId = parseSerialId(line.accountId);
     if (accountId === null || parsed.some((row) => row.accountId === accountId)) return fail(ALLOCATION_ACCOUNT_INVALID);
     const name = accountNames?.get(accountId);
     const field = (label: string) => (name === undefined ? label : `「${name}」的${label}`);

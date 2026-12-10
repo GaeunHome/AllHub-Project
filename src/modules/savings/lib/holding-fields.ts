@@ -1,8 +1,9 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import { formatNumber } from "./money";
 import { normalizeSymbol } from "./quotes";
-import { NOT_FOUND, labelled, oneOf, parseAmount, parseBalance, parseEntryDate, parseNote, parseRowId, parseShares, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, labelled, oneOf, parseAmount, parseBalance, parseEntryDate, parseNote, parseShares, requiredId, type Fields } from "./validation";
 
 // 持股與買進賣出的表單
 
@@ -57,7 +58,7 @@ export function parseSplitFields(fields: Fields<"kind" | "ratio">): Parsed<Split
 export type TradeInput = { holdingId: number; accountId: number; shares: number; amount: number; date: DateKey; note: string | null };
 
 export function parseTradeFields(fields: Fields<"holdingId" | "accountId" | "shares" | "amount" | "date" | "note">, side: "buy" | "sell", today: DateKey): Parsed<TradeInput> {
-  const holdingId = parseRowId(fields.holdingId);
+  const holdingId = parseSerialId(fields.holdingId);
   if (holdingId === null) return fail(NOT_FOUND.holding);
   const accountId = requiredId(fields.accountId, side === "buy" ? "請選擇扣款的帳戶" : "請選擇入帳的帳戶", NOT_FOUND.account);
   if (!accountId.ok) return accountId;

@@ -1,13 +1,14 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import type { MonthKey } from "./month";
-import { NOT_FOUND, PERIOD_INVALID, SAME_ACCOUNT, labelled, optionalId, parseAmount, parseBalance, parseEntryDate, parseNote, parsePeriod, parseRowId, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, PERIOD_INVALID, SAME_ACCOUNT, labelled, optionalId, parseAmount, parseBalance, parseEntryDate, parseNote, parsePeriod, requiredId, type Fields } from "./validation";
 
 // 發薪分配的表單 薪水入帳再轉到各帳戶
 
 /** 只從自己的帳戶找名稱 錯誤訊息才不會洩漏別人的帳戶名稱 */
 function salaryLineLabel(rawAccountId: string, accountNames: ReadonlyMap<number, string> | undefined): string {
-  const id = parseRowId(rawAccountId);
+  const id = parseSerialId(rawAccountId);
   const name = id === null ? undefined : accountNames?.get(id);
   return name === undefined ? "分配金額" : `分配給「${name}」的金額`;
 }

@@ -1,10 +1,11 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
 import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
 import { recurringModeOf } from "./recurring";
-import { NOT_FOUND, PERIOD_INVALID, checked, labelled, oneOf, parseAmount, parseDay, parseEntryDate, parseName, parseNote, parsePeriod, parseRowId, parseShares, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, PERIOD_INVALID, checked, labelled, oneOf, parseAmount, parseDay, parseEntryDate, parseName, parseNote, parsePeriod, parseShares, requiredId, type Fields } from "./validation";
 
 // 固定收支的表單 與確認或略過待處理的一期
 
@@ -103,7 +104,7 @@ export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount"
 export type OccurrenceInput = { ruleId: number; period: MonthKey };
 
 export function parseOccurrenceFields(fields: Fields<"ruleId" | "period">): Parsed<OccurrenceInput> {
-  const ruleId = parseRowId(fields.ruleId);
+  const ruleId = parseSerialId(fields.ruleId);
   if (ruleId === null) return fail(NOT_FOUND.recurring);
   const period = parsePeriod(fields.period);
   if (period === null) return fail(PERIOD_INVALID);

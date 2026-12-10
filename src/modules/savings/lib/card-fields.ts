@@ -1,7 +1,8 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import { MAX_DUE_DAYS } from "./cards";
 import { addDays, formatMonthDay, parseDate, type DateKey } from "./dates";
-import { NOT_FOUND, SAME_ACCOUNT, labelled, optionalId, parseAmount, parseBalance, parseEntryDate, parseRowId, requiredId, type Fields } from "./validation";
+import { NOT_FOUND, SAME_ACCOUNT, labelled, optionalId, parseAmount, parseBalance, parseEntryDate, requiredId, type Fields } from "./validation";
 
 // 信用卡的填帳單與已繳的表單
 
@@ -28,7 +29,7 @@ export function checkBillDueDate(statementDate: DateKey, dueDate: DateKey): Pars
 }
 
 export function parsePayCardFields(fields: Fields<"cardId" | "fromAccountId" | "amount" | "date"> & { billAmount?: string; dueDate?: string; categoryId?: string }, today: DateKey): Parsed<PayCardInput> {
-  const cardId = parseRowId(fields.cardId);
+  const cardId = parseSerialId(fields.cardId);
   if (cardId === null) return fail(NOT_FOUND.account);
   const fromAccountId = requiredId(fields.fromAccountId, "請選擇扣款的帳戶", NOT_FOUND.account);
   if (!fromAccountId.ok) return fromAccountId;
@@ -51,7 +52,7 @@ export function parsePayCardFields(fields: Fields<"cardId" | "fromAccountId" | "
 export type CardBillInput = { cardId: number; amount: number; statementDate: DateKey | null; dueDate: DateKey; categoryId: number | null };
 
 export function parseCardBillFields(fields: Fields<"cardId" | "amount" | "statementDate" | "dueDate" | "categoryId">, today: DateKey): Parsed<CardBillInput> {
-  const cardId = parseRowId(fields.cardId);
+  const cardId = parseSerialId(fields.cardId);
   if (cardId === null) return fail(NOT_FOUND.account);
   const amount = parseBillAmount(fields.amount);
   if (!amount.ok) return amount;

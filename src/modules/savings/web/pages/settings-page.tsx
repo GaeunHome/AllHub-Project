@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
+import { parseSerialId } from "@/core/ids";
 import type { ModuleInfo, SearchParams } from "@/core/module";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
-import { parseRowId } from "../../lib/validation";
 import { cachedCategories } from "../../service/cached";
 import { CARD_GRID } from "../components/dashboard/layout";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
@@ -18,7 +18,7 @@ import { SAVINGS_PATHS, editRecurringPath } from "../paths";
 export async function LegacyLinkRedirect({ searchParams }: { searchParams?: SearchParams }) {
   const params = (await searchParams) ?? {};
   if (params.add === "account") redirect(SAVINGS_PATHS.addAccount);
-  const recurring = parseRowId(params.recurring);
+  const recurring = parseSerialId(params.recurring);
   if (recurring !== null) redirect(editRecurringPath(recurring));
   return null;
 }

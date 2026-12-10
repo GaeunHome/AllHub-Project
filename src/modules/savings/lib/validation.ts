@@ -1,3 +1,4 @@
+import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import { charLength } from "@/core/text";
 import { parseDate, type DateKey } from "./dates";
@@ -79,23 +80,6 @@ export function parseShares(raw: string, options: { allowZero?: boolean } = {}):
   return ok(value);
 }
 
-// serial 是 integer 超過範圍的數字查詢時資料庫會丟錯 先當成找不到
-const MAX_ROW_ID = 2_147_483_647;
-const ROW_ID_PATTERN = /^[1-9]\d{0,9}$/;
-
-export function isRowId(id: number): boolean {
-  return Number.isInteger(id) && id >= 1 && id <= MAX_ROW_ID;
-}
-
-/** 不是資料 id 就回 null 例如 0 負數 小數 前面補 0 */
-export function parseRowId(raw: unknown): number | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  if (!ROW_ID_PATTERN.test(text)) return null;
-  const id = Number(text);
-  return isRowId(id) ? id : null;
-}
-
 // 看起來一樣的名稱要存成同一個字串 唯一索引才擋得住同名
 // 零寬接合字組成 emoji 時要留著 只拿掉頭尾與貼著空白的
 export function normalizeName(raw: string): string {
@@ -143,13 +127,13 @@ export function parseEntryDate(raw: string, today: DateKey): Parsed<DateKey> {
 /** 格式不對就當作找不到 可能是隱藏欄位被改過或畫面太舊 */
 export function optionalId(raw: string, notFound: string): Parsed<number | null> {
   if (raw.trim() === "") return ok(null);
-  const id = parseRowId(raw);
+  const id = parseSerialId(raw);
   return id === null ? fail(notFound) : ok(id);
 }
 
 export function requiredId(raw: string, missing: string, notFound: string): Parsed<number> {
   if (raw.trim() === "") return fail(missing);
-  const id = parseRowId(raw);
+  const id = parseSerialId(raw);
   return id === null ? fail(notFound) : ok(id);
 }
 

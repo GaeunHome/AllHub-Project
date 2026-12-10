@@ -4,13 +4,14 @@ import { db, type Executor } from "@/core/db";
 import { coreUsers } from "@/core/db/schema";
 import { activeOwnerOf, lockUserRow } from "@/core/db/users";
 import { logError } from "@/core/errors";
+import { isSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCategories, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsRecurring, type SavingsTransaction } from "../data/schema";
 import { MIN_DATE, latestOf, taipeiToday, type DateKey } from "../lib/dates";
 import { accountIdsOf, accountStartDate } from "../lib/ledger";
 import { monthToDate } from "../lib/month";
 import { dueMonths, occurrenceDate } from "../lib/recurring";
 import { parseConfirmFields, parseOccurrenceFields, parseRecurringFields, type RecurringFieldName, type RecurringInput } from "../lib/recurring-fields";
-import { NOT_FOUND, isRowId } from "../lib/validation";
+import { NOT_FOUND } from "../lib/validation";
 import { pruneCardBills } from "./cards";
 import { NOT_CONFIRM_MODE, PAY_FROM_NOT_DEPOSIT, PERIOD_DONE, RECURRING_INACTIVE, RULE_CHANGED, SALARY_INTO_CREDIT, SHARES_REQUIRED, SavingsUserError } from "./errors";
 import { lockOwnHolding, recordBuy } from "./holdings";
@@ -67,7 +68,7 @@ export async function createRecurring(userId: string, fields: RecurringFields, n
 
 /** 建立時間與游標不變 改日期或間隔不會重來已經處理過的期別 */
 export async function updateRecurring(userId: string, id: number, fields: RecurringFields): Promise<SavingsRecurring> {
-  const [existing] = isRowId(id)
+  const [existing] = isSerialId(id)
     ? await db().select({ accountId: savingsRecurring.accountId, counterAccountId: savingsRecurring.counterAccountId }).from(savingsRecurring).where(own(userId, id))
     : [];
   if (!existing) throw new SavingsUserError(NOT_FOUND.recurring);
@@ -79,13 +80,13 @@ export async function updateRecurring(userId: string, id: number, fields: Recurr
 }
 
 export async function setRecurringActive(userId: string, id: number, active: boolean): Promise<void> {
-  const updated = isRowId(id) ? await db().update(savingsRecurring).set({ active }).where(own(userId, id)).returning({ id: savingsRecurring.id }) : [];
+  const updated = isSerialId(id) ? await db().update(savingsRecurring).set({ active }).where(own(userId, id)).returning({ id: savingsRecurring.id }) : [];
   if (updated.length === 0) throw new SavingsUserError(NOT_FOUND.recurring);
 }
 
 /** 已經記的紀錄留著 recurring_id 改成 null 回傳有沒有刪到 */
 export async function deleteRecurring(userId: string, id: number): Promise<boolean> {
-  if (!isRowId(id)) return false;
+  if (!isSerialId(id)) return false;
   const deleted = await db().delete(savingsRecurring).where(own(userId, id)).returning({ id: savingsRecurring.id });
   return deleted.length > 0;
 }

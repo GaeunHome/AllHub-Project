@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
+import { isSerialId, parseSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
 import { taipeiToday } from "../lib/dates";
 import type { TransactionKind } from "../lib/kinds";
@@ -11,7 +12,7 @@ import { dateToMonth, monthToDate } from "../lib/month";
 import { isPeriodRecord, previousOccurrenceMonth, revertsPeriod } from "../lib/recurring";
 import { parseBalanceFields, parseEntryFields } from "../lib/entry-fields";
 import { parseSalaryFields } from "../lib/salary-fields";
-import { NOT_FOUND, amountFromText, isRowId, parseEntryDate, parseNote, parseRowId } from "../lib/validation";
+import { NOT_FOUND, amountFromText, parseEntryDate, parseNote } from "../lib/validation";
 import {
   ADJUST_NOT_EDITABLE,
   ADJUST_TOO_LARGE,
@@ -73,7 +74,7 @@ export async function addTransaction(userId: string, fields: TransactionFields, 
 
 /** 收支與轉帳之間可以互換 調整只能刪除不能修改 買賣只能改日期與備註 */
 export async function updateTransaction(userId: string, id: number, fields: TransactionFields, now = new Date()): Promise<SavingsTransaction> {
-  const [existing] = isRowId(id)
+  const [existing] = isSerialId(id)
     ? await db()
         .select({
           kind: savingsTransactions.kind,
@@ -109,8 +110,8 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
   const differs = (raw: string, value: number | string | null, parse: (raw: string) => number | string | null) => raw.trim() !== "" && parse(raw) !== value;
   if (
     differs(fields.kind, existing.kind, (raw) => raw.trim()) ||
-    differs(fields.accountId, existing.accountId, parseRowId) ||
-    differs(fields.counterAccountId, existing.counterAccountId, parseRowId) ||
+    differs(fields.accountId, existing.accountId, parseSerialId) ||
+    differs(fields.counterAccountId, existing.counterAccountId, parseSerialId) ||
     differs(fields.amount, existing.amount, (raw) => amountFromText(raw))
   ) {
     throw new SavingsUserError(TRADE_NOT_EDITABLE);
@@ -142,7 +143,7 @@ async function updateBillRow(userId: string, id: number, existing: { kind: Trans
  * 帳單補的那一筆連帳單一起刪
  */
 export async function deleteTransaction(userId: string, id: number): Promise<boolean> {
-  if (!isRowId(id)) return false;
+  if (!isSerialId(id)) return false;
   const [existing] = await db()
     .select({
       accountId: savingsTransactions.accountId,
