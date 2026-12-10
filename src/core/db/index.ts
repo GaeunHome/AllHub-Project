@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { coreEnv } from "../env";
+import { watchDatabaseTiming } from "./timing";
 import { databaseSsl } from "./tls";
 
 type Db = ReturnType<typeof createDb>;
@@ -25,6 +26,8 @@ function createDb() {
     // 預設不加密 網址的 sslmode=require 也不驗憑證 中間的人能冒充資料庫
     ssl: databaseSsl(DATABASE_URL),
   });
+  // 一個 process 只建一次連線池 跟著訂閱一次 正式站的 log 才看得出卡在連線 查詢還是等連線池
+  watchDatabaseTiming();
   return drizzle(client);
 }
 

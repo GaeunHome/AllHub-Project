@@ -202,8 +202,11 @@ export async function continueTranslationAction(videoId: string, positionMs?: nu
   const position = typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0 ? positionMs : undefined;
   const seen = typeof instance === "string" && instance.length <= MAX_INSTANCE_LENGTH ? { instance } : {};
   let saved = false;
+  // 清單只寫翻譯中 已翻譯與翻譯失敗 還在翻時只讓觀看頁失效 出錯時不知道狀態 照舊整張表
+  let listChanged = true;
   try {
     const progress = await continueTranslation(userId, videoId, { positionMs: position, ...seen });
+    listChanged = progress.status === "done" || progress.status === "failed";
     // 別人正在翻也算 直接 POST 帶 true 也只會加進自己的清單 不必另外檢查權限
     // 這一批本來就要等 AI 所以當場寫入 結果才能放進回應
     saved = join === true && (await keepTranslated(userId, videoId));
@@ -213,7 +216,7 @@ export async function continueTranslationAction(videoId: string, positionMs?: nu
   } finally {
     // 每批寫回不能用 updateTag 會重繪頁面 翻譯面板重新掛載 回應還夾帶整份字幕
     // 所以等回應送出後才讓快取失效 保留清單也一樣
-    const tags = translationTags(videoId);
+    const tags = translationTags(videoId).filter((tag) => listChanged || tag !== youtubeTags.translations);
     if (saved) tags.push(youtubeTags.savedVideos);
     if (tags.length > 0) after(() => expireTags(...tags));
   }
