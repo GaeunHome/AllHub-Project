@@ -24,7 +24,7 @@ import { latestAttempt, type LatestAttempt } from "../../service/topik-results";
 /** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
 
-const STAGE_NUMBERS = ["一", "二", "三", "四", "五", "六"];
+const STAGE_NUMBERS = ["一", "二", "三", "四", "五", "六", "七", "八"];
 
 /** 字母表入口的一排字母 */
 const STRIP = ["ㄱ", "ㄴ", "ㄷ", "ㅏ", "ㅓ", "ㅗ"];

@@ -48,6 +48,15 @@ describe("文法課及格就排進間隔複習", () => {
     expect(card.lastReviewedAt.toISOString()).toBe(at(-10));
   });
 
+  it("文法 3 級的兩段（第七、八段）也是文法課：及格就建卡、可以複習", async () => {
+    const level3 = ["grammar-geot-gatda", "grammar-nyago-hada"];
+    const result = await sync(alice, { progress: level3.map((id) => lesson(90, -2 * DAY_MINUTES, id)) });
+
+    expect(result.scheduled).toBe(2);
+    expect(await sync(alice, { answers: [review(3, -10, level3[1])] })).toMatchObject({ saved: 1, rejected: 0 });
+    expect(await cardOf(alice, level3[1])).toMatchObject({ state: 1, intervalDays: 3, reps: 1 });
+  });
+
   it("沒及格不建卡；字母與發音規則的課及格也不建卡", async () => {
     const result = await sync(alice, { progress: [lesson(50, -10), lesson(100, -5, "rule-liaison")] });
 

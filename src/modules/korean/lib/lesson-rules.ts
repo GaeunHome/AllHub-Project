@@ -37,8 +37,8 @@ export type GrammarQuiz = { kind: "grammar"; items: GrammarItem[] };
 /** 另一個 AI 盲審的紀錄 一輪一筆 不刪 scope 是看了哪些題目 issues 是提出幾個問題 */
 export type LessonReview = { round: number; date: string; reviewer: string; scope: string; issues: number; resolution: string };
 
-/** 1 字母 2 收音與發音規則 3 4 文法 1 級的基本句型 時間與否定 5 6 文法 2 級的連接與經驗 能力義務與請求 */
-export type LessonStage = 1 | 2 | 3 | 4 | 5 | 6;
+/** 1 字母 2 收音與發音規則 3 4 文法 1 級的基本句型 時間與否定 5 6 文法 2 級的連接與經驗 能力義務與請求 7 8 文法 3 級 */
+export type LessonStage = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type Lesson = {
   id: string;
