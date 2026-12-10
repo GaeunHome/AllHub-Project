@@ -51,7 +51,7 @@ export async function tripDetail(userId: string, tripId: number): Promise<TripDe
     .from(travelTrips)
     .where(and(eq(travelTrips.id, tripId), isMemberOf(userId)));
   if (!trip) return null;
-  const [members, items, comments, checks, managerId] = await Promise.all([
+  const [members, items, comments, checks, managerId, money] = await Promise.all([
     db().select(personColumns).from(travelMembers).innerJoin(coreUsers, eq(travelMembers.userId, coreUsers.id)).where(eq(travelMembers.tripId, tripId)).orderBy(asc(travelMembers.joinedAt), asc(travelMembers.userId)),
     db()
       .select({
@@ -82,8 +82,8 @@ export async function tripDetail(userId: string, tripId: number): Promise<TripDe
       .orderBy(asc(travelComments.createdAt), asc(travelComments.id)),
     db().select({ id: travelChecks.id, title: travelChecks.title, done: travelChecks.done }).from(travelChecks).where(eq(travelChecks.tripId, tripId)).orderBy(asc(travelChecks.id)),
     managerOf(db(), tripId),
+    readMoney(db(), tripId),
   ]);
-  const money = await readMoney(db(), tripId);
   const former = await formerPeople(db(), money, new Set(members.map(({ id }) => id)));
   const canShare = managerId === userId && trip.joinOpen;
   return {
