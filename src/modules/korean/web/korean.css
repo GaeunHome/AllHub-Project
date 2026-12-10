@@ -607,9 +607,6 @@
   @apply font-bold;
   color: var(--brand-ink);
 }
-.kr-accent {
-  color: var(--accent-ink);
-}
 
 /* 課的頁面 寬螢幕左邊說明右邊練習 手機單欄 */
 /* 手機的單欄也要 minmax 0 起算 太寬的變化表在表格裡橫捲 不撐開整頁 */

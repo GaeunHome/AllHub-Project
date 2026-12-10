@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { formatTaipeiMonthDay } from "@/core/time";
+import { formatTaipeiMonthDay, taipeiInstant } from "@/core/time";
 import { HOME_CURRENCY, isCurrency } from "../lib/expenses";
 import type { RateTable } from "../lib/rates";
 
@@ -24,7 +24,7 @@ function readTable(date: string): Promise<RateTable | null> {
 /** 日期輸入框打到一半會出現 0002 年這種值 不問 */
 const isUsableDate = (date: string) => /^20\d\d-\d\d-\d\d$/.test(date);
 
-const dayText = (date: string) => formatTaipeiMonthDay(new Date(`${date}T12:00:00+08:00`));
+const dayText = (date: string) => formatTaipeiMonthDay(taipeiInstant(date));
 
 /** 修改舊帳時 rate 是存的匯率 當成自己填的 */
 export function useAutoRate(saved: string) {

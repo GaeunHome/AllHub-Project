@@ -1,7 +1,7 @@
 import type { AnnouncementKind } from "../db/schema";
 import { fail, ok, type Parsed } from "../parsed";
 import { charLength } from "../text";
-import { DAY_MS, HOUR_MS, MINUTE_MS, formatTaipeiHourMinute, formatTaipeiMonthDay, isRealDateKey, taipeiDateKey } from "../time";
+import { DAY_MS, HOUR_MS, MINUTE_MS, formatTaipeiHourMinute, formatTaipeiMonthDay, isRealDateKey, taipeiDateKey, taipeiInstant } from "../time";
 
 // 公告的規則 瀏覽器的表單也用 不碰資料庫
 
@@ -13,8 +13,8 @@ export type AnnouncementFields = Record<"kind" | "title" | "body" | "startsAt" |
 export type AnnouncementInput = { kind: AnnouncementKind; title: string; body: string; startsAt: Date | null; endsAt: Date | null; pinned: boolean };
 /** 表單的日期時間沒有時區 一律當台北時間 */
 function parseTaipeiTime(raw: string): Date | null {
-  const match = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d$/.exec(raw);
-  return match && isRealDateKey(match[1]) ? new Date(`${raw}:00+08:00`) : null;
+  const match = /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d)$/.exec(raw);
+  return match && isRealDateKey(match[1]) ? taipeiInstant(match[1], match[2]) : null;
 }
 
 export function parseAnnouncement(fields: AnnouncementFields): Parsed<AnnouncementInput> {

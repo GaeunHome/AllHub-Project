@@ -3,7 +3,7 @@
 import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
 import { runAction } from "@/core/action";
-import { INVALID_FORM_MESSAGE, formFlag, formId, formText, toId } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFields, formFlag, formId, toId } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { transitTags } from "../service/cache-tags";
 import { RouteNotFoundError } from "../service/errors";
@@ -20,7 +20,7 @@ function routeIdOf(formData: FormData): number {
 export async function addRouteAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("transit");
   return runAction({ module: "transit", action: "新增常用路線" }, async () => {
-    const route = await addRoute(userId, { mode: formText(formData, "mode"), system: formText(formData, "system"), line: formText(formData, "line"), originId: formText(formData, "originId"), destinationId: formText(formData, "destinationId") });
+    const route = await addRoute(userId, formFields(formData, ["mode", "system", "line", "originId", "destinationId"]));
     updateTags(transitTags.routes);
     return `已加到常用路線：${routeLabel(route)}`;
   });

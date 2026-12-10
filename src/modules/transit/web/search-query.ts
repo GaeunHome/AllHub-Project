@@ -1,4 +1,4 @@
-import { daysBetweenKeys, isRealDateKey } from "@/core/time";
+import { daysBetweenKeys, isRealDateKey, taipeiInstant } from "@/core/time";
 import { isBusCity, isBusLine } from "../lib/bus";
 import { isMode, type Mode } from "../lib/modes";
 import { isStationId } from "../lib/rules";
@@ -51,7 +51,7 @@ export const closedHref = (query: SearchQuery) => searchHref({ ...query, to: "",
 
 /** 開走的不列 整天的時刻表已經讀好 時間只是篩選 不用再問 TDX */
 export function trainsAfter(departures: readonly Departure[], { date, time, now }: { date: string; time: string; now: number }): Departure[] {
-  const from = time ? Date.parse(`${date}T${time}:00+08:00`) : 0;
+  const from = time ? taipeiInstant(date, time).getTime() : 0;
   return departures.filter((departure) => departure.at > now && departure.at >= from);
 }
 

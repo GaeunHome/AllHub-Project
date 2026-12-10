@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* 測試 文件與韓文學習的內容檔不是畫面 裡面的字串不產生樣式 */
+@source not "../**/__tests__/**";
+@source not "../../**/*.md";
+@source not "../modules/korean/lib/content/**";
 
 /* html 有 data-theme 時以它為準 沒有時跟隨系統 */
 /* dark: 與 @variant dark 都走這個規則 */

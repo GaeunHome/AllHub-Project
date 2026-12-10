@@ -1,4 +1,4 @@
-import { daysBetweenKeys, formatTaipeiLongDate, formatTaipeiMonthDay, formatTaipeiShortDate } from "@/core/time";
+import { daysBetweenKeys, formatTaipeiLongDate, formatTaipeiMonthDay, formatTaipeiShortDate, taipeiInstant } from "@/core/time";
 import { deleteDateOf, tripDays } from "../lib/rules";
 import type { TripSummary } from "../service/trips";
 
@@ -6,15 +6,12 @@ import type { TripSummary } from "../service/trips";
 
 export type DayView = { date: string; label: string; detail: string; short: string };
 
-/** 日期字串當成台北中午 再用 core/time 格式化 不直接用 Intl */
-const dateOf = (key: string) => new Date(`${key}T12:00:00+08:00`);
-
-export const shortDate = (key: string) => formatTaipeiMonthDay(dateOf(key));
+export const shortDate = (key: string) => formatTaipeiMonthDay(taipeiInstant(key));
 
 export const dateRange = (trip: Pick<TripSummary, "startDate" | "endDate">) => (trip.startDate === trip.endDate ? shortDate(trip.startDate) : `${shortDate(trip.startDate)}–${shortDate(trip.endDate)}`);
 
 export function dayViews(trip: Pick<TripSummary, "startDate" | "endDate">): DayView[] {
-  return tripDays(trip.startDate, trip.endDate).map((date, index) => ({ date, label: `第 ${index + 1} 天`, detail: formatTaipeiLongDate(dateOf(date)), short: formatTaipeiShortDate(dateOf(date)) }));
+  return tripDays(trip.startDate, trip.endDate).map((date, index) => ({ date, label: `第 ${index + 1} 天`, detail: formatTaipeiLongDate(taipeiInstant(date)), short: formatTaipeiShortDate(taipeiInstant(date)) }));
 }
 
 /** 旅程現在的狀態 結束的寫幾號自動刪除 使用者才不會以為資料一直都在 */

@@ -7,7 +7,7 @@ import { requireModule, type SessionUser } from "@/core/auth";
 import { displayNameOf } from "@/core/auth/nickname";
 import { updateTags } from "@/core/cache";
 import { logError } from "@/core/errors";
-import { formFlag, formId, formText, formUuid, toId } from "@/core/form";
+import { formFields, formFlag, formId, formText, formUuid, toId } from "@/core/form";
 import { USER_ID_PATTERN } from "@/core/ids";
 import type { FormState } from "@/core/ui/form-message";
 import { isRealDateKey } from "@/core/time";
@@ -31,17 +31,9 @@ const runInTrip = (action: string, tripId: number | null, work: (tripId: number)
     return work(tripId);
   });
 
-const tripFields = (formData: FormData) => ({ title: formText(formData, "title"), destination: formText(formData, "destination"), startDate: formText(formData, "startDate"), endDate: formText(formData, "endDate") });
+const tripFields = (formData: FormData) => formFields(formData, ["title", "destination", "startDate", "endDate"]);
 
-const itemFields = (formData: FormData): ItemInput => ({
-  kind: formText(formData, "kind"),
-  title: formText(formData, "title"),
-  mapsUrl: formText(formData, "mapsUrl"),
-  note: formText(formData, "note"),
-  stayMinutes: formText(formData, "stayMinutes"),
-  travelMinutes: formText(formData, "travelMinutes"),
-  fixedTime: formText(formData, "fixedTime"),
-});
+const itemFields = (formData: FormData): ItemInput => formFields(formData, ["kind", "title", "mapsUrl", "note", "stayMinutes", "travelMinutes", "fixedTime"]);
 
 /** 每個人一格的欄位 名稱是 prefix 加使用者 id 認不得的 id 略過 */
 function perPerson(formData: FormData, prefix: string): Record<string, string> {

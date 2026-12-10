@@ -132,7 +132,7 @@ export async function setAccountActive(userId: string, id: number, active: boole
 export async function moveAccount(userId: string, id: number, direction: Direction): Promise<void> {
   const [account] = isSerialId(id) ? await db().select({ kind: savingsAccounts.kind }).from(savingsAccounts).where(own(userId, id)) : [];
   if (!account) return;
-  await moveWithin(savingsAccounts, allOf(eq(savingsAccounts.userId, userId), eq(savingsAccounts.kind, account.kind), eq(savingsAccounts.active, true)), id, direction);
+  await moveWithin(savingsAccounts, userId, allOf(eq(savingsAccounts.userId, userId), eq(savingsAccounts.kind, account.kind), eq(savingsAccounts.active, true)), id, direction);
 }
 
 /** 紀錄與固定收支靠外鍵 cascade 一起刪 回傳刪掉的名稱 找不到是 null */

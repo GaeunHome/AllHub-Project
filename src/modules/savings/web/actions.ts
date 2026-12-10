@@ -3,13 +3,13 @@
 import { refresh } from "next/cache";
 import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
-import { INVALID_FORM_MESSAGE, formId, formText } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFields, formId, formText } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { createAccount, deleteAccount, moveAccount, setAccountActive, updateAccount, updateAllocation } from "../service/accounts";
 import { savingsTags } from "../service/cache-tags";
 import { createCategory, deleteCategory, moveCategory, updateCategory } from "../service/categories";
 import { setupDefaults } from "../service/setup";
-import { attempt, move, readFields, remove, setActive } from "./action-helpers";
+import { attempt, move, remove, setActive } from "./action-helpers";
 
 // 帳戶 分類與開始使用 記帳 固定收支 投資 信用卡各在同資料夾的 actions-*.ts
 // 欄位名稱跟 service 一樣 原樣交給 service 驗證
@@ -34,7 +34,7 @@ export async function setupAction(): Promise<FormState> {
 export async function createAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("savings");
   return attempt("新增帳戶", async () => {
-    const account = await createAccount(userId, readFields(formData, ACCOUNT_FIELDS));
+    const account = await createAccount(userId, formFields(formData, ACCOUNT_FIELDS));
     updateTags(savingsTags.accounts);
     return `已新增帳戶「${account.name}」`;
   });
@@ -45,7 +45,7 @@ export async function updateAccountAction(_prev: FormState, formData: FormData):
   const id = formId(formData, "id");
   if (id === null) return { error: INVALID_FORM_MESSAGE };
   return attempt("儲存帳戶", async () => {
-    const account = await updateAccount(userId, id, readFields(formData, ACCOUNT_FIELDS));
+    const account = await updateAccount(userId, id, formFields(formData, ACCOUNT_FIELDS));
     updateTags(savingsTags.accounts);
     return `已儲存「${account.name}」`;
   });
@@ -85,7 +85,7 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
 export async function createCategoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("savings");
   return attempt("新增分類", async () => {
-    const category = await createCategory(userId, readFields(formData, CATEGORY_FIELDS));
+    const category = await createCategory(userId, formFields(formData, CATEGORY_FIELDS));
     updateTags(savingsTags.categories);
     return `已新增分類「${category.name}」`;
   });
@@ -96,7 +96,7 @@ export async function updateCategoryAction(_prev: FormState, formData: FormData)
   const id = formId(formData, "id");
   if (id === null) return { error: INVALID_FORM_MESSAGE };
   return attempt("儲存分類", async () => {
-    const category = await updateCategory(userId, id, readFields(formData, CATEGORY_FIELDS));
+    const category = await updateCategory(userId, id, formFields(formData, CATEGORY_FIELDS));
     updateTags(savingsTags.categories);
     return `已儲存「${category.name}」`;
   });

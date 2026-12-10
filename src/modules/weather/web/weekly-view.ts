@@ -1,4 +1,4 @@
-import { formatTaipeiLongDate } from "@/core/time";
+import { weekdayNameOfKey } from "@/core/time";
 import { cityPhoto } from "../lib/city-photos";
 import { beaufortName, daylightHours, daylightPosition, hourPeak, uvAdvice, uvLevel, uvPosition, windToward, type DayDetails, type HourPeak } from "../lib/details";
 import type { HourPoint, WeekDay } from "../lib/weekly";
@@ -8,7 +8,7 @@ import { temperatureText, weatherArt, weatherScene, type WeatherArt, type Weathe
 
 export type WeekRow = WeekDay & { label: string; art: WeatherArt; left: number; right: number };
 
-const weekday = (date: string) => formatTaipeiLongDate(new Date(`${date}T12:00:00+08:00`)).slice(-3);
+const weekday = (date: string) => `星期${weekdayNameOfKey(date)}`;
 
 /** 溫度條的位置是這一週最低到最高的比例 看得出哪天比較冷 */
 export function weekRows(week: readonly WeekDay[]): WeekRow[] {

@@ -47,7 +47,7 @@ export function formatTaipeiHourMinuteSecond(date: Date): string {
 const WEEKDAYS = "日一二三四五六";
 
 /** 星期用台北的日期算 不用伺服器的時區 */
-const weekdayOf = (year: number, month: number, day: number) => WEEKDAYS[weekdayOfKey(dateKeyOf(year, month, day))];
+const weekdayOf = (year: number, month: number, day: number) => weekdayNameOfKey(dateKeyOf(year, month, day));
 
 /** 首頁的日期 例如 11 月 4 日 星期三 */
 export function formatTaipeiLongDate(date: Date): string {
@@ -112,6 +112,16 @@ export function daysBetweenKeys(from: string, to: string): number {
 /** 0 是星期日 照日期字串本身 不是伺服器的時區 */
 export function weekdayOfKey(key: string): number {
   return new Date(utcMsOf(key)).getUTCDay();
+}
+
+/** 星期幾的那個字 例如 2026-12-10 是 四 */
+export function weekdayNameOfKey(key: string): string {
+  return WEEKDAYS[weekdayOfKey(key)];
+}
+
+/** 表單與時刻表的日期時間沒有時區 一律當成台北的那一刻 沒給時間是午夜 */
+export function taipeiInstant(key: string, clock = "00:00"): Date {
+  return new Date(`${key}T${clock}:00+08:00`);
 }
 
 /** 月日補零 那個月沒有這一天時算月底 例如每月 31 號的提醒在 4 月是 30 號 */

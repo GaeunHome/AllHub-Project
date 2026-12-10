@@ -32,6 +32,11 @@ export function formFlag(formData: FormData, name: string): boolean | null {
   return value === "true" ? true : value === "false" ? false : null;
 }
 
+/** 好幾個文字欄位一次讀 key 就是欄位的 name 沒送的是空字串 */
+export function formFields<K extends string>(formData: FormData, names: readonly K[]): Record<K, string> {
+  return Object.fromEntries(names.map((name) => [name, formText(formData, name)])) as Record<K, string>;
+}
+
 /**
  * 訊息直接給使用者看的錯誤 例如輸入不對 runAction 原樣顯示
  * 訊息不能夾帶 SQL 憑證或外部回應的原文

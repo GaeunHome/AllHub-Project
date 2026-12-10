@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, eq, getTableColumns, inArray } from "drizzle-orm";
 import { expireTags } from "@/core/cache";
+import { eachBefore } from "@/core/concurrency";
 import { takeCooldown } from "@/core/cooldown";
 import { db, type Executor } from "@/core/db";
 import { youtubeEnv } from "@/core/env";
@@ -27,6 +28,9 @@ import { YoutubeUserError } from "./errors";
 /** 推送的影片發布超過這麼久就不通知 hub 在舊影片改標題或說明時也會推送 */
 const NOTIFY_WINDOW_MS = DAY_MS;
 const RENEW_BEFORE_MS = 2 * DAY_MS;
+// hub 變慢時一個頻道最多等 15 秒 頻道一多會撞到排程的 300 秒上限
+// 沒輪到的租約還有兩天 明天再續 一個一個來 途中被刪掉的頻道才不會再訂閱
+const RENEW_BUDGET_MS = 120_000;
 /** 續訂每人每分鐘只能按一次 按一次就可能對很多頻道呼叫 hub */
 const MANUAL_RENEW_COOLDOWN_MS = 60_000;
 // service 不能 import 根目錄的 info.ts 所以模組 id 寫在這裡
@@ -296,16 +300,17 @@ export async function renewSubscriptions(): Promise<string> {
   const due = followed.filter((c) => c.subscriptionStatus !== "subscribed" || !c.leaseExpiresAt || c.leaseExpiresAt.getTime() - Date.now() < RENEW_BEFORE_MS);
 
   let failed = 0;
-  for (const channel of due) {
+  const skipped = await eachBefore(Date.now() + RENEW_BUDGET_MS, due, 1, async (channel) => {
     const updated = await subscribe(channel);
     if (isSubscriptionFailure(updated.subscriptionStatus)) failed++;
-  }
+  });
   await reportService("youtube:websub", failed > 0 ? `${failed} 個頻道續訂失敗` : null);
   let removed = 0;
   for (const { channel } of channels.filter((c) => c.followers === 0)) {
     if (await removeUnfollowed(channel)) removed++;
   }
-  return `${followed.length} 個頻道，續訂 ${due.length} 個${failed ? `（${failed} 個失敗）` : ""}${removed ? `；刪除 ${removed} 個沒有人追蹤的頻道` : ""}`;
+  const late = skipped.length ? `，${skipped.length} 個超過時間，明天再試` : "";
+  return `${followed.length} 個頻道，續訂 ${due.length - skipped.length} 個${failed ? `（${failed} 個失敗）` : ""}${late}${removed ? `；刪除 ${removed} 個沒有人追蹤的頻道` : ""}`;
 }
 
 /**
