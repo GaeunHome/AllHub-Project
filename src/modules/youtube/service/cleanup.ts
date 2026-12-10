@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { eachBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
 import { HOUR_MS } from "@/core/time";
@@ -73,33 +74,14 @@ async function removeStoredShorts(now: Date, kept: Set<string>): Promise<{ remov
   // RSS 裡出現過的影片從連結就看得出是不是 Shorts 不必再逐支確認
   const known = new Set<string>();
   let removed = 0;
-  const skipped = await eachBefore(deadline, followed.map((row) => row.channelId), async (channelId) => {
+  // 等每個 worker 都停下來才往下 還有工作在刪 Shorts 時就算名次會算錯
+  const { length: skipped } = await eachBefore(deadline, followed.map((row) => row.channelId), SHORTS_SWEEP_CONCURRENCY, async (channelId) => {
     removed += await removeChannelShorts(channelId, now, known, kept);
   });
   const listed = await removeListedShorts(now, deadline, known, kept);
   return { removed: removed + listed.removed, skipped, unconfirmed: listed.unconfirmed };
 }
 
-/** 並行數有限 過了 deadline 就不開始新的 已送出的各自有逾時 回傳沒輪到的數量 */
-async function eachBefore<T>(deadline: number, items: T[], task: (item: T) => Promise<void>): Promise<number> {
-  const queue = [...items];
-  let skipped = 0;
-  const worker = async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
-      if (Date.now() > deadline) {
-        skipped += 1 + queue.splice(0).length;
-        return;
-      }
-      await task(item);
-    }
-  };
-  // 一個出錯也等每個 worker 都停下來才丟出
-  // 還有工作在刪 Shorts 時就往下算名次會算錯
-  const results = await Promise.allSettled(Array.from({ length: Math.min(SHORTS_SWEEP_CONCURRENCY, queue.length) }, worker));
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure) throw failure.reason;
-  return skipped;
-}
 
 /**
  * 確認是 Shorts 卻沒刪掉的記進 kept 包括先留著的
@@ -149,7 +131,7 @@ async function removeListedShorts(now: Date, deadline: number, known: Set<string
     const batch = pending.slice(0, budget);
     budget -= batch.length;
     const shorts: string[] = [];
-    await eachBefore(deadline, batch, async (videoId) => {
+    await eachBefore(deadline, batch, SHORTS_SWEEP_CONCURRENCY, async (videoId) => {
       // 被擋或出錯就當一般影片留著 跟推送時一樣寧可多留一支 Shorts
       const answer = await checkIsShort(videoId, { timeoutMs: SHORTS_REQUEST_TIMEOUT_MS }).catch((error: unknown) => {
         logError("youtube", "清理時確認是不是 Shorts 失敗", error, videoId);

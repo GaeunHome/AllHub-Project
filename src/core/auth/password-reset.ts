@@ -1,6 +1,7 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { safeEqual } from "../crypto";
 import { db } from "../db";
 import { coreUsers } from "../db/schema";
 import { coreEnv } from "../env";
@@ -31,12 +32,6 @@ function sign({ userId, version }: ResetClaims, expiresAt: number, secret: strin
   return createHmac("sha256", resetKey(secret)).update(`password-reset|${userId}|${version}|${expiresAt}`).digest("base64url");
 }
 
-function sameMac(expected: string, actual: string): boolean {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(actual);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export function createResetToken(claims: ResetClaims, now = new Date(), secret = coreEnv().SESSION_SECRET): { token: string; expiresAt: Date } {
   const expiresAt = now.getTime() + RESET_LINK_TTL_MS;
   return { token: `${claims.userId}.${claims.version}.${expiresAt}.${sign(claims, expiresAt, secret)}`, expiresAt: new Date(expiresAt) };
@@ -48,7 +43,7 @@ export function readResetToken(token: string, now = new Date(), secret = coreEnv
   if (!match || !USER_ID_PATTERN.test(match[1])) return { ok: false, problem: "invalid" };
   const claims = { userId: match[1], version: Number(match[2]) };
   const expiresAt = Number(match[3]);
-  if (!sameMac(sign(claims, expiresAt, secret), match[4])) return { ok: false, problem: "invalid" };
+  if (!safeEqual(sign(claims, expiresAt, secret), match[4])) return { ok: false, problem: "invalid" };
   // 簽章對了才說過期 改過期限的連結不會被當成只是過期
   if (expiresAt <= now.getTime()) return { ok: false, problem: "expired" };
   return { ok: true, claims };

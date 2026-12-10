@@ -1,0 +1,110 @@
+import "server-only";
+import { and, asc, eq, gte, inArray, min, sql, type SQL } from "drizzle-orm";
+import { db, type Executor } from "@/core/db";
+import { savingsAccounts, savingsTransactions } from "../data/schema";
+import type { DateKey } from "../lib/dates";
+import type { CategoryKind, TransactionKind } from "../lib/kinds";
+import type { AccountDayFlow, AccountMonthFlow, CategoryMonthTotal } from "../lib/ledger";
+import { dateToMonth, type MonthKey } from "../lib/month";
+
+// 紀錄的彙總 餘額 資產走勢 信用卡帳單與統計都從這裡讀 算不算進餘額只定義在 countsInBalance
+
+const t = savingsTransactions;
+// sum 的結果是 bigint 驅動程式回字串 累計可能超過 int 所以不在 SQL 轉型
+const sumOf = (kind: TransactionKind) => sql<number>`coalesce(sum(${t.amount}) filter (where ${t.kind} = ${kind}), 0)`.mapWith(Number);
+
+type FlowSide = typeof t.accountId | typeof t.counterAccountId;
+
+/**
+ * 算進餘額的紀錄 只有那一邊帳戶開始記帳那天與之後的 更早的已經包含在起始餘額裡
+ * 開始記帳日跟 lib/ledger 的 accountStartDate 同一個規則 沒選過的舊帳戶照建立的台北日期
+ */
+export function countsInBalance(side: FlowSide): SQL {
+  const a = savingsAccounts;
+  return sql`${t.date} >= (select coalesce(${a.startDate}, (${a.createdAt} at time zone 'Asia/Taipei')::date) from ${a} where ${a.id} = ${side})`;
+}
+
+/** 一個帳戶一段時間的合計 金額都是正數 只有調整帶正負號 */
+type FlowRow = { accountId: number; period: string; income: number; expense: number; transferIn: number; transferOut: number; adjust: number };
+
+/**
+ * 轉出算 account_id 轉入算 counter_account_id 兩邊各查再合起來
+ * period 例如月份或日期 filter 給兩邊加一樣的條件
+ */
+async function flowsBy(executor: Executor, period: SQL<string> | typeof t.date, filter: (side: FlowSide) => SQL | undefined): Promise<FlowRow[]> {
+  const [outgoing, incoming] = await Promise.all([
+    executor
+      .select({ accountId: t.accountId, period, income: sumOf("income"), expense: sumOf("expense"), transferOut: sumOf("transfer"), adjust: sumOf("adjust") })
+      .from(t)
+      .where(filter(t.accountId))
+      .groupBy(t.accountId, period),
+    executor
+      .select({ accountId: t.counterAccountId, period, transferIn: sql<number>`sum(${t.amount})`.mapWith(Number) })
+      .from(t)
+      .where(and(eq(t.kind, "transfer"), filter(t.counterAccountId)))
+      .groupBy(t.counterAccountId, period),
+  ]);
+
+  const flows = new Map<string, FlowRow>();
+  const flowOf = (accountId: number, period: string) => {
+    const key = `${accountId}|${period}`;
+    let flow = flows.get(key);
+    if (!flow) flows.set(key, (flow = { accountId, period, income: 0, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 }));
+    return flow;
+  };
+  for (const row of outgoing) Object.assign(flowOf(row.accountId, row.period), { income: row.income, expense: row.expense, transferOut: row.transferOut, adjust: row.adjust });
+  for (const row of incoming) if (row.accountId !== null) flowOf(row.accountId, row.period).transferIn = row.transferIn;
+  return [...flows.values()].sort((a, b) => a.period.localeCompare(b.period) || a.accountId - b.accountId);
+}
+
+const MONTH = sql<string>`to_char(${t.date}, 'YYYY-MM')`;
+
+/**
+ * 只有算進餘額的紀錄 開始記帳以前的不算 見 countsInBalance
+ * 更新餘額時只算一個帳戶 而且要在交易裡讀
+ */
+export async function monthFlows(executor: Executor, userId: string, accountId?: number): Promise<AccountMonthFlow[]> {
+  const flows = await flowsBy(executor, MONTH, (side) => and(eq(t.userId, userId), accountId === undefined ? undefined : eq(side, accountId), countsInBalance(side)));
+  return flows.map(({ period, ...flow }) => ({ ...flow, month: period }));
+}
+
+/** 每個帳戶每月一列 用來算餘額 資料量是帳戶數乘月數 彙總交給 lib */
+export async function accountMonthFlows(userId: string): Promise<AccountMonthFlow[]> {
+  return monthFlows(db(), userId);
+}
+
+/** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */
+export async function earliestRecordMonth(userId: string): Promise<MonthKey | null> {
+  const [row] = await db()
+    .select({ earliest: min(t.date) })
+    .from(t)
+    .where(eq(t.userId, userId));
+  return row?.earliest ? dateToMonth(row.earliest) : null;
+}
+
+/**
+ * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 60 天
+ * 開始記帳以前的也在裡面 用法是從目前的餘額往回扣 那天以前的日子才扣得回去
+ */
+export async function accountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
+  const flows = await flowsBy(db(), t.date, () => and(eq(t.userId, userId), gte(t.date, since)));
+  return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
+}
+
+/** 信用卡每天的流量 since 當天也算 帳單只要看上次結帳日之後 */
+export async function cardDailyFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
+  const cards = db().select({ id: savingsAccounts.id }).from(savingsAccounts).where(eq(savingsAccounts.kind, "credit"));
+  const flows = await flowsBy(db(), t.date, (side) => and(eq(t.userId, userId), gte(t.date, since), inArray(side, cards)));
+  return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
+}
+
+/** 每個分類每月一列 只有收入與支出 */
+export async function categoryMonthTotals(userId: string): Promise<CategoryMonthTotal[]> {
+  const rows = await db()
+    .select({ categoryId: t.categoryId, kind: t.kind, month: MONTH, amount: sql<number>`sum(${t.amount})`.mapWith(Number) })
+    .from(t)
+    .where(and(eq(t.userId, userId), inArray(t.kind, ["income", "expense"])))
+    .groupBy(t.categoryId, t.kind, MONTH)
+    .orderBy(asc(MONTH));
+  return rows.map((row) => ({ ...row, kind: row.kind as CategoryKind }));
+}

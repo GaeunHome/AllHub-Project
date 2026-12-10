@@ -308,5 +308,3 @@ export function parseTopikItem(item: string): TopikItemRef | null {
   if (parts[2] === "best-listen" || parts[2] === "best-read") return { kind: "best", paper: parts[1], section: parts[2] === "best-listen" ? "listen" : "read" };
   return TOPIK_QUESTION_ID.test(parts[2]) ? { kind: "answer", paper: parts[1], question: parts[2] } : null;
 }
-
-export const isTopikItem = (item: string) => item.startsWith("topik:");

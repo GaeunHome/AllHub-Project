@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, getTableColumns, or } from "drizzle-orm";
 import { expireTags } from "@/core/cache";
 import { takeCooldown } from "@/core/cooldown";
-import { db } from "@/core/db";
+import { db, type Executor } from "@/core/db";
 import { missingTwitchEnv } from "@/core/env";
 import { logError } from "@/core/errors";
 import { notify } from "@/core/notify";
@@ -127,10 +127,7 @@ export async function removeStreamer(userId: string, streamerId: number): Promis
       .where(and(eq(twitchFollows.userId, userId), eq(twitchFollows.streamerId, streamerId)))
       .returning({ streamerId: twitchFollows.streamerId });
     if (removed.length === 0) return null;
-    const [{ followers }] = await tx.select({ followers: count() }).from(twitchFollows).where(eq(twitchFollows.streamerId, streamerId));
-    if (followers > 0) return null;
-    await tx.delete(twitchStreamers).where(eq(twitchStreamers.id, streamerId));
-    return streamer;
+    return (await deleteIfUnfollowed(tx, streamerId)) ? streamer : null;
   });
   if (!orphan) return {};
   return (await deleteSubscriptionsOf(orphan)) ? {} : { warning: `已刪除「${orphan.displayName}」，但 Twitch 上的訂閱沒有刪掉（之後收到的通知會被忽略）` };
@@ -245,15 +242,19 @@ export async function syncSubscriptionsFor(userId: string, now = new Date()): Pr
   return `已同步你追蹤的 ${mine.length} 位主播，${mine.filter(subscriptionsHealthy).length} 位訂閱正常`;
 }
 
+/** 呼叫的交易要先鎖住主播 數完到刪掉之間才不會有人加追蹤 */
+async function deleteIfUnfollowed(tx: Executor, streamerId: number): Promise<boolean> {
+  const [{ followers }] = await tx.select({ followers: count() }).from(twitchFollows).where(eq(twitchFollows.streamerId, streamerId));
+  if (followers > 0) return false;
+  await tx.delete(twitchStreamers).where(eq(twitchStreamers.id, streamerId));
+  return true;
+}
+
 /** 刪除前在交易裡再確認一次沒人追蹤 剛好有人加追蹤就留著 */
 async function removeUnfollowed(streamer: TwitchStreamer): Promise<boolean> {
   const deleted = await db().transaction(async (tx) => {
     const [locked] = await tx.select({ id: twitchStreamers.id }).from(twitchStreamers).where(eq(twitchStreamers.id, streamer.id)).for("update");
-    if (!locked) return false;
-    const [{ followers }] = await tx.select({ followers: count() }).from(twitchFollows).where(eq(twitchFollows.streamerId, streamer.id));
-    if (followers > 0) return false;
-    await tx.delete(twitchStreamers).where(eq(twitchStreamers.id, streamer.id));
-    return true;
+    return locked ? deleteIfUnfollowed(tx, streamer.id) : false;
   });
   if (deleted) await deleteSubscriptionsOf(streamer);
   return deleted;
