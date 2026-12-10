@@ -1,6 +1,6 @@
 // YouTube 官方的 IFrame Player API 只能用 script 載入
 
-export type YtPlayer = { getCurrentTime(): number; getPlaybackRate?(): number; destroy(): void };
+export type YtPlayer = { getCurrentTime(): number; getPlaybackRate?(): number; pauseVideo(): void; destroy(): void };
 export type YtEvent = { data: number };
 type YtNamespace = { Player: new (element: HTMLElement, options: object) => YtPlayer };
 declare global {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findCueIndex } from "../cue-lookup";
+import { findCueIndex, heardCueIndex } from "../cue-lookup";
 
 const cues = [
   { start: 1000, end: 2000 },
@@ -100,5 +100,22 @@ describe("findCueIndex：bridgeGapMs 把很短的空檔接起來，換句時字�
 
   it("沒有給 bridgeGapMs：空檔一律留白（下載、翻譯位置這類要精確的用途）", () => {
     expect(findCueIndex(spaced, 2050)).toBe(-1);
+  });
+});
+
+describe("heardCueIndex：查單字要的那一句", () => {
+  it.each([
+    [500, -1],
+    [1500, 0],
+    [2000, 1],
+    [4000, 1],
+    [5500, 2],
+    [99999, 2],
+  ])("%d ms → %d（暫停在兩句之間時是剛播完的那一句，還沒播到第一句時沒有）", (ms, expected) => {
+    expect(heardCueIndex(cues, ms)).toBe(expected);
+  });
+
+  it("空陣列 → -1", () => {
+    expect(heardCueIndex([], 100)).toBe(-1);
   });
 });

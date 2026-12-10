@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleInfo } from "@/core/module";
-import { OTHER_SESSION, TEST_SESSION, requireSession } from "@/dev/session-stub";
+import { OTHER_SESSION, TEST_SESSION, deniedModules, requireSession } from "@/dev/session-stub";
 import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { escapeRegExp, mocksOf } from "@/dev/test-helpers";
 import type { WatchClient } from "../../components/watch-client";
@@ -36,6 +36,7 @@ const translationBy = (requestedBy: string | null, status: "queued" | "done" = "
 
 beforeEach(() => {
   requireSession.mockReset();
+  deniedModules.mockReset().mockResolvedValue(new Set<string>());
   cached.cachedTranslation.mockReset().mockResolvedValue(null);
   cached.cachedMissingApiKeyMessage.mockReset().mockResolvedValue(null);
   cached.cachedFollowedVideo.mockReset().mockResolvedValue(null);
@@ -115,6 +116,29 @@ describe("觀看頁：翻譯共用，但只有發起人或站長能重新翻譯�
     await clientProps();
 
     expect(cached.cachedFollowedVideo).toHaveBeenCalledWith(OTHER_SESSION.id, VIDEO);
+  });
+});
+
+describe("觀看頁：查單字只給能用韓文學習的人（權限照 core 的模組權限，不 import 韓文學習）", () => {
+  it("能用韓文學習：交給觀看頁 canLookup", async () => {
+    requireSession.mockResolvedValue(OTHER_SESSION);
+
+    expect((await clientProps()).canLookup).toBe(true);
+    expect(deniedModules).toHaveBeenCalledWith(OTHER_SESSION);
+  });
+
+  it("站長關掉了他的韓文學習：沒有查單字", async () => {
+    requireSession.mockResolvedValue(OTHER_SESSION);
+    deniedModules.mockResolvedValue(new Set(["korean"]));
+
+    expect((await clientProps()).canLookup).toBe(false);
+  });
+
+  it("關掉的是別的模組：照樣可以查", async () => {
+    requireSession.mockResolvedValue(OTHER_SESSION);
+    deniedModules.mockResolvedValue(new Set(["savings", "travel"]));
+
+    expect((await clientProps()).canLookup).toBe(true);
   });
 });
 
