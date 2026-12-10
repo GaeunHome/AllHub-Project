@@ -21,7 +21,7 @@
 .trn-mode[aria-pressed="true"] .icon {
   color: var(--trn-line);
 }
-/* 手機上起訖站與交換鈕一列 日期與時間一列 按鈕一列 夠寬時全部一列 看的是表單的寬度 不是螢幕 */
+/* 手機上起訖站上下排 日期與時間一列 按鈕一列 夠寬時全部一列 看的是表單的寬度 不是螢幕 */
 .trn-search {
   container: trn-search / inline-size;
 }
@@ -36,8 +36,38 @@
 .trn-search-fields > .field {
   flex: 1 1 8rem;
 }
+/* iPhone 的日期寫成 2026年12月10日 比時間長 日期多分一點寬度 Safari 才不會切掉 */
+.trn-search-fields > .trn-date {
+  flex: 3 1 9rem;
+}
+.trn-search-fields > .trn-time {
+  flex: 2 1 6rem;
+}
 .trn-search-route {
   @apply flex w-full min-w-0 items-end gap-2;
+}
+/* 使用者回報手機上起訖站並排太擠 窄的時候上下排 交換鈕在右邊對準兩個欄位的中間 */
+@container trn-search (width < 36rem) {
+  .trn-search-route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    @apply gap-x-2 gap-y-3;
+  }
+  .trn-search-route > :first-child {
+    grid-area: 1 / 1;
+  }
+  .trn-search-route > :last-child {
+    grid-area: 2 / 1;
+  }
+  /* 上面讓開第一個欄位標籤的高度 下面才是兩個框的正中間 */
+  .trn-search-route > .trn-swap {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin-top: 1.625rem;
+  }
+  .trn-swap > .icon {
+    rotate: 90deg;
+  }
 }
 .trn-search-buttons {
   @apply flex w-full gap-2;

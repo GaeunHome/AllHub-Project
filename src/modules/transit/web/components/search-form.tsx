@@ -121,11 +121,11 @@ export function SearchForm({ query, stations, groups, frequent, today, maxDate }
           )}
           {!metro && !bus && (
             <>
-              <label className="field min-w-0">
+              <label className="field trn-date min-w-0">
                 <span className="field-label">日期</span>
                 <input type="date" value={date} min={today} max={maxDate} onChange={(event) => setDate(event.target.value)} className="input" />
               </label>
-              <label className="field min-w-0">
+              <label className="field trn-time min-w-0">
                 <span className="field-label">出發時間</span>
                 <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="input" />
               </label>
