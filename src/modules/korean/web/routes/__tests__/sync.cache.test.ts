@@ -15,7 +15,7 @@ const request = () =>
     body: JSON.stringify({ answers: [{ card: "w:1", rating: 3, at: new Date().toISOString() }] }),
   });
 
-const result = (saved: number, lessons = 0) => ({ saved, skipped: 0, rejected: 0, cards: [], progress: { saved: lessons, skipped: 0, rejected: 0 }, serverTime: new Date().toISOString() });
+const result = (saved: number, lessons = 0, scheduled = 0) => ({ saved, skipped: 0, rejected: 0, cards: [], progress: { saved: lessons, skipped: 0, rejected: 0 }, scheduled, serverTime: new Date().toISOString() });
 
 beforeEach(() => {
   service.syncStudy.mockReset();
@@ -37,6 +37,14 @@ describe("作答同步的 Route Handler：用 expireTags 讓對應的 tag 失效
     await POST(request());
 
     expect(expiredTags()).toEqual(["korean:days", "korean:progress", "korean:settings"]);
+  });
+
+  it("文法課第一次及格排進文法複習：課的進度之外，卡片也失效", async () => {
+    service.syncStudy.mockResolvedValue(result(0, 1, 1));
+
+    await POST(request());
+
+    expect(expiredTags()).toEqual(["korean:cards", "korean:days", "korean:progress", "korean:settings"]);
   });
 
   it("都是重送或丟掉的：不失效", async () => {

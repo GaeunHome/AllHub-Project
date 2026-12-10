@@ -15,6 +15,12 @@ const ITEMS = new Set(LESSONS.map((lesson) => lessonItemId(lesson.id)));
 
 export const findLesson = (id: string): Lesson | undefined => (LESSON_ID_PATTERN.test(id) ? BY_ID.get(id) : undefined);
 
+/** 文法課是第三段以後 及格後排進間隔複習 */
+export const findGrammarLesson = (id: string): Lesson | undefined => {
+  const lesson = findLesson(id);
+  return lesson && lesson.stage >= 3 ? lesson : undefined;
+};
+
 /** 課程地圖的一段 */
 export type CourseStage = { no: number; title: string; sub: string; lessons: readonly Lesson[] };
 

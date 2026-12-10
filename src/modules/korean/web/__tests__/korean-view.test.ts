@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressRow, StudySummary } from "../../service/study";
+import { grammarCardId, type GrammarCard } from "../../lib/grammar-review";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
 import { courseView, shadowView, todayView } from "../korean-view";
 
@@ -39,6 +40,22 @@ describe("今天的複習（快取外面用目前的台北日期挑）", () => {
 
     expect(VOCAB_TOTAL).toBe(962 + 2067);
     expect(view).toMatchObject({ fresh: 10, extraNew: 5 });
+  });
+
+  it("文法複習：今天到期的課另外列出，一課約 1 分鐘加進大約幾分鐘（18 張＋10 個＋3 課約 10 分鐘）", () => {
+    const grammar = ["grammar-a", "grammar-b", "grammar-c"].map((id): GrammarCard => ({ card: grammarCardId(id), state: 1, step: 0, intervalDays: 1, ease: 2500, reps: 0, lapses: 0, dueAt: "2026-12-02T01:00:00.000Z", lastReviewedAt: null }));
+
+    const view = todayView(summary({ dueByDay: { "2026-12-03": 18 } }), 962, LATE_NIGHT, grammar);
+
+    expect(view).toMatchObject({ due: 18, fresh: 10, grammar: ["grammar-a", "grammar-b", "grammar-c"], minutes: 10 });
+  });
+
+  it("單字做完了、文法還沒：單字照樣算今天複習完了，文法另外寫", () => {
+    const grammar: GrammarCard[] = [{ card: grammarCardId("grammar-a"), state: 1, step: 0, intervalDays: 1, ease: 2500, reps: 0, lapses: 0, dueAt: "2026-12-02T01:00:00.000Z", lastReviewedAt: null }];
+
+    const view = todayView(summary({ dailyNew: 5, days: [{ day: "2026-12-03", reviews: 20, newCards: 5, lessons: 0 }] }), 962, LATE_NIGHT, grammar);
+
+    expect(view).toMatchObject({ finished: true, grammar: ["grammar-a"], minutes: 1 });
   });
 
   it("沒有要複習、今天的新單字也學完了才算今天複習完了", () => {

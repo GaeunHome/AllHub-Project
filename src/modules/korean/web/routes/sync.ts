@@ -29,7 +29,8 @@ const syncRequest = z.strictObject({ answers: z.array(answer).max(SYNC_MAX_ANSWE
 export const POST = (request: Request) =>
   withJsonBody(request, syncRequest, GUARD, async (user, batch) => {
     const result = await syncStudy(user.id, batch);
-    const tags = [...(result.saved > 0 ? [koreanTags.cards] : []), ...(result.progress.saved > 0 ? [koreanTags.progress] : [])];
+    // 文法課第一次及格時排進文法複習 也寫了卡片
+    const tags = [...(result.saved > 0 || result.scheduled > 0 ? [koreanTags.cards] : []), ...(result.progress.saved > 0 ? [koreanTags.progress] : [])];
     if (tags.length > 0) expireTags(...tags, koreanTags.days, koreanTags.settings);
     return jsonResponse(result);
   });

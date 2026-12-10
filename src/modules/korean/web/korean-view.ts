@@ -1,4 +1,5 @@
 import { addDaysToKey, taipeiDateKey, weekdayOfKey } from "@/core/time";
+import { grammarDueToday, lessonOfGrammarCard, type GrammarCard } from "../lib/grammar-review";
 import { lessonItemId, type Lesson } from "../lib/lesson-rules";
 import { EXTRA_NEW, estimateMinutes, liveStreak, type DailyNew } from "../lib/rules";
 import { shadowItemId, todaysShadowSet, type ShadowSet } from "../lib/shadowing-rules";
@@ -12,11 +13,13 @@ export type TodayView = {
   today: string;
   due: number;
   fresh: number;
+  /** 今天要複習的文法課 照每天的上限 */
+  grammar: string[];
   minutes: number;
   streak: number;
   best: number;
   week: WeekDay[];
-  /** 今天要做的都做完了 */
+  /** 今天的單字都做完了 文法另外看 grammar */
   finished: boolean;
   tomorrowDue: number;
   learned: number;
@@ -40,17 +43,19 @@ export function weekOf(summary: Pick<StudySummary, "days">, today: string): Week
 const dueThrough = (dueByDay: Record<string, number>, day: string) => Object.entries(dueByDay).reduce((sum, [key, count]) => (key <= day ? sum + count : sum), 0);
 
 /** total 是詞庫裡還沒拿掉的詞 learned 超過時新單字是 0 */
-export function todayView(summary: StudySummary, total: number, now: Date): TodayView {
+export function todayView(summary: StudySummary, total: number, now: Date, grammarCards: readonly GrammarCard[] = []): TodayView {
   const today = taipeiDateKey(now);
   const newToday = summary.days.find((day) => day.day === today)?.newCards ?? 0;
   const remaining = Math.max(0, total - summary.learned);
   const fresh = Math.min(remaining, Math.max(0, summary.dailyNew - newToday));
   const due = dueThrough(summary.dueByDay, today);
+  const grammar = grammarDueToday(grammarCards, today).map((card) => lessonOfGrammarCard(card.card)!);
   return {
     today,
     due,
     fresh,
-    minutes: estimateMinutes(due, fresh),
+    grammar,
+    minutes: estimateMinutes(due, fresh, grammar.length),
     streak: liveStreak(summary.streak, today),
     best: summary.streak.best,
     week: weekOf(summary, today),

@@ -5,7 +5,7 @@ import { HomeCard } from "@/core/ui/home-card";
 import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
-import { cachedSummary } from "../../service/cached";
+import { cachedGrammarCards, cachedSummary } from "../../service/cached";
 import { WeekDots } from "../components/week-dots";
 import { todayView } from "../korean-view";
 
@@ -20,7 +20,8 @@ export function KoreanHomeCard({ info }: { info: ModuleInfo }) {
 
 async function KoreanSnapshot() {
   const user = await requireModule("korean");
-  const view = todayView(await cachedSummary(user.id), VOCAB_TOTAL, new Date());
+  const [summary, grammar] = await Promise.all([cachedSummary(user.id), cachedGrammarCards(user.id)]);
+  const view = todayView(summary, VOCAB_TOTAL, new Date(), grammar);
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-5">
@@ -46,16 +47,20 @@ async function KoreanSnapshot() {
             連續 <b className="tabular-nums">{view.streak}</b> 天
           </li>
           {view.finished ? (
-            <li className="flex items-center gap-2">
-              <Icon name="bookmark" className="size-4 text-accent" />
-              明天要複習 <b className="tabular-nums">{view.tomorrowDue}</b> 張
-            </li>
+            <>
+              <li className="flex items-center gap-2">
+                <Icon name="bookmark" className="size-4 text-accent" />
+                明天要複習 <b className="tabular-nums">{view.tomorrowDue}</b> 張
+              </li>
+              {view.grammar.length > 0 && <GrammarLine count={view.grammar.length} />}
+            </>
           ) : (
             <>
               <li className="flex items-center gap-2">
                 <Icon name="bookmark" className="size-4 text-accent" />
                 新單字 <b className="tabular-nums">{view.fresh}</b> 個
               </li>
+              {view.grammar.length > 0 && <GrammarLine count={view.grammar.length} />}
               <li className="flex items-center gap-2">
                 <Icon name="clock" className="size-4 text-accent" />
                 大約 <b className="tabular-nums">{view.minutes}</b> 分鐘
@@ -68,6 +73,11 @@ async function KoreanSnapshot() {
       <div className="button-row">
         {view.finished ? (
           <>
+            {view.grammar.length > 0 && (
+              <Link href="/korean/grammar-review" className="btn-primary btn-sm">
+                複習文法
+              </Link>
+            )}
             {view.extraNew > 0 && (
               <Link href="/korean/review?mode=extra" className="btn-secondary btn-sm">
                 再學 {view.extraNew} 個新單字
@@ -91,6 +101,15 @@ async function KoreanSnapshot() {
         )}
       </div>
     </>
+  );
+}
+
+function GrammarLine({ count }: { count: number }) {
+  return (
+    <li className="flex items-center gap-2">
+      <Icon name="book-open" className="size-4 text-accent" />
+      文法 <b className="tabular-nums">{count}</b> 課
+    </li>
   );
 }
 
