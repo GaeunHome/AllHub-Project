@@ -25,6 +25,8 @@ type TranslationPanelProps = {
   videoId: string;
   channel: ReactNode;
   controls: ReactNode;
+  /** 查單字打開時的面板 放在膠囊列下面 */
+  lookup?: ReactNode;
   translation: WatchTranslation;
   position: () => number;
   apiKeyMissing: string | null;
@@ -39,7 +41,7 @@ type TranslationPanelProps = {
   onUpdate: (update: LiveUpdate) => void;
 };
 
-export function TranslationPanel({ videoId, channel, controls, translation, position, apiKeyMissing, canManage, autoContinue, onConsent, onSaved, settingsHref, onUpdate }: TranslationPanelProps) {
+export function TranslationPanel({ videoId, channel, controls, lookup, translation, position, apiKeyMissing, canManage, autoContinue, onConsent, onSaved, settingsHref, onUpdate }: TranslationPanelProps) {
   const router = useRouter();
   const [progress, setProgress] = useState<Progress>(translation);
   const [error, setError] = useState<LoopStop | null>(null);
@@ -141,6 +143,8 @@ export function TranslationPanel({ videoId, channel, controls, translation, posi
           </form>
         )}
       </ChannelRow>
+
+      {lookup}
 
       <TranslationStatus
         progress={progress}

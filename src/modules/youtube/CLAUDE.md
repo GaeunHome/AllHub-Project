@@ -29,6 +29,12 @@
   - `errors.ts`（`TranslationUserError`、`ApiKeySetupError`，都是 core 的 `UserError`）
   - 觀看頁的 `web/components/watch-client.tsx` 管版面與播放器（翻譯中每批先顯示的譯文在 `web/use-live-translation.ts`，字幕語言與大小的膠囊是 `pill-choice.tsx`），翻譯面板、開始面板與上傳表單在 `translation-panel.tsx`、`start-panel.tsx`、`upload-form.tsx`（續翻的迴圈在 `web/use-continue-translation.ts`，下載字幕的選單在 `subtitle-download-menu.tsx`），兩個面板共用的頻道列與沒有 API Key 的提示（`ApiKeyNotice`）在 `watch-panel-parts.tsx`。
   - 字幕語言（中文、韓文、雙語）只有 `lib/subtitles/format.ts` 的 `SubtitleMode`，畫面與下載共用；實體解碼與整理每一行用 `lib/text.ts` 的 `decodeEntities()`、`tidyLines()`（字幕檔、RSS、頻道頁共用）。
+- 查單字（站長選的樣稿 A，2026-12-10）：跟韓文學習接在一起，但模組之間不 import。
+  - 誰看得到：`watch-page.tsx` 用 core 的 `deniedModules()` 看這個人有沒有被關掉 `korean`，結果是 `WatchClient` 的 `canLookup`（模組裡的 `canUseModule()` 只能帶自己的 id，`architecture.test.ts` 檢查）；有翻譯紀錄（有字幕）時膠囊列才多一個「查單字」（放在 `playerControls` 的最前面）。
+  - 按下去：經 `PlayerHandle.pause()` 暫停（`use-youtube-player.ts` 的 `pauseRef`，官方 API 的 `pauseVideo()`），`heardCue()` 拿那一句（`lib/cue-lookup.ts` 的 `heardCueIndex()`：正在顯示的那句，兩句之間是最後開始的那句），翻譯面板的膠囊列下面放 `web/components/word-lookup.tsx`（`TranslationPanel` 的 `lookup`），`lib/word-lookup.ts` 的 `subtitleWords()` 照空白拆詞、去掉頭尾標點、沒有韓文的不列。繼續播放（`onPlayingChange(true)`）或再按一次時收起來。
+  - 查詢與加進複習：client 元件直接 `fetch` 韓文學習的 `/api/korean/lookup?q=<詞>` 與 POST `/api/korean/cards`（`{ card }`），找原形、權限（403）與寫入都在韓文學習那邊（見 `src/modules/korean/CLAUDE.md`）；回應的形狀寫在 `lib/word-lookup.ts`。按了「加進單字複習」換成「已加進複習」並跳提示視窗，本來就有的寫「已經在複習裡」，失敗跳錯誤的提示視窗。詞庫沒有的連到韓國語基礎辭典（`krdictSearchUrl()`，`target="_blank"`、`rel="noopener noreferrer"`）。例句來源寫在 i 圓圈（韓文學習給的 `source`，授權要寫出來源）。
+  - 樣式：`youtube.css` 的 `yt-lookup`、`yt-word*`，照 `.theme-youtube` 的淺色深色；原形用明朝體（系統字型）；`.yt-word` 36px、觸控裝置 44px（`touch-targets.test.ts`）。
+  - E2E：假的 `YT.Player` 要有 `pauseVideo()`（呼叫 `events.onStateChange({ data: 2 })`），影片要有翻譯紀錄才有字幕。
 - 不判斷影片有沒有中文字幕（使用者的決定，v0.2.1 拿掉）：要讀 YouTube 的字幕清單，兩個來源都是非官方，從家用網路讀得到、正式環境（Vercel）大多讀不到，舊的 `api/timedtext?type=list` 回空內容、瀏覽器直接問被 403 擋下、官方 `captions.list` 要 OAuth 而且看來只限自己的影片，免費做不穩，所以新影片通知只寫標題、連到觀看頁，不要再加回來。`youtube_videos` 的 `zh_captions`、`zh_captions_checked_at` 在 v0.2.2 刪掉了。
 - 不收 Shorts（不改資料表）：`lib/websub.ts` 的 `FeedEntry.isShort` 看 entry 的連結是不是 `/shorts/<id>`，追蹤時補影片與 `handleFeed` 都略過；連結看不出來的新影片，延後的 `announce` 先用 `lib/api.ts` 的 `checkIsShort()` 確認（請求 `/shorts/<id>`、`redirect: "manual"`：200 是、轉址到 `/watch` 不是，其他狀態回 null，連線錯誤與逾時照常丟出），是 Shorts 就刪掉那一列（log 記一行影片 id）、不通知，null 或出錯當一般影片（log 只記錯誤種類）。
   - 已確認是 Shorts 而刪掉的影片被 hub 重送時，會暫時重新寫入、再被確認刪掉。

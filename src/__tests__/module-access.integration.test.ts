@@ -132,6 +132,31 @@ describe("被關掉模組的人直接打 Route Handler", () => {
     expect((await sync()).status).toBe(200);
     expect((await getDb().select().from(koreanCards)).map((card) => card.userId)).toEqual([member]);
   });
+
+  it("韓文學習：YouTube 觀看頁查單字用的 GET /api/korean/lookup 與 POST /api/korean/cards 都回 403、什麼都沒寫入；恢復後照常", async () => {
+    const { GET } = await import("@/modules/korean/web/routes/lookup");
+    const { POST } = await import("@/modules/korean/web/routes/cards");
+    const lookup = () => GET(new Request(`https://hub.example.com/api/korean/lookup?q=${encodeURIComponent("날씨가")}`));
+    const add = () =>
+      POST(
+        new Request("https://hub.example.com/api/korean/cards", {
+          method: "POST",
+          headers: { origin: "https://hub.example.com", host: "hub.example.com", "content-type": "application/json" },
+          body: JSON.stringify({ card: VOCAB_ORDER[0] }),
+        }),
+      );
+    await deny(member, "korean");
+    await loginAs(member);
+
+    expect((await lookup()).status).toBe(403);
+    expect((await add()).status).toBe(403);
+    expect(await getDb().select().from(koreanCards)).toEqual([]);
+
+    await allow(member, "korean");
+    expect((await lookup()).status).toBe(200);
+    expect((await add()).status).toBe(200);
+    expect((await getDb().select().from(koreanCards)).map((card) => [card.userId, card.cardId])).toEqual([[member, VOCAB_ORDER[0]]]);
+  });
 });
 
 describe("權限只有站長能改", () => {

@@ -72,6 +72,10 @@
 .yt-pill-primary:hover:not(:disabled) {
   background-color: var(--brand-hover);
 }
+/* 打開時反白的膠囊 例如查單字 蓋過上面展開時的灰底 */
+.yt-pill-primary[aria-expanded="true"] {
+  background-color: var(--brand);
+}
 
 /* 字幕語言這類互斥的選項收在同一顆膠囊裡 */
 /* 外框 44px 選項用透明偽元素把點擊範圍撐到外框高度 */
@@ -185,6 +189,86 @@
 }
 .theme-youtube .switch:checked {
   background-color: var(--brand-ink);
+}
+
+/* 查單字 暫停後在膠囊列下面列出這一句的詞 跟說明欄同一種灰底 */
+.yt-lookup {
+  @apply flex flex-col gap-3 rounded-xl p-4 text-[0.9375rem];
+  color: var(--ink);
+  background-color: var(--surface-muted);
+}
+.yt-lookup-words {
+  @apply flex flex-wrap gap-2;
+}
+/* 字幕的一個詞 跟篩選膠囊一樣 36px 觸控裝置放大到 44px */
+.yt-word {
+  @apply inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 text-[1.0625rem];
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background-color: var(--surface);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.yt-word:hover {
+  background-color: color-mix(in srgb, currentColor 7%, var(--surface));
+}
+.yt-word[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--on-brand);
+  background-color: var(--brand);
+}
+@media (pointer: coarse) {
+  .yt-word {
+    min-height: 2.75rem;
+  }
+}
+/* 查到的一個詞條 左邊原形與發音 右邊加進複習 中文與例句在下面撐滿 */
+.yt-word-card {
+  @apply grid items-center gap-x-3 gap-y-1.5 rounded-lg px-4 py-3;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background-color: var(--surface);
+}
+.yt-word-head {
+  @apply flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1;
+}
+/* 韓文大字用明朝體 跟韓文學習的字卡一樣 系統字型不載入外部字型 */
+.yt-word-headword {
+  @apply text-2xl leading-tight font-bold;
+  font-family: "AppleMyungjo", "Nanum Myeongjo", "NanumMyeongjo", "Noto Serif KR", "Batang", serif;
+}
+.yt-word-meta {
+  @apply flex flex-wrap gap-x-2 text-sm font-semibold;
+  color: var(--ink-soft);
+}
+.yt-word-meaning,
+.yt-word-example,
+.yt-word-link {
+  grid-column: 1 / -1;
+}
+.yt-word-meaning {
+  @apply font-semibold;
+}
+.yt-word-example {
+  @apply flex flex-wrap items-center gap-x-2 gap-y-0.5;
+}
+.yt-word-status {
+  @apply inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold whitespace-nowrap;
+  color: var(--ink);
+}
+/* 手機上一欄 加進複習的按鈕排到例句下面 原形與發音才不會被擠成好幾行 */
+@media (max-width: 29.99rem) {
+  .yt-word-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yt-word-action {
+    order: 1;
+    justify-self: start;
+  }
+}
+.yt-word-link {
+  @apply inline-flex w-fit items-center gap-1 font-semibold underline underline-offset-4;
+  color: var(--brand-ink);
 }
 /* 手機上播放器撐滿螢幕寬度不留圓角 跟 YouTube App 一樣 */
 @media (max-width: 39.99rem) {

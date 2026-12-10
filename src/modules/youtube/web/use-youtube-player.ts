@@ -21,12 +21,13 @@ type Options = {
 
 /**
  * 建立播放器並推算播放位置 index 是現在要顯示的字幕
- * positionRef 給翻譯問播放位置 還沒準備好或載入失敗時是 null
+ * positionRef 給翻譯問播放位置 pauseRef 給查單字暫停 還沒準備好或載入失敗時是 null
  */
 export function useYoutubePlayer({ videoId, mountRef, cues, onPlayingChange }: Options) {
   const positionRef = useRef<(() => number) | null>(null);
   const onPlayingChangeRef = useRef(onPlayingChange);
   const cuesRef = useRef(cues);
+  const pauseRef = useRef<(() => void) | null>(null);
   const [index, setIndex] = useState(-1);
   // 記下載入失敗的是哪支影片 換影片時訊息自然消失
   const [failedVideoId, setFailedVideoId] = useState<string | null>(null);
@@ -103,6 +104,7 @@ export function useYoutubePlayer({ videoId, mountRef, cues, onPlayingChange }: O
                 clock.observe(reported(), now);
                 return clock.estimate(now);
               };
+              pauseRef.current = () => player?.pauseVideo();
               const rate = player?.getPlaybackRate?.();
               if (rate) clock.setRate(rate, performance.now());
               tick();
@@ -136,6 +138,7 @@ export function useYoutubePlayer({ videoId, mountRef, cues, onPlayingChange }: O
       stop();
       document.removeEventListener("visibilitychange", schedule);
       positionRef.current = null;
+      pauseRef.current = null;
       player?.destroy();
       mount?.replaceChildren();
       // Activity 藏起頁面時元件狀態會留著 再顯示時播放器卻是重新建立的
@@ -147,5 +150,5 @@ export function useYoutubePlayer({ videoId, mountRef, cues, onPlayingChange }: O
     };
   }, [videoId, mountRef]);
 
-  return { index, playing, failed: failedVideoId === videoId, positionRef };
+  return { index, playing, failed: failedVideoId === videoId, positionRef, pauseRef };
 }
