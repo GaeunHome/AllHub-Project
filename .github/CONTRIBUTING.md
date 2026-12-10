@@ -70,7 +70,7 @@
 | `chore` | 套件、設定與雜項 |
 | `ci` | GitHub Actions |
 
-scope 可以省略，有的話寫模組 id（`twitch` `youtube` `starrail` `savings` `travel` `transit` `weather` `reminders`）、core 的部分（`auth` `notifications` `push` `announcements` `admin` `db` `ui`）或 `deps`。
+scope 可以省略，有的話寫模組 id（`twitch` `youtube` `starrail` `savings` `travel` `transit` `weather` `reminders` `korean`）、core 的部分（`auth` `notifications` `push` `announcements` `admin` `db` `ui`）或 `deps`。
 
 例如 `fix(savings): 信用卡未繳不再算進結帳後刷的`、`feat(weather): 一週預報加上紫外線`、`docs: 補上自架的升級步驟`。
 
