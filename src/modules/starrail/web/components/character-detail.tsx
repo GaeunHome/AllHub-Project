@@ -100,7 +100,7 @@ function DetailHeader({ character: c, titleId, onClose }: { character: StarrailC
   const path = pathLabel(c.path);
   const rarity = stars(c.rarity);
   return (
-    <header className="sticky top-0 z-10 order-1 flex items-start gap-3 border-b border-line bg-[var(--sr-detail-bar)] px-4 py-4 backdrop-blur sm:px-6 lg:order-none">
+    <header className="sticky top-0 z-10 order-1 flex items-start gap-3 border-b border-line bg-[var(--sr-detail-bar)] px-4 py-4 backdrop-blur pointer-coarse:backdrop-blur-none sm:px-6 lg:order-none">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 id={titleId} className="truncate text-2xl font-bold tracking-wide text-ink lg:text-3xl">
           {c.name ?? "（未知角色）"}
