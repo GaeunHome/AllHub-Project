@@ -27,6 +27,7 @@ const PROPS: Props = {
   apiKeyMissing: null,
   canManage: true,
   startedByViewer: true,
+  canLookup: false,
   settingsHref: "/youtube/settings",
 };
 const render = (props: Partial<Props> = {}) => renderToStaticMarkup(createElement(WatchClient, { ...PROPS, ...props }));
@@ -51,5 +52,21 @@ describe("觀看頁：播放器大小", () => {
 
     expect(markup).toMatch(/^<div class="stack min-w-0 lg:contents">/);
     expect(markup).toMatch(/<div class="player-slot lg:col-span-2"[^>]*data-size="theater"/);
+  });
+});
+
+describe("觀看頁：查單字（韓文學習的詞庫）", () => {
+  const lookupPill = (markup: string) => [...markup.matchAll(/<button[^>]*>((?:(?!<\/button>).)*)<\/button>/g)].some((m) => m[1].includes("查單字"));
+
+  it("能用韓文學習的人：膠囊列有「查單字」", () => {
+    expect(lookupPill(render({ canLookup: true }))).toBe(true);
+  });
+
+  it("不能用韓文學習的人：沒有「查單字」", () => {
+    expect(lookupPill(render({ canLookup: false }))).toBe(false);
+  });
+
+  it("還沒有字幕（沒有翻譯紀錄）：沒有東西可以查，不出現", () => {
+    expect(lookupPill(render({ canLookup: true, translation: null }))).toBe(false);
   });
 });

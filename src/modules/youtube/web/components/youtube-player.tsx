@@ -1,6 +1,7 @@
 "use client";
 
 import { useImperativeHandle, useRef, type Ref } from "react";
+import { heardCueIndex } from "../../lib/cue-lookup";
 import type { Cue, SubtitleMode } from "../../lib/subtitles/format";
 import type { PlayerSize } from "../player-size";
 import type { SubtitleSize } from "../subtitle-size";
@@ -14,6 +15,10 @@ export { YOUTUBE_PLAYER_VARS } from "../youtube-iframe-api";
 export type PlayerHandle = {
   /** 播放器還沒準備好或載入失敗時沒有播放位置 */
   positionMs(): number | undefined;
+  /** 查單字時先暫停 播放器還沒準備好時不做事 */
+  pause(): void;
+  /** 查單字要的那一句 沒有是 -1 */
+  heardCue(): number;
 };
 
 type YoutubePlayerProps = {
@@ -47,8 +52,19 @@ export function YoutubePlayer({ ref, videoId, cues, translated, mode, subtitleSi
   usePlayerShortcuts(fullscreen, toggleTheater);
 
   // 翻譯每次呼叫前才問播放位置
-  const { positionRef } = player;
-  useImperativeHandle(ref, () => ({ positionMs: () => positionRef.current?.() }), [positionRef]);
+  const { positionRef, pauseRef } = player;
+  useImperativeHandle(
+    ref,
+    () => ({
+      positionMs: () => positionRef.current?.(),
+      pause: () => pauseRef.current?.(),
+      heardCue: () => {
+        const position = positionRef.current?.();
+        return position === undefined ? -1 : heardCueIndex(cues, position);
+      },
+    }),
+    [positionRef, pauseRef, cues],
+  );
 
   return (
     <div className={className ? `player-slot ${className}` : "player-slot"} data-size={size}>

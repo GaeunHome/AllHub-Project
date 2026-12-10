@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { requireModule } from "@/core/auth";
+import { deniedModules, requireModule } from "@/core/auth";
 import type { ModuleInfo } from "@/core/module";
 import { BackLink } from "@/core/ui/back-link";
 import { PageTheme } from "@/core/ui/page-theme";
@@ -13,6 +13,10 @@ import { UpNext, UpNextSkeleton } from "../components/up-next";
 import { WatchClient } from "../components/watch-client";
 import { WatchChannel, WatchChannelFallback, WatchTitle, WatchTitleText } from "../components/watch-heading";
 
+// 查單字用韓文學習的詞庫 模組之間不 import 只照 core 的模組權限決定要不要顯示
+// canUseModule 在模組裡只能帶自己的 id 所以讀這個人被關掉的模組
+const WORD_LOOKUP_MODULE = "korean";
+
 /** 翻譯共用 誰打開都看得到 接著翻用自己的 API Key 重新翻譯與換字幕只有發起人或站長 */
 export async function WatchLoader({ params, info }: { params: Promise<{ videoId: string }>; info: ModuleInfo }) {
   const user = await requireModule("youtube");
@@ -23,6 +27,7 @@ export async function WatchLoader({ params, info }: { params: Promise<{ videoId:
   // 已經翻完的影片用不到金鑰 不必提示
   const apiKeyMissing = translation?.status === "done" ? null : await cachedMissingApiKeyMessage(user.id);
   const title = translation?.title ?? (await cachedFollowedVideo(user.id, videoId))?.title ?? videoId;
+  const canLookup = !(await deniedModules(user)).has(WORD_LOOKUP_MODULE);
 
   return (
     <WatchClient
@@ -46,6 +51,7 @@ export async function WatchLoader({ params, info }: { params: Promise<{ videoId:
       canManage={translation ? canManageTranslation(user, translation) : true}
       // 別人發起的翻譯不自動用觀看者的 API Key 接著翻 要他自己按 站長也一樣
       startedByViewer={translation?.requestedBy === user.id}
+      canLookup={canLookup}
       settingsHref={`${info.href}/settings`}
     />
   );

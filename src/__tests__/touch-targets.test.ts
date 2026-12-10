@@ -32,6 +32,7 @@ describe("觸控裝置上點得到的範圍至少 44px（ui.md 的高度）", ()
     [".notice-item-link", "首頁「今天要注意」的每一項"],
     [".trv-leg-link", "旅遊兩站之間的交通連結"],
     [".field-action", "驗證碼標籤旁的「換一張」"],
+    [".yt-word", "觀看頁查單字的每一個詞"],
   ])("%s（%s）", (selector) => {
     expect(touchHeight(selector)).toBeGreaterThanOrEqual(TOUCH_REM);
   });
