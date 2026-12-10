@@ -27,7 +27,7 @@ paths:
 - tag 不分使用者，只到資料表層級：寫入讓整張表的 tag 失效，所有人的快取一起重讀。原因：邀請制、使用者很少，多查幾次資料庫的成本很小；共用的表（主播、頻道、影片、翻譯）一次寫入會影響很多人的畫面（例如開台時所有追蹤者），分使用者的 tag 要寫入點算出每個受影響的人，容易漏。不要加 `…:<使用者 id>` 這種 tag。
 - tag 是 `<模組 id>:<資料表>[:<id>]`（core 用 `core:`，例如 `core/auth/cache-tags.ts` 的 `core:users`、`core:invites`），定義在各自的 `cache-tags.ts`，呼叫處不手寫字串。core 沒有 service 資料夾，`cache-rules.test.ts` 自動把 import `core/db` 連線或 `core/auth/attempts`、或開頭有 `"use server"` 的檔（`cached.ts` 除外）當成寫入流程。讀取標上讀到的每張表，寫入讓改到的表失效。
 - 失效由寫入點負責，`*.cache*.test.ts` 是「寫入點 → tag」對照表，新增寫入要加一列：
-  - Server Action：`updateTags()`（`updateTag`）。它已經會讓這次回應帶著重新算繪的頁面，**不要再呼叫 `refresh()`**；`refresh()` 只用在沒有失效任何 tag、但畫面需要重繪的路徑。寫入分好幾步（資料庫＋外部 API、逐筆迴圈）的放 `finally`，單一指令或交易放在成功之後。例外：觀看頁續翻每批寫回不能重繪，改用 `after(() => expireTags(...))`。
+  - Server Action：`updateTags()`（`updateTag`）。它已經會讓這次回應帶著重新算繪的頁面，**不要再呼叫 `refresh()`**；`refresh()` 只用在沒有失效任何 tag、但畫面需要重繪的路徑。寫入分好幾步（資料庫＋外部 API、逐筆迴圈）的放 `finally`，單一指令或交易放在成功之後。例外：觀看頁續翻每批寫回不能重繪，改用 `after(() => expireTags(...))`；還在翻（queued、running）時只讓那支影片的 `youtube:translation:<id>` 失效，翻完、失敗或出錯才連整張翻譯表（清單上兩種都寫「翻譯中」，每批都讓整張表失效的話，有人在翻時所有人的清單、首頁卡片與保留清單都要一直重讀）。
   - Route Handler、`after()`：`expireTags()`（`revalidateTag(tag, { expire: 0 })`）。`notify()` 自己會讓通知的 tag 失效。
   - 排程：`expiringTask(task, ...tags)` 登記，成功或失敗都失效。例外是星穹鐵道的 `starrail:accounts`：不登記，由 service 在帳號真的改了時失效（見上面的外部資料）。
 - 快取函式裡不讀 cookies／headers、不呼叫 `requireSession()`、不寫資料庫（要寫就回傳結果，讓頁面在 `after()` 寫）；所在的檔案也不 import `next/headers`、`core/auth` 的登入（core 裡的相對路徑也算）與其他會讀 cookie 或 header 的檔，不呼叫 `requireSession`／`requireOwner`／`currentSession`（`cache-rules.test.ts` 檢查）。參數會以明文成為快取 key，不能放 cookie 或金鑰；回傳值不含金鑰、cookie（連密文）、翻譯鎖、密碼雜湊。
