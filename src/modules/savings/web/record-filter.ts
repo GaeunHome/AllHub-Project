@@ -18,6 +18,7 @@ export type RecordItem = Pick<
   | "categoryName"
   | "amount"
   | "date"
+  | "settleDate"
   | "note"
   | "recurring"
   | "recurringName"

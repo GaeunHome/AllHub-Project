@@ -10,7 +10,7 @@ import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { MoreMenu } from "@/core/ui/more-menu";
 import { StatusChip } from "@/core/ui/status-chip";
-import type { DateKey } from "../../../lib/dates";
+import { formatSlashDate, type DateKey } from "../../../lib/dates";
 import type { AccountKind } from "../../../lib/kinds";
 import { formatTwd } from "../../../lib/money";
 import type { AccountsPageView, CreditCardView, DepositCardView, InactiveAccountView } from "../../accounts-view";
@@ -106,6 +106,11 @@ export function AccountsBoard({ view, context, openAdd }: AccountsBoardProps) {
   );
 }
 
+/** 銀行到交割日才扣或入帳 */
+function settlingText({ date, amount }: DepositCardView["settling"][number]): string {
+  return `${formatSlashDate(date)} ${amount < 0 ? "扣款" : "入帳"} ${formatTwd(Math.abs(amount))}`;
+}
+
 /** 點卡片看這個帳戶的紀錄 按鈕放在連結外面 */
 function DepositCard({ card, context, payFromAccounts }: { card: DepositCardView } & CardShared) {
   const { detail } = card;
@@ -126,6 +131,13 @@ function DepositCard({ card, context, payFromAccounts }: { card: DepositCardView
           <Icon name="chevron-right" className="size-5 shrink-0 text-ink-soft" />
         </div>
         <p className="text-3xl font-bold tracking-tight text-ink tabular-nums">{formatTwd(detail.balance)}</p>
+        {card.settling.length > 0 && (
+          <ul aria-label="還沒交割" className="flex flex-col gap-0.5 text-sm text-ink tabular-nums">
+            {card.settling.map((item) => (
+              <li key={item.date}>{settlingText(item)}</li>
+            ))}
+          </ul>
+        )}
         {detail.target && (
           <div className="flex flex-col gap-1.5">
             <Meter percent={detail.target.percent} />

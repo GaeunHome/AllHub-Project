@@ -14,6 +14,7 @@ const record = (fields: Partial<RecordItem>): RecordItem => ({
   categoryName: "餐飲",
   amount: 100,
   date: "2026-10-14",
+  settleDate: null,
   note: null,
   recurring: false,
   recurringName: null,

@@ -100,7 +100,7 @@ describe("accountMonthFlows（每個帳戶每個月的流量）", () => {
     await insertTransaction({ kind: "transfer", accountId: post.id, counterAccountId: cathay.id, amount: 700, date: "2026-09-30" });
     await insertTransaction({ userId: other, accountId: theirs.id, amount: 999, date: "2026-10-05" });
 
-    const flows = await accountMonthFlows(me);
+    const flows = await accountMonthFlows(me, TODAY);
 
     expect(flows).toHaveLength(4);
     expect(flows).toEqual(
@@ -111,7 +111,7 @@ describe("accountMonthFlows（每個帳戶每個月的流量）", () => {
         { accountId: cathay.id, month: "2026-09", income: 0, expense: 0, transferIn: 700, transferOut: 0, adjust: 0 },
       ]),
     );
-    expect(await accountMonthFlows(other)).toEqual([{ accountId: theirs.id, month: "2026-10", income: 0, expense: 999, transferIn: 0, transferOut: 0, adjust: 0 }]);
+    expect(await accountMonthFlows(other, TODAY)).toEqual([{ accountId: theirs.id, month: "2026-10", income: 0, expense: 999, transferIn: 0, transferOut: 0, adjust: 0 }]);
   });
 
   it("加總超過 int 上限（約 21 億）_仍是正確的數字", async () => {
@@ -120,13 +120,13 @@ describe("accountMonthFlows（每個帳戶每個月的流量）", () => {
       .insert(savingsTransactions)
       .values(Array.from({ length: 30 }, () => ({ userId: me, kind: "income" as const, accountId: cathay.id, amount: 100_000_000, date: "2026-10-01" })));
 
-    expect(await accountMonthFlows(me)).toEqual([{ accountId: cathay.id, month: "2026-10", income: 3_000_000_000, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 }]);
+    expect(await accountMonthFlows(me, TODAY)).toEqual([{ accountId: cathay.id, month: "2026-10", income: 3_000_000_000, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 }]);
   });
 
   it("沒有紀錄_空清單", async () => {
     await insertAccount({ name: "國泰" });
 
-    expect(await accountMonthFlows(me)).toEqual([]);
+    expect(await accountMonthFlows(me, TODAY)).toEqual([]);
   });
 });
 
@@ -659,7 +659,7 @@ describe("開始記帳日以前的紀錄不算進餘額（站長選的：開始�
   /** 照全部紀錄算的目前餘額 跟各頁一樣經 accountMonthFlows 與 accountBalances */
   async function balanceOf(id: number) {
     const [account] = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.id, id));
-    return accountBalances([account], await accountMonthFlows(account.userId)).get(id);
+    return accountBalances([account], await accountMonthFlows(account.userId, TODAY)).get(id);
   }
 
   const octoberExpense = async () => (await categoryMonthTotals(me)).filter((total) => total.kind === "expense" && total.month === "2026-10").reduce((sum, total) => sum + total.amount, 0);
@@ -794,7 +794,7 @@ describe("開始記帳日以前的紀錄不算進餘額（站長選的：開始�
     await addTransaction(me, entry({ accountId: String(cathay.id), date: "2026-10-12", amount: "300" }), NOW);
     const accounts = await getDb().select().from(savingsAccounts).where(eq(savingsAccounts.userId, me));
 
-    const points = assetTrend({ accounts, flows: await accountMonthFlows(me), days: await accountDayFlows(me, trendStart(TODAY)), snapshots: [], today: TODAY, live: { deposit: 9700, investment: 0 } });
+    const points = assetTrend({ accounts, flows: await accountMonthFlows(me, TODAY), days: await accountDayFlows(me, trendStart(TODAY), TODAY), snapshots: [], today: TODAY, live: { deposit: 9700, investment: 0 } });
 
     expect(points.map((point) => [point.day, point.deposit])).toEqual([
       ["2026-10-10", 10_000],

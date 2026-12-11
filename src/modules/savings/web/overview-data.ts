@@ -17,7 +17,7 @@ import { pendingEntries, type PendingEntry } from "./pending-view";
  */
 export async function loadAccounts(userId: string, now: Date, { quotes: withQuotes = true }: { quotes?: boolean } = {}): Promise<{ input: AccountsInput; state: AccountsState }> {
   const today = taipeiToday(now);
-  const [accounts, flows, holdings] = await Promise.all([cachedAccounts(userId), cachedAccountFlows(userId), cachedHoldings(userId)]);
+  const [accounts, flows, holdings] = await Promise.all([cachedAccounts(userId), cachedAccountFlows(userId, today), cachedHoldings(userId)]);
   const symbols = withQuotes ? quoteSymbols(holdings.map((holding) => holding.symbol)) : [];
   const cards = accounts.some((account) => account.kind === "credit");
   const [quotes, cardFlows, cardBills] = await Promise.all([

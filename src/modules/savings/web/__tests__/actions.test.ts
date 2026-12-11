@@ -87,9 +87,9 @@ const RULE_FIELDS = {
   subscription: "",
 };
 const HOLDING_FIELDS = { accountId: "4", symbol: "006208", shares: "12", cost: "3,000" };
-const BUY_FIELDS = { holdingId: "21", fromAccountId: "1", shares: "19", amount: "4,916", date: "2026-10-05", note: "" };
-const SELL_FIELDS = { holdingId: "21", toAccountId: "1", shares: "5", amount: "1,300", date: "2026-10-14", note: "" };
-const CONFIRM_FIELDS = { ruleId: "30", period: "2026-10", amount: "15,000", date: "2026-10-06", note: "", shares: "" };
+const BUY_FIELDS = { holdingId: "21", fromAccountId: "1", shares: "19", amount: "4,916", date: "2026-10-05", settleDate: "2026-10-07", note: "" };
+const SELL_FIELDS = { holdingId: "21", toAccountId: "1", shares: "5", amount: "1,300", date: "2026-10-14", settleDate: "2026-10-16", note: "" };
+const CONFIRM_FIELDS = { ruleId: "30", period: "2026-10", amount: "15,000", date: "2026-10-06", settleDate: "", note: "", shares: "" };
 const PAY_CARD_FIELDS = { cardId: "3", fromAccountId: "1", amount: "12,480", date: "2026-10-14", billAmount: "", dueDate: "", categoryId: "" };
 const CARD_BILL_FIELDS = { cardId: "3", amount: "12,480", statementDate: "", dueDate: "2026-10-20", categoryId: "" };
 const BILL = { id: 40, userId: TEST_SESSION.id, accountId: 3, statementDate: "2026-10-05", dueDate: "2026-10-20", amount: 12_480, createdAt: NOW };
@@ -449,6 +449,7 @@ describe("持股、買賣、待處理與繳卡費：FormData 的欄位名稱照 
     ["sellHoldingAction", () => actions.sellHoldingAction({}, form(SELL_FIELDS)), () => holdings.sellHolding, [SELL_FIELDS]],
     ["confirmOccurrenceAction", () => actions.confirmOccurrenceAction({}, form(CONFIRM_FIELDS)), () => recurring.confirmOccurrence, [CONFIRM_FIELDS]],
     ["skipOccurrenceAction", () => actions.skipOccurrenceAction({}, form({ ruleId: "30", period: "2026-10" })), () => recurring.skipOccurrence, [{ ruleId: "30", period: "2026-10" }]],
+    ["updateTransactionAction（買賣紀錄多送交割日）", () => actions.updateTransactionAction({}, form({ id: "70", ...ENTRY_FIELDS, settleDate: "2026-10-16" })), () => transactions.updateTransaction, [70, { ...ENTRY_FIELDS, settleDate: "2026-10-16" }]],
     ["payCardAction", () => actions.payCardAction({}, form(PAY_CARD_FIELDS)), () => cards.payCard, [PAY_CARD_FIELDS]],
     ["payCardAction（一起填帳單與截止日）", () => actions.payCardAction({}, form({ ...PAY_CARD_FIELDS, billAmount: "12,480", dueDate: "2026-10-25" })), () => cards.payCard, [{ ...PAY_CARD_FIELDS, billAmount: "12,480", dueDate: "2026-10-25" }]],
     ["enterCardBillAction", () => actions.enterCardBillAction({}, form({ ...CARD_BILL_FIELDS, statementDate: "2026-10-05", dueDate: "2026-10-25", categoryId: "11" })), () => cards.enterCardBill, [{ ...CARD_BILL_FIELDS, statementDate: "2026-10-05", dueDate: "2026-10-25", categoryId: "11" }]],

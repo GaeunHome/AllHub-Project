@@ -115,19 +115,21 @@ describe("parseRecurringFields（固定收支）", () => {
 });
 
 describe("parseConfirmFields 與 parseOccurrenceFields（確認或略過待處理的一期）", () => {
-  const confirm = (fields: Partial<Record<"ruleId" | "period" | "amount" | "date" | "note" | "shares", string>> = {}) => ({
+  const confirm = (fields: Partial<Record<"ruleId" | "period" | "amount" | "date" | "settleDate" | "note" | "shares", string>> = {}) => ({
     ruleId: "30",
     period: "2026-10",
     amount: "4,916",
     date: TODAY,
+    settleDate: "",
     note: "",
     shares: "",
     ...fields,
   });
 
-  it("金額可以跟預計的不同；股數選填（只有定期定額要）", () => {
-    expect(parseConfirmFields(confirm(), TODAY)).toEqual({ ok: true, value: { ruleId: 30, period: "2026-10", amount: 4916, date: TODAY, note: null, shares: null } });
+  it("金額可以跟預計的不同；股數選填（只有定期定額要）；交割日沒填是成交後第 2 個營業日（10/14 週三_10/16 週五）", () => {
+    expect(parseConfirmFields(confirm(), TODAY)).toEqual({ ok: true, value: { ruleId: 30, period: "2026-10", amount: 4916, date: TODAY, settleDate: "2026-10-16", note: null, shares: null } });
     expect(parseConfirmFields(confirm({ shares: "19" }), TODAY)).toMatchObject({ ok: true, value: { shares: 19 } });
+    expect(parseConfirmFields(confirm({ shares: "19", settleDate: TODAY }), TODAY)).toMatchObject({ ok: true, value: { settleDate: TODAY } });
   });
 
   it.each([
@@ -136,6 +138,7 @@ describe("parseConfirmFields 與 parseOccurrenceFields（確認或略過待處�
     [{ amount: "" }, "金額"],
     [{ date: "2026-10-20" }, "未來"],
     [{ shares: "0" }, "股數"],
+    [{ settleDate: "2026-10-13" }, "交割日"],
   ])("%j_錯誤提到「%s」", (fields, keyword) => {
     expect(parseConfirmFields(confirm(fields), TODAY)).toEqual({ ok: false, error: expect.stringContaining(keyword) });
   });

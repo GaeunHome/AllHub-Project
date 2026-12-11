@@ -4,7 +4,8 @@ import { db } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { isSerialId, parseSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
-import { taipeiToday } from "../lib/dates";
+import { taipeiToday, type DateKey } from "../lib/dates";
+import { parseSettleDate } from "../lib/holding-fields";
 import type { TransactionKind } from "../lib/kinds";
 import { accountBalances, accountIdsOf, balanceAdjustment } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
@@ -41,7 +42,8 @@ import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestm
  * kind 是 expense income 或 transfer
  * 轉帳要 counterAccountId 不能有分類 收支的分類可以留空
  */
-export type TransactionFields = { kind: string; accountId: string; counterAccountId: string; categoryId: string; amount: string; date: string; note: string };
+/** settleDate 只有改買賣紀錄時用 沒帶就跟著日期重算 */
+export type TransactionFields = { kind: string; accountId: string; counterAccountId: string; categoryId: string; amount: string; date: string; settleDate?: string; note: string };
 
 /** actual 存款填餘額 沒有持股的投資帳戶填市值 */
 export type BalanceFields = { accountId: string; actual: string };
@@ -82,6 +84,7 @@ export async function updateTransaction(userId: string, id: number, fields: Tran
           counterAccountId: savingsTransactions.counterAccountId,
           amount: savingsTransactions.amount,
           date: savingsTransactions.date,
+          settleDate: savingsTransactions.settleDate,
           shares: savingsTransactions.shares,
           cardBillId: savingsTransactions.cardBillId,
         })
@@ -100,7 +103,7 @@ export async function updateTransaction(userId: string, id: number, fields: Tran
   return transaction;
 }
 
-type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number };
+type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number; date: DateKey; settleDate: DateKey | null };
 
 /**
  * 金額 股數 帳戶跟持股的成本綁在一起 改了就對不上 只能改日期與備註
@@ -117,9 +120,12 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
     throw new SavingsUserError(TRADE_NOT_EDITABLE);
   }
   const date = valid(parseEntryDate(fields.date, taipeiToday(now)));
+  const settleRaw = fields.settleDate ?? "";
+  // 只改備註時留著原本的交割日 改了日期才照新的日期重算
+  const settleDate = settleRaw.trim() === "" && date === existing.date ? existing.settleDate : valid(parseSettleDate(settleRaw, date));
   const note = valid(parseNote(fields.note));
   // 停用的帳戶也可以改 日期比開始記帳的那天早時只是不算進餘額
-  const [transaction] = await db().update(savingsTransactions).set({ date, note }).where(own(userId, id)).returning();
+  const [transaction] = await db().update(savingsTransactions).set({ date, settleDate, note }).where(own(userId, id)).returning();
   if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
   return transaction;
 }
@@ -216,7 +222,8 @@ export async function updateBalance(userId: string, fields: BalanceFields, now =
     if (account.kind === "credit") throw new SavingsUserError(BALANCE_NOT_FOR_CREDIT);
     if (account.kind === "investment" && (await heldInvestmentIds(tx, userId, [account.id])).size > 0) throw new SavingsUserError(BALANCE_HELD_INVESTMENT);
 
-    const balance = accountBalances([account], await monthFlows(tx, userId, account.id)).get(account.id)?.balance ?? account.openingBalance;
+    // 還沒交割的買賣銀行還沒扣 照銀行的數字填才對得上
+    const balance = accountBalances([account], await monthFlows(tx, userId, taipeiToday(now), account.id)).get(account.id)?.balance ?? account.openingBalance;
     const delta = balanceAdjustment(account.kind, balance, input.actual);
     if (delta !== 0) {
       if (Math.abs(delta) > MAX_AMOUNT) throw new SavingsUserError(ADJUST_TOO_LARGE);

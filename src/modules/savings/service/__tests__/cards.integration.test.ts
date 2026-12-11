@@ -33,7 +33,7 @@ const reconciles = async () => (await transactions()).filter((row) => row.cardBi
 
 /** 用 service 讀到的資料算這張卡現在的帳單 跟總覽的算法一樣 */
 async function billNow(card: typeof savingsAccounts.$inferSelect, today = "2026-10-15") {
-  const balances = accountBalances(await listAccounts(card.userId), await accountMonthFlows(card.userId));
+  const balances = accountBalances(await listAccounts(card.userId), await accountMonthFlows(card.userId, "2026-10-15"));
   return cardBill(card, balances.get(card.id)?.balance ?? 0, await cardDailyFlows(card.userId, "2026-08-06"), today, await listCardBills(card.userId));
 }
 

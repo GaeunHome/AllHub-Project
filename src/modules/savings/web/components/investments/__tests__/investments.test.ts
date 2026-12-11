@@ -81,10 +81,11 @@ describe("持股的表單", () => {
     expect(formActions()).toEqual([actions.splitHoldingAction]);
   });
 
-  it("買進：從存款帳戶扣款（預設定期定額的扣款帳戶），金額是實際扣款含手續費，送到 buyHoldingAction", () => {
+  it("買進：從存款帳戶扣款（預設定期定額的扣款帳戶），金額是實際扣款含手續費，送到 buyHoldingAction；扣款日預設成交後第 2 個營業日（10/15 週四_10/19 週一）", () => {
     const markup = render(createElement(BuySellForm, { side: "buy", holding: HOLDING, accounts: DEPOSITS, today: TODAY, ...done }));
 
-    expect(fieldNames(markup)).toEqual(["amount", "date", "fromAccountId", "holdingId", "note", "shares"]);
+    expect(fieldNames(markup)).toEqual(["amount", "date", "fromAccountId", "holdingId", "note", "settleDate", "shares"]);
+    expect([valueOf(markup, "date"), valueOf(markup, "settleDate")]).toEqual([TODAY, "2026-10-19"]);
     expect(selectedOption(markup, "fromAccountId")).toBe("台銀");
     expect(factsOf(markup)).toEqual([
       ["目前持股", "1,000 股"],
@@ -96,7 +97,7 @@ describe("持股的表單", () => {
   it("賣出：入帳到存款帳戶（沒有定期定額時預設第一個），送到 sellHoldingAction", () => {
     const markup = render(createElement(BuySellForm, { side: "sell", holding: { ...HOLDING, settlementAccountId: null }, accounts: DEPOSITS, today: TODAY, ...done }));
 
-    expect(fieldNames(markup)).toEqual(["amount", "date", "holdingId", "note", "shares", "toAccountId"]);
+    expect(fieldNames(markup)).toEqual(["amount", "date", "holdingId", "note", "settleDate", "shares", "toAccountId"]);
     expect(selectedOption(markup, "toAccountId")).toBe("台銀");
     expect(formActions()).toEqual([actions.sellHoldingAction]);
   });

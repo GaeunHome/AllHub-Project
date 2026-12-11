@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHoldingFields, parseHoldingUpdateFields, parseSplitFields, parseTradeFields } from "../holding-fields";
+import { parseHoldingFields, parseHoldingUpdateFields, parseSplitFields, parseTradeFields, settleDateOf } from "../holding-fields";
 import { NOT_FOUND } from "../validation";
 
 const TODAY = "2026-10-14";
@@ -32,18 +32,28 @@ describe("parseHoldingFields 與 parseHoldingUpdateFields（持股：照券商 A
 });
 
 describe("parseTradeFields（買進與賣出）", () => {
-  const trade = (fields: Partial<Record<"holdingId" | "accountId" | "shares" | "amount" | "date" | "note", string>> = {}) => ({
+  const trade = (fields: Partial<Record<"holdingId" | "accountId" | "shares" | "amount" | "date" | "settleDate" | "note", string>> = {}) => ({
     holdingId: "21",
     accountId: "1",
     shares: "12",
     amount: "3,105",
     date: TODAY,
+    settleDate: "",
     note: "",
     ...fields,
   });
 
-  it("持股、存款帳戶、股數、實際扣款或入帳（含手續費）、日期、備註", () => {
-    expect(parseTradeFields(trade(), "buy", TODAY)).toEqual({ ok: true, value: { holdingId: 21, accountId: 1, shares: 12, amount: 3105, date: TODAY, note: null } });
+  it("持股、存款帳戶、股數、實際扣款或入帳（含手續費）、日期、備註；交割日沒填是成交後第 2 個營業日（10/14 週三成交_10/16 週五）", () => {
+    expect(parseTradeFields(trade(), "buy", TODAY)).toEqual({ ok: true, value: { holdingId: 21, accountId: 1, shares: 12, amount: 3105, date: TODAY, settleDate: "2026-10-16", note: null } });
+  });
+
+  it("交割日可以照券商改（颱風停市、定期定額先扣）：可以是未來；不能早於成交日、不能晚於成交後 14 天", () => {
+    expect(parseTradeFields(trade({ settleDate: "2026-10-19" }), "sell", TODAY)).toMatchObject({ ok: true, value: { date: TODAY, settleDate: "2026-10-19" } });
+    expect(parseTradeFields(trade({ settleDate: TODAY }), "buy", TODAY)).toMatchObject({ ok: true, value: { settleDate: TODAY } });
+    expect(parseTradeFields(trade({ settleDate: "2026-10-28" }), "buy", TODAY)).toMatchObject({ ok: true, value: { settleDate: "2026-10-28" } });
+    expect(parseTradeFields(trade({ settleDate: "2026-10-13" }), "buy", TODAY)).toEqual({ ok: false, error: "交割日不能早於成交日" });
+    expect(parseTradeFields(trade({ settleDate: "2026-10-29" }), "buy", TODAY)).toEqual({ ok: false, error: "交割日最晚是成交後 14 天" });
+    expect(parseTradeFields(trade({ settleDate: "2026-02-30" }), "buy", TODAY)).toEqual({ ok: false, error: "交割日不正確" });
   });
 
   it.each([
@@ -55,6 +65,18 @@ describe("parseTradeFields（買進與賣出）", () => {
     [{ date: "2026-10-15" }, "buy", "未來"],
   ] as const)("%j（%s）_錯誤提到「%s」", (fields, side, keyword) => {
     expect(parseTradeFields(trade(fields), side, TODAY)).toEqual({ ok: false, error: expect.stringContaining(keyword) });
+  });
+});
+
+describe("settleDateOf（台股 T+2：成交後第 2 個營業日交割，假日照人事總處的辦公日曆表）", () => {
+  it.each([
+    ["2026-12-10", "2026-12-14", "週四成交_隔週一"],
+    ["2026-12-11", "2026-12-15", "週五成交_隔週二"],
+    ["2026-12-24", "2026-12-29", "12/25 行憲紀念日放假_隔週二"],
+    ["2026-02-11", "2026-02-13", "春節前最後交易日_2/12、2/13 照常交割"],
+    ["2026-02-13", "2026-02-24", "春節連假 2/16–2/20 不算_2/24"],
+  ])("%s 成交_%s 交割（%s）", (trade, settle) => {
+    expect(settleDateOf(trade)).toBe(settle);
   });
 });
 

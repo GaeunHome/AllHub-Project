@@ -5,7 +5,7 @@ import { coreUsers } from "@/core/db/schema";
 import { activeOwnerOf } from "@/core/db/users";
 import { reportService } from "@/core/status";
 import { savingsAccounts, savingsAssetDays, savingsHoldings, type SavingsAccount, type SavingsHolding } from "../data/schema";
-import { addDays, taipeiToday } from "../lib/dates";
+import { addDays, taipeiToday, type DateKey } from "../lib/dates";
 import { investmentTotals } from "../lib/holdings";
 import { accountBalances, assetSummary } from "../lib/ledger";
 import type { Quote } from "../lib/quotes";
@@ -43,10 +43,10 @@ async function investorsOf(): Promise<{ accounts: Map<string, SavingsAccount[]>;
 }
 
 /** 跟頁面的總資產同一套算法 有一檔讀不到收盤價就是 null 不把成本當成市值 */
-async function investmentValue(userId: string, accounts: SavingsAccount[], holdings: SavingsHolding[], quotes: readonly Quote[] | null): Promise<number | null> {
+async function investmentValue(userId: string, accounts: SavingsAccount[], holdings: SavingsHolding[], quotes: readonly Quote[] | null, day: DateKey): Promise<number | null> {
   const investments = investmentTotals(holdings, quotes);
   if ([...investments.values()].some((total) => !total.priced)) return null;
-  return assetSummary(accounts, accountBalances(accounts, await accountMonthFlows(userId)), investments).investment.value;
+  return assetSummary(accounts, accountBalances(accounts, await accountMonthFlows(userId, day)), investments).investment.value;
 }
 
 /** 摘要只有數字 不寫金額與使用者 */
@@ -77,7 +77,7 @@ export async function recordAssetDays(now = new Date(), fetchImpl?: typeof fetch
 
   let [recorded, unpriced] = [0, 0];
   for (const [userId, own] of accounts) {
-    const investment = await investmentValue(userId, own, holdings.get(userId) ?? [], quotes);
+    const investment = await investmentValue(userId, own, holdings.get(userId) ?? [], quotes, day);
     if (investment === null) {
       unpriced++;
       continue;

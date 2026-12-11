@@ -242,6 +242,8 @@ export const savingsTransactions = pgTable(
     recurringPeriod: date("recurring_period", { mode: "string" }),
     // 填帳單時補的差額 再填一次或刪掉這一筆時找得到
     cardBillId: integer("card_bill_id").references((): AnyPgColumn => savingsCardBills.id, { onDelete: "set null" }),
+    // 買賣的交割日 兩邊帳戶到這天才算 null 是舊紀錄或不是買賣 照 date
+    settleDate: date("settle_date", { mode: "string" }),
   },
   (t) => [
     index("savings_transactions_user_id_date_idx").on(t.userId, t.date),
@@ -260,6 +262,7 @@ export const savingsTransactions = pgTable(
     check("savings_transactions_shares", sql`${t.shares} is null or (${t.kind} = 'transfer' and ${t.shares} <> 0)`),
     check("savings_transactions_cost_change", sql`${t.costChange} is null or ${t.costChange} between -${MAX} and ${MAX}`),
     check("savings_transactions_recurring_period_first_day", firstOfMonth(t.recurringPeriod)),
+    check("savings_transactions_settle_date", sql`${t.settleDate} is null or (${t.shares} is not null and ${t.settleDate} >= ${t.date})`),
   ],
 ).enableRLS();
 

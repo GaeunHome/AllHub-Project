@@ -1,6 +1,7 @@
 import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
-import type { DateKey } from "./dates";
+import { addDays, parseDate, type DateKey } from "./dates";
+import { addBusinessDays } from "./holidays";
 import { formatNumber } from "./money";
 import { normalizeSymbol } from "./quotes";
 import { NOT_FOUND, labelled, oneOf, parseAmount, parseBalance, parseEntryDate, parseNote, parseShares, requiredId, type Fields } from "./validation";
@@ -54,10 +55,29 @@ export function parseSplitFields(fields: Fields<"kind" | "ratio">): Parsed<Split
   return ok({ kind, ratio });
 }
 
-/** accountId 買進是扣款的帳戶 賣出是入帳的帳戶 amount 是實際扣款或入帳 含手續費 */
-export type TradeInput = { holdingId: number; accountId: number; shares: number; amount: number; date: DateKey; note: string | null };
+// 台股 T+2 交割 存款到那天上午才扣或入帳 證交所休市的日子跟人事總處的辦公日曆表一樣
+const SETTLE_BUSINESS_DAYS = 2;
+// 春節連假最長 T+2 也在 14 天內 再晚多半是選錯日期
+export const MAX_SETTLE_DAYS = 14;
 
-export function parseTradeFields(fields: Fields<"holdingId" | "accountId" | "shares" | "amount" | "date" | "note">, side: "buy" | "sell", today: DateKey): Parsed<TradeInput> {
+export function settleDateOf(trade: DateKey): DateKey {
+  return addBusinessDays(trade, SETTLE_BUSINESS_DAYS);
+}
+
+/** 沒填照 T+2 可以是未來 颱風停市或券商先扣款時可以改 */
+export function parseSettleDate(raw: string, trade: DateKey): Parsed<DateKey> {
+  if (raw.trim() === "") return ok(settleDateOf(trade));
+  const date = parseDate(raw.trim());
+  if (date === null) return fail("交割日不正確");
+  if (date < trade) return fail("交割日不能早於成交日");
+  if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`交割日最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
+  return ok(date);
+}
+
+/** accountId 買進是扣款的帳戶 賣出是入帳的帳戶 amount 是實際扣款或入帳 含手續費 */
+export type TradeInput = { holdingId: number; accountId: number; shares: number; amount: number; date: DateKey; settleDate: DateKey; note: string | null };
+
+export function parseTradeFields(fields: Fields<"holdingId" | "accountId" | "shares" | "amount" | "date" | "settleDate" | "note">, side: "buy" | "sell", today: DateKey): Parsed<TradeInput> {
   const holdingId = parseSerialId(fields.holdingId);
   if (holdingId === null) return fail(NOT_FOUND.holding);
   const accountId = requiredId(fields.accountId, side === "buy" ? "請選擇扣款的帳戶" : "請選擇入帳的帳戶", NOT_FOUND.account);
@@ -68,7 +88,9 @@ export function parseTradeFields(fields: Fields<"holdingId" | "accountId" | "sha
   if (!amount.ok) return amount;
   const date = parseEntryDate(fields.date, today);
   if (!date.ok) return date;
+  const settleDate = parseSettleDate(fields.settleDate, date.value);
+  if (!settleDate.ok) return settleDate;
   const note = parseNote(fields.note);
   if (!note.ok) return note;
-  return ok({ holdingId, accountId: accountId.value, shares: shares.value, amount: amount.value, date: date.value, note: note.value });
+  return ok({ holdingId, accountId: accountId.value, shares: shares.value, amount: amount.value, date: date.value, settleDate: settleDate.value, note: note.value });
 }

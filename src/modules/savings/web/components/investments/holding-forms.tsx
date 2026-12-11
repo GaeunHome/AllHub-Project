@@ -14,7 +14,7 @@ import { buyHoldingAction, createHoldingAction, sellHoldingAction, splitHoldingA
 import { splitPreview } from "../../form-math";
 import { formatShares, priceText } from "../../format";
 import { pickAccount } from "../../last-used";
-import { AccountSelect, AmountField, DateField, NoteField } from "../forms/fields";
+import { AccountSelect, AmountField, NoteField, TradeDateFields } from "../forms/fields";
 import type { AccountOption } from "../forms/options";
 
 type DoneProps = { onDone: (message: string | undefined) => void; onCancel: () => void };
@@ -188,7 +188,7 @@ export function BuySellForm({ side, holding, accounts, today, onDone, onCancel }
         <AmountField name="amount" label={buy ? "實際扣款（含手續費）" : "實際入帳"} required />
       </div>
       <AccountSelect name={buy ? "fromAccountId" : "toAccountId"} label={buy ? "扣款帳戶" : "入帳帳戶"} accounts={accounts} defaultValue={pickAccount(accounts, holding.settlementAccountId)} />
-      <DateField defaultValue={today} today={today} />
+      <TradeDateFields side={side} defaultDate={today} today={today} />
       <NoteField placeholder={`留空會寫「${buy ? "買進" : "賣出"} ${holding.symbol} N 股」`} />
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label={buy ? "記下買進" : "記下賣出"} pendingLabel="記錄中…" />

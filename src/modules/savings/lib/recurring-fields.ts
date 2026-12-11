@@ -2,6 +2,7 @@ import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import type { DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
+import { parseSettleDate } from "./holding-fields";
 import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
 import { recurringModeOf } from "./recurring";
@@ -85,20 +86,23 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
 }
 
 /** 確認待處理的一期 金額可以跟預計的不同 shares 只有定期定額要 */
-type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; note: string | null; shares: number | null };
+/** settleDate 只有定期定額用 走買進 */
+type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; settleDate: DateKey; note: string | null; shares: number | null };
 
-export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount" | "date" | "note" | "shares">, today: DateKey): Parsed<ConfirmInput> {
+export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount" | "date" | "settleDate" | "note" | "shares">, today: DateKey): Parsed<ConfirmInput> {
   const occurrence = parseOccurrenceFields(fields);
   if (!occurrence.ok) return occurrence;
   const amount = parseAmount(fields.amount);
   if (!amount.ok) return amount;
   const date = parseEntryDate(fields.date, today);
   if (!date.ok) return date;
+  const settleDate = parseSettleDate(fields.settleDate, date.value);
+  if (!settleDate.ok) return settleDate;
   const note = parseNote(fields.note);
   if (!note.ok) return note;
   const shares = fields.shares.trim() === "" ? ok(null) : labelled("股數", parseShares(fields.shares));
   if (!shares.ok) return shares;
-  return ok({ ...occurrence.value, amount: amount.value, date: date.value, note: note.value, shares: shares.value });
+  return ok({ ...occurrence.value, amount: amount.value, date: date.value, settleDate: settleDate.value, note: note.value, shares: shares.value });
 }
 
 type OccurrenceInput = { ruleId: number; period: MonthKey };

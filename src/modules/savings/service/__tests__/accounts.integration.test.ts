@@ -438,7 +438,7 @@ describe("開始記帳日（使用者要的：可以選過去的日期，補記�
   const expense = (accountId: number, date: string): TransactionFields => ({ kind: "expense", accountId: String(accountId), counterAccountId: "", categoryId: "", amount: "120", date, note: "" });
   const startOf = async (id: number) => (await rowsOf(me)).find((a) => a.id === id)?.startDate;
   /** 跟各頁一樣經 accountMonthFlows 與 accountBalances 算 */
-  const balanceOf = async (id: number) => accountBalances(await rowsOf(me), await accountMonthFlows(me)).get(id)?.balance;
+  const balanceOf = async (id: number) => accountBalances(await rowsOf(me), await accountMonthFlows(me, "2026-11-11")).get(id)?.balance;
 
   it("新增時選過去的日期_存起來，那天起的支出算進餘額；更早的也能記，但已經包含在起始裡、不算進餘額（30,000 − 10/1 的 120 = 29,880）", async () => {
     const account = await createAccount(me, fields({ startDate: "2026-10-01", openingBalance: "30000" }), NOW);

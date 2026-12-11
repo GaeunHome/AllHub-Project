@@ -43,6 +43,7 @@ const record = (fields: Partial<RecordItem>): RecordItem => ({
   categoryName: "餐飲",
   amount: 120,
   date: TODAY,
+  settleDate: null,
   note: "午餐",
   recurring: false,
   recurringName: null,
@@ -153,15 +154,21 @@ describe("買賣持股的紀錄", () => {
     expect(icons.every(Boolean)).toBe(true);
   });
 
-  it("修改的視窗只有日期與備註；金額、帳戶與類型原樣送回 updateTransactionAction（伺服器擋下其他改動）", () => {
+  it("修改的視窗只有日期、交割日與備註；金額、帳戶與類型原樣送回 updateTransactionAction（伺服器擋下其他改動）", () => {
     const markup = row(BUY);
 
-    expect(fieldNames(markup)).toEqual(["accountId", "amount", "categoryId", "counterAccountId", "date", "id", "kind", "note"]);
+    expect(fieldNames(markup)).toEqual(["accountId", "amount", "categoryId", "counterAccountId", "date", "id", "kind", "note", "settleDate"]);
     expect(markup).not.toMatch(/<input(?![^>]*type="hidden")[^>]*name="(amount|accountId|counterAccountId|kind)"/);
     expect(markup).not.toMatch(/<select[^>]*name=/);
     expect([hiddenValue(markup, "id"), hiddenValue(markup, "kind"), hiddenValue(markup, "accountId"), hiddenValue(markup, "counterAccountId"), hiddenValue(markup, "amount")]).toEqual(["80", "transfer", "1", "4", "1000"]);
     expect(markup).toMatch(/<input type="date"[^>]*name="date" value="2026-10-08"/);
+    // 舊紀錄沒有交割日 照 T+2 帶出來 10/09 國慶補假
+    expect(markup).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-13"/);
     expect(vi.mocked(dialog.useDialogForm).mock.calls.map(([action]) => action)).toEqual([actions.updateTransactionAction]);
+  });
+
+  it("存過的交割日（照券商改成 10/14）_修改時帶出存的", () => {
+    expect(row({ ...BUY, settleDate: "2026-10-14" })).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-14"/);
   });
 
   it("日期可以早於帳戶開始記帳的那天（那些紀錄不算進餘額），不能是未來", () => {

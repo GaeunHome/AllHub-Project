@@ -47,7 +47,7 @@ describe("每月固定頁", () => {
 
     await visit();
 
-    for (const read of ["cachedAccounts", "cachedAccountFlows", "cachedRecurring", "cachedCategories", "cachedHoldings"] as const) expect(cached[read]).toHaveBeenCalledWith(OTHER_SESSION.id);
+    for (const read of ["cachedAccounts", "cachedAccountFlows", "cachedRecurring", "cachedCategories", "cachedHoldings"] as const) expect(cached[read].mock.calls[0]?.[0]).toBe(OTHER_SESSION.id);
   });
 
   it("薪水、定期定額、其他固定收支各一區", async () => {
