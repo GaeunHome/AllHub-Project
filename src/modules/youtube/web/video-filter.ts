@@ -13,7 +13,7 @@ export function videoFilters({ translationStatus }: VideoState): VideoFilter[] {
   return translationStatus === "done" ? ["all", "done"] : ["all"];
 }
 
-export type ThumbnailBadge = { label: string; tone: "default" | "danger" };
+type ThumbnailBadge = { label: string; tone: "default" | "danger" };
 
 /** 還沒有翻譯時回 null 由呼叫端決定要怎麼說 */
 function translationBadge(status: TranslationStatus | null): ThumbnailBadge | null {

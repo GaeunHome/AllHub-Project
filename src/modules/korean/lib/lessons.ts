@@ -8,7 +8,7 @@ import { LESSON_ID_PATTERN, lessonItemId, type Lesson, type LessonContent, type 
 const CONTENT = [content, grammar] as LessonContent[];
 
 /** 照課程地圖的順序 */
-export const LESSONS: readonly Lesson[] = CONTENT.flatMap((file) => file.lessons);
+const LESSONS: readonly Lesson[] = CONTENT.flatMap((file) => file.lessons);
 
 const BY_ID = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
 const ITEMS = new Set(LESSONS.map((lesson) => lessonItemId(lesson.id)));
@@ -22,7 +22,7 @@ export const findGrammarLesson = (id: string): Lesson | undefined => {
 };
 
 /** 課程地圖的一段 */
-export type CourseStage = { no: number; title: string; sub: string; lessons: readonly Lesson[] };
+type CourseStage = { no: number; title: string; sub: string; lessons: readonly Lesson[] };
 
 const STAGE_TITLES: Record<LessonStage, { title: string; sub: string }> = {
   1: { title: "韓文字母", sub: "母音、子音、組字" },

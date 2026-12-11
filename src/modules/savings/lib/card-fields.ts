@@ -7,7 +7,7 @@ import { NOT_FOUND, SAME_ACCOUNT, labelled, optionalId, parseAmount, parseBalanc
 // 信用卡的填帳單與已繳的表單
 
 /** billAmount 與 dueDate 是一起填這一期的帳單 沒填是 null categoryId 是補記的刷卡的分類 */
-export type PayCardInput = { cardId: number; fromAccountId: number; amount: number; date: DateKey; billAmount: number | null; dueDate: DateKey | null; categoryId: number | null };
+type PayCardInput = { cardId: number; fromAccountId: number; amount: number; date: DateKey; billAmount: number | null; dueDate: DateKey | null; categoryId: number | null };
 
 // 帳單照銀行的 繳清或沒有消費時是 0
 const parseBillAmount = (raw: string) => labelled("帳單金額", parseBalance(raw));
@@ -49,7 +49,7 @@ export function parsePayCardFields(fields: Fields<"cardId" | "fromAccountId" | "
 }
 
 /** statementDate 沒填是這一期 dueDate 照帳單填的存 categoryId 是補記的刷卡記在哪個支出分類 */
-export type CardBillInput = { cardId: number; amount: number; statementDate: DateKey | null; dueDate: DateKey; categoryId: number | null };
+type CardBillInput = { cardId: number; amount: number; statementDate: DateKey | null; dueDate: DateKey; categoryId: number | null };
 
 export function parseCardBillFields(fields: Fields<"cardId" | "amount" | "statementDate" | "dueDate" | "categoryId">, today: DateKey): Parsed<CardBillInput> {
   const cardId = parseSerialId(fields.cardId);

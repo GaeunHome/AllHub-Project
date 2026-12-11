@@ -7,7 +7,7 @@ import { boolean, check, customType, index, integer, pgTable, primaryKey, serial
 // 網站用資料表的擁有者連線 不受影響
 
 /** owner 是站長 member 是用邀請註冊的成員 權限一律讀資料庫 cookie 不帶角色 */
-export const USER_ROLES = ["owner", "member"] as const;
+const USER_ROLES = ["owner", "member"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 /** 畫面與 account CLI 顯示的角色名稱 */
 export const ROLE_LABELS: Record<UserRole, string> = { owner: "站長", member: "成員" };
@@ -186,7 +186,7 @@ export const coreServiceStatus = pgTable("core_service_status", {
 }).enableRLS();
 
 /** 停止服務 不停機維護 一般公告 */
-export const ANNOUNCEMENT_KINDS = ["outage", "maintenance", "general"] as const;
+const ANNOUNCEMENT_KINDS = ["outage", "maintenance", "general"] as const;
 export type AnnouncementKind = (typeof ANNOUNCEMENT_KINDS)[number];
 
 /** 站長在管理頁發的公告 首頁最下面列出 重要的也放在跑馬燈 ends_at 過了就不顯示 */

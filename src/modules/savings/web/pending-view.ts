@@ -15,14 +15,14 @@ import type { FactRow } from "./format";
 export type PendingAction = "bill" | "pay" | "confirm" | "allocate";
 
 /** key 跟這個月要做的事那一列的一樣 action 是那一列的按鈕 */
-export type PendingRowView = { key: string; action: PendingAction };
+type PendingRowView = { key: string; action: PendingAction };
 
 function pendingRowView(item: PendingItem): PendingRowView {
   return { key: item.key, action: item.type === "card" ? (item.needsBill ? "bill" : "pay") : item.allocate ? "allocate" : "confirm" };
 }
 
 /** 定期定額先估好的股數與扣款 沒有報價時是 null 欄位留空 */
-export type RegularBuyDraft = { symbol: string; name: string; closeCents: number | null; quoteDate: DateKey | null; estimate: { shares: number; cost: number } | null };
+type RegularBuyDraft = { symbol: string; name: string; closeCents: number | null; quoteDate: DateKey | null; estimate: { shares: number; cost: number } | null };
 
 /** 確認固定收支視窗先填好的內容 notePlaceholder 是備註留空時記下的字 */
 export type ConfirmDraft = {

@@ -2,12 +2,12 @@ import type { FormState } from "./form-message";
 
 // 提示視窗的佇列與倒數 不依賴 React 畫面在 toast.tsx
 
-export type ToastTone = "success" | "warning" | "error";
+type ToastTone = "success" | "warning" | "error";
 /** 標題寫結果 內容寫原因 只有一句時只給標題 */
 export type ToastContent = { tone: ToastTone; title: string; body?: string };
 export type Toast = ToastContent & { id: number };
 /** 滑鼠在上面與鍵盤焦點在裡面分開記 兩個都離開才繼續倒數 */
-export type ToastHold = "hover" | "focus";
+type ToastHold = "hover" | "focus";
 
 /** 多的排隊 前面的收起後才出現 */
 const MAX_VISIBLE = 3;

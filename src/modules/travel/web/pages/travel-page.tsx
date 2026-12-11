@@ -26,7 +26,7 @@ export function TravelPage({ info }: { info: ModuleInfo }) {
   );
 }
 
-export async function TripList() {
+async function TripList() {
   const user = await requireModule("travel");
   const trips = await cachedTrips(user.id);
   if (trips.length === 0) return <EmptyState icon="plane" title="還沒有旅程" hint="新增一趟旅程，再把群組連結傳給同行的人" />;

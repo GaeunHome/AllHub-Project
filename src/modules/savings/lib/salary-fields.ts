@@ -14,7 +14,7 @@ function salaryLineLabel(rawAccountId: string, accountNames: ReadonlyMap<number,
 }
 
 /** recurring 是從待處理確認薪水那一期時帶的 臨時的獎金是 null */
-export type SalaryInput = {
+type SalaryInput = {
   accountId: number;
   categoryId: number | null;
   amount: number;

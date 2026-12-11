@@ -13,7 +13,7 @@ import { fareText } from "../transit-view";
 /** 下一班之後再列幾班 */
 const LATER_SHOWN = 2;
 
-export type BoardLeg = { line: string; color: string; from: Station; to: Station; towardName: string; stops: number; seconds: number | null };
+type BoardLeg = { line: string; color: string; from: Station; to: Station; towardName: string; stops: number; seconds: number | null };
 /** board 是文湖線這種沒有站別時刻表的 只能看月台的看板 */
 export type BoardState = "ok" | "failed" | "board";
 

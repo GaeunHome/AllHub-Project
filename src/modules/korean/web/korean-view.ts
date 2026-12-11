@@ -31,7 +31,7 @@ export type TodayView = {
 const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
 
 /** 這週一到週日 有複習或完成課的日子打勾 */
-export function weekOf(summary: Pick<StudySummary, "days">, today: string): WeekDay[] {
+function weekOf(summary: Pick<StudySummary, "days">, today: string): WeekDay[] {
   const monday = addDaysToKey(today, -((weekdayOfKey(today) + 6) % 7));
   const active = new Set(summary.days.filter((day) => day.reviews > 0 || day.lessons > 0).map((day) => day.day));
   return WEEK_LABELS.map((label, i) => {
@@ -69,7 +69,7 @@ export function todayView(summary: StudySummary, total: number, now: Date, gramm
 }
 
 /** 課程地圖的一課 ko 是韓文形式 字母課沒有 next 是建議的下一課 name 給報讀器 */
-export type CourseLesson = { id: string; ko: string | null; title: string; name: string; done: boolean; next: boolean };
+type CourseLesson = { id: string; ko: string | null; title: string; name: string; done: boolean; next: boolean };
 export type CourseStageView = { no: number; title: string; sub: string; lessons: CourseLesson[]; done: number; total: number; current: boolean };
 
 type StageInput = { no: number; title: string; sub: string; lessons: readonly Pick<Lesson, "id" | "title" | "ko">[] };
@@ -90,7 +90,7 @@ export function courseView(stages: readonly StageInput[], progress: readonly Pro
 }
 
 /** 學習首頁的今天的跟讀 卡片寫第一句與中文 每一組練過的打勾 */
-export type ShadowSetView = { id: string; no: number; title: string; done: boolean; today: boolean };
+type ShadowSetView = { id: string; no: number; title: string; done: boolean; today: boolean };
 export type ShadowView = { today: { id: string; no: number; title: string; ko: string; zh: string; count: number } | null; practicedToday: boolean; sets: ShadowSetView[] };
 
 type ShadowSetInput = Pick<ShadowSet, "id" | "title"> & { sentences: readonly { ko: string; zh: string }[] };

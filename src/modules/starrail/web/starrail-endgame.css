@@ -1,0 +1,152 @@
+/* 星穹鐵道 上場角色小卡 終局戰績與異相仲裁的隊伍 星數與小標 由 globals.css 照順序接在 starrail.css 後面引入 */
+
+/* 上場隊伍的角色小卡 使用者選的 稀有度底色上放頭像 角上是屬性與星魂 下緣是等級 */
+.sr-member {
+  @apply relative block shrink-0 overflow-hidden rounded-md;
+  width: var(--sr-team, 3rem);
+  aspect-ratio: 6 / 7;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.sr-member-element {
+  @apply absolute top-0.5 left-0.5;
+}
+/* 小卡放大時星魂與等級的字跟著放大 */
+.sr-member-eidolon {
+  @apply absolute top-0.5 right-0.5 rounded-sm px-1 font-bold;
+  font-size: max(0.5625rem, calc(var(--sr-team, 3rem) * 0.14));
+  line-height: 1.5;
+  color: var(--sr-gold-ink);
+  background-color: rgb(8 11 32 / 0.8);
+}
+/* 頭像下緣壓暗一點 白字的等級才看得清楚 */
+.sr-member-level {
+  @apply absolute inset-x-0 bottom-0 pt-2.5 pb-0.5 text-center leading-none font-semibold;
+  font-size: max(0.6875rem, calc(var(--sr-team, 3rem) * 0.16));
+  color: #fff;
+  background: linear-gradient(to top, rgb(5 8 26 / 0.88), transparent);
+}
+/* 終局戰績一層的隊伍 使用者選的 兩隊兩欄 星啟模式的三隊三欄 */
+/* 欄數與小卡大小看這一層卡片的寬度 手機一隊一列 */
+.sr-teams {
+  display: grid;
+  gap: 1rem 1.5rem;
+  --sr-team: 4.25rem;
+}
+@container (width >= 42rem) {
+  .sr-teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width >= 56rem) {
+  .sr-teams[data-teams="2"] {
+    --sr-team: 5.5rem;
+  }
+}
+@container (width >= 72rem) {
+  .sr-teams[data-teams="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --sr-team: 5rem;
+  }
+}
+@container (width >= 80rem) {
+  .sr-teams[data-teams="3"] {
+    --sr-team: 5.5rem;
+  }
+}
+.sr-team-number {
+  @apply grid size-7 place-items-center rounded-sm text-sm leading-none font-bold;
+  border: 1px solid var(--sr-gold-line);
+  color: var(--sr-gold-ink);
+  background-color: var(--sr-gold-soft);
+}
+/* 異相仲裁的騎士卡 三張並排時窄 小卡跟著騎士卡的寬度放大 */
+.sr-knight-team {
+  --sr-team: 3rem;
+}
+@container (width >= 20rem) {
+  .sr-knight-team {
+    --sr-team: 3.75rem;
+  }
+}
+@container (width >= 32rem) {
+  .sr-knight-team {
+    --sr-team: 4.25rem;
+  }
+}
+/* 一關的星數 拿到的金色 沒拿到的淡白 王棋的星另外一個顏色 */
+.sr-stars {
+  @apply inline-flex gap-0.5 text-lg leading-none;
+  color: rgb(255 255 255 / 0.22);
+}
+.sr-stars > [data-on] {
+  color: var(--sr-gold);
+}
+.sr-stars-boss,
+.sr-stars.sr-stars-boss > [data-on] {
+  color: var(--sr-boss-star);
+}
+/* 卡片最上面的小標 例如王棋 騎士一 */
+.sr-kicker {
+  @apply text-xs font-bold tracking-[0.24em];
+  color: var(--sr-gold-ink);
+}
+.sr-hard {
+  @apply text-base font-bold tracking-wider;
+  color: var(--sr-boss-star);
+}
+/* 異相仲裁 使用者選的 王棋在上用首領大圖 三個騎士在下 */
+/* 窄的時候第一列是主題圖 名稱與勳章 第二列是星數 夠寬時排成一列 */
+.sr-peak-summary {
+  @apply grid items-center gap-x-5 gap-y-4 p-5 sm:p-6;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "theme info medal" "figures figures figures";
+}
+.sr-peak-theme {
+  @apply relative size-16 shrink-0 overflow-hidden rounded-lg;
+  grid-area: theme;
+  box-shadow: 0 0 0 1px var(--sr-gold-line);
+}
+.sr-peak-info {
+  grid-area: info;
+}
+.sr-peak-figures {
+  grid-area: figures;
+}
+.sr-peak-medal {
+  @apply relative size-12 shrink-0 justify-self-end;
+  grid-area: medal;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.5));
+}
+@container (min-width: 46rem) {
+  .sr-peak-summary {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "theme info figures medal";
+  }
+  .sr-peak-medal {
+    @apply size-16;
+  }
+}
+.sr-peak-boss {
+  @apply min-h-60 overflow-hidden;
+  --sr-cut: 18px;
+  background:
+    radial-gradient(ellipse 55% 90% at 88% 55%, color-mix(in oklab, var(--sr-boss-star) 20%, transparent), transparent 70%),
+    linear-gradient(180deg, rgb(27 35 80 / 0.94), rgb(15 20 54 / 0.94));
+}
+/* 手機上圖疊在字後面 淡一點字才看得清楚 夠寬時圖在右半邊 */
+.sr-peak-boss-art {
+  @apply pointer-events-none absolute inset-y-0 right-0 w-3/4 opacity-35 sm:w-1/2 sm:opacity-95;
+  mask-image: linear-gradient(to left, #000 35%, transparent 85%);
+}
+.sr-peak-boss-body {
+  @apply relative flex max-w-xl flex-col gap-3.5 p-5 sm:p-7;
+}
+.sr-peak-knight {
+  @apply p-4 sm:p-5;
+  --sr-cut: 12px;
+}
+.sr-peak-monster {
+  @apply relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-full;
+  background-color: var(--sr-avatar-bg);
+  box-shadow: 0 0 0 2px var(--sr-gold-line);
+}

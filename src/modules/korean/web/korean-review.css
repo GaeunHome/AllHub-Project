@@ -1,0 +1,107 @@
+/* 韓文學習 複習頁的字卡與評分 由 globals.css 照順序接在 korean.css 後面引入 */
+
+/* 複習頁 置中一欄 */
+.kr-review {
+  @apply mx-auto flex w-full max-w-[42.5rem] flex-col gap-5;
+}
+
+/* 字卡 原稿紙的格線 右上角是朱紅的印章 寫詞性的第一個字 */
+.kr-card {
+  @apply relative flex min-h-[19rem] flex-col gap-4 rounded-[1.25rem] p-5 sm:min-h-[21rem] sm:p-7;
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-card);
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--kr-grid) 1px, transparent 1px), linear-gradient(90deg, var(--kr-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+.kr-seal {
+  @apply absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-md text-[1.0625rem] font-bold sm:top-5 sm:right-5;
+  font-family: var(--kr-heading);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  transform: rotate(4deg);
+  opacity: 0.88;
+}
+.kr-card-center {
+  @apply flex flex-1 flex-col items-center justify-center gap-3 text-center;
+}
+.kr-word {
+  @apply text-[3.25rem] leading-tight font-semibold sm:text-[4rem];
+  font-family: var(--kr-display);
+}
+.kr-meaning {
+  @apply text-[1.625rem] leading-snug font-bold sm:text-[1.875rem];
+}
+.kr-pron {
+  @apply flex flex-wrap items-center justify-center gap-2 text-lg;
+}
+.kr-hanja {
+  font-family: var(--kr-heading);
+}
+.kr-example {
+  @apply flex items-start gap-3 rounded-xl px-4 py-3.5;
+  background-color: var(--surface-muted);
+}
+.kr-example-ko {
+  @apply text-lg font-semibold;
+  font-family: var(--kr-display);
+}
+
+/* 四個評分 再一次是紅 困難是黃 記得是主色 簡單是綠 */
+.kr-rate {
+  @apply grid grid-cols-4 gap-2;
+}
+.kr-rate-button {
+  @apply flex min-h-15 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[0.9375rem] font-bold;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background-color: var(--surface-solid);
+}
+.kr-rate-button > span {
+  @apply text-xs font-semibold tabular-nums;
+}
+.kr-rate-button[data-rating="1"] {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
+.kr-rate-button[data-rating="2"] {
+  color: var(--warning);
+  border-color: var(--warning-line);
+  background-color: var(--warning-soft);
+}
+.kr-rate-button[data-rating="3"] {
+  color: var(--on-brand);
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+.kr-rate-button[data-rating="4"] {
+  color: var(--success);
+  border-color: var(--success-line);
+  background-color: var(--success-soft);
+}
+.kr-rate-button:hover {
+  filter: brightness(0.97);
+}
+
+/* 電腦上的快捷鍵提示 手指點的裝置不顯示 */
+.kr-kbd {
+  @apply inline-flex h-5 min-w-5 items-center justify-center rounded-[0.3125rem] px-1 font-mono text-[0.6875rem] font-semibold;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  background-color: var(--surface-solid);
+}
+@media (pointer: coarse) {
+  .kr-kbd {
+    display: none;
+  }
+}
+
+/* 今天複習完了的勾 */
+.kr-done-mark {
+  @apply inline-flex size-11 items-center justify-center rounded-full;
+  color: var(--success);
+  border: 1px solid var(--success-line);
+  background-color: var(--success-soft);
+}

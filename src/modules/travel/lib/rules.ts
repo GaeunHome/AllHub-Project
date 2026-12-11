@@ -7,13 +7,13 @@ import { isMapsUrl } from "./maps";
 export const ITEM_KINDS = ["place", "food", "transport", "stay", "other"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
-export const TRIP_TITLE_MAX = 40;
-export const ITEM_TITLE_MAX = 60;
-export const NOTE_MAX = 300;
+const TRIP_TITLE_MAX = 40;
+const ITEM_TITLE_MAX = 60;
+const NOTE_MAX = 300;
 export const COMMENT_MAX = 200;
 export const CHECK_MAX = 40;
-export const MAX_TRIP_DAYS = 30;
-export const MAX_MINUTES = 24 * 60;
+const MAX_TRIP_DAYS = 30;
+const MAX_MINUTES = 24 * 60;
 export const DEFAULT_STAY_MINUTES = 60;
 
 export const TRIP_LIMIT = 30;
@@ -29,7 +29,7 @@ export function tripDays(startDate: string, endDate: string): string[] {
   return Array.from({ length: daysBetweenKeys(startDate, endDate) + 1 }, (_, i) => addDaysToKey(startDate, i));
 }
 
-export type TripValues = { title: string; destination: string | null; startDate: string; endDate: string };
+type TripValues = { title: string; destination: string | null; startDate: string; endDate: string };
 
 export function parseTrip(input: { title: string; destination: string; startDate: string; endDate: string }): Parsed<TripValues> {
   const title = tidyText(input.title);

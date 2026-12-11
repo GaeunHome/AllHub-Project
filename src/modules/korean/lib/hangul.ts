@@ -16,7 +16,7 @@ export const FINALS = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ
 const FIRST = 0xac00;
 const LAST = 0xd7a3;
 
-export type Syllable = { initial: string; medial: string; final: string };
+type Syllable = { initial: string; medial: string; final: string };
 
 /** 不是字母表裡的初聲 中聲 終聲時回 null */
 export function composeSyllable({ initial, medial, final }: Syllable): string | null {
@@ -39,7 +39,7 @@ export function decomposeSyllable(text: string): Syllable | null {
 
 /** 收音只有 7 種聲音 雙收音照標準發音法念其中一個 */
 export const FINAL_SOUNDS = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅇ"] as const;
-export type FinalSound = (typeof FINAL_SOUNDS)[number];
+type FinalSound = (typeof FINAL_SOUNDS)[number];
 
 const FINAL_SOUND_OF: Record<string, FinalSound> = {
   ㄱ: "ㄱ", ㄲ: "ㄱ", ㅋ: "ㄱ", ㄳ: "ㄱ", ㄺ: "ㄱ",

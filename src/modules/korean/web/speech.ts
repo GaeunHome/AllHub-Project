@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 // 朗讀用瀏覽器內建的 speechSynthesis 不連任何服務
 // 優先挑在裝置上念的語音 Chrome 的 Google 語音是雲端的 句子會送到 Google
 
-export type VoiceLike = Pick<SpeechSynthesisVoice, "lang" | "localService" | "name">;
+type VoiceLike = Pick<SpeechSynthesisVoice, "lang" | "localService" | "name">;
 
 /** Chrome Android 的語言可能寫成 ko_KR */
 const isKorean = (voice: VoiceLike) => voice.lang.replace("_", "-").toLowerCase().startsWith("ko");
 
-export function pickKoreanVoice<T extends VoiceLike>(voices: readonly T[]): T | null {
+function pickKoreanVoice<T extends VoiceLike>(voices: readonly T[]): T | null {
   const korean = voices.filter(isKorean);
   return korean.find((voice) => voice.localService) ?? korean[0] ?? null;
 }

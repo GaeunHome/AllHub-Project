@@ -1,24 +1,22 @@
 "use client";
 
 import { Fragment, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { ActionButton } from "@/core/ui/action-button";
-import { DeleteMenuItem } from "@/core/ui/delete-menu-item";
-import { Dialog, DialogButton, useDialog, useDialogForm } from "@/core/ui/dialog";
-import { FormFeedback } from "@/core/ui/form-message";
+import { DialogButton } from "@/core/ui/dialog";
 import { Icon, type UiIconName } from "@/core/ui/icon";
-import { MoreMenu } from "@/core/ui/more-menu";
 import { useToast } from "@/core/ui/toast";
 import { dayRouteUrl, directionsUrl, mapsSearchUrl, type RouteStop } from "../../lib/maps";
 import type { ItemKind } from "../../lib/rules";
 import { formatClock, scheduleDay, type ScheduledItem } from "../../lib/schedule";
 import type { TripComment, TripItem } from "../../service/trips";
-import { addCommentAction, deleteCommentAction, deleteItemAction, moveItemAction } from "../actions";
+import { moveItemAction } from "../actions";
 import { adjacentListMove, isSamePlace, itemsOfDay, moveInBoard, neighbourMove, type Move } from "../board-model";
 import { dayText } from "../trip-text";
 import type { DayView } from "../trip-view";
 import { CopyTripButton } from "./copy-trip-button";
 import { DayTabs, useStartDay } from "./day-tabs";
+import { CommentsButton } from "./item-comments";
 import { ItemForm, KIND_LABELS } from "./item-form";
+import { ItemMenu } from "./item-menu";
 import { useBoardDrag } from "./use-board-drag";
 
 const KIND_ICONS: Record<ItemKind, UiIconName> = { place: "map-pin", food: "utensils", transport: "bus", stay: "house", other: "circle-dot" };
@@ -34,7 +32,7 @@ type TripBoardProps = {
   managerId: string | null;
 };
 
-type BoardContext = Omit<TripBoardProps, "days" | "items"> & {
+export type BoardContext = Omit<TripBoardProps, "days" | "items"> & {
   items: TripItem[];
   lists: { day: string | null; label: string }[];
   move: (move: Move) => void;
@@ -209,116 +207,3 @@ function Clock({ slot }: { slot: ScheduledItem }) {
     </p>
   );
 }
-
-/** 拖曳以外的操作都在這裡 鍵盤與手機跨天移動靠它 視窗放在選單外面才不會跟著收起 */
-function ItemMenu({ item, context, tripId }: { item: TripItem; context: BoardContext; tripId: number }) {
-  const edit = useDialog();
-  const relocate = useDialog();
-  const { items, move, lists } = context;
-  const step = (direction: -1 | 1) => {
-    const next = neighbourMove(items, item.id, direction);
-    if (next) move(next);
-  };
-
-  return (
-    <>
-      <MoreMenu label={`「${item.title}」的選項`}>
-        <button {...edit.triggerProps} className="menu-item">
-          <Icon name="pencil" className="size-4" />
-          修改
-        </button>
-        <button type="button" onClick={() => step(-1)} className="menu-item">
-          <Icon name="arrow-up" className="size-4" />
-          上移
-        </button>
-        <button type="button" onClick={() => step(1)} className="menu-item">
-          <Icon name="arrow-down" className="size-4" />
-          下移
-        </button>
-        <button {...relocate.triggerProps} className="menu-item">
-          <Icon name="arrow-left-right" className="size-4" />
-          移到別天
-        </button>
-        <DeleteMenuItem action={deleteItemAction.bind(null, tripId)} fields={{ id: item.id }} confirmMessage={`確定刪除「${item.title}」？`} label="刪除" deletedMessage={`已刪除「${item.title}」`} />
-      </MoreMenu>
-      <Dialog {...edit.dialogProps} title={`修改「${item.title}」`} size="sm">
-        <ItemForm tripId={tripId} item={item} onDone={edit.done} onCancel={edit.close} />
-      </Dialog>
-      <Dialog {...relocate.dialogProps} title={`把「${item.title}」移到…`} size="sm">
-        <ul className="stack">
-          {lists.map(({ day, label }) => (
-            <li key={day ?? "pool"}>
-              <button
-                type="button"
-                disabled={day === item.day}
-                onClick={() => {
-                  move({ itemId: item.id, toDay: day, beforeId: null });
-                  relocate.close();
-                }}
-                className="btn-secondary w-full"
-              >
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Dialog>
-    </>
-  );
-}
-
-function CommentsButton({ item, context }: { item: TripItem; context: BoardContext }) {
-  const { comments, tripId, userId, managerId } = context;
-  const dialog = useDialog();
-  const mine = comments.filter((comment) => comment.itemId === item.id);
-
-  return (
-    <>
-      <button {...dialog.triggerProps} aria-label={mine.length > 0 ? `「${item.title}」的留言，${mine.length} 則` : `「${item.title}」的留言`} title="留言" className="trv-tool">
-        <Icon name="message-circle" className="size-4" />
-        {mine.length > 0 && <span className="tabular-nums">{mine.length}</span>}
-      </button>
-      <Dialog {...dialog.dialogProps} title={`「${item.title}」的留言`} size="sm">
-        <div className="stack">
-          {mine.length > 0 && (
-            <ul className="stack">
-              {mine.map((comment) => (
-                <li key={comment.id} className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink">{comment.authorName}</p>
-                    <p className="break-words text-ink">{comment.body}</p>
-                  </div>
-                  {(comment.userId === userId || managerId === userId) && (
-                    <ActionButton action={deleteCommentAction} fields={{ tripId, commentId: comment.id }} aria-label="刪除這則留言" className="btn-ghost btn-sm btn-icon">
-                      <Icon name="x" className="size-4" />
-                    </ActionButton>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <CommentForm tripId={tripId} itemId={item.id} onDone={dialog.done} />
-        </div>
-      </Dialog>
-    </>
-  );
-}
-
-function CommentForm({ tripId, itemId, onDone }: { tripId: number; itemId: number; onDone: (message: string | undefined) => void }) {
-  const { state, pending, formProps } = useDialogForm(addCommentAction, onDone);
-  return (
-    <form {...formProps} className="stack">
-      <input type="hidden" name="tripId" value={tripId} />
-      <input type="hidden" name="itemId" value={itemId} />
-      <label className="field">
-        <span className="field-label">留言</span>
-        <textarea name="body" rows={2} required data-autofocus className="input" />
-      </label>
-      {!pending && <FormFeedback state={{ error: state.error }} />}
-      <button type="submit" disabled={pending} className="btn-primary self-end">
-        {pending ? "送出中…" : "送出"}
-      </button>
-    </form>
-  );
-}
-

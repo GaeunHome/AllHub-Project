@@ -5,9 +5,9 @@ import type { SyncedCard } from "../service/sync";
 
 // 這一輪要複習哪些卡 伺服器挑好 卡片內容由瀏覽器載入要用的那幾個檔
 
-export type ReviewMode = "all" | "new" | "extra";
+type ReviewMode = "all" | "new" | "extra";
 
-export type ReviewPlan = { due: SyncedCard[]; fresh: string[]; files: string[] };
+type ReviewPlan = { due: SyncedCard[]; fresh: string[]; files: string[] };
 
 export function reviewMode(value: string | string[] | undefined): ReviewMode {
   return value === "new" || value === "extra" ? value : "all";

@@ -9,7 +9,7 @@ type ChoiceCategory = { id: number; kind: CategoryKind };
 /** cardPayment 是自動排成繳卡費的那張卡 自己改過轉出或轉入就清掉 */
 export type EntryChoice = { kind: EntryKind; accountId: number | undefined; counterId: number | undefined; categoryId: number | null; cardPayment: number | null };
 
-export type EntryChoiceEvent = { type: "kind"; kind: EntryKind } | { type: "account"; id: number } | { type: "counter"; id: number } | { type: "category"; id: number | null };
+type EntryChoiceEvent = { type: "kind"; kind: EntryKind } | { type: "account"; id: number } | { type: "counter"; id: number } | { type: "category"; id: number | null };
 
 export type ChoiceStart = { kind: EntryKind; accountId: number | undefined; counterAccountId: number | undefined; categoryId: number | null };
 

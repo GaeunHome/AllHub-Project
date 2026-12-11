@@ -17,7 +17,7 @@ const CHALLENGE_KINDS: Record<string, ChallengeKind> = {
 const CHALLENGE_LABELS: Record<ChallengeKind, string> = { chaos: "混沌回憶", fiction: "虛構敘事", shadow: "末日幻影", peak: "異相仲裁" };
 
 /** 開始與結束是毫秒 沒有排定的是 null */
-export type Timed = { startsAt: number | null; endsAt: number | null };
+type Timed = { startsAt: number | null; endsAt: number | null };
 
 /** unopened 是還沒開放 finished 是這一期已經拿滿 */
 export type CalendarChallenge = Timed & {

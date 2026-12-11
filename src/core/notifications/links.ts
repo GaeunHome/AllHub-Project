@@ -1,4 +1,4 @@
-export type LinkTarget = { href: string; external: boolean };
+type LinkTarget = { href: string; external: boolean };
 
 /**
  * 只接受 http 或 https 網址與站內路徑 寫入與顯示都經過這裡

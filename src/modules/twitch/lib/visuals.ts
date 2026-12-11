@@ -30,7 +30,7 @@ export type LiveStream = {
 export type GameArt = { id: string; boxArtUrl: string | null };
 
 /** 直播卡片的內容 EventSub 說開台但 Helix 還查不到時都是 null */
-export type LiveInfo = {
+type LiveInfo = {
   title: string | null;
   gameName: string | null;
   boxArtUrl: string | null;
@@ -102,7 +102,7 @@ type StreamerBase = { broadcasterId: string; login: string; profileImageUrl: str
 export type StreamerVisual<T extends StreamerBase> = T & { avatarUrl: string | null; bannerUrl: string | null; live: LiveInfo | null };
 
 /** null 代表 Helix 不能用 頭像改用資料庫存的 直播中照 EventSub 寫的 is_live */
-export type HelixVisuals = { profiles: StreamerProfile[] | null; streams: LiveStream[] | null; games: GameArt[] | null };
+type HelixVisuals = { profiles: StreamerProfile[] | null; streams: LiveStream[] | null; games: GameArt[] | null };
 
 /**
  * EventSub 說開台或 Helix 查得到都算直播中

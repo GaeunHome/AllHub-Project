@@ -8,7 +8,7 @@ import { pendingOccurrences, recurringNames, recurringTitle, type RecurringLike 
 // 要確認的只剩薪水與定期定額 其他的到期一律自動記
 
 /** needs-bill 是信用卡結帳了還沒填帳單 還沒有截止日 不算逾期 */
-export type PendingStatus = DueStatus | "needs-bill";
+type PendingStatus = DueStatus | "needs-bill";
 
 /** 待處理的一列跟這個月要做的事的那一列 key 一樣 視窗的內容才找得到 */
 export const recurringKey = (ruleId: number, period: MonthKey) => `recurring:${ruleId}:${period}`;
@@ -38,7 +38,7 @@ export type PendingRecurring = PendingBase & {
  * 還沒填帳單 date 是結帳日 amount 是照紀錄估的
  * 填了之後 date 是順延後的截止日 amount 是還要繳的
  */
-export type PendingCard = PendingBase & {
+type PendingCard = PendingBase & {
   type: "card";
   accountId: number;
   payFromAccountId: number | null;

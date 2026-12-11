@@ -11,7 +11,7 @@ const SILENT = 0.0001;
 type AudioContextFactory = () => AudioContext | null;
 
 /** unlock 回傳聲音準備好了沒 好了就不用再聽點擊與按鍵 */
-export type ChimePlayer = { unlock(): boolean; play(): boolean; preview(): Promise<boolean> };
+type ChimePlayer = { unlock(): boolean; play(): boolean; preview(): Promise<boolean> };
 
 // Chrome 只把部分點擊與按鍵算成使用者操作 只按快捷鍵或手指剛碰到螢幕不算
 const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "keydown"] as const;

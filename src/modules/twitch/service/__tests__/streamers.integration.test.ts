@@ -14,7 +14,8 @@ const { getStreams, getUsersByLogin, listSubscriptions, createSubscription } = m
 const { TwitchApiError } = await import("../../lib/api");
 const { notify } = mocksOf(await import("@/core/notify"), "notify");
 const { TwitchUserError } = await import("../errors");
-const { addStreamer, cleanupStreamEvents, handleNotification, listFollowedStreamers, recentEvents, setStreamerNotify, syncSubscriptionsFor } = await import("../streamers");
+const { addStreamer, listFollowedStreamers, recentEvents, setStreamerNotify, syncSubscriptionsFor } = await import("../streamers");
+const { cleanupStreamEvents, handleNotification } = await import("../stream-events");
 
 let testDb: TestDb;
 const getDb = setupTestDb((d) => (testDb = d));

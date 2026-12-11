@@ -17,10 +17,10 @@ export function changedPositions(ids: readonly number[], current: ReadonlyMap<nu
 }
 
 /**
- * 一句 update 把好幾列改成各自的整數 例如新的位置
+ * 一句 update 把好幾列改成各自的整數 例如新的位置 null 是清掉
  * 一列一句要好幾十個來回 連線池不能管線化 每句都要等
  */
-export function integerById(idColumn: PgColumn, values: ReadonlyMap<number, number>): SQL {
+export function integerById(idColumn: PgColumn, values: ReadonlyMap<number, number | null>): SQL {
   const cases = [...values].map(([id, value]) => sql`when ${id}::integer then ${value}::integer`);
   return sql`case ${idColumn} ${sql.join(cases, sql` `)} end`;
 }

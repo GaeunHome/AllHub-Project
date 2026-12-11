@@ -11,7 +11,7 @@ function parseCategoryIcon(raw: string): Parsed<CategoryIcon | null> {
   return Object.hasOwn(CATEGORY_ICONS, text) ? ok(text as CategoryIcon) : fail("圖示不正確");
 }
 
-export type CategoryInput = { name: string; monthlyBudget: number | null; icon: CategoryIcon | null };
+type CategoryInput = { name: string; monthlyBudget: number | null; icon: CategoryIcon | null };
 
 /** 只有支出能設預算 收入的忽略 顏色由 service 給 */
 export function parseCategoryFields(fields: Fields<"name" | "monthlyBudget" | "icon">, kind: CategoryKind): Parsed<CategoryInput> {

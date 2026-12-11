@@ -11,11 +11,11 @@ const MAX_MS = 15_000;
 const BAR_COUNT = 48;
 
 /** seconds 是整段錄音 voicedSeconds 是去掉頭尾靜音的長度 解碼不了時是 null */
-export type Recording = { url: string; seconds: number; voicedSeconds: number | null; bars: number[] | null };
+type Recording = { url: string; seconds: number; voicedSeconds: number | null; bars: number[] | null };
 
 export type RecorderError = "unsupported" | "denied" | "no-device" | "failed";
 
-export type RecorderPhase = "idle" | "starting" | "recording";
+type RecorderPhase = "idle" | "starting" | "recording";
 
 function errorOf(error: unknown): RecorderError {
   const name = error instanceof Error || error instanceof DOMException ? error.name : "";

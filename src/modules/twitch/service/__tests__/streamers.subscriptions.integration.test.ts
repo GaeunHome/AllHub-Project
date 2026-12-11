@@ -13,7 +13,8 @@ stubTwitchEnv({ PUBLIC_BASE_URL: "https://prod.example.com" });
 const twitch = mocksOf(await import("../../lib/api"), "createSubscription", "deleteSubscription", "listSubscriptions", "getUsersByLogin");
 const { TwitchApiError } = await import("../../lib/api");
 const { TwitchUserError } = await import("../errors");
-const { addStreamer, removeStreamer, syncSubscriptions, syncSubscriptionsFor } = await import("../streamers");
+const { addStreamer, removeStreamer, syncSubscriptionsFor } = await import("../streamers");
+const { syncSubscriptions } = await import("../subscriptions");
 
 const OWN_CALLBACK = "https://prod.example.com/api/twitch/eventsub";
 const sub = (id: string, type: string, callback: string) => ({

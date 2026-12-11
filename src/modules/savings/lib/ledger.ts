@@ -42,12 +42,12 @@ export type CategoryLike = { id: number; name: string; kind: CategoryKind; month
 export type AccountBalance = { balance: number; cost: number | null; profit: number | null; owed: number | null };
 
 /** 本月支出的一塊 key 是紀錄頁篩選用的 */
-export type Slice = { key: string; label: string; amount: number };
+type Slice = { key: string; label: string; amount: number };
 
 export type MonthTotals = { income: number; expense: number; saved: number };
 
 /** 有持股的投資帳戶用持股算的市值與成本 lib/holdings 的 investmentTotals 算好 */
-export type InvestmentFigures = { value: number; cost: number; profit: number };
+type InvestmentFigures = { value: number; cost: number; profit: number };
 
 /**
  * 啟用中帳戶的合計 assets 是存款餘額加投資市值 owed 是信用卡未繳
@@ -55,9 +55,9 @@ export type InvestmentFigures = { value: number; cost: number; profit: number };
  */
 export type AssetSummary = { assets: number; deposit: number; investment: InvestmentFigures };
 
-export type BudgetRow = { categoryId: number; name: string; budget: number; spent: number; percent: number };
+type BudgetRow = { categoryId: number; name: string; budget: number; spent: number; percent: number };
 
-export type TargetProgress = { target: number; percent: number; reached: boolean };
+type TargetProgress = { target: number; percent: number; reached: boolean };
 
 /** 扣款帳戶繳完所有從它扣的卡費後還剩多少 不夠扣時 short */
 export type CardStatus = { accountId: number; payFromRemaining: number | null; short: boolean };
@@ -68,7 +68,7 @@ export type AllocationAccount = Pick<AccountLike, "id" | "kind" | "active" | "mo
 export type AllocationReason = "plan" | "target-capped" | "target-reached";
 export type AllocationLine = { accountId: number; suggested: number; reason: AllocationReason };
 /** 分出去的超過薪水時 remainder 是負的 畫面要提醒 伺服器會擋 */
-export type AllocationPlan = { lines: AllocationLine[]; remainder: number };
+type AllocationPlan = { lines: AllocationLine[]; remainder: number };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 

@@ -1,7 +1,8 @@
 import { after } from "next/server";
 import { twitchEnv } from "@/core/env";
 import { parseEventSubRequest } from "../../lib/eventsub";
-import { handleNotification, handleRevocation } from "../../service/streamers";
+import { handleNotification } from "../../service/stream-events";
+import { handleRevocation } from "../../service/subscriptions";
 
 /** Twitch EventSub 的 Webhook 不用登入 靠 HMAC 簽章驗證來源 */
 export async function POST(request: Request) {

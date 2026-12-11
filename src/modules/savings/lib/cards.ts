@@ -7,7 +7,7 @@ import { scheduledDate } from "./recurring";
 // 不是每筆刷卡都有記 填帳單時跟紀錄的差額自動補一筆
 // 沒有結帳日的卡 自己在帳戶頁填
 
-export type CardLike = { id: number; statementDay: number | null };
+type CardLike = { id: number; statementDay: number | null };
 
 /**
  * 填過的帳單 dueDate 照帳單填的存 遇假日還沒順延

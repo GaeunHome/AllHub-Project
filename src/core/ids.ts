@@ -7,7 +7,7 @@ export const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 export const MODULE_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 // 資料表的 serial 是 integer 更大的數字查詢時資料庫會丟錯 先當成找不到
-export const MAX_SERIAL_ID = 2_147_483_647;
+const MAX_SERIAL_ID = 2_147_483_647;
 const SERIAL_ID_PATTERN = /^[1-9]\d{0,9}$/;
 
 /** 範圍內的正整數才是資料表的 serial id 字串也不收 */

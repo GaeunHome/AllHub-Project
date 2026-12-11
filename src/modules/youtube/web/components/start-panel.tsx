@@ -8,7 +8,7 @@ import { UploadForm, UploadToggle } from "./upload-form";
 import { ApiKeyNotice, CONNECTION_ERROR, ChannelRow, ErrorMessage } from "./watch-panel-parts";
 
 /** onStarted 收到開始後的那一份 按開始的人就是同意用自己的 Key 接著翻它 */
-export type Starter = { result: StartState | null; pending: boolean; start: (onStarted?: (instance: string) => void) => void };
+type Starter = { result: StartState | null; pending: boolean; start: (onStarted?: (instance: string) => void) => void };
 
 /** 按鈕與自動即時翻譯共用同一個狀態 才不會同時送出兩次 訊息也只有一份 */
 export function useStartTranslation(videoId: string): Starter {

@@ -9,7 +9,7 @@ import { NOT_FOUND, labelled, oneOf, parseAmount, parseBalance, parseEntryDate, 
 
 export const SYMBOL_NOT_FOUND = "找不到這個代號：只支援台股上市櫃股票與 ETF";
 
-export type HoldingInput = { accountId: number; symbol: string; shares: number; cost: number };
+type HoldingInput = { accountId: number; symbol: string; shares: number; cost: number };
 
 /** 照券商 App 庫存頁的目前股數與總成本 都可以是 0 */
 export function parseHoldingFields(fields: Fields<"accountId" | "symbol" | "shares" | "cost">): Parsed<HoldingInput> {
@@ -23,7 +23,7 @@ export function parseHoldingFields(fields: Fields<"accountId" | "symbol" | "shar
   return ok({ accountId: accountId.value, symbol, ...update.value });
 }
 
-export type HoldingUpdateInput = { shares: number; cost: number };
+type HoldingUpdateInput = { shares: number; cost: number };
 
 export function parseHoldingUpdateFields(fields: Fields<"shares" | "cost">): Parsed<HoldingUpdateInput> {
   const shares = labelled("目前股數", parseShares(fields.shares, { allowZero: true }));
@@ -34,12 +34,12 @@ export function parseHoldingUpdateFields(fields: Fields<"shares" | "cost">): Par
 }
 
 /** split 是 1 股變成 ratio 股 reverse 是 ratio 股併成 1 股 */
-export const SPLIT_KINDS = ["split", "reverse"] as const;
+const SPLIT_KINDS = ["split", "reverse"] as const;
 export type SplitKind = (typeof SPLIT_KINDS)[number];
 export type SplitInput = { kind: SplitKind; ratio: number };
 
 // 實際的分割比例最多幾十 再大多半是多打了幾個 0
-export const MAX_SPLIT_RATIO = 1000;
+const MAX_SPLIT_RATIO = 1000;
 const RATIO_PATTERN = /^\d+$/;
 
 export function parseSplitFields(fields: Fields<"kind" | "ratio">): Parsed<SplitInput> {

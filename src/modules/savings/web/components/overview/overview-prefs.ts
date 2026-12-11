@@ -11,9 +11,9 @@ const SETUP_SKIPPED_KEY = "allhub:savings:setup-skipped";
 export const setupCollapsedPref = createLocalPref<boolean>({ key: SETUP_COLLAPSED_KEY, defaultValue: false, ...onOff });
 export const setupSkippedPref = createLocalPref<string>({ key: SETUP_SKIPPED_KEY, defaultValue: "", parse: (stored) => serializeSkippedSteps(parseSkippedSteps(stored)) });
 
-/** web/savings.css 依這幾個屬性排 */
-export const SETUP_ATTRIBUTE = "data-fin-setup";
-export const SKIP_ATTRIBUTE = "data-fin-skip";
+/** web/savings-overview.css 依這幾個屬性排 */
+const SETUP_ATTRIBUTE = "data-fin-setup";
+const SKIP_ATTRIBUTE = "data-fin-skip";
 
 type Root = { setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
 

@@ -9,7 +9,7 @@ export type LoopResult = Progress | ContinueActionError;
  */
 export type LoopStop = { message: string; needsSettings: boolean; changed?: true };
 
-export type LoopOptions = {
+type LoopOptions = {
   call: (positionMs: number | undefined) => Promise<LoopResult>;
   /** 每次呼叫前才讀 拖曳後下一次呼叫就用新位置 */
   position?: () => number | undefined;

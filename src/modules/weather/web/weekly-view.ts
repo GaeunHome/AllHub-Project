@@ -51,7 +51,7 @@ export type DetailMeter = { kind: "fill"; at: number } | { kind: "uv"; at: numbe
 export type DetailTile = { label: string; value: string; lines: string[]; art: DetailArt; meter: DetailMeter | null };
 
 /** clock 是當地現在的 HH:mm today 是當地的日期 hours 是接下來 24 小時 */
-export type DetailMoment = { clock: string; today: string; hours: readonly HourPoint[] };
+type DetailMoment = { clock: string; today: string; hours: readonly HourPoint[] };
 
 const tile = (label: string, value: string, art: DetailArt, lines: (string | null)[] = [], meter: DetailMeter | null = null): DetailTile => ({
   label,

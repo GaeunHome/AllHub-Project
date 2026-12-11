@@ -13,7 +13,7 @@ export type AssetSnapshot = { day: DateKey; investment: number };
 /** atCost 是那天的投資照帳上的成本算 沒有記到市值 */
 export type AssetTrendPoint = { day: DateKey; deposit: number; investment: number; total: number; atCost: boolean };
 
-export type AssetTrendInput = {
+type AssetTrendInput = {
   accounts: readonly AccountLike[];
   /** 每個月的流量 算出現在的帳上餘額 */
   flows: readonly AccountMonthFlow[];

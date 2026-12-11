@@ -2,7 +2,7 @@ import { CARD_STYLES, CARD_STYLE_LABELS, type CardStyle } from "../../../lib/kin
 import { LEGEND_CLASS } from "../forms/fields";
 
 // 卡面只是讓人一眼認出是哪張卡 不放銀行的標誌
-// 信用卡是使用者自己選的卡色 六種顏色畫成拉絲金屬 底色在 savings.css 的 fin-metal-*
+// 信用卡是使用者自己選的卡色 六種顏色畫成拉絲金屬 底色在 savings-card-face.css 的 fin-metal-*
 
 const metal = (style: CardStyle) => `fin-metal-${style}`;
 

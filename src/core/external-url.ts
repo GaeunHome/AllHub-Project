@@ -55,7 +55,7 @@ export class HttpStatusError extends Error {
   }
 }
 
-export type ReadJsonOptions<T> = ExternalFetchOptions & {
+type ReadJsonOptions<T> = ExternalFetchOptions & {
   /** 讀不到時的 log 例如 module 是 weather what 是讀不到天氣預報 */
   module: string;
   what: string;

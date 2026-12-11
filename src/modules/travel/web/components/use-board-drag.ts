@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { beforeIdAt, type Move } from "../board-model";
 
-export type DropTarget = { day: string | null; beforeId: number | null };
+type DropTarget = { day: string | null; beforeId: number | null };
 type Dragging = { itemId: number; title: string; pointerId: number };
 
 /** 離邊緣這麼近就自動捲動 導覽列佔掉上面一段 所以比手指的範圍寬一點 */

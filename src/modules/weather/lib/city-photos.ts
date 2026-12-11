@@ -1,6 +1,6 @@
 // 天氣頁大圖的照片 一個地點一張 跟天氣無關 來源與授權寫在 public/images/cities/LICENSE.md
 
-export type CityPhoto = { src: string; author: string; license: string };
+type CityPhoto = { src: string; author: string; license: string };
 
 const photo = (file: string, author: string, license: string): CityPhoto => ({ src: `/images/cities/${file}.webp`, author, license });
 

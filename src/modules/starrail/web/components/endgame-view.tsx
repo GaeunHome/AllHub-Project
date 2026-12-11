@@ -184,7 +184,7 @@ function NodeCard({ node, mode, names }: { node: EndgameNode; mode: EndgameMode;
 
 /**
  * 使用者選的 兩隊就兩欄 星啟模式的三隊就三欄 放不下時少一欄
- * 欄數與角色卡大小看這一層卡片的寬度 在 starrail.css 的 sr-teams
+ * 欄數與角色卡大小看這一層卡片的寬度 在 starrail-endgame.css 的 sr-teams
  */
 function FloorRow({ floor, names }: { floor: EndgameFloor; names: Names }) {
   return (
