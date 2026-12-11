@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
+import { integerById } from "@/core/db/reorder";
 import { lockUserRow } from "@/core/db/users";
 import { isSerialId } from "@/core/ids";
 import { savingsAccounts, type SavingsAccount } from "../data/schema";
@@ -112,9 +113,11 @@ export async function updateAllocation(userId: string, lines: AllocationFields[]
       .orderBy(asc(savingsAccounts.id))
       .for("no key update");
     if (accounts.length !== ids.length || accounts.some((account) => account.kind === "credit")) throw new SavingsUserError(ALLOCATION_ACCOUNT_INVALID);
-    for (const line of input) {
-      await tx.update(savingsAccounts).set({ monthlyPlan: line.monthlyPlan, targetAmount: line.targetAmount }).where(own(userId, line.accountId));
-    }
+    const valuesOf = (column: "monthlyPlan" | "targetAmount") => integerById(savingsAccounts.id, new Map(input.map((line) => [line.accountId, line[column]])));
+    await tx
+      .update(savingsAccounts)
+      .set({ monthlyPlan: valuesOf("monthlyPlan"), targetAmount: valuesOf("targetAmount") })
+      .where(and(eq(savingsAccounts.userId, userId), inArray(savingsAccounts.id, ids)));
     return input.length;
   });
 }

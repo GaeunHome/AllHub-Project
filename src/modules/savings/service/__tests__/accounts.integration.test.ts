@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { insertTestUsers, logQueries, setupTestDb } from "@/dev/test-db";
+import { insertTestUsers, logQueries, logStatements, setupTestDb } from "@/dev/test-db";
 import { savingsAccounts, savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
@@ -253,6 +253,21 @@ describe("updateAllocation（修改分配：一次改各帳戶的每月規劃與
       ["緊急預備金", null, null],
       ["證券", 3000, 100_000],
       ["沒送的", 700, null],
+    ]);
+  });
+
+  // 連線池不能管線化 一個帳戶一句要等好幾個來回 見 core/db/reorder.ts 的 integerById
+  it("好幾個帳戶一句 update 寫完", async () => {
+    const bank = await insertAccount({ name: "台銀", monthlyPlan: 3000 });
+    const reserve = await insertAccount({ name: "緊急預備金", monthlyPlan: 1000, targetAmount: 5000 });
+    const statements = logStatements(getDb());
+
+    await updateAllocation(me, [line(bank.id, "5000"), line(reserve.id, "", "8000")]);
+
+    expect(statements.filter(({ sql }) => sql.startsWith('update "savings_accounts"'))).toHaveLength(1);
+    expect(await plansOf(me)).toEqual([
+      ["台銀", 5000, null],
+      ["緊急預備金", null, 8000],
     ]);
   });
 
