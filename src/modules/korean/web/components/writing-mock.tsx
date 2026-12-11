@@ -201,8 +201,8 @@ function MockDesk({ userId, chart, essay, session, setSession, submittedRef, onS
   return (
     <div className="page-stack gap-6">
       <MockHeader note={note} />
-      <div className="kr-wr-bar" data-state="ok">
-        <p className="kr-wr-count-line">
+      <div className="kr-wr-bar kr-wr-bar-mock" data-state="ok">
+        <p className="kr-wr-count-line flex-col">
           <span className="tabular-nums">53 題 {chartCount} 字</span>
           <span className="tabular-nums">54 題 {essayCount} 字</span>
         </p>
@@ -262,8 +262,8 @@ function MockPart({ part, prompt, text, count, onChange }: { part: Part; prompt:
           </span>
         </div>
         <textarea className="input kr-wr-textarea" lang="ko" aria-label={`第 ${prompt.type} 題的答案`} rows={prompt.type === 54 ? 16 : 9} value={text} onChange={(event) => onChange(part, event.target.value)} spellCheck={false} />
-        <details className="kr-wr-preview">
-          <summary className="font-semibold">原稿紙預覽</summary>
+        <details className="disclosure kr-wr-preview">
+          <summary>原稿紙預覽</summary>
           <ManuscriptSheet text={text} type={prompt.type} />
         </details>
       </section>

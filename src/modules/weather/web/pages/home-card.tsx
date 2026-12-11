@@ -70,7 +70,7 @@ function WeatherPrompt({ title, hint, action }: { title: string; hint: string; a
 function WeatherBody({ view, hours, settings }: { view: WeatherView; hours: HourColumn[]; settings: WeatherSettings }) {
   return (
     <Scene src={view.scene} eager className={SCENE_FRAME}>
-      <div className="flex flex-1 flex-col gap-3 p-5 sm:p-6">
+      <div className="wx-card-text flex flex-1 flex-col gap-3 p-5 sm:p-6">
         <div className="flex items-center gap-1.5">
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 font-semibold text-white">
             <Icon name="map-pin" className="size-4 shrink-0" />

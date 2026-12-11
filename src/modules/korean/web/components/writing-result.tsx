@@ -94,7 +94,8 @@ export function FillResult({ prompt, blanks }: { prompt: FillPrompt; blanks: Rec
           );
         })}
         <div className="notice">
-          <b>要注意</b> {prompt.note}
+          <b className="shrink-0">要注意</b>
+          <span>{prompt.note}</span>
         </div>
       </section>
     </div>
@@ -151,7 +152,7 @@ export function TextResult({ prompt, text, count, usedMs, idPrefix = "kr-wr" }: 
       <div className="kr-wr-summary">
         <div className="kr-today-cell">
           <b>{count}</b>
-          <span>{state === "ok" ? "字 在範圍內" : state === "short" ? `字 少了 ${range[0] - count} 字` : `字 多了 ${count - range[1]} 字`}</span>
+          <span>{state === "ok" ? "字 在範圍內" : state === "short" ? `字 還差 ${range[0] - count}` : `字 超過 ${count - range[1]}`}</span>
         </div>
         <div className="kr-today-cell">
           <b>{usedMs === null ? "—" : formatClock(usedMs)}</b>

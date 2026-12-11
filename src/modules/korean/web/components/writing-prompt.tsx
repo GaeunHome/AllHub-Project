@@ -113,7 +113,7 @@ function ChartKey({ chart }: { chart: WritingChart }) {
   );
 }
 
-const VIEW = { width: 320, height: 190, left: 34, right: 12, top: 18, bottom: 28 };
+const VIEW = { width: 300, height: 190, left: 40, right: 8, top: 22, bottom: 30 };
 
 /** 刻度 間隔取 1 2 5 乘 10 的次方 最多五格 刻度都是整數 */
 export function chartScale(value: number): { max: number; step: number } {
@@ -139,13 +139,13 @@ function ChartSvg({ chart }: { chart: WritingChart }) {
       {ticks.map((tick) => (
         <g key={tick}>
           <line x1={VIEW.left} x2={VIEW.width - VIEW.right} y1={yOf(tick)} y2={yOf(tick)} className={tick === 0 ? "kr-wr-axis" : "kr-wr-grid"} />
-          <text x={VIEW.left - 5} y={yOf(tick) + 3.5} textAnchor="end" className="kr-wr-tick">
+          <text x={VIEW.left - 5} y={yOf(tick) + 4} textAnchor="end" className="kr-wr-tick">
             {groupDigits(tick)}
           </text>
         </g>
       ))}
       {chart.labels.map((label, i) => (
-        <text key={label} x={xOf(i)} y={VIEW.height - 9} textAnchor="middle">
+        <text key={label} x={xOf(i)} y={VIEW.height - 8} textAnchor="middle">
           {label}
         </text>
       ))}
