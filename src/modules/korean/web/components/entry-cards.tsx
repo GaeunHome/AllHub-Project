@@ -125,7 +125,7 @@ export function TopikCard({ latest }: { latest: LatestAttempt | null }) {
   );
 }
 
-/** 初級 A 與中級 B 各一列 站長選的 */
+/** 每個等級一列 站長選的 */
 export function VocabCard({ view, levels }: { view: TodayView; levels: LevelProgress[] }) {
   return (
     <section aria-labelledby="kr-vocab" className="card stack">

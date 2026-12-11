@@ -35,10 +35,10 @@ describe("今天的複習（快取外面用目前的台北日期挑）", () => {
     expect(todayView(summary({ learned: 959 }), 962, LATE_NIGHT).fresh).toBe(3);
   });
 
-  it("A 級 962 個都學過的人照樣有今天的新單字（接著學 B 級），「再學 5 個」也還在", () => {
+  it("A 級 962 個都學過的人照樣有今天的新單字（接著學 B 級、C 級），「再學 5 個」也還在", () => {
     const view = todayView(summary({ learned: 962 }), VOCAB_TOTAL, LATE_NIGHT);
 
-    expect(VOCAB_TOTAL).toBe(962 + 2067);
+    expect(VOCAB_TOTAL).toBe(962 + 2067 + 2827);
     expect(view).toMatchObject({ fresh: 10, extraNew: 5 });
   });
 

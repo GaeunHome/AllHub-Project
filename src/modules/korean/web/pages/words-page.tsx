@@ -14,7 +14,7 @@ import { levelFiles, levelOfCard, levelProgress, VOCAB_LEVELS, vocabLevelOf } fr
 import { cachedWordCards } from "../../service/cached";
 import { WordLibrary } from "../components/word-library";
 
-/** ?level=b 是中級 B 只把那一級的檔與進度交給瀏覽器 */
+/** ?level=b 是中級 B c 是高級 C 只把那一級的檔與進度交給瀏覽器 */
 export function KoreanWordsPage({ info, searchParams }: { info: ModuleInfo; searchParams: SearchParams }) {
   return (
     <PageTheme accent={info.accent} className="theme-korean">
