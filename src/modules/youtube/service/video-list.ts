@@ -12,7 +12,7 @@ export const newestFirst = [sql`${youtubeVideos.publishedAt} desc nulls last`, d
  * 這個人清單上的影片 id 清單的範圍只在這裡定義 當子查詢用
  * 影片清單與背景重新檢查字幕都只碰畫面上看得到的影片
  */
-export function listedVideoIds(userId: string) {
+function listedVideoIds(userId: string) {
   return db()
     .select({ id: youtubeVideos.id })
     .from(youtubeVideos)

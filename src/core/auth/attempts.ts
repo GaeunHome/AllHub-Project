@@ -9,8 +9,8 @@ import { DAY_MS, HOUR_MS } from "../time";
 // 存在 core_rate_limits 因為 Vercel 是 serverless
 // 記憶體裡的計數各個執行個體各算各的
 
-export type AttemptRule = { scope: string; max: number; windowMs: number };
-export type AttemptGate = { allowed: true } | { allowed: false; retryAfterMs: number };
+type AttemptRule = { scope: string; max: number; windowMs: number };
+type AttemptGate = { allowed: true } | { allowed: false; retryAfterMs: number };
 
 // 時間窗最長一小時 超過一天的紀錄已經用不到
 const STALE_MS = DAY_MS;

@@ -88,7 +88,7 @@ export async function readMetroSystem(system: string): Promise<Read<MetroSystemL
   return result.ok && (result.data.stations.length === 0 || result.data.lines.length === 0) ? { ok: false, problem: "TDX 的路線資料是空的或格式不同" } : result;
 }
 
-export type MetroSystemRead = { system: MetroSystem; read: Read<MetroSystemLines> };
+type MetroSystemRead = { system: MetroSystem; read: Read<MetroSystemLines> };
 /** missing 是資料不完整的系統 problem 給站長看 */
 export type NetworkRead = { network: MetroNetwork; missing: MetroSystem[]; problem: string | null };
 

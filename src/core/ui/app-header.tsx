@@ -99,7 +99,7 @@ export async function SignedInName() {
 }
 
 /** 沒選頭像時是原本的人像圖示 */
-export async function SignedInAvatar() {
+async function SignedInAvatar() {
   const { username, avatar } = await requireSession();
   return avatarOf(avatar) ? <UserAvatar username={username} name={username} size="xs" avatar={avatar} /> : ACCOUNT_ICON;
 }

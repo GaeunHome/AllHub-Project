@@ -11,7 +11,7 @@ import { readBusRoute, readDirections, readStations } from "./timetable";
 
 // userId 一律是登入者 表單送來的 id 只決定操作哪一筆 別人的當作不存在
 
-export type RouteFields = Record<"mode" | "system" | "line" | "originId" | "destinationId", string>;
+type RouteFields = Record<"mode" | "system" | "line" | "originId" | "destinationId", string>;
 
 export function listRoutes(userId: string): Promise<TransitRoute[]> {
   return db().select().from(transitRoutes).where(eq(transitRoutes.userId, userId)).orderBy(...ownOrder(transitRoutes));

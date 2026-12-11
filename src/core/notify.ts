@@ -13,7 +13,7 @@ import { pushToPhones } from "./push/send";
  * recipients 由各模組依自己的規則決定
  * push 是鎖定畫面上的文字 有金額這類內容時才給
  */
-export type NotifyInput = { recipients: readonly string[]; module: string; kind: string; title: string; body?: string; url?: string | null; push?: { title: string; body?: string } };
+type NotifyInput = { recipients: readonly string[]; module: string; kind: string; title: string; body?: string; url?: string | null; push?: { title: string; body?: string } };
 
 /** 各模組共用的通知出口 每個收件人各寫一則 他的鈴鐺輪詢時就會看到 */
 export async function notify({ recipients, module, kind, title, body = "", url, push }: NotifyInput): Promise<void> {

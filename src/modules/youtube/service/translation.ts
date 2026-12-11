@@ -34,7 +34,7 @@ const UPLOAD_COOLDOWN_SCOPE = "youtube:upload";
 const UPLOAD_COOLDOWN_MS = 60_000;
 
 /** 操作翻譯的人 重新翻譯與換字幕要看他是不是發起人或站長 */
-export type TranslationActor = { id: string; role: UserRole };
+type TranslationActor = { id: string; role: UserRole };
 
 /**
  * 重新翻譯與上傳字幕會蓋掉大家看的那一份 只有發起人或站長可以
@@ -245,7 +245,7 @@ function viewerError(error: unknown): unknown {
   return error.kind === "auth" ? new ApiKeySetupError(message) : new TranslationUserError(message);
 }
 
-export type ContinueOptions = {
+type ContinueOptions = {
   budgetMs?: number;
   now?: () => number;
   /** 觀看中的播放位置 單位毫秒 從這裡優先翻 */

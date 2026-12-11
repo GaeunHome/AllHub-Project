@@ -12,11 +12,11 @@ import { hashPassword, newPasswordProblem } from "./credentials";
 // 站長產生的重設密碼連結不存資料庫 HMAC 簽使用者 id session 版本與到期時間
 // 設好新密碼時版本加一 用過的連結就對不上 所有裝置也一起登出
 
-export const RESET_LINK_TTL_MS = HOUR_MS;
+const RESET_LINK_TTL_MS = HOUR_MS;
 const TOKEN_PATTERN = /^([0-9a-f-]{36})\.([1-9]\d{0,9})\.(\d{13})\.([A-Za-z0-9_-]{43})$/;
 
-export type ResetClaims = { userId: string; version: number };
-export type ResetLinkProblem = "invalid" | "expired";
+type ResetClaims = { userId: string; version: number };
+type ResetLinkProblem = "invalid" | "expired";
 
 export const RESET_LINK_MESSAGES: Record<ResetLinkProblem, string> = {
   invalid: "這個重設密碼連結無效或已經用過，請找站長重新產生",

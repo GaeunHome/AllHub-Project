@@ -116,7 +116,7 @@ function ChartKey({ chart }: { chart: WritingChart }) {
 const VIEW = { width: 300, height: 190, left: 40, right: 8, top: 22, bottom: 30 };
 
 /** 刻度 間隔取 1 2 5 乘 10 的次方 最多五格 刻度都是整數 */
-export function chartScale(value: number): { max: number; step: number } {
+function chartScale(value: number): { max: number; step: number } {
   if (value <= 0) return { max: 1, step: 1 };
   const power = Math.max(1, 10 ** Math.floor(Math.log10(value / 5)));
   const step = [1, 2, 5, 10].map((m) => m * power).find((m) => Math.ceil(value / m) <= 5) ?? 10 * power;

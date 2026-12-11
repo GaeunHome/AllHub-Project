@@ -226,7 +226,7 @@ function PracticeTimer({ startedAt, minutes }: { startedAt: number | null; minut
 }
 
 /** 寫法提示 每一型都一樣 不提示這一題的答案 */
-export function WritingTips({ type }: { type: WritingPrompt["type"] }) {
+function WritingTips({ type }: { type: WritingPrompt["type"] }) {
   const tips = WRITING_TIPS[type];
   return (
     <section aria-labelledby="kr-wr-tips" className="card stack kr-wr-tips">

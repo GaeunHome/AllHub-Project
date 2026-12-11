@@ -9,7 +9,7 @@ import { CardHeader } from "./page-header";
 import { useToast } from "./toast";
 import { placeToastLayer } from "./toast-layer";
 
-export type DialogSize = "sm" | "md" | "lg" | "full";
+type DialogSize = "sm" | "md" | "lg" | "full";
 
 type DialogCommon = {
   open: boolean;

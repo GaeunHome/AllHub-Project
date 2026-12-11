@@ -22,7 +22,7 @@ export const MERGED_ROWS_PER_HOUR = 200;
 const MANY_IPS = "多個 IP";
 
 export type AuditActor = { id: string | null; name: string; ip: string };
-export type AuditEntry = { module: string; action: string; outcome?: AuditOutcome; target?: string | null; detail?: string | null };
+type AuditEntry = { module: string; action: string; outcome?: AuditOutcome; target?: string | null; detail?: string | null };
 
 /** 現在是誰 從哪個 IP 動作開始前呼叫 刪除帳號之後就讀不到了 */
 export async function auditActor(): Promise<AuditActor> {

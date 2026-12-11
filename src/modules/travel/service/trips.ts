@@ -14,7 +14,7 @@ import { isJoinToken, joinPath } from "./join-link";
 
 // userId 一律是登入者 網址與表單送來的 id 只決定操作哪一趟
 
-export type TripInput = { title: string; destination: string; startDate: string; endDate: string };
+type TripInput = { title: string; destination: string; startDate: string; endDate: string };
 export type TripSummary = { id: number; title: string; destination: string | null; startDate: string; endDate: string; memberCount: number };
 export type TripMember = { id: string; username: string; name: string; avatar: string | null };
 export type TripItem = Omit<typeof travelItems.$inferSelect, "createdAt" | "updatedAt">;
@@ -170,7 +170,7 @@ export async function setJoinLink(userId: string, tripId: number, open: boolean)
   });
 }
 
-export type JoinPreview = Pick<TripSummary, "title" | "destination" | "startDate" | "endDate"> & { alreadyMember: boolean };
+type JoinPreview = Pick<TripSummary, "title" | "destination" | "startDate" | "endDate"> & { alreadyMember: boolean };
 
 /** 連結不對 撤銷了或旅程不在都回 null 看不出是哪一種 */
 export async function joinPreview(userId: string, tripId: number, token: string): Promise<JoinPreview | null> {

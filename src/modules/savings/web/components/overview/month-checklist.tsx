@@ -21,7 +21,7 @@ const ACTION_LABELS: Record<PendingAction, string> = { bill: "填帳單", pay: "
 
 const FINISHED: readonly ChecklistState[] = ["done", "auto-done", "skipped"];
 
-export type MonthChecklistProps = {
+type MonthChecklistProps = {
   rows: ChecklistRow[];
   /** 繳卡費能選的存款帳戶 */
   payFromAccounts: AccountOption[];

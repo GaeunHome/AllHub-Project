@@ -46,7 +46,7 @@ import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestm
 export type TransactionFields = { kind: string; accountId: string; counterAccountId: string; categoryId: string; amount: string; date: string; settleDate?: string; note: string };
 
 /** actual 存款填餘額 沒有持股的投資帳戶填市值 */
-export type BalanceFields = { accountId: string; actual: string };
+type BalanceFields = { accountId: string; actual: string };
 
 /** ruleId 與 period 是從待處理確認薪水那一期時帶的 YYYY-MM 臨時的獎金不帶 */
 export type SalaryFields = {

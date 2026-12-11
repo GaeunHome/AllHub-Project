@@ -7,7 +7,7 @@ import { FormButtons } from "../ui/form-buttons";
 import { FormFeedback } from "../ui/form-message";
 import { Icon } from "../ui/icon";
 import { createInviteAction } from "./actions";
-import { CreatedLinkDialog, submitLink, useCreatedLink, type CreatedLink, type CreatedLinkDialogProps, type LinkCopy } from "./created-link";
+import { CreatedLinkDialog, useCreatedLink, type CreatedLinkDialogProps, type LinkCopy } from "./created-link";
 
 // legend 預設壓在 fieldset 邊框上又不吃 gap 浮動後才跟一般標籤一樣排
 const LEGEND_CLASS = "field-label float-left";
@@ -16,11 +16,6 @@ const LEGEND_CLASS = "field-label float-left";
 const CLOSED_MESSAGE = "已建立邀請連結，可以在清單裡撤銷";
 
 const INVITE_LINK_COPY: LinkCopy = { title: "邀請連結已建立", icon: "link", label: "邀請連結", footnote: "請用私訊傳給對方，不要貼在公開的地方。" };
-
-/** 資料庫只存雜湊 完整連結只在建立的回應裡出現一次 */
-export function submitInvite(onCreated: (created: CreatedLink) => void) {
-  return submitLink(createInviteAction, onCreated);
-}
 
 /**
  * 管理頁頁首的按鈕打開視窗填表單 清單在下面的邀請連結卡片

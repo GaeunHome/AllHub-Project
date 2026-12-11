@@ -30,7 +30,7 @@ export async function loadAccounts(userId: string, now: Date, { quotes: withQuot
 }
 
 /** 總覽的待處理與首頁卡片的幾筆從同一份算 才不會對不上 */
-export async function loadPending(userId: string, now: Date) {
+async function loadPending(userId: string, now: Date) {
   const [{ input, state }, rules, categories] = await Promise.all([loadAccounts(userId, now), cachedRecurring(userId), cachedCategories(userId)]);
   const items = pendingItems(rules, [...state.bills.values()], input.today, { accounts: input.accounts, categories, holdings: input.holdings });
   return { input, state, rules, categories, items };

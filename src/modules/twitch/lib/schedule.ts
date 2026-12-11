@@ -5,9 +5,9 @@ import { formatTaipeiHourMinute, formatTaipeiMonthDay, formatTaipeiShortDate, fo
 // 時間存 UTC 的 ISO 字串 畫面一律換成台北時間
 
 /** 詳情最多列幾次 */
-export const SEGMENTS_SHOWN = 5;
+const SEGMENTS_SHOWN = 5;
 
-export type ScheduleSegment = { start: string; end: string | null; title: string | null; category: string | null };
+type ScheduleSegment = { start: string; end: string | null; title: string | null; category: string | null };
 export type StreamSchedule = { segments: ScheduleSegment[]; vacation: { start: string; end: string } | null };
 
 function isoOf(value: unknown): string | null {

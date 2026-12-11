@@ -204,7 +204,7 @@ export async function handleVerification(request: Verification): Promise<string 
   return request.challenge;
 }
 
-export type FeedOptions = {
+type FeedOptions = {
   /** 確認 Shorts 與通知延到回應之後 route 傳 after 進來 預設立即執行 */
   defer?: (task: () => Promise<void>) => void;
 };

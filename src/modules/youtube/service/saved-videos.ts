@@ -35,7 +35,7 @@ async function storedSnapshot(userId: string, videoId: string): Promise<VideoSna
   return { title: translation?.title ?? followed?.title ?? null, channelTitle: followed?.channelTitle ?? null };
 }
 
-export type KeepOptions = {
+type KeepOptions = {
   /** true 是手動保留 false 是按過翻譯時自動加入 */
   pinned: boolean;
   /**
@@ -57,7 +57,7 @@ async function snapshotOf(userId: string, videoId: string, lookup: KeepOptions["
 }
 
 /** saved 是新加入或更新了時間 full 是滿了又都是手動保留的 沒有寫入 */
-export type KeepResult = "saved" | "full";
+type KeepResult = "saved" | "full";
 
 /** 已經在清單裡就更新時間 手動保留時改成手動 滿了先擠掉最舊的自動項目 都是手動就不寫 */
 export async function keepVideo(userId: string, input: string, { pinned, lookup }: KeepOptions): Promise<KeepResult> {

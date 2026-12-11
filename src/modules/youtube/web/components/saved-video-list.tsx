@@ -6,7 +6,7 @@ import { Icon } from "@/core/ui/icon";
 import { matchesQuery } from "../saved-filter";
 
 /** text 是篩選用的標題與頻道名稱 card 由伺服器算繪好傳進來 */
-export type SavedItem = { id: string; text: string; card: ReactNode };
+type SavedItem = { id: string; text: string; card: ReactNode };
 
 /** 最多 15 部 搜尋只在瀏覽器裡篩選 不必再問伺服器 移除後焦點落在清單外框 */
 export function SavedVideoList({ items, limit }: { items: SavedItem[]; limit: number }) {

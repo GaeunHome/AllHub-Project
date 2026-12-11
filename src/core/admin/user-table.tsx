@@ -29,7 +29,7 @@ export type UserRow = {
 /** 跟面板並排的寬度 比這窄時面板自己佔一頁 */
 export const SIDE_BY_SIDE = "(min-width: 64rem)";
 
-export const userHref = (id: string) => `/admin?user=${id}`;
+const userHref = (id: string) => `/admin?user=${id}`;
 
 // 從表格點進來的才把焦點移進面板 直接打開網址或重新整理時不搶焦點
 let openedFromList = false;

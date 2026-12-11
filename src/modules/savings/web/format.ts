@@ -23,14 +23,6 @@ export function formatSignedPercent(percent: number): string {
   return percent > 0 ? `+${fixed}%` : `${fixed}%`;
 }
 
-/**
- * 損益加上相對成本的百分比 成本是 0 時不寫百分比
- * 括號用半形 靠右對齊時一欄的數字才排得齊 中間不換行
- */
-export function profitText(profit: number, percent: number | null): string {
-  return percent === null ? formatSignedTwd(profit) : `${formatSignedTwd(profit)} (${formatSignedPercent(percent)})`;
-}
-
 export const formatShares = (shares: number) => `${formatNumber(shares)} 股`;
 
 /** 股價存成整數的分 例如 $258.70 */

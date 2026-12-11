@@ -14,7 +14,7 @@ import { krdictSearchUrl, subtitleWords, type AddStatus, type LookupEntry, type 
 type Lookup = { word: string } & ({ status: "loading" } | { status: "done"; entries: LookupEntry[] } | { status: "failed" });
 
 /** 加進單字複習的按鈕 idle 是還沒按 adding 是送出中 */
-export type AddState = "idle" | "adding" | AddStatus;
+type AddState = "idle" | "adding" | AddStatus;
 
 async function readJson<T>(response: Response | null): Promise<T | null> {
   if (!response?.ok) return null;

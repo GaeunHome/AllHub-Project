@@ -11,7 +11,7 @@ export function claimKey(...parts: Array<string | number>): string {
 }
 
 /** 放掉認領也失敗時寫的 log 例如 module 是 starrail what 是放掉通知的認領失敗 */
-export type ReleaseLog = { module: string; what: string };
+type ReleaseLog = { module: string; what: string };
 
 /**
  * 給自己用條件式 update 認領的 寄不出去就 release 退回
@@ -31,7 +31,7 @@ export async function sendOrRelease<T>(send: () => Promise<T>, release: () => Pr
 }
 
 /** scope 照 claimOnce 的慣例 模組 id 加冒號再加種類 例如 starrail:daily */
-export type OnceOptions = { scope: string; now: Date; log: ReleaseLog };
+type OnceOptions = { scope: string; now: Date; log: ReleaseLog };
 
 /**
  * 認領到才 send 寄不出去就放掉並丟出原本的錯誤
@@ -44,7 +44,7 @@ export async function sendOnce({ scope, key, now, log }: OnceOptions & { key: st
 }
 
 /** sent 寄出 already 這一輪之前就認領過 failed 是出錯時還沒寄到的 */
-export type OnceBatch<T> = { sent: T[]; already: T[]; failed: T[] } & ({ ok: true } | { ok: false; error: unknown });
+type OnceBatch<T> = { sent: T[]; already: T[]; failed: T[] } & ({ ok: true } | { ok: false; error: unknown });
 
 /**
  * 各自認領 認領到的一起寄 出錯時放掉這次認領到的

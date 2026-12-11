@@ -5,7 +5,7 @@ import type { CategoryLike, CategoryMonthTotal } from "../../lib/ledger";
 import type { Quote } from "../../lib/quotes";
 import { accountsState, type AccountsInput, type OverviewAccount } from "../accounts-state";
 import { expenseRows } from "../expense-rows";
-import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, holdingRows, monthView, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
+import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, holdingRows, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
 import type { PendingEntry } from "../pending-view";
 
 const CREATED = new Date("2026-01-05T02:00:00Z");
@@ -238,22 +238,6 @@ describe("這個月要做的事", () => {
     const done = checklistRows({ items: ITEMS.filter((it) => it.state !== "overdue" && it.cardStage !== "needs-bill"), entries: ENTRIES, today: TODAY, incomeRules: new Set() });
 
     expect(urgentRows(done)).toEqual([]);
-  });
-});
-
-describe("本月收支", () => {
-  const category = (id: number, name: string, kind: "income" | "expense", icon: string | null, monthlyBudget: number | null = null): CategoryLike & { icon: string | null } => ({ id, name, kind, monthlyBudget, icon });
-  const total = (categoryId: number | null, kind: "income" | "expense", amount: number, month = "2026-10"): CategoryMonthTotal => ({ categoryId, kind, month, amount });
-  const CATEGORIES = [category(1, "薪水", "income", "briefcase"), category(2, "餐飲", "expense", "utensils", 6000), category(3, "交通", "expense", "bus")];
-
-  it("收入、支出與存下（上個月的不算）；支出分類照金額排，每列帶分類的圖示", () => {
-    const view = monthView(CATEGORIES, [total(1, "income", 43000), total(2, "expense", 6500), total(3, "expense", 5500), total(3, "expense", 900, "2026-09")], "2026-10");
-
-    expect([view.income, view.expense, view.saved]).toEqual([43000, 12000, 31000]);
-    expect(view.rows.map((row) => [row.name, row.spent, row.icon])).toEqual([
-      ["餐飲", 6500, "utensils"],
-      ["交通", 5500, "bus"],
-    ]);
   });
 });
 

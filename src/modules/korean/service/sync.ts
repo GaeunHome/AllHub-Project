@@ -32,10 +32,10 @@ export type ProgressEntry = { item: string; score: number; at: string };
 /** 回給瀏覽器的卡片狀態 時間是 ISO 字串 */
 export type SyncedCard = { card: string; state: CardStage; step: number; intervalDays: number; ease: number; reps: number; lapses: number; dueAt: string };
 
-export type ProgressResult = { saved: number; skipped: number; rejected: number };
+type ProgressResult = { saved: number; skipped: number; rejected: number };
 
 /** scheduled 是這一批第一次及格 排進文法複習的課數 */
-export type SyncResult = { saved: number; skipped: number; rejected: number; cards: SyncedCard[]; progress: ProgressResult; scheduled: number; serverTime: string };
+type SyncResult = { saved: number; skipped: number; rejected: number; cards: SyncedCard[]; progress: ProgressResult; scheduled: number; serverTime: string };
 
 
 type Row = CardState & { lastReviewedAt: Date };

@@ -23,7 +23,7 @@ export type LookupEntry = {
   inReview: boolean;
 };
 
-export type LookupResult = { word: string; entries: LookupEntry[] };
+type LookupResult = { word: string; entries: LookupEntry[] };
 
 export async function lookupWord(userId: string, query: string): Promise<LookupResult> {
   const word = cleanWord(query);
@@ -53,7 +53,7 @@ export async function lookupWord(userId: string, query: string): Promise<LookupR
 }
 
 /** unknown 是不認得的卡 只收詞庫裡沒拿掉的單字 文法卡不行 */
-export type AddResult = "added" | "exists" | "unknown";
+type AddResult = "added" | "exists" | "unknown";
 
 // 沒作答過 之後送來的作答都要收 瀏覽器的時鐘比伺服器慢也不會被當成重送
 const NEVER_REVIEWED = new Date(0);
