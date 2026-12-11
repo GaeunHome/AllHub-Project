@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coreUsers } from "@/core/db/schema";
-import { insertTestUser, setupTestDb, type TestDb } from "@/dev/test-db";
+import { insertTestUser, logQueries, setupTestDb, type TestDb } from "@/dev/test-db";
 import { stubCoreEnv } from "@/dev/test-env";
 import { mocksOf } from "@/dev/test-helpers";
 import { youtubeAiKeys, youtubeSettings, youtubeTranslations, youtubeVideos } from "../../data/schema";
@@ -738,5 +738,40 @@ describe("續翻的同意只算觀看者看到的那一份", () => {
 
     expect(progress).toMatchObject({ status: "done", done: 60 });
     expect(await seenInstance()).toBe(seen);
+  });
+});
+
+describe("續翻的資料庫流量：整份字幕只在拿到鎖時讀一次", () => {
+  /** 回傳的欄位直接列出整份字幕 source_cues 的 SQL 包在函式裡的不算 */
+  const cueReads = (queries: string[]) =>
+    queries.filter((sql) => {
+      const columns = /^select ([\s\S]*?) from /.exec(sql)?.[1] ?? / returning ([\s\S]*)$/.exec(sql)?.[1] ?? "";
+      return /(?:^|, )(?:"youtube_translations"\.)?"source_cues"(?:,|$)/.test(columns);
+    });
+
+  beforeEach(async () => {
+    await startTranslation(VIDEO);
+  });
+
+  it("觀看中每批呼叫一次：字幕只隨著拿鎖讀回來一次，進度照樣正確", async () => {
+    const queries = logQueries(getDb());
+
+    expect(await continueTranslation(VIDEO, { now, positionMs: 0 })).toMatchObject({ status: "queued", done: 10, total: 130 });
+    expect(cueReads(queries)).toHaveLength(1);
+  });
+
+  it("別人正在翻（busy）：不另外重讀整份字幕（拿鎖的那句沒寫到就不會傳回）", async () => {
+    await getDb().update(youtubeTranslations).set({ status: "running", updatedAt: new Date(clock - 10_000) });
+    const queries = logQueries(getDb());
+
+    expect(await continueTranslation(VIDEO, { now })).toMatchObject({ status: "running", busy: true, done: 0, total: 130 });
+    expect(cueReads(queries)).toHaveLength(1);
+  });
+
+  it("翻完：回傳的進度跟資料庫裡的一樣", async () => {
+    const progress = await continueTranslation(VIDEO, { now });
+
+    const [row] = await testDb.select().from(youtubeTranslations);
+    expect(progress).toEqual({ status: "done", done: 130, total: 130, error: null, translated: row.translated });
   });
 });

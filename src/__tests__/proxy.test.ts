@@ -21,12 +21,12 @@ describe("proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("要登入的圖（場景圖、城市照片、插圖）登入後讓瀏覽器留一天，重新整理時不用一張張問；頁面不加", async () => {
+  it("要登入的圖（場景圖、城市照片、插圖）登入後讓瀏覽器留一週（跟圖示一樣），重新整理時不用一張張問；頁面不加", async () => {
     const token = await signSession({ userId: "6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f", version: 1 }, SECRET);
 
     for (const path of ["/images/scenes/weather-clear-day.svg", "/illustrations/finance/empty.svg"]) {
       const cache = (await proxy(requestWith(token, path))).headers.get("cache-control");
-      expect(cache, path).toMatch(/^private, max-age=86400/);
+      expect(cache, path).toMatch(/^private, max-age=604800\b/);
     }
     expect((await proxy(requestWith(token, "/savings"))).headers.get("cache-control")).toBeNull();
   });

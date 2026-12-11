@@ -148,7 +148,7 @@ curl -X POST http://localhost:3000/api/youtube/websub -H "Content-Type: applicat
 - **CI 的順序**：`ci.yml` 的測試分成三份（`vitest run --shard=1/3` 這樣），跟 lint → build → typecheck 全部同時跑，各自最多 15 分鐘（公開 repo 的 Actions 不計分鐘，上限只是避免卡住的工作掛很久）。`typecheck` 要用 build 產生的 `.next/types`，所以本機也要先 build。
 - **在瀏覽器裡測試**：一律用 `next dev` 加上 `npm run mock:external` 與 `DEV_EXTERNAL_ORIGIN`。
   - `next start` 會忽略 `DEV_EXTERNAL_ORIGIN`，只能用來測不會對外連線的流程：登入、沒有持股的理財、通知頁、帳號頁。首頁的卡片會讀直播狀態、頻道頭像、即時便箋、股價、天氣與警特報，只有還沒追蹤、沒連結帳號、沒有持股、沒選縣市的使用者才不會對外；新增持股、有持股的投資頁（股價）、`starrail:stamina`、`starrail:redeem`、`weather:rain`、`weather:warnings` 也都會對外。
-  - 可見的分頁大約每 10 秒向 `/api/notifications` 輪詢一次（背景分頁每 60 秒），模擬開台或新影片後最多等 10 秒，提示卡片就會出現。
+  - 可見的分頁大約每 10 秒向 `/api/notifications` 輪詢一次（背景分頁每 60 秒），模擬開台或新影片後最多等 10 秒，提示卡片就會出現。同一個瀏覽器開好幾個分頁時，其他分頁用轉來的結果，不一定每個分頁都會送出請求。
 - **自動化測試觀看頁**：要先注入假的 `window.YT.Player`，否則瀏覽器會向 youtube.com 載入播放器。細節見 `.claude/rules/testing.md`。
 - **自動化點按**：用 Chrome DevTools Protocol 的 `Input.dispatchMouseEvent`（手機用 `Input.dispatchTouchEvent`）模擬真的滑鼠與手指，不要用 `element.click()`：它不經過命中測試、也不發 pointerdown，測不出「按下就把選單收起來」這類問題。
 - **自動化的分頁**：用 CDP 的 `Target.createTarget` 開新分頁、再 `Page.bringToFront`，不要用 Chrome 啟動時的 about:blank 分頁：它算是藏起來的分頁，`requestAnimationFrame` 不跑、彈出視窗關閉的事件也收不到。

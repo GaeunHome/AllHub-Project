@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/core/auth/session";
 
-/** 要登入才讀得到的圖 檔名沒有雜湊 瀏覽器先用一天 重新整理時不用一張張問 */
+/** 要登入才讀得到的圖 檔名沒有雜湊 瀏覽器先用一週 跟圖示一樣 重新整理時不用一張張問 */
 const PRIVATE_ASSETS = /^\/(?:images|illustrations)\//;
-const PRIVATE_ASSET_CACHE = "private, max-age=86400, stale-while-revalidate=604800";
+const PRIVATE_ASSET_CACHE = "private, max-age=604800, stale-while-revalidate=86400";
 
 /**
  * 只驗簽章與期限 不查資料庫才能在 edge 執行
