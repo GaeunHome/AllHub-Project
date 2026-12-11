@@ -218,10 +218,30 @@ export type TranslationView = Pick<YoutubeTranslation, "id" | "title" | "status"
   instance: string;
 };
 
-export function progressOf(row: Pick<YoutubeTranslation, "status" | "translated" | "sourceCues" | "error">, busy = false): Progress {
+/** 算進度只要字幕的句數 不必讀整份字幕 */
+type ProgressSource = Pick<YoutubeTranslation, "status" | "translated" | "error"> & { total: number };
+
+function progressFrom({ status, translated, error, total }: ProgressSource, busy = false): Progress {
   // 觀看中會從播放位置跳著翻 已翻句數要直接數
-  const done = row.translated.filter((t) => t !== null).length;
-  return { status: row.status, done, total: row.sourceCues.length, error: row.error, translated: row.translated, ...(busy ? { busy } : {}) };
+  const done = translated.filter((t) => t !== null).length;
+  return { status, done, total, error, translated, ...(busy ? { busy } : {}) };
+}
+
+export function progressOf(row: Pick<YoutubeTranslation, "status" | "translated" | "sourceCues" | "error">, busy = false): Progress {
+  return progressFrom({ ...row, total: row.sourceCues.length }, busy);
+}
+
+/**
+ * 續翻先看狀態與進度 整份字幕等拿到鎖才讀
+ * 觀看中每批都會呼叫一次 字幕很長時省下資料庫的流量
+ */
+async function translationState(videoId: string) {
+  const { id, createdAt, status, error, translated, sourceCues } = youtubeTranslations;
+  const [row] = await db()
+    .select({ id, createdAt, status, error, translated, total: sql<number>`jsonb_array_length(${sourceCues})`.mapWith(Number) })
+    .from(youtubeTranslations)
+    .where(eq(youtubeTranslations.videoId, videoId));
+  return row;
 }
 
 /** 字幕內容的問題換誰的 Key 翻都一樣 所以才把共用的那一列標成失敗 按鈕是重試 */
@@ -267,13 +287,13 @@ export async function continueTranslation(
   { budgetMs = DEFAULT_BUDGET_MS, now = Date.now, positionMs, instance }: ContinueOptions = {},
 ): Promise<Progress> {
   const videoId = videoIdFromInput(input);
-  const existing = await getTranslation(videoId);
+  const existing = await translationState(videoId);
   if (!existing) throw new TranslationUserError("這支影片還沒開始翻譯");
-  const isOther = (row: YoutubeTranslation) => instance !== undefined && translationInstance(row) !== instance;
+  const isOther = (row: Pick<YoutubeTranslation, "id" | "createdAt">) => instance !== undefined && translationInstance(row) !== instance;
   /** 換了一份 回報目前狀態讓觀看頁重新讀取 再問一次要不要用他的 Key */
-  const changed = async (): Promise<Progress> => ({ ...progressOf((await getTranslation(videoId)) ?? existing), changed: true });
+  const changed = async (): Promise<Progress> => ({ ...progressFrom((await translationState(videoId)) ?? existing), changed: true });
   if (isOther(existing)) return changed();
-  if (existing.status === "done" || existing.status === "failed") return progressOf(existing);
+  if (existing.status === "done" || existing.status === "failed") return progressFrom(existing);
 
   const { ai, glossary: own } = await currentAi(userId);
   const started = now();
@@ -291,9 +311,10 @@ export async function continueTranslation(
       ),
     )
     .returning();
-  /** 別人正在翻或鎖被拿走了 這次沒做事 回報目前狀態 */
-  const busy = async () => progressOf((await getTranslation(videoId)) ?? existing, true);
-  if (!row) return busy();
+  /** 鎖被拿走了 這次沒做事 回報對方寫的狀態 */
+  const busy = async () => progressFrom((await translationState(videoId)) ?? existing, true);
+  // 別人正在翻 回報剛才讀到的狀態 不再讀一次
+  if (!row) return progressFrom(existing, true);
 
   // 只在仍持有鎖時寫入 同時更新心跳
   const writeOwned = (values: Partial<typeof youtubeTranslations.$inferInsert>) =>
@@ -358,6 +379,7 @@ export async function continueTranslation(
   }
 
   // 釋放鎖 寫不進去代表剛好被別人換掉 以對方的狀態為準
-  const [saved] = await writeOwned({ ...outcome, lockId: null }).returning();
-  return saved ? progressOf(saved) : busy();
+  // 鎖一直在自己手上 資料庫裡的譯文就是記憶體裡這份 不必整列讀回來
+  const [saved] = await writeOwned({ ...outcome, lockId: null }).returning({ status: youtubeTranslations.status, error: youtubeTranslations.error });
+  return saved ? progressFrom({ ...saved, translated, total: row.sourceCues.length }) : busy();
 }

@@ -7,7 +7,7 @@ import { announceFresh } from "./announce";
 import { chime, unlockOnGesture } from "./chime";
 import { linkTarget } from "./links";
 import type { NotificationModule } from "./notification-summary";
-import { keepSameFeed, startPoller, type PollResult } from "./poller";
+import { keepSameFeed, openFeedChannel, startPoller, type PollResult } from "./poller";
 import { NotificationToasts } from "./toasts";
 import { EMPTY_FEED, type NotificationFeed, type NotificationItem } from "./types";
 
@@ -39,7 +39,9 @@ async function loadFeed(signal: AbortSignal): Promise<PollResult> {
   const response = await fetch(API, { cache: "no-store", redirect: "manual", signal, headers: { Accept: "application/json" } });
   if (response.status === 401 || response.type === "opaqueredirect") return { status: "unauthorized" };
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return { status: "ok", feed: (await response.json()) as NotificationFeed };
+  // 標已讀的回應沒有 viewer 拿掉後兩邊的內容才比得出一樣
+  const { viewer, ...feed } = (await response.json()) as NotificationFeed & { viewer?: string };
+  return { status: "ok", feed, viewer };
 }
 
 async function postMark(body: { action: "read"; ids: number[] } | { action: "read-all"; module?: string }): Promise<NotificationFeed | null> {
@@ -135,12 +137,15 @@ export function NotificationCenter({ modules, children }: { modules: Notificatio
       if (fresh.some((item) => modulesRef.current.get(item.module)?.href === path)) routerRef.current.refresh();
     };
 
+    // 開好幾個分頁時 一個分頁讀到就轉給其他分頁 各自不必每一輪都問伺服器
+    const channel = openFeedChannel();
     const poller = startPoller({
       load: loadFeed,
       onFeed,
       // session 失效時重新整理 SessionGuard 會把這個分頁導回登入頁
       onUnauthorized: () => routerRef.current.refresh(),
       isHidden: () => document.visibilityState === "hidden",
+      channel,
     });
     const onVisibility = () => poller.visibilityChanged();
     const onWake = () => poller.refresh();
@@ -149,6 +154,7 @@ export function NotificationCenter({ modules, children }: { modules: Notificatio
     window.addEventListener("online", onWake);
     return () => {
       poller.stop();
+      channel?.close();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onWake);
       window.removeEventListener("online", onWake);

@@ -61,6 +61,13 @@ describe("GET /api/notifications（輪詢用）", () => {
     expect(body.recent[0]).toMatchObject({ module: "youtube", read: false });
   });
 
+  it("帶著登入者是誰（viewer）：分頁之間轉送輪詢結果時靠它認人，同一個瀏覽器換人登入不會收下別人的", async () => {
+    expect((await (await GET()).json()).viewer).toBe(TEST_SESSION.id);
+
+    currentSession.mockResolvedValue(OTHER_SESSION);
+    expect((await (await GET()).json()).viewer).toBe(OTHER_SESSION.id);
+  });
+
   it("被關掉的模組的通知看不到：未讀數與最近通知都拿掉，資料庫裡留著", async () => {
     await seed(2, "twitch");
     await seed(1, "savings");
