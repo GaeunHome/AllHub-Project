@@ -46,7 +46,7 @@ export function SharesField({ name = "shares", label = "股數", defaultValue, a
         defaultValue={defaultValue ?? undefined}
         data-autofocus={autoFocus || undefined}
         aria-describedby={hint ? `${id}-hint` : describedBy}
-        className="input text-right font-semibold tabular-nums"
+        className="input text-right font-semibold fin-num tabular-nums"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-ink">
@@ -132,12 +132,12 @@ export function SplitHoldingForm({ holding, onDone, onCancel }: { holding: Holdi
             value={ratio}
             onChange={(event) => setRatio(event.target.value)}
             data-autofocus
-            className="input w-24 text-center text-lg font-semibold tabular-nums"
+            className="input w-24 text-center text-lg font-semibold fin-num tabular-nums"
           />
           <span aria-hidden>{split ? "股" : "股併成 1 股"}</span>
         </div>
       </div>
-      <dl aria-live="polite" className="panel grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-ink tabular-nums">
+      <dl aria-live="polite" className="panel grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-ink fin-num tabular-nums">
         <SplitRow label="股數" before={preview.shares} after={preview.after?.shares} />
         <SplitRow label="均價" before={preview.average ?? "—"} after={preview.after ? (preview.after.average ?? "—") : undefined} />
         <SplitRow label="總成本" before={formatTwd(holding.cost)} after="不變" />

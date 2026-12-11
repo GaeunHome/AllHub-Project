@@ -1,4 +1,4 @@
-/* 理財 插圖 照片橫幅 分頁 區段標題與圖示 由 globals.css 照順序接在 savings.css 後面引入 */
+/* 理財 插圖 標題列 分頁 報價列 區段標題與圖示 由 globals.css 照順序接在 savings.css 後面引入 */
 
 /* 理財的插圖 原圖的顏色換成網站的 深色模式另外一組 來源見 public/illustrations/LICENSE.md */
 .fin-illustration {
@@ -23,97 +23,179 @@
   }
 }
 
-/* 站長選的藍綠 底色與字色在 theme.css 這裡是只有理財有的樣子 */
+/* 盤後看盤風格 底色與字色在 theme.css 這裡是只有理財有的樣子 */
 
-/* 照片橫幅 站長同意的樣稿 左邊是標題與總資產 右邊是常用動作 手機上動作排到下面 */
-/* 外圈一條淡淡的白線 畫在圖的上面 */
-.fin-banner {
-  @apply grid min-h-36 items-end gap-x-8 gap-y-5 p-5 sm:px-8 sm:py-7 lg:grid-cols-[minmax(0,1fr)_auto];
-  outline: 1px solid rgb(255 255 255 / 0.18);
-  outline-offset: -1px;
+/* 標題列 理財與日期 分頁 常用動作排成一列 窄的時候分頁換到下一行 */
+.fin-head {
+  @apply flex flex-wrap items-center gap-x-5 gap-y-3;
 }
-/* 有總資產或總市值時拉高 數字是主角 骨架也標著 串流進來時不會跳 */
-.fin-banner:has(.fin-hero) {
-  @apply lg:min-h-72;
+.fin-title {
+  @apply flex items-baseline gap-3;
 }
-.fin-banner .scene-image {
-  object-position: center 62%;
+.fin-title > h1 {
+  @apply text-xl font-bold tracking-tight;
+  color: var(--ink);
 }
-/* 照片的天空很亮 左邊用海軍藍壓得比場景圖深 淺色深色同一層 */
-.fin-banner .scene-scrim {
-  background: linear-gradient(90deg, rgb(15 23 42 / 0.88) 0%, rgb(15 23 42 / 0.6) 45%, rgb(15 23 42 / 0.1) 80%);
-}
-.fin-banner-rule {
-  width: 1.75rem;
-  height: 1px;
-  background-color: #93c5fd;
-}
-/* 沒有大數字的分頁標題大一點 有大數字時縮成數字上面的一行小字 */
-.fin-banner-title {
-  @apply text-2xl font-bold tracking-tight sm:text-3xl;
-}
-.fin-banner:has(.fin-hero) .fin-banner-title {
-  @apply text-sm font-semibold tracking-wider;
-}
-.fin-banner-actions {
-  @apply min-w-0 lg:w-48;
-}
-/* 照片上的次要按鈕是半透明的玻璃 字寫死白色 */
-.fin-glass {
-  border-color: rgb(255 255 255 / 0.32);
-  color: #fff;
-  background-color: rgb(255 255 255 / 0.12);
-  backdrop-filter: blur(6px);
-}
-.fin-glass:hover:not(:disabled, [aria-disabled="true"]),
-.fin-glass[aria-expanded="true"] {
-  background-color: rgb(255 255 255 / 0.24);
-}
-/* 大數字下面一排小格 半透明的玻璃 */
-.fin-banner-fact {
-  border: 1px solid rgb(255 255 255 / 0.2);
-  background-color: rgb(255 255 255 / 0.12);
-  backdrop-filter: blur(6px);
-}
-/* 手機捲動時每個模糊的格子都要重算 觸控裝置改成深一點的半透明 不模糊也蓋得住後面的照片 */
-@media (pointer: coarse) {
-  .fin-glass,
-  .fin-banner-fact {
-    background-image: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12));
-    background-color: rgb(15 23 42 / 0.35);
-    backdrop-filter: none;
-  }
+.fin-head-actions {
+  @apply ml-auto min-w-0;
 }
 
-/* 底線式的分頁 目前這一頁是強調色 線畫在框裡 橫向捲動時才不會被切掉 */
+/* 分頁是一排小按鈕 目前這一頁是強調色的底 */
 .fin-tabs {
-  box-shadow: inset 0 -1px 0 var(--line);
+  @apply gap-0.5 rounded-md p-0.5;
+  border: 1px solid var(--line);
+  background-color: var(--surface);
 }
 .fin-tab {
-  @apply inline-flex min-h-11 items-center px-4 font-semibold whitespace-nowrap;
+  @apply inline-flex min-h-9 items-center rounded px-2.5 text-sm font-semibold whitespace-nowrap sm:px-3.5;
   color: var(--ink-soft);
   transition:
     color 150ms ease,
-    box-shadow 150ms ease;
+    background-color 150ms ease;
 }
 .fin-tab:hover {
   color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--line-strong);
+  background-color: var(--surface-muted);
 }
 .fin-tab[aria-current] {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--fin-accent);
+  color: var(--on-brand);
+  background-color: var(--brand);
 }
 
-/* 區段標題前面一顆小菱形 */
-.fin-heading > h2::before {
+/* 報價列 格子之間的細線是外框的底色從 1px 的間隔透出來 */
+/* 手機兩欄 第一格整列 寬螢幕排成一列 第一格比較寬 */
+.fin-quotes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--line);
+}
+@media (width >= 64rem) {
+  .fin-quotes {
+    grid-template-columns: minmax(0, 1.6fr);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+/* 沒有主角的一排 例如每月固定 每格一樣寬 */
+@media (width >= 64rem) {
+  .fin-quotes-even {
+    grid-template-columns: none;
+  }
+}
+.fin-quote {
+  @apply flex min-w-0 flex-col gap-0.5 px-4 py-2.5;
+  background-color: var(--surface);
+}
+.fin-quote > dt {
+  @apply flex flex-wrap items-center gap-2 text-xs font-medium;
+  color: var(--ink-soft);
+}
+.fin-quote-value {
+  @apply text-xl font-semibold tabular-nums;
+  color: var(--ink);
+}
+.fin-quote-sub {
+  @apply text-xs font-medium tabular-nums;
+  color: var(--ink-soft);
+}
+/* 第一格是這一頁的主角 淡淡的強調色從左邊淡出 */
+.fin-quote-lead {
+  grid-column: 1 / -1;
+  background-image: linear-gradient(90deg, var(--accent-soft), transparent 70%);
+}
+.fin-quote-lead .fin-quote-value {
+  @apply text-3xl font-bold tracking-tight sm:text-4xl;
+}
+@media (width >= 64rem) {
+  .fin-quote-lead {
+    grid-column: auto;
+  }
+}
+
+/* 股票代號 首頁卡片照全站的灰 理財頁是淡淡的強調色 */
+.fin-ticker {
+  @apply rounded-md;
+  border-color: var(--line);
+  color: var(--ink);
+  background-color: var(--surface-muted);
+}
+.theme-savings .fin-ticker {
+  @apply rounded-sm;
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+}
+
+/* 漲跌照台股紅漲綠跌 警示是橙色 */
+.fin-up {
+  color: var(--fin-up);
+}
+.fin-down {
+  color: var(--fin-down);
+}
+.fin-warn {
+  color: var(--fin-warn);
+}
+
+/* 資料的日期與來源 小小的等寬字框 */
+.fin-tag {
+  @apply inline-flex items-center rounded-sm px-1.5 text-xs leading-4 font-semibold tabular-nums;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+}
+
+/* 面板與區段標題前面一條強調色的短線 */
+.fin-heading > h2::before,
+.theme-savings .card header > h2::before {
   content: "";
-  width: 0.5rem;
-  height: 0.5rem;
+  display: inline-block;
+  width: 3px;
+  height: 0.875em;
+  margin-right: 0.5rem;
   flex-shrink: 0;
-  rotate: 45deg;
+  vertical-align: -0.0625em;
   border-radius: 1px;
   background-color: var(--fin-accent);
+}
+.theme-savings .card header > h2 {
+  @apply text-base font-bold;
+}
+
+/* 共用的卡片 按鈕與欄位在理財頁收成小圓角的細框 數字一律等寬字 首頁卡片照全站的字 */
+.theme-savings .card {
+  @apply rounded-md p-4;
+}
+.theme-savings .panel {
+  @apply rounded;
+}
+/* 卡片內距變窄 撐滿左右的清單跟著收 不然最後一列會被切到 */
+.theme-savings .card-list {
+  @apply -mx-4;
+}
+.theme-savings .card-list:first-child {
+  @apply -mt-4;
+}
+.theme-savings .card-list:last-child {
+  @apply -mb-4;
+}
+.theme-savings .card-row {
+  @apply px-4;
+}
+.theme-savings :is(.btn-primary, .btn-secondary, .btn-danger, .btn-ghost, .input) {
+  @apply rounded-md;
+}
+.theme-savings .fin-num,
+.fin-quote-value,
+.fin-quote-sub,
+.fin-flow dd,
+.fin-ledger td,
+.fin-holding > span:not(.fin-holding-name, .fin-holding-actions) {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
 }
 
 /* 分類與帳戶類型的圓形圖示 理財頁是淡藍色 首頁卡片照全站的灰 */
@@ -126,12 +208,3 @@
   background-color: var(--accent-soft);
 }
 
-/* 主要按鈕是平的主色 照片上的記一筆多一層影子 才從照片上浮出來 */
-.fin-banner-button.btn-primary {
-  box-shadow: 0 8px 22px -12px rgb(0 0 0 / 0.6);
-}
-/* 一排重點數字裡要先處理的那一格 淡淡的主色 */
-.card.fin-attention {
-  border-color: var(--fin-accent-line);
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--brand) 9%, transparent), transparent);
-}

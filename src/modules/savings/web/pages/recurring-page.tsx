@@ -8,7 +8,7 @@ import { taipeiToday } from "../../lib/dates";
 import { accountBalances } from "../../lib/ledger";
 import { quoteSymbols } from "../../lib/quotes";
 import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
-import { KeyFiguresSkeleton } from "../components/dashboard/skeletons";
+import { FiguresSkeleton } from "../components/dashboard/skeletons";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
 import { OtherRecurringList } from "../components/recurring/other-recurring-list";
 import { RecurringFigureRow } from "../components/recurring/recurring-figures";
@@ -101,7 +101,7 @@ function SectionSkeleton({ rows }: { rows: number }) {
 function RecurringSkeleton() {
   return (
     <LoadingState label="載入每月固定…" className="page-stack">
-      <KeyFiguresSkeleton label={null} />
+      <FiguresSkeleton label={null} />
       <SectionSkeleton rows={1} />
       <SectionSkeleton rows={1} />
       <SectionSkeleton rows={3} />

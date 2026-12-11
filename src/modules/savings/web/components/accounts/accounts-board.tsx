@@ -130,9 +130,9 @@ function DepositCard({ card, context, payFromAccounts }: { card: DepositCardView
           </div>
           <Icon name="chevron-right" className="size-5 shrink-0 text-ink-soft" />
         </div>
-        <p className="text-3xl font-bold tracking-tight text-ink tabular-nums">{formatTwd(detail.balance)}</p>
+        <p className="text-3xl font-bold tracking-tight text-ink fin-num tabular-nums">{formatTwd(detail.balance)}</p>
         {card.settling.length > 0 && (
-          <ul aria-label="還沒交割" className="flex flex-col gap-0.5 text-sm text-ink tabular-nums">
+          <ul aria-label="還沒交割" className="flex flex-col gap-0.5 text-sm text-ink fin-num tabular-nums">
             {card.settling.map((item) => (
               <li key={item.date}>{settlingText(item)}</li>
             ))}
@@ -141,7 +141,7 @@ function DepositCard({ card, context, payFromAccounts }: { card: DepositCardView
         {detail.target && (
           <div className="flex flex-col gap-1.5">
             <Meter percent={detail.target.percent} />
-            <p className="text-sm text-ink-soft tabular-nums">
+            <p className="text-sm text-ink-soft fin-num tabular-nums">
               <span className="sr-only">目標：</span>
               {detail.target.reached ? `已達目標 ${formatTwd(detail.target.amount)}` : `${formatTwd(detail.balance)} / ${formatTwd(detail.target.amount)}`}
             </p>

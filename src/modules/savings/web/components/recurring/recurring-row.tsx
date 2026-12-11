@@ -80,9 +80,9 @@ export function RecurringRow({ row, leading, title, symbol, schedule, amountText
       </div>
       {/* 金額在前 報讀器先念多少錢 寬螢幕下一期排在金額左邊 */}
       <div className="col-start-2 row-start-1 flex flex-col items-end gap-0.5 text-right sm:col-start-3 lg:contents">
-        <span className={`font-semibold text-ink tabular-nums lg:col-start-5 lg:row-start-1 lg:text-right ${fade}`}>{amountText}</span>
+        <span className={`font-semibold text-ink fin-num tabular-nums lg:col-start-5 lg:row-start-1 lg:text-right ${fade}`}>{amountText}</span>
         {next.length > 0 && (
-          <span className="text-sm text-ink-soft tabular-nums lg:col-start-4 lg:row-start-1 lg:text-right lg:text-ink">
+          <span className="text-sm text-ink-soft fin-num tabular-nums lg:col-start-4 lg:row-start-1 lg:text-right lg:text-ink">
             <Lines lines={next} />
           </span>
         )}

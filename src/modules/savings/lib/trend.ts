@@ -66,3 +66,10 @@ export function assetTrend({ accounts, flows, days, snapshots, today, live }: As
       return { day, deposit: ledger.deposit, investment, total: ledger.deposit + investment, atCost: snapshot === undefined && ledger.investing };
     });
 }
+
+/** 報價列的比昨天 昨天的投資照成本算時比不出漲跌 不寫 */
+export function changeFromYesterday(points: readonly AssetTrendPoint[]): { total: number; investment: number } | null {
+  const [yesterday, today] = points.slice(-2);
+  if (!today || !yesterday || yesterday.atCost) return null;
+  return { total: today.total - yesterday.total, investment: today.investment - yesterday.investment };
+}

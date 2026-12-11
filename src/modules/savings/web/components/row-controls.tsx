@@ -45,7 +45,7 @@ export function ListRow({ title, detail, amount, badge, muted = false, trigger, 
         </span>
         {detail && <span className="text-sm break-words text-ink-soft">{detail}</span>}
       </span>
-      {amount !== undefined && amount !== null && <span className="shrink-0 text-right font-medium text-ink tabular-nums">{amount}</span>}
+      {amount !== undefined && amount !== null && <span className="shrink-0 text-right font-medium text-ink fin-num tabular-nums">{amount}</span>}
     </>
   );
   // 有 ⋮ 時右邊的內距交給選單 圖示才跟卡片內容的右緣對齊

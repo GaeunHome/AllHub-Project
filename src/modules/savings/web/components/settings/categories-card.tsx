@@ -104,7 +104,7 @@ function CategoryCard({ category, isFirst, isLast }: CategoryCardProps) {
         <IconTile name={categoryIconOf(category.icon, category.kind)} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold break-words text-ink">{category.name}</span>
-          {budget !== null && <span className="text-sm text-ink-soft tabular-nums">預算 {formatTwd(budget)}</span>}
+          {budget !== null && <span className="text-sm text-ink-soft fin-num tabular-nums">預算 {formatTwd(budget)}</span>}
         </span>
       </button>
       <div className="shrink-0 pr-3">

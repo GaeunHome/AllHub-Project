@@ -15,7 +15,7 @@ export function SectionHeading({ id, title, summary }: { id: string; title: Reac
 export function Sum({ label, amount }: { label: string; amount: number }) {
   return (
     <p className="text-ink-soft">
-      {label} <span className="font-semibold text-ink tabular-nums">{formatTwd(amount)}</span>
+      {label} <span className="font-semibold text-ink fin-num tabular-nums">{formatTwd(amount)}</span>
     </p>
   );
 }

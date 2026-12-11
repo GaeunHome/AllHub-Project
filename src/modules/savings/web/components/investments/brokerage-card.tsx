@@ -32,7 +32,8 @@ export function BrokerageCard({ brokerage, depositAccounts, payFromAccounts, tod
   const edit = useDialog();
   const headingId = `savings-brokerage-${brokerage.id}`;
   const hasHoldings = brokerage.holdings.length > 0;
-  const addTile = (
+  // 有持股時是表最下面的一顆小按鈕 沒有持股時是虛線的一格
+  const addHolding = (buttonClassName: string) => (
     <DialogButton
       label={
         <>
@@ -40,7 +41,7 @@ export function BrokerageCard({ brokerage, depositAccounts, payFromAccounts, tod
           新增持股
         </>
       }
-      buttonClassName={ADD_TILE}
+      buttonClassName={buttonClassName}
       title={`新增持股：${brokerage.name}`}
     >
       {({ done, close }) => <AddHoldingForm accountId={brokerage.id} onDone={done} onCancel={close} />}
@@ -91,7 +92,7 @@ export function BrokerageCard({ brokerage, depositAccounts, payFromAccounts, tod
         <AccountForm account={brokerage.draft} payFromAccounts={payFromAccounts} today={today} onDone={edit.done} onCancel={edit.close} />
       </Dialog>
       {hasHoldings ? (
-        <Holdings holdings={brokerage.holdings} accounts={depositAccounts} today={today} addTile={addTile} />
+        <Holdings holdings={brokerage.holdings} accounts={depositAccounts} today={today} addTile={addHolding("btn-ghost btn-sm")} />
       ) : (
         <div className={CARD_GRID}>
           <div className="card flex min-w-0 flex-col gap-4">
@@ -100,7 +101,7 @@ export function BrokerageCard({ brokerage, depositAccounts, payFromAccounts, tod
               <UpdateBalanceButton account={{ id: brokerage.id, name: brokerage.name, kind: "investment", balance: brokerage.ledgerBalance }} />
             </div>
           </div>
-          {addTile}
+          {addHolding(ADD_TILE)}
         </div>
       )}
     </section>
