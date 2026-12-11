@@ -9,7 +9,7 @@ import { formatSlashDate, type DateKey } from "../../../lib/dates";
 import { confirmOccurrenceAction } from "../../actions-recurring";
 import { priceText } from "../../format";
 import type { ConfirmDraft } from "../../pending-view";
-import { AmountField, DateField, NoteField } from "../forms/fields";
+import { AmountField, DateField, NoteField, TradeDateFields } from "../forms/fields";
 import { SharesField } from "../investments/holding-forms";
 
 type ConfirmFormProps = { draft: ConfirmDraft; today: DateKey; onDone: (message: string | undefined) => void; onCancel: () => void };
@@ -48,7 +48,7 @@ export function ConfirmForm({ draft, today, onDone, onCancel }: ConfirmFormProps
       ) : (
         <AmountField name="amount" label="金額（元）" defaultValue={draft.amount} required autoFocus large />
       )}
-      <DateField defaultValue={draft.date} today={today} />
+      {buy ? <TradeDateFields side="buy" defaultDate={draft.date} today={today} /> : <DateField defaultValue={draft.date} today={today} />}
       <NoteField placeholder={draft.notePlaceholder} />
       {!pending && <FormFeedback state={{ error: state.error }} />}
       <FormButtons pending={pending} onCancel={onCancel} label="確認" pendingLabel="記錄中…" />

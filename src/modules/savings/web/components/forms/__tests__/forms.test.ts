@@ -625,7 +625,7 @@ describe("視窗裡的表單不用 <form action>", () => {
       render(createElement(AccountForm, { payFromAccounts: [], today: TODAY, ...done })),
       render(createElement(CategoryForm, { defaultKind: "expense", ...done })),
       render(createElement(RecurringForm, { ...OPTIONS, holdings: [], preset: "other", ...done })),
-      render(createElement(TradeForm, { record: { id: 80, accountId: 1, counterAccountId: 4, amount: 1000, date: TODAY, note: null }, today: TODAY, ...done })),
+      render(createElement(TradeForm, { record: { id: 80, accountId: 1, counterAccountId: 4, amount: 1000, date: TODAY, settleDate: null, shares: 5, note: null }, today: TODAY, ...done })),
     ];
 
     for (const markup of forms) expect(markup).toMatch(/<form(?![^>]*action=)[^>]*>/);

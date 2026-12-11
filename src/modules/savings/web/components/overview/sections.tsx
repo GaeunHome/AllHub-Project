@@ -191,7 +191,7 @@ export async function AssetTrendSection() {
   const user = await requireModule("savings");
   const now = new Date();
   const today = taipeiToday(now);
-  const [{ input, state }, days, snapshots] = await Promise.all([loadAccounts(user.id, now), cachedAccountDayFlows(user.id, trendStart(today)), cachedAssetDays(user.id)]);
+  const [{ input, state }, days, snapshots] = await Promise.all([loadAccounts(user.id, now), cachedAccountDayFlows(user.id, trendStart(today), today), cachedAssetDays(user.id)]);
   const live = { deposit: state.summary.deposit, investment: state.summary.investment.value };
   const points = assetTrend({ accounts: input.accounts, flows: input.flows, days, snapshots, today: input.today, live });
   return points.length === 0 ? null : <AssetTrendChart points={points} today={input.today} />;

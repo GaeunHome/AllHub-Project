@@ -5,9 +5,9 @@ import { useDialogForm } from "@/core/ui/dialog";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
 import { updateTransactionAction } from "../../actions-records";
-import { DateField, NoteField } from "./fields";
+import { NoteField, TradeDateFields } from "./fields";
 
-type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; note: string | null };
+type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; settleDate: string | null; shares: number | null; note: string | null };
 
 type TradeFormProps = {
   record: TradeRecord;
@@ -17,7 +17,7 @@ type TradeFormProps = {
 };
 
 /**
- * 買賣紀錄只能改日期與備註 金額與股數跟持股連在一起 要改請刪除後重記
+ * 買賣紀錄只能改日期 交割日與備註 金額與股數跟持股連在一起 要改請刪除後重記
  * 其他欄位原樣送回 伺服器確認沒有改動
  */
 export function TradeForm({ record, today, onDone, onCancel }: TradeFormProps) {
@@ -31,7 +31,7 @@ export function TradeForm({ record, today, onDone, onCancel }: TradeFormProps) {
       <input type="hidden" name="counterAccountId" value={record.counterAccountId ?? ""} />
       <input type="hidden" name="categoryId" value="" />
       <input type="hidden" name="amount" value={record.amount} />
-      <DateField defaultValue={record.date} today={today} autoFocus />
+      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} today={today} autoFocus />
       <NoteField defaultValue={record.note} />
       <p className="flex items-center gap-1 text-sm font-medium text-ink">
         金額與股數不能在這裡改

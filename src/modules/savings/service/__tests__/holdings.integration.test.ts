@@ -8,8 +8,8 @@ import type { Quote } from "../../lib/quotes";
 import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, splitHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountMonthFlows } from "../flows";
-import { deleteTransaction, updateTransaction } from "../transactions";
+import { accountDayFlows, accountMonthFlows, pendingSettlements } from "../flows";
+import { deleteTransaction, updateBalance, updateTransaction } from "../transactions";
 
 const getDb = setupTestDb();
 let me: string;
@@ -47,8 +47,8 @@ async function setup() {
   return { bank, broker, etf };
 }
 
-const buy = (holdingId: number, fromAccountId: number, values: Partial<BuyFields> = {}): BuyFields => ({ holdingId: String(holdingId), fromAccountId: String(fromAccountId), shares: "19", amount: "4,916", date: "2026-10-05", note: "", ...values });
-const sell = (holdingId: number, toAccountId: number, values: Partial<SellFields> = {}): SellFields => ({ holdingId: String(holdingId), toAccountId: String(toAccountId), shares: "5", amount: "1,300", date: "2026-10-14", note: "", ...values });
+const buy = (holdingId: number, fromAccountId: number, values: Partial<BuyFields> = {}): BuyFields => ({ holdingId: String(holdingId), fromAccountId: String(fromAccountId), shares: "19", amount: "4,916", date: "2026-10-05", settleDate: "", note: "", ...values });
+const sell = (holdingId: number, toAccountId: number, values: Partial<SellFields> = {}): SellFields => ({ holdingId: String(holdingId), toAccountId: String(toAccountId), shares: "5", amount: "1,300", date: "2026-10-14", settleDate: "", note: "", ...values });
 
 describe("addHolding（新增持股：照券商 App 的庫存頁填目前股數與總成本）", () => {
   it("名稱從股價清單抄、代號轉大寫、排在這個帳戶的最後面", async () => {
@@ -252,7 +252,7 @@ describe("buyHolding（買進）", () => {
 
     await buyHolding(me, buy(etf.id, late.id), NOW);
 
-    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me)).get(late.id)?.balance).toBe(20_000);
+    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me, "2026-10-15")).get(late.id)?.balance).toBe(20_000);
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 31, cost: 7916 });
   });
 
@@ -334,6 +334,100 @@ describe("sellHolding（賣出：移除的成本照平均成本）", () => {
     expect(await userError(sellHolding(me, sell(etf.id, theirBank.id), NOW))).toBe(ACCOUNT_NOT_FOUND);
     expect(await transactions()).toEqual([]);
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 12, cost: 3000 });
+  });
+});
+
+describe("交割日（台股 T+2：持股成交當天就加減，存款到交割日才扣或入帳）", () => {
+  const balanceOn = async (accountId: number, today: string) => accountBalances(await listAccounts(me), await accountMonthFlows(me, today)).get(accountId)?.balance;
+
+  async function funded() {
+    const bank = await insertAccount({ name: "台銀", openingBalance: 50_000 });
+    const broker = await insertAccount({ name: "臺銀證券", kind: "investment" });
+    const etf = await insertHolding({ accountId: broker.id });
+    return { bank, broker, etf };
+  }
+
+  it("10/14（週三）買進 4,916_交割日 10/16；持股當天就加上，存款 10/14、10/15 還是 50,000，10/16 起扣成 45,084", async () => {
+    const { bank, etf } = await funded();
+
+    const { transaction, holding } = await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-14" }), NOW);
+
+    expect(transaction).toMatchObject({ date: "2026-10-14", settleDate: "2026-10-16" });
+    expect(holding).toMatchObject({ shares: 31, cost: 7916 });
+    expect(await balanceOn(bank.id, "2026-10-14")).toBe(50_000);
+    expect(await balanceOn(bank.id, "2026-10-15")).toBe(50_000);
+    expect(await balanceOn(bank.id, "2026-10-16")).toBe(45_084);
+  });
+
+  it("賣出一樣：10/14 賣出入帳 1,300_10/16 才入帳；交割日照券商改成 10/19_那天才入帳", async () => {
+    const { bank, etf } = await funded();
+
+    const { transaction } = await sellHolding(me, sell(etf.id, bank.id, { settleDate: "2026-10-19" }), NOW);
+
+    expect(transaction).toMatchObject({ date: "2026-10-14", settleDate: "2026-10-19" });
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 7 });
+    expect(await balanceOn(bank.id, "2026-10-16")).toBe(50_000);
+    expect(await balanceOn(bank.id, "2026-10-19")).toBe(51_300);
+  });
+
+  it("10/08 成交、10/13 交割（10/09 國慶補假）、扣款帳戶 10/10 開始記帳（起始 20,000）_開始記帳那天銀行還沒扣，交割後照樣扣", async () => {
+    const { etf } = await funded();
+    const late = await insertAccount({ name: "新帳戶", openingBalance: 20_000, startDate: "2026-10-10" });
+
+    const { transaction } = await buyHolding(me, buy(etf.id, late.id, { date: "2026-10-08" }), NOW);
+
+    expect(transaction.settleDate).toBe("2026-10-13");
+    expect(await balanceOn(late.id, "2026-10-12")).toBe(20_000);
+    expect(await balanceOn(late.id, "2026-10-13")).toBe(15_084);
+  });
+
+  it("還沒交割的列在 pendingSettlements：買進是扣款（負的）、賣出是入帳（正的），同一天同一個帳戶加起來；交割日到了就不列；別人的不列", async () => {
+    const { bank, etf } = await funded();
+    const theirBank = await insertAccount({ name: "別人的台銀", userId: other });
+    const theirBroker = await insertAccount({ name: "別人的證券", kind: "investment", userId: other });
+    const theirs = await insertHolding({ userId: other, accountId: theirBroker.id });
+
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-14" }), NOW);
+    await sellHolding(me, sell(etf.id, bank.id), NOW);
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-15", amount: "1,000" }), NOW);
+    await buyHolding(other, buy(theirs.id, theirBank.id, { date: "2026-10-14" }), NOW);
+
+    expect(await pendingSettlements(me, "2026-10-15")).toEqual([
+      { accountId: bank.id, date: "2026-10-16", amount: -3616 },
+      { accountId: bank.id, date: "2026-10-19", amount: -1000 },
+    ]);
+    expect(await pendingSettlements(me, "2026-10-16")).toEqual([{ accountId: bank.id, date: "2026-10-19", amount: -1000 }]);
+  });
+
+  it("資產走勢每天的流量照交割日算：10/14 買進的那筆算在 10/16，今天（10/15）以前還沒交割的不算", async () => {
+    const { bank, etf } = await funded();
+
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-14" }), NOW);
+
+    expect(await accountDayFlows(me, "2026-10-01", "2026-10-15")).toEqual([]);
+    expect(await accountDayFlows(me, "2026-10-01", "2026-10-16")).toEqual([
+      expect.objectContaining({ accountId: bank.id, date: "2026-10-16", transferOut: 4916 }),
+      expect.objectContaining({ date: "2026-10-16", transferIn: 4916 }),
+    ]);
+  });
+
+  it("還沒扣款時更新餘額照銀行的數字填（50,000）_差額是 0，不會多記一筆調整", async () => {
+    const { bank, etf } = await funded();
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-14" }), NOW);
+
+    expect((await updateBalance(me, { accountId: String(bank.id), actual: "50,000" }, NOW)).delta).toBe(0);
+  });
+
+  it("修改買賣紀錄的日期_交割日跟著重算（10/07 改成 10/08_10/13）；有填交割日照填的；只改備註_交割日不變", async () => {
+    const { bank, broker, etf } = await funded();
+    const { transaction } = await buyHolding(me, buy(etf.id, bank.id), NOW);
+    const same = { kind: "transfer", accountId: String(bank.id), counterAccountId: String(broker.id), categoryId: "", amount: "4,916" };
+    expect(transaction.settleDate).toBe("2026-10-07");
+
+    expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "", note: "" }, NOW)).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-13" });
+    expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-14", note: "" }, NOW)).toMatchObject({ settleDate: "2026-10-14" });
+    expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "", note: "颱風停市" }, NOW)).toMatchObject({ settleDate: "2026-10-14", note: "颱風停市" });
+    expect(await userError(updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-07", note: "" }, NOW))).toBe("交割日不能早於成交日");
   });
 });
 

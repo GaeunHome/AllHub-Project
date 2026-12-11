@@ -11,7 +11,7 @@ import { listAccounts } from "./accounts";
 import { savingsTags } from "./cache-tags";
 import { listCardBills, type CardBillRecord } from "./cards";
 import { listCategories } from "./categories";
-import { accountDayFlows, accountMonthFlows, cardDailyFlows, categoryMonthTotals, earliestRecordMonth } from "./flows";
+import { accountDayFlows, accountMonthFlows, cardDailyFlows, categoryMonthTotals, earliestRecordMonth, pendingSettlements, type PendingSettlement } from "./flows";
 import { listHoldings } from "./holdings";
 import { fetchQuotes } from "./quotes";
 import { listMonthTransactions, recurringRecords, type TransactionView } from "./records";
@@ -42,12 +42,20 @@ export async function cachedRecurring(userId: string): Promise<SavingsRecurring[
   return listRecurring(userId);
 }
 
-export async function cachedAccountFlows(userId: string): Promise<AccountMonthFlow[]> {
+/** 還沒交割的買賣不算 today 每天換 key 交割日那天才重算 */
+export async function cachedAccountFlows(userId: string, today: DateKey): Promise<AccountMonthFlow[]> {
   "use cache: remote";
   cacheLife("db");
   // 只算開始記帳日以後的紀錄 改了帳戶的開始記帳日要重算
   cacheTag(savingsTags.transactions, savingsTags.accounts);
-  return accountMonthFlows(userId);
+  return accountMonthFlows(userId, today);
+}
+
+export async function cachedPendingSettlements(userId: string, today: DateKey): Promise<PendingSettlement[]> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(savingsTags.transactions);
+  return pendingSettlements(userId, today);
 }
 
 export async function cachedEarliestMonth(userId: string): Promise<MonthKey | null> {
@@ -65,11 +73,11 @@ export async function cachedAssetDays(userId: string): Promise<AssetSnapshot[]> 
 }
 
 /** since 每天往後推 key 每天換一次 資產走勢從今天往回扣 */
-export async function cachedAccountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
+export async function cachedAccountDayFlows(userId: string, since: DateKey, today: DateKey): Promise<AccountDayFlow[]> {
   "use cache: remote";
   cacheLife("db");
   cacheTag(savingsTags.transactions);
-  return accountDayFlows(userId, since);
+  return accountDayFlows(userId, since, today);
 }
 
 export async function cachedCategoryTotals(userId: string): Promise<CategoryMonthTotal[]> {

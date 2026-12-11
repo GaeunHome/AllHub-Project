@@ -2,6 +2,7 @@ import { dueText, formatSlashDate } from "../lib/dates";
 import { ACCOUNT_KIND_LABELS, CARD_STYLES, type AccountKind, type CardStyle } from "../lib/kinds";
 import { accountStartDate, bySortOrder, type AccountMonthFlow } from "../lib/ledger";
 import { formatTwd } from "../lib/money";
+import type { PendingSettlement } from "../service/flows";
 import { accountDetails, creditOverdue, type CreditDetail, type DepositDetail } from "./account-details";
 import type { AccountsInput, AccountsState, OverviewAccount } from "./accounts-state";
 import type { AccountDraft } from "./components/forms/account-form";
@@ -99,7 +100,8 @@ function faceLines(account: OverviewAccount, payFromName: string | undefined): s
 /** 修改的表單 刪除前的確認與上移下移 上移下移只在同一類啟用中的帳戶裡 */
 type ManagedAccount = { draft: AccountDraft; usage: AccountUsage; isFirst: boolean; isLast: boolean };
 
-export type DepositCardView = ManagedAccount & { detail: DepositDetail };
+/** settling 是還沒交割的買賣 餘額跟銀行一樣還沒算 amount 扣款是負的 */
+export type DepositCardView = ManagedAccount & { detail: DepositDetail; settling: Pick<PendingSettlement, "date" | "amount">[] };
 
 /** style 是卡面的顏色 faceLines 是卡面下方的字 status 是卡面下面那一行 */
 export type CreditCardView = ManagedAccount & { detail: CreditDetail; style: CardStyle; faceLines: string[]; status: CardStatusView };
@@ -123,7 +125,7 @@ export type AccountsPageView = {
 };
 
 /** rules 是固定收支 刪除帳戶時會一起刪 */
-export function accountsPageView(input: AccountsInput, state: AccountsState, rules: readonly RuleAccounts[]): AccountsPageView {
+export function accountsPageView(input: AccountsInput, state: AccountsState, rules: readonly RuleAccounts[], pending: readonly PendingSettlement[] = []): AccountsPageView {
   const details = new Map(accountDetails(input, state).map((detail) => [detail.id, detail]));
   const names = new Map(input.accounts.map((account) => [account.id, account.name]));
   const styles = cardStyles(input.accounts);
@@ -138,7 +140,8 @@ export function accountsPageView(input: AccountsInput, state: AccountsState, rul
 
   const deposits = ofKind("deposit").flatMap((account, index, list): DepositCardView[] => {
     const detail = details.get(account.id);
-    return detail?.kind === "deposit" ? [{ ...managed(account, index, list.length), detail }] : [];
+    const settling = pending.filter((item) => item.accountId === account.id).map(({ date, amount }) => ({ date, amount }));
+    return detail?.kind === "deposit" ? [{ ...managed(account, index, list.length), detail, settling }] : [];
   });
   const cards = ofKind("credit").flatMap((account, index, list): CreditCardView[] => {
     const detail = details.get(account.id);

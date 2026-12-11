@@ -95,7 +95,7 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
 
     expect(await transactions()).toMatchObject([{ accountId: living.id, amount: 1652, date: "2026-10-09" }]);
     expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
-    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me)).get(living.id)?.balance).toBe(30_000);
+    expect(accountBalances(await listAccounts(me), await accountMonthFlows(me, "2026-10-15")).get(living.id)?.balance).toBe(30_000);
   });
 
   it("自動記的、停用的固定收支、帳戶停用的_都不能確認，也不寫入", async () => {
@@ -139,6 +139,18 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
       const rule = await insertRule({ kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, amount: 5000, dayOfMonth: 5, holidayRule: "after", lastPostedMonth: "2026-09-01" });
       return { bank, broker, etf, rule };
     }
+
+    it("交割日沒填_成交後第 2 個營業日（10/05 週一_10/07）", async () => {
+      const { rule } = await regularBuy();
+
+      expect((await confirmOccurrence(me, confirmFields(rule.id, { amount: "4,916", shares: "19", date: "2026-10-05" }), NOW)).transaction.settleDate).toBe("2026-10-07");
+    });
+
+    it("券商在成交當天就扣款_交割日照填的（10/05）", async () => {
+      const { rule } = await regularBuy();
+
+      expect((await confirmOccurrence(me, confirmFields(rule.id, { amount: "4,916", shares: "19", date: "2026-10-05", settleDate: "2026-10-05" }), NOW)).transaction.settleDate).toBe("2026-10-05");
+    });
 
     it("寫一筆台銀轉到證券的轉帳（股數、成本變動、期別）_持股加上股數與實際扣款；備註沒填是「買進 006208 19 股」", async () => {
       const { bank, broker, etf, rule } = await regularBuy();

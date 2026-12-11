@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { factsOf, markup, textOf } from "@/dev/test-helpers";
 import { accountRow, dayFlowRow, flowRow as flow } from "../../../../dev/fixtures";
 import type { CardBillRecord } from "../../../../service/cards";
+import type { PendingSettlement } from "../../../../service/flows";
 import type { AccountsInput, OverviewAccount } from "../../../accounts-state";
 
 // 視窗與選單關著時不算繪內容 換掉才看得到裡面 選單帶著名稱才分得出是哪一張卡的
@@ -58,9 +59,9 @@ const RULES = [
 const OPTIONS = { accounts: ACCOUNTS.filter((item) => item.active).map(({ id, name, kind }) => ({ id, name, kind })), categories: [], today: TODAY };
 const DEPOSITS = OPTIONS.accounts.filter((item) => item.kind === "deposit");
 
-const board = (overrides: Partial<AccountsInput> = {}, openAdd: "deposit" | "credit" | null = null) => {
+const board = (overrides: Partial<AccountsInput> = {}, openAdd: "deposit" | "credit" | null = null, pending: PendingSettlement[] = []) => {
   const input: AccountsInput = { accounts: ACCOUNTS, flows: FLOWS, holdings: [], quotes: null, cardFlows: CARD_FLOWS, cardBills: BILLS, today: TODAY, ...overrides };
-  const view = accountsPageView(input, accountsState(input), RULES);
+  const view = accountsPageView(input, accountsState(input), RULES, pending);
   return markup(createElement(AccountsBoard, { view, context: { options: OPTIONS, depositAccounts: DEPOSITS, today: TODAY }, openAdd }));
 };
 const cardOf = (markup: string, name: string) => markup.split("<article").find((part) => part.includes(`>${name}</h3>`))?.split("</article>")[0] ?? "";
@@ -88,6 +89,20 @@ describe("存款的卡片", () => {
     // 8,300 加上從生活費帳戶轉進來的 5,000
     expect(text).toContain("$13,300");
     expect(textOf(surfaceOf(cardOf(board(), "緊急預備金 A")))).toContain("$8,200 / $10,000");
+  });
+
+  it("還沒交割的買賣寫在餘額下面（餘額跟銀行一樣還沒扣）：10/16 扣款、10/19 入帳；別的帳戶的不寫", () => {
+    const markup = board({}, null, [
+      { accountId: 1, date: "2026-10-16", amount: -4916 },
+      { accountId: 1, date: "2026-10-19", amount: 1300 },
+      { accountId: 2, date: "2026-10-16", amount: -500 },
+    ]);
+    const card = textOf(surfaceOf(cardOf(markup, "台銀")), { spaced: true });
+
+    expect(card).toContain("10/16 扣款 $4,916");
+    expect(card).toContain("10/19 入帳 $1,300");
+    expect(card).not.toContain("扣款 $500");
+    expect(textOf(surfaceOf(cardOf(markup, "緊急預備金 A")))).not.toMatch(/扣款|入帳/);
   });
 
   it("「記一筆」「更新餘額」直接在卡上、不在 ⋮ 裡，帶著這個帳戶與目前的餘額", () => {

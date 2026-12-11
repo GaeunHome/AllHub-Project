@@ -31,7 +31,7 @@ const RECURRING_FIELDS = [
   "allocate",
   "subscription",
 ] as const;
-const CONFIRM_FIELDS = ["ruleId", "period", "amount", "date", "note", "shares"] as const;
+const CONFIRM_FIELDS = ["ruleId", "period", "amount", "date", "settleDate", "note", "shares"] as const;
 const SKIP_FIELDS = ["ruleId", "period"] as const;
 
 type RuleShape = Parameters<typeof recurringTitle>[0] & Parameters<typeof scheduleText>[0] & { amount: number };

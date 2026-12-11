@@ -96,7 +96,7 @@ function cardNotice(card: NotifiableCard, bill: CardBill, today: DateKey): { kin
 
 /** 一個人的卡一起算 餘額要看全部紀錄 帳單只看近 70 天 */
 async function noticeCards(userId: string, cards: NotifiableCard[], today: DateKey, result: NoticeResult): Promise<void> {
-  const [accounts, flows, daily, statements] = await Promise.all([listAccounts(userId), accountMonthFlows(userId), cardDailyFlows(userId, addDays(today, -CARD_FLOW_DAYS)), listCardBills(userId)]);
+  const [accounts, flows, daily, statements] = await Promise.all([listAccounts(userId), accountMonthFlows(userId, today), cardDailyFlows(userId, addDays(today, -CARD_FLOW_DAYS)), listCardBills(userId)]);
   const balances = accountBalances(accounts, flows);
   for (const card of cards) {
     try {

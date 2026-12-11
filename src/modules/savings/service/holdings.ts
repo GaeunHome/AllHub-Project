@@ -37,9 +37,9 @@ export type HoldingUpdateFields = { shares: string; cost: string };
 /** kind 是 split 或 reverse ratio 是 1 股變成幾股或幾股併成 1 股 */
 export type SplitFields = { kind: string; ratio: string };
 /** fromAccountId 是扣款的存款帳戶 amount 是實際扣款 含手續費 */
-export type BuyFields = { holdingId: string; fromAccountId: string; shares: string; amount: string; date: string; note: string };
+export type BuyFields = { holdingId: string; fromAccountId: string; shares: string; amount: string; date: string; settleDate: string; note: string };
 /** toAccountId 是入帳的存款帳戶 amount 是實際入帳 */
-export type SellFields = { holdingId: string; toAccountId: string; shares: string; amount: string; date: string; note: string };
+export type SellFields = { holdingId: string; toAccountId: string; shares: string; amount: string; date: string; settleDate: string; note: string };
 
 export type TradeResult = { holding: SavingsHolding; transaction: SavingsTransaction };
 /** before 是換算前的股數 */
@@ -147,7 +147,7 @@ async function lockTrade(executor: Executor, userId: string, input: TradeInput):
 }
 
 /** 確認定期定額時帶上是哪一條固定收支的哪一期 */
-export type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: number; amount: number; date: DateKey; note: string | null; recurring?: { ruleId: number; period: MonthKey } };
+export type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: number; amount: number; date: DateKey; settleDate: DateKey; note: string | null; recurring?: { ruleId: number; period: MonthKey } };
 
 /**
  * 呼叫端已經照順序鎖好帳戶與持股
@@ -167,6 +167,7 @@ export async function recordBuy(executor: Executor, userId: string, buy: BuyReco
       counterAccountId: buy.holding.accountId,
       amount: buy.amount,
       date: buy.date,
+      settleDate: buy.settleDate,
       note: buy.note ?? tradeNote("buy", buy.holding.symbol, buy.shares),
       holdingId: buy.holding.id,
       shares: buy.shares,
@@ -183,7 +184,7 @@ export async function buyHolding(userId: string, fields: BuyFields, now = new Da
   const input = valid(parseTradeFields({ ...fields, accountId: fields.fromAccountId }, "buy", taipeiToday(now)));
   return db().transaction(async (tx) => {
     const { holding, cash } = await lockTrade(tx, userId, input);
-    return recordBuy(tx, userId, { holding, cashAccountId: cash.id, shares: input.shares, amount: input.amount, date: input.date, note: input.note });
+    return recordBuy(tx, userId, { holding, cashAccountId: cash.id, shares: input.shares, amount: input.amount, date: input.date, settleDate: input.settleDate, note: input.note });
   });
 }
 
@@ -203,6 +204,7 @@ export async function sellHolding(userId: string, fields: SellFields, now = new 
         counterAccountId: cash.id,
         amount: input.amount,
         date: input.date,
+        settleDate: input.settleDate,
         note: input.note ?? tradeNote("sell", holding.symbol, input.shares),
         holdingId: holding.id,
         shares: -input.shares,

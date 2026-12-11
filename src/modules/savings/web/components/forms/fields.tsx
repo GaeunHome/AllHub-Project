@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, type ChangeEvent, type ReactNode } from "react";
+import { useId, useState, type ChangeEvent, type ReactNode } from "react";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import { MIN_DATE } from "../../../lib/dates";
+import { MIN_DATE, addDays, parseDate, type DateKey } from "../../../lib/dates";
+import { MAX_SETTLE_DAYS, settleDateOf } from "../../../lib/holding-fields";
 import { LABEL_MAX_LENGTH, NAME_MAX_LENGTH, NOTE_MAX_LENGTH, categoryIconOf } from "../../../lib/kinds";
 import { UNCATEGORIZED_LABEL } from "../../entry-display";
 import { pausedName } from "../../format";
@@ -116,6 +117,38 @@ export function DateField({ defaultValue, today, autoFocus = false }: { defaultV
       <span className="field-label">日期</span>
       <input type="date" name="date" required defaultValue={defaultValue} min={MIN_DATE} max={today} data-autofocus={autoFocus || undefined} className="input" />
     </label>
+  );
+}
+
+type TradeDateFieldsProps = {
+  side: "buy" | "sell";
+  defaultDate: DateKey;
+  /** 存過的交割日 沒有或剛好是 T+2 時跟著成交日走 */
+  defaultSettle?: DateKey | null;
+  today: DateKey;
+  autoFocus?: boolean;
+};
+
+/** 買賣的成交日與交割日 交割日照 T+2 跟著成交日 自己改過就不再跟著 */
+export function TradeDateFields({ side, defaultDate, defaultSettle = null, today, autoFocus = false }: TradeDateFieldsProps) {
+  const settleId = useId();
+  const [date, setDate] = useState(defaultDate);
+  const [chosen, setChosen] = useState(defaultSettle === null || defaultSettle === settleDateOf(defaultDate) ? null : defaultSettle);
+  const valid = parseDate(date) !== null;
+  const settle = chosen ?? (valid ? settleDateOf(date) : "");
+  const buy = side === "buy";
+  return (
+    // 扣款日的標籤有 i 圓圈比較高 對齊底部兩個輸入框才在同一條線
+    <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+      <label className="field">
+        <span className="field-label">成交日</span>
+        <input type="date" name="date" value={date} required onChange={(event) => setDate(event.target.value)} min={MIN_DATE} max={today} data-autofocus={autoFocus || undefined} className="input" />
+      </label>
+      <div className="field">
+        <FieldLabel htmlFor={settleId} label={buy ? "扣款日" : "入帳日"} tip={`台股成交後第 2 個營業日才${buy ? "扣款" : "入帳"}，券商不同時照實際改`} />
+        <input id={settleId} type="date" name="settleDate" value={settle} required onChange={(event) => setChosen(event.target.value)} min={valid ? date : undefined} max={valid ? addDays(date, MAX_SETTLE_DAYS) : undefined} className="input" />
+      </div>
+    </div>
   );
 }
 

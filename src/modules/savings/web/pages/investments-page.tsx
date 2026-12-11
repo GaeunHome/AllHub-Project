@@ -20,7 +20,8 @@ import { recurringPageView } from "../recurring-view";
  * 橫幅的總市值與下面的清單各自串流 讀到的是同一份快取
  */
 async function readBase(userId: string) {
-  const [accounts, flows, holdings, rules] = await Promise.all([cachedAccounts(userId), cachedAccountFlows(userId), cachedHoldings(userId), cachedRecurring(userId)]);
+  const today = taipeiToday(new Date());
+  const [accounts, flows, holdings, rules] = await Promise.all([cachedAccounts(userId), cachedAccountFlows(userId, today), cachedHoldings(userId), cachedRecurring(userId)]);
   return { accounts, flows, holdings, rules };
 }
 

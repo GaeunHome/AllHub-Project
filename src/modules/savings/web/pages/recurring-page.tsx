@@ -34,7 +34,7 @@ export async function RecurringSection({ searchParams }: { searchParams: SearchP
   const today = taipeiToday(new Date());
   const [accounts, flows, rules, categories, holdings, params] = await Promise.all([
     cachedAccounts(user.id),
-    cachedAccountFlows(user.id),
+    cachedAccountFlows(user.id, today),
     cachedRecurring(user.id),
     cachedCategories(user.id),
     cachedHoldings(user.id),

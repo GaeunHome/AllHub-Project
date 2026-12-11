@@ -1,6 +1,7 @@
 import { requireModule } from "@/core/auth";
 import type { ModuleInfo, SearchParams } from "@/core/module";
-import { cachedCategories, cachedRecurring } from "../../service/cached";
+import { taipeiToday } from "../../lib/dates";
+import { cachedCategories, cachedPendingSettlements, cachedRecurring } from "../../service/cached";
 import { accountsPageView } from "../accounts-view";
 import { AccountsBoard } from "../components/accounts/accounts-board";
 import { AccountsPageSkeleton } from "../components/accounts/accounts-skeleton";
@@ -14,13 +15,20 @@ import { loadAccounts } from "../overview-data";
  */
 async function AccountsLoader({ searchParams }: { searchParams?: SearchParams } = {}) {
   const user = await requireModule("savings");
-  const [{ input, state }, categories, rules, params] = await Promise.all([loadAccounts(user.id, new Date(), { quotes: false }), cachedCategories(user.id), cachedRecurring(user.id), searchParams]);
+  const now = new Date();
+  const [{ input, state }, categories, rules, pending, params] = await Promise.all([
+    loadAccounts(user.id, now, { quotes: false }),
+    cachedCategories(user.id),
+    cachedRecurring(user.id),
+    cachedPendingSettlements(user.id, taipeiToday(now)),
+    searchParams,
+  ]);
   const { accounts, today } = input;
   const add = params?.add;
 
   return (
     <AccountsBoard
-      view={accountsPageView(input, state, rules)}
+      view={accountsPageView(input, state, rules, pending)}
       context={{ options: entryFormOptions(accounts, categories, today, state.withHoldings), depositAccounts: depositOptions(accounts), today }}
       openAdd={add === "deposit" || add === "credit" ? add : null}
     />

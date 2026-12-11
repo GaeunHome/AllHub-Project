@@ -45,7 +45,7 @@ describe("投資頁", () => {
 
     await visit();
 
-    for (const read of ["cachedAccounts", "cachedAccountFlows", "cachedHoldings", "cachedRecurring", "cachedCategories"] as const) expect(cached[read]).toHaveBeenCalledWith(OTHER_SESSION.id);
+    for (const read of ["cachedAccounts", "cachedAccountFlows", "cachedHoldings", "cachedRecurring", "cachedCategories"] as const) expect(cached[read].mock.calls[0]?.[0]).toBe(OTHER_SESSION.id);
   });
 
   it("股價只查持股的代號（排序去重）；沒有持股時不查", async () => {

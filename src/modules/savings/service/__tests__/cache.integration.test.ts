@@ -73,7 +73,7 @@ describe("理財的快取讀取：標上讀到的資料表、用 db 效期", () 
 
   // 只算開始記帳日以後的紀錄 子查詢讀帳戶的開始記帳日 改了它餘額要跟著重算
   it("cachedAccountFlows_所有紀錄的彙總：savings:transactions 與 savings:accounts", async () => {
-    expect((await cachedAccountFlows(me)).map((f) => [f.month, f.income, f.expense])).toEqual([
+    expect((await cachedAccountFlows(me, "2026-10-20")).map((f) => [f.month, f.income, f.expense])).toEqual([
       ["2026-09", 43_000, 0],
       ["2026-10", 0, 390],
     ]);
@@ -212,7 +212,7 @@ describe("依使用者的快取：使用者 id 是參數，別人讀到的是自
     expect(await cachedAccounts(other)).toEqual([]);
     expect(await cachedCategories(other)).toEqual([]);
     expect(await cachedRecurring(other)).toEqual([]);
-    expect(await cachedAccountFlows(other)).toEqual([]);
+    expect(await cachedAccountFlows(other, "2026-10-20")).toEqual([]);
     expect(await cachedCategoryTotals(other)).toEqual([]);
     expect(await cachedMonthTransactions(other, "2026-10")).toEqual([]);
     expect(await cachedHoldings(other)).toEqual([]);

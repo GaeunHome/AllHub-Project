@@ -12,6 +12,8 @@ import { attempt, describeEntry, readNames, remove } from "./action-helpers";
 // 記一筆 修改與刪除紀錄 更新餘額與發薪分配
 
 const ENTRY_FIELDS = ["kind", "accountId", "counterAccountId", "categoryId", "amount", "date", "note"] as const;
+// 改買賣紀錄時多一個交割日 其他紀錄不送
+const UPDATE_FIELDS = [...ENTRY_FIELDS, "settleDate"] as const;
 const SALARY_FIELDS = ["accountId", "categoryId", "amount", "date", "note", "ruleId", "period"] as const;
 
 export async function addTransactionAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -30,7 +32,7 @@ export async function updateTransactionAction(_prev: FormState, formData: FormDa
   if (id === null) return { error: INVALID_FORM_MESSAGE };
   return attempt("儲存紀錄", async () => {
     const names = await readNames(userId);
-    const entry = await updateTransaction(userId, id, formFields(formData, ENTRY_FIELDS));
+    const entry = await updateTransaction(userId, id, formFields(formData, UPDATE_FIELDS));
     updateTags(savingsTags.transactions);
     return `已儲存：${describeEntry(entry, names)}`;
   });

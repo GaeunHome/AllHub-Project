@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, min, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { savingsAccounts, savingsTransactions } from "../data/schema";
 import type { DateKey } from "../lib/dates";
@@ -10,6 +10,8 @@ import { dateToMonth, type MonthKey } from "../lib/month";
 // 紀錄的彙總 餘額 資產走勢 信用卡帳單與統計都從這裡讀 算不算進餘額只定義在 countsInBalance
 
 const t = savingsTransactions;
+// 買賣到交割日才動到帳戶 其他紀錄沒有交割日 照紀錄的日期
+const SETTLED_ON = sql<string>`coalesce(${t.settleDate}, ${t.date})`;
 // sum 的結果是 bigint 驅動程式回字串 累計可能超過 int 所以不在 SQL 轉型
 const sumOf = (kind: TransactionKind) => sql<number>`coalesce(sum(${t.amount}) filter (where ${t.kind} = ${kind}), 0)`.mapWith(Number);
 
@@ -21,7 +23,7 @@ type FlowSide = typeof t.accountId | typeof t.counterAccountId;
  */
 export function countsInBalance(side: FlowSide): SQL {
   const a = savingsAccounts;
-  return sql`${t.date} >= (select coalesce(${a.startDate}, (${a.createdAt} at time zone 'Asia/Taipei')::date) from ${a} where ${a.id} = ${side})`;
+  return sql`${SETTLED_ON} >= (select coalesce(${a.startDate}, (${a.createdAt} at time zone 'Asia/Taipei')::date) from ${a} where ${a.id} = ${side})`;
 }
 
 /** 一個帳戶一段時間的合計 金額都是正數 只有調整帶正負號 */
@@ -58,19 +60,36 @@ async function flowsBy(executor: Executor, period: SQL<string> | typeof t.date, 
 }
 
 const MONTH = sql<string>`to_char(${t.date}, 'YYYY-MM')`;
+const SETTLED_MONTH = sql<string>`to_char(${SETTLED_ON}, 'YYYY-MM')`;
 
 /**
- * 只有算進餘額的紀錄 開始記帳以前的不算 見 countsInBalance
+ * 只有算進餘額的紀錄 開始記帳以前的不算 見 countsInBalance 還沒交割的也不算
  * 更新餘額時只算一個帳戶 而且要在交易裡讀
  */
-export async function monthFlows(executor: Executor, userId: string, accountId?: number): Promise<AccountMonthFlow[]> {
-  const flows = await flowsBy(executor, MONTH, (side) => and(eq(t.userId, userId), accountId === undefined ? undefined : eq(side, accountId), countsInBalance(side)));
+export async function monthFlows(executor: Executor, userId: string, today: DateKey, accountId?: number): Promise<AccountMonthFlow[]> {
+  const flows = await flowsBy(executor, SETTLED_MONTH, (side) => and(eq(t.userId, userId), accountId === undefined ? undefined : eq(side, accountId), countsInBalance(side), lte(SETTLED_ON, today)));
   return flows.map(({ period, ...flow }) => ({ ...flow, month: period }));
 }
 
 /** 每個帳戶每月一列 用來算餘額 資料量是帳戶數乘月數 彙總交給 lib */
-export async function accountMonthFlows(userId: string): Promise<AccountMonthFlow[]> {
-  return monthFlows(db(), userId);
+export async function accountMonthFlows(userId: string, today: DateKey): Promise<AccountMonthFlow[]> {
+  return monthFlows(db(), userId, today);
+}
+
+/** 存款那一邊 買進是轉出的帳戶 賣出是轉入的帳戶 */
+export type PendingSettlement = { accountId: number; date: DateKey; amount: number };
+
+/** 還沒交割的買賣 同一個帳戶同一天加起來 扣款是負的 入帳是正的 */
+export async function pendingSettlements(userId: string, today: DateKey): Promise<PendingSettlement[]> {
+  const cashAccount = sql<number>`case when ${t.shares} > 0 then ${t.accountId} else ${t.counterAccountId} end`;
+  const signed = sql<number>`sum(case when ${t.shares} > 0 then -${t.amount} else ${t.amount} end)`.mapWith(Number);
+  const rows = await db()
+    .select({ accountId: cashAccount, date: sql<string>`${t.settleDate}`, amount: signed })
+    .from(t)
+    .where(and(eq(t.userId, userId), isNotNull(t.shares), gt(t.settleDate, today)))
+    .groupBy(cashAccount, t.settleDate)
+    .orderBy(asc(t.settleDate), asc(cashAccount));
+  return rows.map((row) => ({ ...row, accountId: Number(row.accountId) }));
 }
 
 /** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */
@@ -83,11 +102,12 @@ export async function earliestRecordMonth(userId: string): Promise<MonthKey | nu
 }
 
 /**
- * 每個帳戶每天一列 since 當天也算 資產走勢只要最近 60 天
+ * 每個帳戶每天一列 since 到 today 資產走勢只要最近 60 天 買賣算在交割日
  * 開始記帳以前的也在裡面 用法是從目前的餘額往回扣 那天以前的日子才扣得回去
  */
-export async function accountDayFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
-  const flows = await flowsBy(db(), t.date, () => and(eq(t.userId, userId), gte(t.date, since)));
+export async function accountDayFlows(userId: string, since: DateKey, today: DateKey): Promise<AccountDayFlow[]> {
+  const day = sql<string>`${SETTLED_ON}::text`;
+  const flows = await flowsBy(db(), day, () => and(eq(t.userId, userId), gte(SETTLED_ON, since), lte(SETTLED_ON, today)));
   return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
 }
 

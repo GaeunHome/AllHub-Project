@@ -54,6 +54,16 @@ export function isBusinessDay(date: DateKey): boolean {
   return !WEEKDAY_HOLIDAYS.has(date);
 }
 
+/** date 之後第 count 個工作日 date 本身不算 */
+export function addBusinessDays(date: DateKey, count: number): DateKey {
+  let day = date;
+  for (let left = count; left > 0; ) {
+    day = addDays(day, 1);
+    if (isBusinessDay(day)) left -= 1;
+  }
+  return day;
+}
+
 /** before 往前找到工作日 after 往後找 none 照原日 提前可能跨到上個月 */
 export function shiftForHoliday(date: DateKey, rule: HolidayRule): DateKey {
   if (rule === "none") return date;

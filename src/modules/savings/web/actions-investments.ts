@@ -14,8 +14,8 @@ import { attempt, remove } from "./action-helpers";
 const HOLDING_FIELDS = ["accountId", "symbol", "shares", "cost"] as const;
 const HOLDING_UPDATE_FIELDS = ["shares", "cost"] as const;
 const SPLIT_FIELDS = ["kind", "ratio"] as const;
-const BUY_FIELDS = ["holdingId", "fromAccountId", "shares", "amount", "date", "note"] as const;
-const SELL_FIELDS = ["holdingId", "toAccountId", "shares", "amount", "date", "note"] as const;
+const BUY_FIELDS = ["holdingId", "fromAccountId", "shares", "amount", "date", "settleDate", "note"] as const;
+const SELL_FIELDS = ["holdingId", "toAccountId", "shares", "amount", "date", "settleDate", "note"] as const;
 
 export async function createHoldingAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { id: userId } = await requireModule("savings");
