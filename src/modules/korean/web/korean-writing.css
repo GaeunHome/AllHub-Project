@@ -1,0 +1,771 @@
+/* 韓文學習 TOPIK II 寫作 由 globals.css 照順序接在 korean-topik-pictures.css 後面引入 站長通過的樣稿方向 B */
+
+/* 首頁 寬螢幕左邊模擬寫作 右邊原稿紙的規則 下面四種題型 手機單欄 */
+.kr-wr-home {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 48rem) {
+  .kr-wr-home {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .kr-wr-home-mock {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .kr-wr-home-rules {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .kr-wr-home-types {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.kr-wr-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+}
+.kr-wr-resume b {
+  display: block;
+}
+.kr-wr-resume span {
+  font-size: 0.875rem;
+}
+.kr-wr-types {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 36rem) {
+  .kr-wr-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .kr-wr-types {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.kr-wr-type {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.kr-wr-type-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: start;
+}
+.kr-wr-type-top p {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.kr-wr-no {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.625rem;
+  border: 2px solid var(--ink);
+  font-family: var(--kr-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kr-wr-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.kr-wr-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.625rem;
+  background: var(--surface-muted);
+}
+.kr-wr-facts dt {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.kr-wr-facts dd {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kr-wr-type-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.kr-wr-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.kr-wr-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  counter-reset: rule;
+}
+.kr-wr-rules-list li {
+  counter-increment: rule;
+  display: grid;
+  grid-template-columns: 1.625rem minmax(0, 1fr);
+  gap: 0.625rem;
+  line-height: 1.6;
+  font-size: 0.9375rem;
+}
+.kr-wr-rules-list li::before {
+  content: counter(rule);
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+}
+
+/* 作答 上面是字數與時間 貼著導覽列 下面題目在左 答案在右 手機照題目 答案 寫法排 */
+.kr-wr-bar {
+  position: sticky;
+  top: 4.5rem;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "count timer" "meter submit";
+  align-items: center;
+  gap: 0.625rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  box-shadow: var(--elevation-lift);
+}
+.kr-wr-count-line {
+  grid-area: count;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+}
+.kr-wr-meter {
+  grid-area: meter;
+}
+.kr-wr-timer {
+  grid-area: timer;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kr-wr-bar > .kr-wr-submit {
+  grid-area: submit;
+  justify-self: end;
+}
+@media (min-width: 40rem) {
+  .kr-wr-bar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "count timer submit" "meter timer submit";
+    padding: 0.75rem 1.25rem;
+  }
+}
+.kr-wr-count-line b {
+  font-size: 1.625rem;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.kr-wr-count-line span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.kr-wr-bar[data-state="ok"] .kr-wr-need {
+  color: var(--success);
+}
+.kr-wr-bar[data-state="over"] .kr-wr-need {
+  color: var(--danger);
+}
+.kr-wr-meter {
+  position: relative;
+  height: 0.625rem;
+  max-width: 26rem;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+}
+.kr-wr-meter-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--success) 24%, transparent);
+}
+.kr-wr-meter-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.kr-wr-bar[data-state="ok"] .kr-wr-meter-fill {
+  background: var(--success);
+}
+.kr-wr-bar[data-state="over"] .kr-wr-meter-fill {
+  background: var(--danger);
+}
+.kr-wr-timer span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.kr-wr-timer b {
+  font-variant-numeric: tabular-nums;
+}
+.kr-wr-timer[data-over] b {
+  color: var(--danger);
+}
+.kr-wr-timer .icon {
+  color: var(--ink-soft);
+}
+
+.kr-wr-desk {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.kr-wr-desk > * {
+  min-width: 0;
+}
+@media (min-width: 52rem) {
+  .kr-wr-desk {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  }
+  .kr-wr-q {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .kr-wr-a {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .kr-wr-tips {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+.kr-wr-ask {
+  font-size: 1rem;
+  line-height: 1.75;
+  word-break: keep-all;
+}
+.kr-wr-ask b {
+  font-family: var(--kr-display);
+}
+.kr-wr-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: var(--surface-solid);
+}
+.kr-wr-figure-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.kr-wr-figure-title {
+  font-weight: 800;
+  font-size: 1rem;
+}
+.kr-wr-unit {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.kr-wr-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.kr-wr-chart-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kr-wr-chart-key svg {
+  width: 1.875rem;
+  height: 0.75rem;
+  color: var(--ink);
+}
+.kr-wr-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--ink);
+}
+.kr-wr-chart .kr-wr-grid {
+  stroke: var(--line-strong);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 3;
+}
+.kr-wr-chart .kr-wr-axis {
+  stroke: var(--ink-soft);
+  stroke-width: 1.2;
+}
+.kr-wr-chart text {
+  fill: var(--ink);
+  font-size: 11px;
+}
+.kr-wr-chart .kr-wr-tick {
+  fill: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+}
+.kr-wr-chart .kr-wr-val {
+  font-weight: 800;
+}
+.kr-wr-chart .kr-wr-l0,
+.kr-wr-chart .kr-wr-l1 {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.kr-wr-chart .kr-wr-l1 {
+  stroke-dasharray: 6 4;
+}
+.kr-wr-chart .kr-wr-m0 {
+  fill: var(--ink);
+  stroke: var(--surface-solid);
+  stroke-width: 2;
+}
+.kr-wr-chart .kr-wr-m1 {
+  fill: var(--surface-solid);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.kr-wr-chart .kr-wr-b0 {
+  fill: var(--ink);
+}
+.kr-wr-chart .kr-wr-b1 {
+  fill: var(--surface-solid);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.kr-wr-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 4px;
+  border: 1px solid var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.kr-wr-box b {
+  font-size: 0.875rem;
+}
+.kr-wr-essay-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: var(--surface-solid);
+  font-size: 1rem;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+.kr-wr-essay-box ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+
+/* 原稿紙 一列 20 格 列與列之間留一條縫 右邊每 100 字寫第幾字 */
+.kr-wr-sheet {
+  position: relative;
+  max-width: 43rem;
+  padding-right: 1.875rem;
+}
+.kr-wr-sheet-rows {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kr-wr-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  border: 1px solid var(--kr-sheet);
+  background: var(--surface-solid);
+}
+.kr-wr-row[data-zone] {
+  background: color-mix(in srgb, var(--success) 7%, var(--surface-solid));
+}
+.kr-wr-row[data-mark]::after {
+  content: attr(data-mark);
+  position: absolute;
+  left: calc(100% + 5px);
+  bottom: -3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.kr-wr-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  font-family: var(--kr-display);
+  font-size: calc(100cqw / 20 * 0.6);
+  line-height: 1;
+  color: var(--ink);
+}
+.kr-wr-cell + .kr-wr-cell {
+  border-left: 1px solid var(--kr-sheet);
+}
+.kr-wr-cell[data-k="indent"] {
+  background-image: repeating-linear-gradient(135deg, var(--kr-hatch) 0 1px, transparent 1px 4px);
+}
+.kr-wr-cell[data-k="alnum"] {
+  font-family: inherit;
+  font-size: calc(100cqw / 20 * 0.46);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  background: var(--brand-soft);
+}
+.kr-wr-tail {
+  position: absolute;
+  right: 4%;
+  bottom: 0;
+  font-size: 0.8em;
+}
+.kr-wr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.kr-wr-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kr-wr-sw {
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--kr-sheet);
+  background: var(--surface-solid);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.kr-wr-sw[data-k="indent"] {
+  background-image: repeating-linear-gradient(135deg, var(--kr-hatch) 0 1px, transparent 1px 4px);
+}
+.kr-wr-sw[data-k="alnum"] {
+  background: var(--brand-soft);
+}
+.kr-wr-sw[data-zone] {
+  background: color-mix(in srgb, var(--success) 7%, var(--surface-solid));
+}
+.kr-wr-textarea {
+  min-height: 12rem;
+  padding: 0.75rem 0.875rem;
+  line-height: 1.8;
+  resize: vertical;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.kr-wr-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* 交卷後 你寫的與範文並排 下面是自我檢查與自評 */
+.kr-wr-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.kr-wr-summary .kr-today-cell b {
+  white-space: nowrap;
+}
+.kr-wr-compare,
+.kr-wr-after,
+.kr-wr-fill {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 52rem) {
+  .kr-wr-compare {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kr-wr-after {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .kr-wr-fill {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+.kr-wr-essay {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-family: var(--kr-display);
+  font-size: 1.0625rem;
+  line-height: 2;
+  word-break: keep-all;
+}
+.kr-wr-essay p {
+  text-indent: 1em;
+}
+.kr-wr-exprs {
+  display: flex;
+  flex-direction: column;
+}
+.kr-wr-exprs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.kr-wr-exprs li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.kr-wr-ko {
+  font-family: var(--kr-display);
+}
+.kr-wr-group {
+  display: flex;
+  flex-direction: column;
+}
+.kr-wr-group > h3 {
+  padding-bottom: 0.25rem;
+  font-size: 0.875rem;
+}
+.kr-wr-check {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.kr-wr-check input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface-solid);
+  cursor: pointer;
+}
+.kr-wr-check input:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.kr-wr-check input:checked::after {
+  content: "";
+  width: 11px;
+  height: 6px;
+  border-left: 2.2px solid var(--on-brand);
+  border-bottom: 2.2px solid var(--on-brand);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.kr-wr-check input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.kr-wr-check[data-auto] {
+  cursor: default;
+}
+.kr-wr-auto {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  color: var(--on-brand);
+  background: var(--success);
+}
+.kr-wr-auto[data-state="no"] {
+  background: var(--danger);
+}
+.kr-wr-auto .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* 51 52 題 公告與電子郵件照考卷框起來 空格寫成 ( ㉠ ) */
+.kr-wr-mail {
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: var(--surface-solid);
+  font-size: 1rem;
+  line-height: 1.85;
+  word-break: keep-all;
+}
+.kr-wr-mail-head {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--ink);
+  font-size: 0.9375rem;
+}
+.kr-wr-mail-head[data-form="notice"] {
+  justify-content: center;
+  font-weight: 700;
+}
+.kr-wr-mail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem 1rem 0.875rem;
+}
+.kr-wr-mail[data-form="message"] {
+  border-width: 1px;
+  border-radius: 1rem;
+}
+.kr-wr-blank {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kr-wr-blank-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+.kr-wr-blank-label .input {
+  grid-column: 1 / -1;
+}
+.kr-wr-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.kr-wr-res {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.kr-wr-res:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.kr-wr-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.kr-wr-dl > div {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+}
+.kr-wr-dl dt {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.kr-wr-dl dd {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.kr-wr-dl dd.kr-wr-ko {
+  font-size: 1.0625rem;
+}
+.kr-wr-dl dd.kr-wr-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.kr-wr-dl dd ul {
+  padding-left: 1.1em;
+  list-style: disc;
+}
+.kr-wr-same {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--success);
+}
+.kr-wr-same .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}

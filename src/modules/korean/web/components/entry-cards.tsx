@@ -3,6 +3,7 @@ import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { TOPIK_TYPES, levelLabel } from "../../lib/topik-rules";
 import { LEVEL_LABELS } from "../../lib/vocab";
+import { WRITING_RATINGS, findWritingType, typeOfPrompt } from "../../lib/writing-rules";
 import type { LevelProgress } from "../../lib/vocab-index";
 import type { LatestAttempt } from "../../service/topik-results";
 import type { ShadowView, TodayView } from "../korean-view";
@@ -120,6 +121,35 @@ export function TopikCard({ latest }: { latest: LatestAttempt | null }) {
         <p className="text-ink">
           完整與迷你模擬考，聽力 {count("listen")} 種、閱讀 {count("read")} 種題型練習
         </p>
+      )}
+    </section>
+  );
+}
+
+/** TOPIK II 寫作的入口 練過的寫最近一次是哪一型與自評 */
+export function WritingCard({ latest }: { latest: { prompt: string; score: number } | null }) {
+  const type = latest && findWritingType(typeOfPrompt(latest.prompt));
+  return (
+    <section aria-labelledby="kr-writing" className="card stack">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="kr-writing" className="kr-heading flex items-center gap-2 text-lg">
+          <Icon name="pencil" className="size-5" />
+          TOPIK II 寫作
+        </h2>
+        <Link href="/korean/writing" className="card-header-link">
+          打開
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
+      {latest && type ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-ink">
+            最近一次 {type.type} {type.name}
+          </span>
+          <span className="chip">{WRITING_RATINGS.find((rating) => rating.score === latest.score)?.label ?? `${latest.score} 分`}</span>
+        </div>
+      ) : (
+        <p className="text-ink">51–54 題的題型練習，與 53＋54 一起寫的 50 分鐘模擬寫作</p>
       )}
     </section>
   );

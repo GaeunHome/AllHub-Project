@@ -9,6 +9,9 @@
   --kr-heading: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "AppleMyungjo", serif;
   /* 字卡底下的原稿紙格線 */
   --kr-grid: rgb(178 58 38 / 0.1);
+  /* 寫作的原稿紙 格線比字卡底下的深 段落開頭空的那一格畫斜線 */
+  --kr-sheet: rgb(178 58 38 / 0.42);
+  --kr-hatch: rgb(178 58 38 / 0.28);
   --surface: #fffcf5;
   --surface-solid: #fffcf5;
   --surface-muted: #f4eddf;
@@ -47,6 +50,8 @@
 
   @variant dark {
     --kr-grid: rgb(240 139 114 / 0.1);
+    --kr-sheet: rgb(240 139 114 / 0.36);
+    --kr-hatch: rgb(240 139 114 / 0.3);
     --surface: #1c1a17;
     --surface-solid: #1f1d1a;
     --surface-muted: #25221e;

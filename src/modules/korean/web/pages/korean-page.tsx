@@ -11,10 +11,11 @@ import { levelProgress, VOCAB_TOTAL } from "../../lib/vocab-index";
 import { cachedGrammarCards, cachedLearnedIds, cachedProgress, cachedSummary, cachedTopikProgress } from "../../service/cached";
 import { latestAttempt } from "../../service/topik-results";
 import { CourseMap } from "../components/course-map";
-import { HangulCard, ShadowCard, TopikCard, VocabCard } from "../components/entry-cards";
+import { HangulCard, ShadowCard, TopikCard, VocabCard, WritingCard } from "../components/entry-cards";
 import { KoreanBanner } from "../components/korean-banner";
 import { StreakCard, TodayCard } from "../components/today-cards";
 import { courseView, shadowView, todayView } from "../korean-view";
+import { latestWriting } from "../writing-view";
 
 /** web 層不能 import 模組根目錄 所以 info 由 src/app 傳進來 */
 export function KoreanPage({ info }: { info: ModuleInfo }) {
@@ -56,6 +57,7 @@ async function KoreanOverview() {
         <HangulCard />
         <ShadowCard view={shadow} />
         <TopikCard latest={latestAttempt(topik)} />
+        <WritingCard latest={latestWriting(progress)} />
         <VocabCard view={view} levels={levelProgress(learned)} />
       </div>
     </div>

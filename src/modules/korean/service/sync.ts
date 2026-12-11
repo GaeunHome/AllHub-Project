@@ -12,6 +12,8 @@ import { NEW_CARD, nextCard, nextGrammarCard, passedGrammarCard, type CardStage,
 import { isKnownTopikItem } from "../lib/topik";
 import { parseTopikItem } from "../lib/topik-rules";
 import { isKnownCard } from "../lib/vocab-index";
+import { isKnownWritingItem } from "../lib/writing";
+import { isWritingScore, parseWritingItem } from "../lib/writing-rules";
 import { recordDays, type DayStats } from "./sync-days";
 import { mockAttempts, recordMocks } from "./sync-mocks";
 import { recordProgress } from "./sync-progress";
@@ -23,7 +25,7 @@ export type Answer = { card: string; rating: Rating; at: string };
 
 /**
  * 上完一課 score 是第一次就答對的比例 0 到 100 練完一組跟讀是每句自評的平均 TOPIK 題型練習是答對率
- * 模擬考每題一筆 score 是選了第幾個 0 是沒答 同一次交卷的 at 一樣
+ * 模擬考每題一筆 score 是選了第幾個 0 是沒答 同一次交卷的 at 一樣 寫作的自評是 0 50 100 字數除以 10
  */
 export type ProgressEntry = { item: string; score: number; at: string };
 
@@ -69,10 +71,16 @@ function isGrammarAnswer(answer: Answer): answer is Answer & { rating: GrammarRa
   return lesson !== null && findGrammarLesson(lesson) !== undefined && answer.rating !== 4;
 }
 
+/** 寫作的自評只有三種 字數與模擬寫作是 0 到 100 */
+function isWritingEntry(entry: ProgressEntry): boolean {
+  if (!isKnownWritingItem(entry.item)) return false;
+  return parseWritingItem(entry.item)?.kind !== "score" || isWritingScore(entry.score);
+}
+
 export async function syncStudy(userId: string, batch: { answers: Answer[]; progress: ProgressEntry[] }, now = new Date()): Promise<SyncResult> {
   const valid = accepted(batch.answers, (answer) => isKnownCard(answer.card), now);
   const grammar = accepted(batch.answers.filter(isGrammarAnswer), () => true, now);
-  const known = accepted(batch.progress, (entry) => isKnownProgressItem(entry.item) || isKnownShadowItem(entry.item) || isKnownTopikItem(entry.item), now);
+  const known = accepted(batch.progress, (entry) => isKnownProgressItem(entry.item) || isKnownShadowItem(entry.item) || isKnownTopikItem(entry.item) || isWritingEntry(entry), now);
   const lessons = known.filter((entry) => parseTopikItem(entry.item)?.kind !== "answer");
   const mocks = mockAttempts(known.filter((entry) => parseTopikItem(entry.item)?.kind === "answer"));
   const mockEntries = mocks.reduce((sum, attempt) => sum + attempt.size, 0);
