@@ -107,12 +107,18 @@ describe("持股清單", () => {
   const holdings = (list: HoldingView[] = [HOLDING]) => render(createElement(Holdings, { holdings: list, accounts: DEPOSITS, today: TODAY }));
   const MENU = "「006208 富邦台50」的選項";
 
-  it("每檔寫代號、名稱、股數、均價（95,000 元買 1,000 股是 $95.00）、收盤價、市值與損益（只寫正負號，括號是半形）", () => {
-    expect(textOf(holdings(), { spaced: true })).toContain("006208 富邦台50 市值 $106,500 損益 +$11,500 (+12.1%) 股數 1,000 股 均價 $95.00 收盤 $106.50");
+  // 站長通過的盤後看盤樣稿 一檔一列照欄對齊 損益照台股紅漲綠跌
+  it("每檔一列：代號、名稱、股數、均價（95,000 元買 1,000 股是 $95.00）、收盤價、市值與損益（漲是紅的）", () => {
+    const markup = holdings();
+
+    expect(textOf(markup, { spaced: true })).toContain("006208 富邦台50 股數 1,000 股 均價 $95.00 收盤 $106.50 市值 $106,500 損益 +$11,500 +12.1%");
+    expect(markup).toMatch(/class="fin-holding-profit fin-up"/);
   });
 
   it("讀不到股價：寫「股價暫時無法讀取」，市值先用成本，不寫損益", () => {
-    const text = textOf(holdings([{ ...HOLDING, priced: false, closeCents: null, quoteDate: null, value: 95000, profit: 0, profitPercent: 0 }]));
+    // 表頭只給眼睛看 一列的內容在 aria-labelledby 的那一列裡
+    const markup = holdings([{ ...HOLDING, priced: false, closeCents: null, quoteDate: null, value: 95000, profit: 0, profitPercent: 0 }]);
+    const text = textOf(markup.slice(markup.indexOf("<li aria-labelledby"), markup.indexOf("<more-menu")));
 
     expect(text).toContain("股價暫時無法讀取");
     expect(text).toContain("市值 $95,000");
@@ -256,15 +262,16 @@ describe("證券帳戶清單", () => {
 describe("投資的摘要", () => {
   const SUMMARY: InvestmentSummary = { value: 64847, cost: 57000, profit: 7847, profitPercent: 13.8, priced: true, quoteDate: "2026-10-15", accounts: 2 };
 
-  it("總市值是大字；成本、損益（±$ 與 ±%，半形括號）與收盤日各一列", () => {
+  it("報價列：總市值（標收盤日）、成本、損益（±$ 與下面一行 ±%，漲是紅的）", () => {
     const markup = render(createElement(SummaryCard, { summary: SUMMARY }));
+    const quotes = [...markup.matchAll(/<dt>(.*?)<\/dt>(.*?)<\/div>/g)].map((m) => [textOf(m[1]), ...[...m[2].matchAll(/<dd[^>]*>(.*?)<\/dd>/g)].map((d) => textOf(d[1]))]);
 
-    expect(textOf(markup)).toContain("$64,847");
-    expect(factsOf(markup)).toEqual([
+    expect(quotes).toEqual([
+      ["2 個證券帳戶的總市值10/15 收盤", "$64,847"],
       ["成本", "$57,000"],
-      ["損益", "+$7,847\u00a0(+13.8%)"],
-      ["收盤日", "10/15"],
+      ["損益", "+$7,847", "+13.8%"],
     ]);
+    expect(markup).toMatch(/class="fin-quote-value fin-up"[^>]*>\+\$7,847/);
   });
 
   it("讀不到股價_寫「股價暫時無法讀取」，不寫損益與收盤日", () => {

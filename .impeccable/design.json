@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T00:00:00+08:00",
+  "title": "Design System: AllHub 理財",
+  "scope": "只記錄理財模組（.theme-savings），不是 AllHub 全站的設計系統",
+  "extensions": {
+    "colorMeta": {
+      "tape-teal-light": { "role": "primary", "displayName": "盤帶青 Tape Teal（淺色）", "canonical": "#0e7490", "tonalRamp": ["#082f3a", "#0b4655", "#0c6278", "#0e7490", "#1596b6", "#67c6db", "#a5d8e2", "#e0f1f5"] },
+      "tape-teal-dark": { "role": "primary", "displayName": "盤帶青 Tape Teal（深色）", "canonical": "#22d3ee", "tonalRamp": ["#04222b", "#0b3f4c", "#0e7490", "#06a7c4", "#22d3ee", "#67e8f9", "#a5f3fc", "#e6fbfe"] },
+      "quote-up-light": { "role": "secondary", "displayName": "漲紅（淺色）", "canonical": "#d92d20", "tonalRamp": ["#3d0c08", "#6b140d", "#a11f15", "#d92d20", "#f0574a", "#f79a92", "#fcc9c4", "#fef0ee"] },
+      "quote-up-dark": { "role": "secondary", "displayName": "漲紅（深色）", "canonical": "#ff5a5f" },
+      "quote-down-light": { "role": "secondary", "displayName": "跌綠（淺色）", "canonical": "#0f8a5f", "tonalRamp": ["#05271b", "#08402c", "#0b6446", "#0f8a5f", "#1fb17e", "#6dd3ad", "#b0e9d3", "#ebfaf3"] },
+      "quote-down-dark": { "role": "secondary", "displayName": "跌綠（深色）", "canonical": "#2fd17c" },
+      "warn-amber-light": { "role": "secondary", "displayName": "警示橙（淺色）", "canonical": "#b45309", "tonalRamp": ["#2e1503", "#552606", "#7f3908", "#b45309", "#d97706", "#f5a524", "#fed7aa", "#fff7ed"] },
+      "warn-amber-dark": { "role": "secondary", "displayName": "警示橙（深色）", "canonical": "#f5a524" },
+      "deposit-blue-light": { "role": "tertiary", "displayName": "存款藍（淺色）", "canonical": "#2563eb" },
+      "deposit-blue-dark": { "role": "tertiary", "displayName": "存款藍（深色）", "canonical": "#3b82f6" },
+      "page-bg-light": { "role": "neutral", "displayName": "頁底（淺色）", "canonical": "#eef2f7" },
+      "page-bg-dark": { "role": "neutral", "displayName": "頁底（深色）", "canonical": "#070d18" },
+      "panel-light": { "role": "neutral", "displayName": "面板（淺色）", "canonical": "#ffffff" },
+      "panel-dark": { "role": "neutral", "displayName": "面板（深色）", "canonical": "#0c1524" },
+      "hairline-light": { "role": "neutral", "displayName": "細框（淺色）", "canonical": "#d5dde8" },
+      "hairline-dark": { "role": "neutral", "displayName": "細框（深色）", "canonical": "#1f2f48" },
+      "ink-light": { "role": "neutral", "displayName": "墨色（淺色）", "canonical": "#0f172a" },
+      "ink-dark": { "role": "neutral", "displayName": "墨色（深色）", "canonical": "#e6edf7" }
+    },
+    "typographyMeta": {
+      "quote-lead": { "displayName": "報價主角", "purpose": "報價列第一格的總資產或總市值，一頁只有一個；手機 30px，sm 以上 36px。" },
+      "quote": { "displayName": "報價", "purpose": "報價列其他格的數字。" },
+      "page-title": { "displayName": "頁標題", "purpose": "標題列的「理財」。" },
+      "panel-title": { "displayName": "面板標題", "purpose": "面板與區段標題，前面一條青色短線。" },
+      "body": { "displayName": "內文", "purpose": "清單、表格與表單的文字。" },
+      "ledger-num": { "displayName": "帳本數字", "purpose": "表格與清單裡的金額、股價、股數、日期。" },
+      "label": { "displayName": "標籤", "purpose": "報價格標題、表頭、資料日期標籤。" }
+    },
+    "shadows": [
+      { "name": "elevation-card", "value": "none", "purpose": "理財的面板不浮起來。" },
+      { "name": "elevation-lift-light", "value": "0 12px 28px -18px rgb(15 23 42 / 0.35)", "purpose": "淺色的浮層：選單與視窗。" },
+      { "name": "elevation-lift-dark", "value": "0 16px 40px -16px rgb(0 0 0 / 0.8)", "purpose": "深色的浮層：選單與視窗。" },
+      { "name": "card-face", "value": "inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 22px 36px -22px rgb(0 0 0 / 0.75)", "purpose": "只用在信用卡卡面 .fin-face。" }
+    ],
+    "motion": [
+      { "name": "tab-hover", "value": "color 150ms ease, background-color 150ms ease", "purpose": "分頁與選項的滑過；數字不做動畫。" }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "40rem" },
+      { "name": "lg", "value": "64rem" },
+      { "name": "xl", "value": "80rem" },
+      { "name": "2xl", "value": "96rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "報價列",
+      "kind": "custom",
+      "refersTo": "quote-cell",
+      "description": "標題列下面的一排合計，第一格是這一頁的主角，格子之間的線是外框底色從 1px 間隔透出來。",
+      "html": "<dl class=\"ds-quotes\"><div class=\"ds-quote ds-quote-lead\"><dt>總資產 <span class=\"ds-tag\">比昨天</span></dt><dd class=\"ds-quote-value\">$1,046,555</dd><dd class=\"ds-quote-sub ds-up\"><span aria-hidden=\"true\">▲ </span>+$90,020 +9.41%</dd></div><div class=\"ds-quote\"><dt>存款</dt><dd class=\"ds-quote-value\">$627,335</dd><dd class=\"ds-quote-sub\">12/14 扣款 $11,300</dd></div><div class=\"ds-quote\"><dt>未實現損益</dt><dd class=\"ds-quote-value ds-up\">+$69,220</dd></div></dl>",
+      "css": ".ds-quotes{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:1px;margin:0;overflow:hidden;border:1px solid #d5dde8;border-radius:6px;background:#d5dde8;font-family:Geist,'PingFang TC',sans-serif}.ds-quote{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 16px;background:#fff}.ds-quote dt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#3b4a5e}.ds-quote dd{margin:0}.ds-quote-value{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;font-size:20px;font-weight:600;color:#0f172a}.ds-quote-lead{background-image:linear-gradient(90deg,#e0f1f5,transparent 70%)}.ds-quote-lead .ds-quote-value{font-size:36px;font-weight:700;letter-spacing:-0.025em}.ds-quote-sub{font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;font-weight:500;color:#3b4a5e}.ds-up,.ds-quote-value.ds-up{color:#d92d20}.ds-tag{display:inline-flex;padding:0 6px;border:1px solid #b8c4d4;border-radius:4px;font-size:12px;line-height:16px;font-weight:600;color:#3b4a5e}"
+    },
+    {
+      "name": "分頁",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "六個分頁是一條細框裡的一排小按鈕，目前這一頁是青色底。",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\">總覽</a><a class=\"ds-tab\" href=\"#\">紀錄</a><a class=\"ds-tab\" href=\"#\">帳戶</a><a class=\"ds-tab\" href=\"#\">投資</a></nav>",
+      "css": ".ds-tabs{display:inline-flex;gap:2px;padding:2px;border:1px solid #d5dde8;border-radius:6px;background:#fff;font-family:Geist,'PingFang TC',sans-serif}.ds-tab{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:4px;font-size:14px;font-weight:600;color:#3b4a5e;text-decoration:none;transition:color 150ms ease,background-color 150ms ease}.ds-tab:hover{color:#0f172a;background:#f1f4f8}.ds-tab:focus-visible{outline:2px solid #0e7490;outline-offset:2px}.ds-tab[aria-current]{color:#fff;background:#0e7490}"
+    },
+    {
+      "name": "面板",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "1px 細框、6px 圓角、沒有陰影，標題前一條青色短線。",
+      "html": "<section class=\"ds-panel\"><header><h2>帳戶</h2><a href=\"#\">全部</a></header><p>台銀 <span class=\"ds-num\">$332,935</span></p></section>",
+      "css": ".ds-panel{padding:16px;border:1px solid #d5dde8;border-radius:6px;background:#fff;color:#0f172a;font-family:Geist,'PingFang TC',sans-serif;font-size:14px}.ds-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.ds-panel h2{margin:0;font-size:16px;font-weight:700}.ds-panel h2::before{content:'';display:inline-block;width:3px;height:.875em;margin-right:8px;vertical-align:-.0625em;border-radius:1px;background:#0e7490}.ds-panel a{color:#0e7490;font-weight:600;text-decoration:none}.ds-panel a:hover{text-decoration:underline}.ds-panel a:focus-visible{outline:2px solid #0e7490;outline-offset:2px}.ds-num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;font-weight:600}"
+    },
+    {
+      "name": "帳本表",
+      "kind": "custom",
+      "refersTo": "ledger-num",
+      "description": "面板裡的表格，數字靠右、等寬，列之間一條細線。",
+      "html": "<table class=\"ds-ledger\"><thead><tr><th>代號 名稱</th><th>股數</th><th>市值</th><th>損益</th></tr></thead><tbody><tr><th><span class=\"ds-ticker\">0050</span> 元大台灣50</th><td>1,200</td><td>$135,600</td><td class=\"ds-up\">+$15,600</td></tr><tr><th><span class=\"ds-ticker\">2330</span> 台積電</th><td>40</td><td>$99,600</td><td class=\"ds-down\">-$2,400</td></tr></tbody></table>",
+      "css": ".ds-ledger{width:100%;border-collapse:collapse;font-size:14px;color:#0f172a;font-family:Geist,'PingFang TC',sans-serif;background:#fff}.ds-ledger th,.ds-ledger td{padding:8px 16px;text-align:right;white-space:nowrap}.ds-ledger td{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em}.ds-ledger thead th{padding-block:6px;font-size:12px;font-weight:600;color:#3b4a5e;border-block:1px solid #d5dde8}.ds-ledger thead th:first-child,.ds-ledger tbody th{text-align:left;font-weight:500}.ds-ledger tbody tr+tr>*{border-top:1px solid #d5dde8}.ds-ticker{padding:1px 6px;border:1px solid #a5d8e2;border-radius:4px;background:#e0f1f5;color:#0e7490;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px}.ds-up{color:#d92d20}.ds-down{color:#0f8a5f}"
+    },
+    {
+      "name": "要做的事",
+      "kind": "custom",
+      "description": "一件一列的帳本列，下一件的日期是青色，逾期整列淡橙底。",
+      "html": "<ul class=\"ds-checks\"><li class=\"ds-check\" data-state=\"overdue\"><span class=\"ds-check-date\">12/5</span><span>國泰卡 待填帳單</span><span class=\"ds-num\">$12,480</span></li><li class=\"ds-check\" data-next><span class=\"ds-check-date\">12/11</span><span>0050 定期定額</span><span class=\"ds-num\">$5,000</span></li></ul>",
+      "css": ".ds-checks{margin:0;padding:0;list-style:none;background:#fff;font-family:Geist,'PingFang TC',sans-serif;color:#0f172a}.ds-check{display:grid;grid-template-columns:3.5rem minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 16px;border-top:1px solid #d5dde8;font-weight:600}.ds-check-date{font-family:'Geist Mono',ui-monospace,monospace;font-size:14px;color:#3b4a5e}.ds-check[data-next] .ds-check-date{color:#0e7490}.ds-check[data-state=overdue]{background:rgb(180 83 9 / .08)}.ds-check[data-state=overdue] .ds-check-date{color:#b45309}.ds-num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "主要按鈕",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "標題列的「記一筆」，青色底、6px 圓角。",
+      "html": "<button class=\"ds-btn-primary\">記一筆</button>",
+      "css": ".ds-btn-primary{min-height:40px;padding:0 16px;border:0;border-radius:6px;background:#0e7490;color:#fff;font:600 14px Geist,'PingFang TC',sans-serif;cursor:pointer;transition:background-color 150ms ease}.ds-btn-primary:hover{background:#0c6278}.ds-btn-primary:focus-visible{outline:2px solid #0e7490;outline-offset:2px;box-shadow:0 0 0 4px rgb(14 116 144 / .24)}.ds-btn-primary:active{background:#0b4655}"
+    },
+    {
+      "name": "預算細長條",
+      "kind": "custom",
+      "refersTo": "meter",
+      "description": "分類支出的已用比例，超過預算換橙色並另外寫超過多少。",
+      "html": "<div class=\"ds-meter-row\"><span>購物 超過 $1,800</span><span class=\"ds-meter\" data-over><span style=\"width:100%\"></span></span></div><div class=\"ds-meter-row\"><span>餐飲</span><span class=\"ds-meter\"><span style=\"width:84%\"></span></span></div>",
+      "css": ".ds-meter-row{display:flex;flex-direction:column;gap:6px;padding:8px 0;font:14px Geist,'PingFang TC',sans-serif;color:#0f172a}.ds-meter{display:block;height:6px;overflow:hidden;border-radius:9999px;background:#e3e9f1}.ds-meter>span{display:block;height:100%;border-radius:inherit;background:#0e7490}.ds-meter[data-over]>span{background:#b45309}"
+    }
+  ],
+  "narrative": {
+    "northStar": "盤後看盤的帳本",
+    "overview": "理財是一張收盤後攤開的帳本，用券商盤後畫面的語言寫自己的錢：最上面一排報價列，下面是 1px 細框的面板，數字全用等寬字對齊，漲紅跌綠，該處理的事用橙色。畫面是平的，深淺靠底色與面板的明度差，不靠陰影。\n\n它取代了先前的理財外觀（照片橫幅、藍綠配色、大圓角白卡），那一套已經移除，不要拿回來。導覽列維持全站的樣子，調色盤只放在 `PageTheme` 外框（`.theme-savings`）上，整頁只換一片平的底色。\n\n模組的行為、版面與文字規則在 `src/modules/savings/CLAUDE.md`；全站的畫面規則（灰字、中間點、暫時無法讀取、數字不做動畫）在 `.claude/rules/ui.md`，這裡不重複。",
+    "keyCharacteristics": [
+      "報價列當首屏主角，第一格最大、左邊淡淡的青色漸層。",
+      "面板 4 到 6px 小圓角、1px 細框、沒有陰影。",
+      "金額、日期、股數一律 Geist Mono 加 tabular-nums。",
+      "紅漲綠跌（台股習慣），錯誤與逾期改用橙色。",
+      "深淺色兩套都完整，跟著網站的外觀切換。"
+    ],
+    "rules": [
+      { "name": "The 紅是漲 Rule", "body": "紅色只表示漲與收入；任何錯誤、逾期、超支都用橙色，不能用紅色，免得跟漲混在一起。", "section": "colors" },
+      { "name": "The 一個強調色 Rule", "body": "青色是唯一的強調色；藍色只出現在存款的圖表段。", "section": "colors" },
+      { "name": "The 數字一律等寬 Rule", "body": "畫面上的金額、股價、股數、日期都是等寬字加 tabular-nums；新的數字位置用 `.fin-num`，不要只加 tabular-nums。", "section": "typography" },
+      { "name": "The 細框不浮 Rule", "body": "面板、報價列、表格都不加陰影。", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 數字一律等寬字（`.fin-num` 或放在 `.fin-ledger`、`.fin-quote-value` 裡）。",
+      "Do 漲與收入用 `--fin-up`，跌與支出用 `--fin-down`，逾期與超支用 `--fin-warn`。",
+      "Do 面板用 1px 的 `--line` 細框、6px 圓角、不加陰影。",
+      "Do 資料的日期或比較基準用 `.fin-tag` 寫在數字旁邊。",
+      "Do 新頁面沿用 `SavingsPageFrame`、報價列與 `CARD_GRID`，不另做一套外框。"
+    ],
+    "donts": [
+      "Don't 用紅色表示錯誤、逾期或超過預算。",
+      "Don't 把照片橫幅、大圓角白卡、玻璃效果的小格拿回理財頁。",
+      "Don't 在面板與報價列加陰影或背景圖。",
+      "Don't 用青色以外的強調色；藍色只給存款的圖表段。",
+      "Don't 把 `.fin-tag` 當成標題上方的小字標籤或分類標記用。"
+    ]
+  }
+}

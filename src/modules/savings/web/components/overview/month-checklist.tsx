@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Dialog, useDialog } from "@/core/ui/dialog";
-import { Icon, type UiIconName } from "@/core/ui/icon";
+import { Icon } from "@/core/ui/icon";
 import { MoreMenu } from "@/core/ui/more-menu";
 import { StatusChip } from "@/core/ui/status-chip";
 import type { ChecklistState } from "../../../lib/checklist";
@@ -19,15 +19,6 @@ import { SkipButton } from "../row-controls";
 
 const ACTION_LABELS: Record<PendingAction, string> = { bill: "填帳單", pay: "已繳", confirm: "確認", allocate: "入帳並分配" };
 
-const MARKS: Record<ChecklistState, { icon: UiIconName; className: string }> = {
-  done: { icon: "circle-check", className: "text-success" },
-  "auto-done": { icon: "circle-check", className: "text-success" },
-  skipped: { icon: "circle-minus", className: "text-ink-soft" },
-  todo: { icon: "circle", className: "text-ink-soft" },
-  overdue: { icon: "circle", className: "text-danger" },
-  auto: { icon: "calendar-clock", className: "text-ink-soft" },
-};
-
 const FINISHED: readonly ChecklistState[] = ["done", "auto-done", "skipped"];
 
 export type MonthChecklistProps = {
@@ -42,13 +33,13 @@ export type MonthChecklistProps = {
 };
 
 /**
- * 一條時間軸串起這個月的事 下一件標出來 做完的留著打勾 顏色淡一點
- * 要處理的那一列有一顆按鈕 夠寬時金額與按鈕各佔一欄 窄的時候兩行
+ * 這個月的事一件一列 像帳本 日期在最前面 下一件的日期是強調色 逾期的整列淡淡的橙色
+ * 做完的留著 顏色淡一點 要處理的那一列有一顆按鈕
  */
 export function MonthChecklist({ rows, ...context }: MonthChecklistProps) {
   const nextKey = rows.find((row) => !FINISHED.includes(row.state) && row.state !== "auto")?.key;
   return (
-    <ul className="fin-timeline @xl:grid @xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+    <ul className="fin-checklist">
       {rows.map((row) => (
         <ChecklistItemRow key={row.key} row={row} next={row.key === nextKey} {...context} />
       ))}
@@ -60,30 +51,27 @@ export function MonthChecklist({ rows, ...context }: MonthChecklistProps) {
 function ChecklistItemRow({ row, next, payFromAccounts, salaryAccounts, categories, today }: { row: ChecklistRow; next: boolean } & Omit<MonthChecklistProps, "rows">) {
   const dialog = useDialog();
   const finished = FINISHED.includes(row.state);
-  const mark = MARKS[row.state];
   const { entry } = row;
   const label = entry ? ACTION_LABELS[entry.row.action] : null;
+  // 日期欄只放月日 結帳 截止 上個月這類字搬到下面一行 欄才窄得下
+  const day = row.date.match(/\d+\/\d+/)?.[0] ?? row.date;
+  const dateNote = row.date.replace(day, " ").replace(/\s+/g, " ").trim();
 
   return (
-    <li data-next={next || undefined} className="fin-timeline-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @xl:col-span-4 @xl:grid-cols-subgrid">
-      <span className="fin-timeline-mark col-start-1 row-span-2 row-start-1 self-start @xl:self-center">
-        <Icon name={mark.icon} className={`size-5 ${mark.className}`} />
+    <li data-next={next || undefined} data-state={row.state} className="fin-check">
+      <span className="fin-check-date fin-num tabular-nums">
+        {finished && <Icon name="circle-check" className="mr-1 inline size-3.5 align-[-0.125em]" />}
+        {day}
       </span>
-      <span className={`col-start-2 row-start-1 font-medium break-words ${finished ? "text-ink-soft" : "text-ink"}`}>{row.title}</span>
-      {/* 日期與狀態各一欄 每一列才對齊 太窄時上下排 窄的時候逾期的標籤放在狀態這一欄 */}
-      <span className="col-start-2 row-start-2 grid gap-x-3 gap-y-0.5 text-sm text-ink-soft @md:grid-cols-[9rem_minmax(0,1fr)]">
-        <span className="tabular-nums">{row.date}</span>
-        {/* 還沒做的狀態是要看的 用深色 做完的跟名稱一起淡一點 */}
-        <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${finished ? "" : "text-ink"}`}>
-          {row.note}
-          {row.badge && <StatusChip badge={row.badge} className="@xl:hidden" />}
-        </span>
+      <span className={`min-w-0 font-semibold break-words ${finished ? "text-ink-soft" : "text-ink"}`}>{row.title}</span>
+      <span className={`text-right font-semibold fin-num tabular-nums ${finished ? "text-ink-soft" : "text-ink"}`}>{row.amountText}</span>
+      {/* 還沒做的狀態是要看的 用深色 做完的跟名稱一起淡一點 */}
+      <span className={`col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm ${finished ? "text-ink-soft" : "text-ink"}`}>
+        {dateNote && <span>{dateNote}</span>}
+        {row.note}
+        {row.badge && <StatusChip badge={row.badge} />}
       </span>
-      <span className="col-start-3 row-start-1 flex items-center justify-end gap-2 @xl:row-span-2">
-        {row.badge && <StatusChip badge={row.badge} className="hidden @xl:inline-flex" />}
-        <span className={`font-medium tabular-nums ${finished ? "text-ink-soft" : "text-ink"}`}>{row.amountText}</span>
-      </span>
-      <div className="col-start-3 row-start-2 flex items-center justify-end gap-1 @xl:col-start-4 @xl:row-span-2 @xl:row-start-1">
+      <div className="flex items-center justify-end gap-1">
         {entry && label && (
           <>
             <button {...dialog.triggerProps} aria-label={`${label}：${row.title}`} className="btn-secondary btn-sm">

@@ -35,5 +35,5 @@ export function Lines({ lines }: { lines: readonly string[] }) {
 
 /** 股票代號 */
 export function Ticker({ symbol }: { symbol: string }) {
-  return <span className="inline-flex h-[22px] shrink-0 items-center rounded-md border border-line bg-surface-muted px-1.5 font-mono text-xs font-medium tabular-nums text-ink">{symbol}</span>;
+  return <span className="fin-ticker inline-flex h-[22px] shrink-0 items-center border px-1.5 font-mono text-xs font-medium tabular-nums">{symbol}</span>;
 }

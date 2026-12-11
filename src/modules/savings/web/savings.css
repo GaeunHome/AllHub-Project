@@ -15,11 +15,11 @@
   border-radius: inherit;
   background-color: var(--muted);
 }
-/* 理財頁是實心的藍 首頁卡片照全站的灰 */
+/* 理財頁是實心的強調色 首頁卡片照全站的灰 */
 .theme-savings .fin-meter > span {
   background-color: var(--fin-meter);
 }
-/* 總覽的本月分類支出 超過預算的畫成紅色 旁邊另外寫超過多少 */
+/* 超過預算的畫成 --danger 理財頁是橙色 旁邊另外寫超過多少 */
 .fin-meter[data-over] > span {
   background-color: var(--danger);
 }
@@ -86,7 +86,7 @@
   position: relative;
   grid-column: 2;
   grid-row: 1;
-  height: 13rem;
+  height: 10rem;
 }
 .fin-chart-grid {
   position: absolute;
@@ -135,6 +135,7 @@
 }
 /* 兩根長條之間 2px 的縫 長條最粗 18px 多的寬度留白 */
 .fin-bar-group {
+  position: relative;
   display: flex;
   height: 100%;
   align-items: flex-end;
@@ -215,4 +216,98 @@
 .fin-table .fin-table-label {
   padding-left: 0;
   text-align: left;
+}
+
+/* 投資頁的持股表 寬螢幕照欄對齊 手機上名稱與市值一行 股數與收盤在下面兩行 按鈕在最下面 */
+.fin-holding {
+  @apply grid items-center gap-x-4 gap-y-1 px-4 py-3 tabular-nums;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name value"
+    "shares profit"
+    "close profit"
+    "actions actions";
+  border-top: 1px solid var(--line);
+}
+.fin-holding:first-child {
+  border-top: 0;
+}
+.fin-holding-head {
+  display: none;
+}
+.fin-holding-name {
+  @apply flex min-w-0 items-center gap-2;
+  grid-area: name;
+}
+.fin-holding-value {
+  @apply text-right font-semibold;
+  grid-area: value;
+  color: var(--ink);
+}
+.fin-holding-profit {
+  @apply text-right text-sm font-semibold;
+  grid-area: profit;
+}
+/* 手機上股數與收盤各一行 均價藏起來 */
+.fin-holding-shares,
+.fin-holding-close {
+  @apply text-sm;
+  color: var(--ink-soft);
+}
+.fin-holding-shares {
+  grid-area: shares;
+}
+.fin-holding-close {
+  grid-area: close;
+}
+.fin-holding-average {
+  display: none;
+}
+.fin-holding-actions {
+  @apply flex items-center justify-end gap-2;
+  grid-area: actions;
+}
+/* 手機上收盤前面寫出標籤 寬螢幕有表頭 只留給報讀器 按鈕那一欄固定寬 每一列的欄才對得齊 */
+@media (width >= 64rem) {
+  .fin-holding-label {
+    @apply sr-only;
+  }
+  .fin-holding {
+    grid-template-columns: minmax(0, 1.6fr) repeat(5, minmax(0, 1fr)) 10rem;
+    grid-template-areas: none;
+  }
+  .fin-holding > * {
+    grid-area: auto;
+  }
+  .fin-holding-head {
+    @apply grid py-2 text-xs font-semibold;
+    color: var(--ink-soft);
+  }
+  .fin-holding-head > span:not(:first-child) {
+    text-align: right;
+  }
+  .fin-holding-shares,
+  .fin-holding-average,
+  .fin-holding-close {
+    @apply text-sm;
+    display: block;
+    text-align: right;
+    color: var(--ink);
+  }
+}
+
+/* 資產走勢上有買賣的那天 長條底下一個小記號 買是紅 賣是綠 */
+.fin-trade-mark {
+  position: absolute;
+  bottom: -0.5rem;
+  left: 50%;
+  width: 0.375rem;
+  height: 0.375rem;
+  translate: -50% 0;
+  border-radius: 1px;
+  rotate: 45deg;
+  background-color: var(--fin-up);
+}
+.fin-trade-mark[data-side="sell"] {
+  background-color: var(--fin-down);
 }

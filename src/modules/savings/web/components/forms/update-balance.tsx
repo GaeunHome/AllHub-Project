@@ -48,7 +48,7 @@ export function UpdateBalanceForm({ account, onDone, onCancel }: UpdateBalanceFo
       <input type="hidden" name="accountId" value={account.id} />
       <dl className="panel flex items-center justify-between gap-4">
         <dt className="text-ink">記錄上的{label}</dt>
-        <dd className="text-lg font-semibold text-ink tabular-nums">{formatTwd(account.balance)}</dd>
+        <dd className="text-lg font-semibold text-ink fin-num tabular-nums">{formatTwd(account.balance)}</dd>
       </dl>
       <AmountField
         name="actual"

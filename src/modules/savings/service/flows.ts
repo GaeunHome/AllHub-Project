@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
-import { savingsAccounts, savingsTransactions } from "../data/schema";
+import { savingsAccounts, savingsHoldings, savingsTransactions } from "../data/schema";
 import type { DateKey } from "../lib/dates";
 import type { CategoryKind, TransactionKind } from "../lib/kinds";
 import type { AccountDayFlow, AccountMonthFlow, CategoryMonthTotal } from "../lib/ledger";
@@ -90,6 +90,19 @@ export async function pendingSettlements(userId: string, today: DateKey): Promis
     .groupBy(cashAccount, t.settleDate)
     .orderBy(asc(t.settleDate), asc(cashAccount));
   return rows.map((row) => ({ ...row, accountId: Number(row.accountId) }));
+}
+
+/** 資產走勢上標出的買賣 照成交日 持股刪掉了就沒有代號 不列 */
+export type TradeDay = { date: DateKey; symbol: string; shares: number };
+
+export async function tradeDays(userId: string, since: DateKey): Promise<TradeDay[]> {
+  const rows = await db()
+    .select({ date: t.date, symbol: savingsHoldings.symbol, shares: t.shares })
+    .from(t)
+    .innerJoin(savingsHoldings, eq(savingsHoldings.id, t.holdingId))
+    .where(and(eq(t.userId, userId), isNotNull(t.shares), gte(t.date, since)))
+    .orderBy(asc(t.date), asc(t.id));
+  return rows.flatMap((row) => (row.shares === null ? [] : [{ date: row.date, symbol: row.symbol, shares: row.shares }]));
 }
 
 /** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */

@@ -136,7 +136,7 @@ function Split({ label, danger = false, children }: { label: string; danger?: bo
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 rounded-lg bg-surface-muted px-2.5 py-1 text-sm">
       <dt className="text-ink">{label}</dt>
-      <dd className={`flex flex-wrap items-baseline gap-x-1.5 font-semibold tabular-nums ${danger ? "text-danger" : "text-ink"}`}>{children}</dd>
+      <dd className={`flex flex-wrap items-baseline gap-x-1.5 font-semibold fin-num tabular-nums ${danger ? "text-danger" : "text-ink"}`}>{children}</dd>
     </div>
   );
 }

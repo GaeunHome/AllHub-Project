@@ -14,7 +14,7 @@ import type { BalanceTarget, CardTarget, HoldingTarget, QuickActionsView } from 
 import { SAVINGS_PATHS, addAccountPath } from "../../paths";
 import { BillForm } from "../accounts/card-bill";
 import { PayCardForm } from "../accounts/pay-card-form";
-import { BANNER_ACTIONS } from "../dashboard/layout";
+import { HEAD_ACTIONS } from "../dashboard/layout";
 import { EntryForm } from "../forms/entry-form";
 import { SalaryDialog, canReceiveSalary, type SalaryProps } from "../forms/salary-dialog";
 import { UpdateBalanceForm } from "../forms/update-balance";
@@ -54,18 +54,18 @@ export function QuickActions({ view, salary }: { view: QuickActionsView; salary:
   });
 
   return (
-    <div className={BANNER_ACTIONS}>
-      <button {...opens("expense")} className="btn-primary fin-banner-button">
+    <div className={HEAD_ACTIONS}>
+      <button {...opens("expense")} className="btn-primary">
         <Icon name="plus" className="size-4" />
         記一筆
       </button>
-      <button {...opens("transfer")} className="btn-secondary fin-glass">
+      <button {...opens("transfer")} className="btn-secondary">
         <Icon name="arrow-left-right" className="size-4" />
         轉帳
       </button>
       <MoreMenu
         label="更多動作"
-        triggerClassName="btn-secondary fin-glass w-full"
+        triggerClassName="btn-secondary w-full"
         trigger={
           <>
             更多

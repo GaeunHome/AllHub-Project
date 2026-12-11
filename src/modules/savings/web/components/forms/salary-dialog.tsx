@@ -157,7 +157,7 @@ function AllocationRow({ line, account, onChange }: { line: SalaryLine; account:
             onChange={(event) => onChange(event.target.value)}
             aria-invalid={line.invalid || undefined}
             aria-describedby={line.invalid ? `${id}-error` : undefined}
-            className="input pl-7 text-right font-semibold tabular-nums"
+            className="input pl-7 text-right font-semibold fin-num tabular-nums"
           />
         </div>
       </div>
@@ -180,7 +180,7 @@ function Remainder({ receiving, remainder }: { receiving: string; remainder: num
         {over && <Icon name="circle-alert" className="size-4" />}
         {over ? "分出去的比薪水多：" : `留在「${receiving}」：`}
       </span>
-      <span className="text-lg font-semibold tabular-nums">{remainder === null ? "輸入薪水後試算" : formatTwd(Math.abs(remainder))}</span>
+      <span className="text-lg font-semibold fin-num tabular-nums">{remainder === null ? "輸入薪水後試算" : formatTwd(Math.abs(remainder))}</span>
     </div>
   );
 }

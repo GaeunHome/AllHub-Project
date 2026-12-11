@@ -49,7 +49,7 @@ export function AllocationForm({ accounts, receivingName, onDone, onCancel }: Al
             <input type="hidden" name="accountId" value={account.id} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:pb-2.5">
               <span className="font-medium break-words text-ink">{account.name}</span>
-              <span className="text-sm text-ink-soft tabular-nums">目前 {formatTwd(account.balance)}</span>
+              <span className="text-sm text-ink-soft fin-num tabular-nums">目前 {formatTwd(account.balance)}</span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:w-80 sm:shrink-0">
               <AmountField name={`monthlyPlan:${account.id}`} label={<Labelled name={account.name} text="每月轉" />} defaultValue={account.monthlyPlan} autoFocus={index === 0} placeholder="不轉" />

@@ -7,6 +7,7 @@ import { formatTwd } from "../lib/money";
 import type { MonthKey } from "../lib/month";
 import { PENDING_LOOKAHEAD_DAYS } from "../lib/recurring";
 import { setupStatus, type SetupStatus } from "../lib/setup";
+import type { PendingSettlement } from "../service/flows";
 import { accountDetails, settlementAccounts, type BillDraft, type CreditDetail, type HoldingView, type PayCardDraft } from "./account-details";
 import type { AccountsInput, AccountsState } from "./accounts-state";
 import { cardStatusView, cardStyles } from "./accounts-view";
@@ -30,13 +31,22 @@ export function setupView(accounts: readonly { kind: AccountKind }[], rules: rea
 /** 沒有那種帳戶的是 null 那一段就不寫 */
 export type HeroView = {
   total: number;
+  /** 比昨天 昨天的投資照成本算時是 null */
+  change: { total: number; investment: number } | null;
   deposit: number | null;
-  investment: { value: number; profit: number; priced: boolean; quoteDate: DateKey | null } | null;
+  /** 存款最早的一天還沒交割的合計 扣款是負的 later 是之後還有幾天 */
+  settling: { date: DateKey; amount: number; later: number } | null;
+  investment: { value: number; cost: number; profit: number; priced: boolean; quoteDate: DateKey | null } | null;
   cardOwed: number | null;
 };
 
-/** 只算啟用中的帳戶 合計是 accountsState 算好的 有持股的證券帳戶寫有沒有讀到股價與收盤日 */
-export function heroView({ accounts }: Pick<AccountsInput, "accounts">, { summary, investments, cards }: Pick<AccountsState, "summary" | "investments" | "cards">): HeroView {
+type HeroExtras = { change?: HeroView["change"]; pending?: readonly PendingSettlement[] };
+
+/**
+ * 只算啟用中的帳戶 合計是 accountsState 算好的 有持股的證券帳戶寫有沒有讀到股價與收盤日
+ * 比昨天由走勢算好帶進來 還沒交割的只看啟用中的存款
+ */
+export function heroView({ accounts }: Pick<AccountsInput, "accounts">, { summary, investments, cards }: Pick<AccountsState, "summary" | "investments" | "cards">, { change = null, pending = [] }: HeroExtras = {}): HeroView {
   const has = (kind: AccountKind) => accounts.some((account) => account.active && account.kind === kind);
   const held = accounts.flatMap((account) => {
     const value = account.active && account.kind === "investment" ? investments.get(account.id) : undefined;
@@ -45,12 +55,29 @@ export function heroView({ accounts }: Pick<AccountsInput, "accounts">, { summar
 
   return {
     total: summary.assets,
+    change,
     deposit: has("deposit") ? summary.deposit : null,
+    settling: earliestSettling(accounts, pending),
     investment: has("investment")
-      ? { value: summary.investment.value, profit: summary.investment.profit, priced: held.every((value) => value.priced), quoteDate: latestOf(held.map((value) => value.date)) }
+      ? { value: summary.investment.value, cost: summary.investment.cost, profit: summary.investment.profit, priced: held.every((value) => value.priced), quoteDate: latestOf(held.map((value) => value.date)) }
       : null,
     cardOwed: has("credit") ? cards.due : null,
   };
+}
+
+function earliestSettling(accounts: Pick<AccountsInput, "accounts">["accounts"], pending: readonly PendingSettlement[]): HeroView["settling"] {
+  const deposits = new Set(accounts.filter((account) => account.active && account.kind === "deposit").map((account) => account.id));
+  const counted = pending.filter((item) => deposits.has(item.accountId));
+  const dates = [...new Set(counted.map((item) => item.date))].sort();
+  if (dates.length === 0) return null;
+  const amount = counted.filter((item) => item.date === dates[0]).reduce((sum, item) => sum + item.amount, 0);
+  return { date: dates[0], amount, later: dates.length - 1 };
+}
+
+/** 總覽的持股表 啟用中的證券帳戶照順序 0 股的不列 買賣在投資頁 */
+export function holdingRows(input: AccountsInput, state: AccountsState): HoldingView[] {
+  const active = new Set(input.accounts.filter((account) => account.active && account.kind === "investment").map((account) => account.id));
+  return accountDetails(input, state).flatMap((detail) => (detail.kind === "investment" && active.has(detail.id) ? detail.holdings.filter((holding) => holding.shares > 0) : []));
 }
 
 /** 總覽右欄的帳戶小卡 信用卡寫未繳 cardStyle 只有信用卡有 */
@@ -221,13 +248,6 @@ export function urgentRows(rows: readonly ChecklistRow[]): UrgentRow[] {
     if (row.entry?.row.action === "bill") return [{ key: row.key, tone: "warning", title: row.title, detail: `待填帳單 ${row.amountText}`.trim() }];
     return [];
   });
-}
-
-/** 總覽一排四格的重點數字 收支照分類的合計 要先處理的跟首頁的今天要注意同一份 */
-export type KeyFigures = MonthTotals & { urgent: number; overdue: number };
-
-export function keyFigures(month: MonthTotals, urgent: readonly UrgentRow[]): KeyFigures {
-  return { income: month.income, expense: month.expense, saved: month.saved, urgent: urgent.length, overdue: urgent.filter((row) => row.tone === "danger").length };
 }
 
 /** 首頁卡片與總覽的標題列 還有幾件與最近要做的那一件 */

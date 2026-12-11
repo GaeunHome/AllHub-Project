@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
-import { ACCOUNT_TILES, BANNER_ACTIONS, BANNER_FACTS, BANNER_HERO, KEY_FIGURES, OVERVIEW_CHARTS, OVERVIEW_COLUMNS, OVERVIEW_TODO } from "./layout";
+import { HEAD_ACTIONS, OVERVIEW_CHARTS, OVERVIEW_COLUMNS, OVERVIEW_HOLDINGS, OVERVIEW_TODO } from "./layout";
 
 // 骨架跟內容用同一份排版常數 串流進來時才不會跳
 // 整頁骨架拼起來時只有最外層報載入中 live region 不巢狀
@@ -39,41 +39,43 @@ export function FactsSkeleton({ widths, className = "" }: { widths: string[]; cl
   );
 }
 
-/** 照片上的骨架 標著 fin-hero 橫幅一開始就是有大數字的高度 */
-export function HeroSkeleton({ label = "載入總資產…" }: SkeletonProps) {
+/** 報價列的骨架 格子跟內容一樣排 串流進來時不會跳 */
+export function HeroSkeleton({ label = "載入總資產…", cells = 4 }: SkeletonProps & { cells?: number }) {
   return (
-    <Frame label={label} className={BANNER_HERO}>
-      <div className="flex min-w-0 flex-col gap-2">
-        <Skeleton className="h-5 w-14" />
-        <Skeleton className="h-10 w-64 max-w-full sm:h-15" />
+    <Frame label={label} className="fin-quotes">
+      <div className="fin-quote fin-quote-lead gap-2">
+        <Skeleton className="h-4 w-14" />
+        <Skeleton className="h-9 w-56 max-w-full" />
       </div>
-      <div className={BANNER_FACTS}>
-        {["w-36", "w-40", "w-36"].map((width, i) => (
-          <Skeleton key={i} className={`h-10 rounded-xl ${width}`} />
-        ))}
-      </div>
+      {Array.from({ length: cells }, (_, i) => (
+        <div key={i} className="fin-quote gap-2">
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-6 w-28 max-w-full" />
+        </div>
+      ))}
+    </Frame>
+  );
+}
+
+/** 每月固定頁的一排四格 每格一樣寬 */
+export function FiguresSkeleton({ label = "載入每月固定的合計…" }: SkeletonProps) {
+  return (
+    <Frame label={label} className="fin-quotes fin-quotes-even">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="fin-quote gap-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-6 w-24 max-w-full" />
+        </div>
+      ))}
     </Frame>
   );
 }
 
 export function QuickActionsSkeleton({ label = "載入常用的動作…" }: SkeletonProps) {
   return (
-    <Frame label={label} className={`${BANNER_ACTIONS} lg:w-48`}>
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-11 rounded-lg" />
-      ))}
-    </Frame>
-  );
-}
-
-export function KeyFiguresSkeleton({ label = "載入本月重點…" }: SkeletonProps) {
-  return (
-    <Frame label={label} className={KEY_FIGURES}>
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="card flex flex-col gap-2.5">
-          <Skeleton className="h-5 w-16" />
-          <Skeleton className="h-7 w-28 max-w-full sm:h-8" />
-        </div>
+    <Frame label={label} className={HEAD_ACTIONS}>
+      {["sm:w-28", "sm:w-20", "sm:w-20"].map((width, i) => (
+        <Skeleton key={i} className={`h-11 rounded-md ${width}`} />
       ))}
     </Frame>
   );
@@ -120,11 +122,27 @@ export function AccountsSkeleton({ label = "載入帳戶…" }: SkeletonProps) {
   return (
     <Frame label={label} className="card stack min-w-0">
       <Header />
-      <div className={ACCOUNT_TILES}>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-20 rounded-xl" />
-        ))}
-      </div>
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex items-center justify-between gap-4">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+      ))}
+    </Frame>
+  );
+}
+
+export function HoldingsSkeleton({ label = "載入持股…" }: SkeletonProps) {
+  return (
+    <Frame label={label} className="card stack min-w-0">
+      <Header />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex items-center gap-4">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="ml-auto h-5 w-20" />
+          <Skeleton className="h-5 w-20" />
+        </div>
+      ))}
     </Frame>
   );
 }
@@ -134,7 +152,7 @@ export function TrendSkeleton({ label = "載入每月收支…" }: SkeletonProps
     <Frame label={label} className="card stack min-w-0">
       <Skeleton className="h-7 w-24" />
       <Skeleton className="h-7 w-40" />
-      <Skeleton className="h-60 rounded-xl" />
+      <Skeleton className="h-60 rounded" />
       <Skeleton className="h-5 w-24" />
     </Frame>
   );
@@ -143,17 +161,17 @@ export function TrendSkeleton({ label = "載入每月收支…" }: SkeletonProps
 /** 整頁第一次載入還不知道有沒有帳戶 先照總覽的樣子排 */
 export function OverviewSkeleton() {
   return (
-    <LoadingState label="載入總覽…" className="page-stack">
-      <KeyFiguresSkeleton label={null} />
-      <div className={OVERVIEW_COLUMNS}>
-        <div className={OVERVIEW_TODO}>
-          <ChecklistSkeleton label={null} />
-          <AccountsSkeleton label={null} />
-        </div>
-        <div className={OVERVIEW_CHARTS}>
-          <TrendSkeleton label={null} />
-          <CategorySkeleton label={null} />
-        </div>
+    <LoadingState label="載入總覽…" className={OVERVIEW_COLUMNS}>
+      <div className={OVERVIEW_TODO}>
+        <ChecklistSkeleton label={null} />
+        <AccountsSkeleton label={null} />
+      </div>
+      <div className={OVERVIEW_HOLDINGS}>
+        <HoldingsSkeleton label={null} />
+      </div>
+      <div className={OVERVIEW_CHARTS}>
+        <TrendSkeleton label={null} />
+        <CategorySkeleton label={null} />
       </div>
     </LoadingState>
   );

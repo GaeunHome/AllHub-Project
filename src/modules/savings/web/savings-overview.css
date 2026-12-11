@@ -1,38 +1,28 @@
 /* 理財 總覽的待辦時間軸 常用動作的選項與開始設定 由 globals.css 照順序接在 savings.css 後面引入 */
 
-/* 這個月要做的事 一條直線串起來 線畫在標記的正中間 */
-.fin-timeline {
-  @apply flex flex-col;
+/* 這個月要做的事 一件一列像帳本 日期 名稱 金額一行 狀態與按鈕一行 */
+.fin-check {
+  @apply grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5;
+  border-top: 1px solid var(--line);
 }
-.fin-timeline-row {
-  @apply relative py-3;
+.fin-check-date {
+  @apply self-start pt-0.5 text-sm font-semibold;
+  color: var(--ink-soft);
 }
-.fin-timeline-row::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  left: calc(0.875rem - 1px);
-  width: 2px;
-  background-color: var(--line-strong);
+/* 下一件的日期是強調色 逾期的整列淡淡的橙色 日期也是橙色 */
+.fin-check[data-next] .fin-check-date {
+  color: var(--fin-accent);
 }
-.fin-timeline-row:first-child::before {
-  top: 50%;
+.fin-check[data-state="overdue"] {
+  background-color: var(--fin-warn-soft);
 }
-.fin-timeline-row:last-child::before {
-  bottom: 50%;
-}
-.fin-timeline-mark {
-  @apply relative z-1 grid size-7 place-items-center rounded-full;
-  background-color: var(--surface-solid);
-}
-.fin-timeline-row[data-next] .fin-timeline-mark {
-  background-color: var(--accent-soft);
-  box-shadow: 0 0 0 2px var(--accent);
+.fin-check[data-state="overdue"] .fin-check-date {
+  color: var(--fin-warn);
 }
 
 /* 視窗裡先選對象 每一個是一整列的按鈕 */
 .fin-pick {
-  @apply flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 text-left;
+  @apply flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md px-4 py-2.5 text-left;
   border: 1px solid var(--line-strong);
   background-color: var(--surface-solid);
   transition:
@@ -85,4 +75,60 @@ html[data-fin-skip~="investment"] .fin-setup:not([data-required]) [data-step="in
 html[data-fin-skip~="salary"] .fin-setup:not([data-required]) [data-step="salary"] .fin-step-title,
 html[data-fin-skip~="recurring"] .fin-setup:not([data-required]) [data-step="recurring"] .fin-step-title {
   color: var(--ink-soft);
+}
+
+/* 本月收支 收入 支出 結餘三格 格子之間的細線是外框的底色 */
+.fin-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border-block: 1px solid var(--line);
+  background-color: var(--line);
+}
+.fin-flow > div {
+  @apply flex min-w-0 flex-col gap-0.5 px-4 py-2.5;
+  background-color: var(--surface);
+}
+.fin-flow dt {
+  @apply text-xs font-medium;
+  color: var(--ink-soft);
+}
+.fin-flow dd {
+  @apply text-lg font-semibold tabular-nums;
+}
+
+/* 面板裡的表格 數字靠右 列之間一條淡線 */
+.fin-ledger {
+  @apply w-full text-sm;
+  border-collapse: collapse;
+}
+.fin-ledger :is(th, td) {
+  @apply px-3 py-2 text-right whitespace-nowrap tabular-nums sm:px-4;
+}
+.fin-ledger thead th {
+  @apply py-1.5 text-xs font-semibold;
+  color: var(--ink-soft);
+  border-block: 1px solid var(--line);
+}
+.fin-ledger tbody :is(th, td) {
+  border-bottom: 1px solid var(--line);
+}
+.fin-ledger tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.fin-ledger :is(thead th:first-child, tbody th) {
+  @apply text-left font-medium;
+  color: var(--ink);
+  white-space: normal;
+}
+.fin-ledger tbody th {
+  min-width: 7rem;
+}
+
+/* 一個帳戶一列 名稱與金額一行 種類與還沒交割的下一行 */
+.fin-rows > li {
+  border-top: 1px solid var(--line);
+}
+.fin-row {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5;
 }
