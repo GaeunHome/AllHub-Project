@@ -9,6 +9,7 @@ import type { ShadowContent } from "../modules/korean/lib/shadowing-rules.ts";
 import type { VocabEntry, VocabExample, VocabIndex, VocabLevel } from "../modules/korean/lib/vocab.ts";
 import { SIMPLIFIED_CHARS } from "./korean-simplified.ts";
 import { REVIEW_TASKS, checkTopik, readTopik, readTopikLock, splitForReview, topikForReview } from "./korean-topik.ts";
+import { checkWriting, readWriting, readWritingLock, writingForReview } from "./korean-writing.ts";
 
 export const CONTENT_DIR = fileURLToPath(new URL("../modules/korean/lib/content/", import.meta.url));
 const VOCAB_DIR = join(CONTENT_DIR, "vocab");
@@ -1001,6 +1002,7 @@ const USAGE = [
   "  node src/dev/korean-content.ts content-export <輸出檔> [課 id 的開頭]",
   "  node src/dev/korean-content.ts shadow-export <輸出檔> <pron|content> [上一輪的 content 檔]",
   "  node src/dev/korean-content.ts topik-export <輸出檔> <quiz|content> [份數]",
+  "  node src/dev/korean-content.ts writing-export <輸出檔> <quiz|content>",
 ].join("\n");
 
 function main(args: string[]): number {
@@ -1025,9 +1027,9 @@ function main(args: string[]): number {
     const index = readIndex();
     const lessons = readLessons();
     const lock = readLessonLock();
-    const problems = [...checkVocab(index, readVocabFiles(index), readLock()), ...checkLessons(lessons, lock), ...checkShadowing(readShadowing(), lock, lessons), ...checkTopik(readTopik(), readTopikLock())];
+    const problems = [...checkVocab(index, readVocabFiles(index), readLock()), ...checkLessons(lessons, lock), ...checkShadowing(readShadowing(), lock, lessons), ...checkTopik(readTopik(), readTopikLock()), ...checkWriting(readWriting(), readWritingLock())];
     for (const problem of problems) console.error(problem);
-    console.log(problems.length === 0 ? "詞庫、課程、跟讀與 TOPIK 題目檢查通過" : `${problems.length} 個問題`);
+    console.log(problems.length === 0 ? "詞庫、課程、跟讀、TOPIK 題目與寫作題目檢查通過" : `${problems.length} 個問題`);
     return problems.length === 0 ? 0 : 1;
   }
   if (command === "verify-pron" && rest.length === 1) {
@@ -1070,6 +1072,12 @@ function main(args: string[]): number {
       writeFileSync(file, `${JSON.stringify({ task: REVIEW_TASKS[kind], count: part.length, questions: part }, null, 1)}\n`);
       console.log(`寫好 ${file}（${part.length} 題）`);
     });
+    return 0;
+  }
+  if (command === "writing-export" && rest.length === 2 && (rest[1] === "quiz" || rest[1] === "content")) {
+    const prompts = writingForReview(readWriting(), rest[1]);
+    writeFileSync(rest[0], `${JSON.stringify({ prompts }, null, 1)}\n`);
+    console.log(`寫好 ${rest[0]}（${prompts.length} 題）`);
     return 0;
   }
   console.error(USAGE);

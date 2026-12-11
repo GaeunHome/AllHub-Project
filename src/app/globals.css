@@ -392,6 +392,7 @@
   @import "../modules/korean/web/korean-shadowing.css";
   @import "../modules/korean/web/korean-topik.css";
   @import "../modules/korean/web/korean-topik-pictures.css";
+  @import "../modules/korean/web/korean-writing.css";
 
   /* 只有沒要求減少動態時才加上閃動 滑入 搖動與浮起 */
   @media (prefers-reduced-motion: no-preference) {

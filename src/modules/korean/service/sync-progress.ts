@@ -9,15 +9,16 @@ import { findGrammarLesson } from "../lib/lessons";
 import { isShadowItem } from "../lib/shadowing-rules";
 import { passedGrammarCard } from "../lib/srs";
 import { parseTopikItem } from "../lib/topik-rules";
+import { parseWritingItem } from "../lib/writing-rules";
 import type { DayStats } from "./sync-days";
 
-// 同步的交易裡寫課 跟讀與題型練習的進度 文法課第一次及格時排進文法複習
+// 同步的交易裡寫課 跟讀 題型練習與寫作的進度 文法課第一次及格時排進文法複習
 
 
 const grammarLessonItem = (item: string) => (item.startsWith("lesson:") && findGrammarLesson(item.slice("lesson:".length)) ? item.slice("lesson:".length) : null);
 
 /**
- * 課的最高分取大的 第一次及格記下時間 跟讀照規劃存最近一次的自評 第一次練完就記下時間 次數都加一
+ * 課的最高分取大的 第一次及格記下時間 跟讀 題型練習與寫作存最近一次 第一次就記下時間 次數都加一
  * updated_at 記瀏覽器記下的最後一次上課時間 不晚於它的是重送或另一台裝置晚送的 不再算
  */
 export async function recordProgress(tx: Executor, userId: string, entries: { item: string; score: number; at: Date }[], days: Map<string, DayStats>): Promise<{ saved: number; scheduled: number }> {
@@ -34,8 +35,9 @@ export async function recordProgress(tx: Executor, userId: string, entries: { it
   for (const { item, score, at } of entries) {
     const current = rows.get(item);
     if (current && at.getTime() <= current.updatedAt.getTime()) continue;
-    // 跟讀與 TOPIK 的題型練習存最近一次 課存最高分
-    const shadow = isShadowItem(item) || parseTopikItem(item)?.kind === "type";
+    // 跟讀 TOPIK 的題型練習與寫作存最近一次 課存最高分
+    const writing = parseWritingItem(item);
+    const shadow = isShadowItem(item) || parseTopikItem(item)?.kind === "type" || writing !== null;
     rows.set(item, {
       bestScore: shadow ? score : Math.max(current?.bestScore ?? 0, score),
       attempts: (current?.attempts ?? 0) + 1,
@@ -44,6 +46,8 @@ export async function recordProgress(tx: Executor, userId: string, entries: { it
     });
     touched.add(item);
     saved++;
+    // 寫作的字數跟自評一起送 只算一次上課
+    if (writing !== null && writing.kind !== "score") continue;
     const day = taipeiDateKey(at);
     const stats = days.get(day) ?? { reviews: 0, newCards: 0, lessons: 0 };
     days.set(day, { ...stats, lessons: stats.lessons + 1 });
