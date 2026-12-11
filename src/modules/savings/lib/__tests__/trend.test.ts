@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { accountRow, dayFlowRow, flowRow } from "../../dev/fixtures";
-import { assetTrend } from "../trend";
+import { assetTrend, changeFromYesterday, type AssetTrendPoint } from "../trend";
 
 // 使用者選的近 60 天每天記一筆 v1.5.0 以前是 30 天 存款照紀錄從今天往回扣 投資有記下市值的日子用市值 沒有的用買進成本
 
@@ -73,5 +73,22 @@ describe("assetTrend：近 60 天每天的存款與投資", () => {
 
   it("沒有啟用中的存款或投資帳戶時是空的", () => {
     expect(assetTrend({ ...input(), accounts: [CARD, CLOSED] })).toEqual([]);
+  });
+});
+
+describe("changeFromYesterday（報價列的比昨天）", () => {
+  const point = (day: string, deposit: number, investment: number, atCost = false): AssetTrendPoint => ({ day, deposit, investment, total: deposit + investment, atCost });
+
+  it("今天 612,300 + 674,120，昨天 610,000 + 664,000_總資產 +12,420、投資 +10,120", () => {
+    expect(changeFromYesterday([point("2026-12-09", 600_000, 660_000), point("2026-12-10", 610_000, 664_000), point("2026-12-11", 612_300, 674_120)])).toEqual({ total: 12_420, investment: 10_120 });
+  });
+
+  it("跌的時候是負的", () => {
+    expect(changeFromYesterday([point("2026-12-10", 610_000, 664_000), point("2026-12-11", 605_000, 650_000)])).toEqual({ total: -19_000, investment: -14_000 });
+  });
+
+  it("昨天的投資照成本算（排程沒記到市值）_比不出漲跌，不寫；只有今天一天也不寫", () => {
+    expect(changeFromYesterday([point("2026-12-10", 610_000, 600_000, true), point("2026-12-11", 612_300, 674_120)])).toBeNull();
+    expect(changeFromYesterday([point("2026-12-11", 612_300, 674_120)])).toBeNull();
   });
 });

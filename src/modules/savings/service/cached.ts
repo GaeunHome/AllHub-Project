@@ -11,7 +11,7 @@ import { listAccounts } from "./accounts";
 import { savingsTags } from "./cache-tags";
 import { listCardBills, type CardBillRecord } from "./cards";
 import { listCategories } from "./categories";
-import { accountDayFlows, accountMonthFlows, cardDailyFlows, categoryMonthTotals, earliestRecordMonth, pendingSettlements, type PendingSettlement } from "./flows";
+import { accountDayFlows, accountMonthFlows, cardDailyFlows, categoryMonthTotals, earliestRecordMonth, pendingSettlements, tradeDays, type PendingSettlement, type TradeDay } from "./flows";
 import { listHoldings } from "./holdings";
 import { fetchQuotes } from "./quotes";
 import { listMonthTransactions, recurringRecords, type TransactionView } from "./records";
@@ -49,6 +49,14 @@ export async function cachedAccountFlows(userId: string, today: DateKey): Promis
   // 只算開始記帳日以後的紀錄 改了帳戶的開始記帳日要重算
   cacheTag(savingsTags.transactions, savingsTags.accounts);
   return accountMonthFlows(userId, today);
+}
+
+/** since 每天往後推 代號是 join 的 刪除持股會影響 */
+export async function cachedTradeDays(userId: string, since: DateKey): Promise<TradeDay[]> {
+  "use cache: remote";
+  cacheLife("db");
+  cacheTag(savingsTags.transactions, savingsTags.holdings);
+  return tradeDays(userId, since);
 }
 
 export async function cachedPendingSettlements(userId: string, today: DateKey): Promise<PendingSettlement[]> {

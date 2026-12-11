@@ -17,7 +17,7 @@ export function periodLabel(month: MonthKey, current: MonthKey): string {
 }
 
 /** 損益的百分比 到小數一位 正的帶加號 四捨五入成 0 時不帶符號 */
-function formatSignedPercent(percent: number): string {
+export function formatSignedPercent(percent: number): string {
   const fixed = percent.toFixed(1);
   if (fixed === "0.0" || fixed === "-0.0") return "0.0%";
   return percent > 0 ? `+${fixed}%` : `${fixed}%`;

@@ -61,7 +61,7 @@ export function RecordRow({ record, accounts, categories, today }: RecordRowProp
       {/* 兩個以前擠在同一行都被截斷 備註撐滿左邊 手機上最多兩行 帳戶名稱短 放在金額下面 */}
       {account && <span className="col-start-3 row-start-2 max-w-36 self-start truncate text-right text-sm text-ink-soft lg:col-start-3 lg:row-start-1 lg:max-w-none lg:self-center lg:text-left">{account}</span>}
       {note && <span className={`row-start-2 line-clamp-2 min-w-0 text-sm wrap-anywhere text-ink-soft lg:col-[4/5] lg:row-start-1 lg:line-clamp-1 ${account ? "col-[2/3]" : "col-[2/4]"}`}>{note}</span>}
-      <span className="col-start-3 row-start-1 text-right font-medium text-ink tabular-nums lg:col-start-5">{amount}</span>
+      <span className="col-start-3 row-start-1 text-right font-medium text-ink fin-num tabular-nums lg:col-start-5">{amount}</span>
     </>
   );
 

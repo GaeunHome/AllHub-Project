@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { insertTestUsers, logQueries, setupTestDb } from "@/dev/test-db";
-import { savingsAccounts, savingsHoldings, savingsRecurring } from "../../data/schema";
+import { savingsAccounts, savingsHoldings, savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import type { Quote } from "../../lib/quotes";
 import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, splitHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountDayFlows, accountMonthFlows, pendingSettlements } from "../flows";
+import { accountDayFlows, accountMonthFlows, pendingSettlements, tradeDays } from "../flows";
 import { deleteTransaction, updateBalance, updateTransaction } from "../transactions";
 
 const getDb = setupTestDb();
@@ -428,6 +428,26 @@ describe("交割日（台股 T+2：持股成交當天就加減，存款到交割
     expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-14", note: "" }, NOW)).toMatchObject({ settleDate: "2026-10-14" });
     expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "", note: "颱風停市" }, NOW)).toMatchObject({ settleDate: "2026-10-14", note: "颱風停市" });
     expect(await userError(updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-07", note: "" }, NOW))).toBe("交割日不能早於成交日");
+  });
+});
+
+describe("tradeDays（資產走勢上標出買賣的那天）", () => {
+  it("since 以後自己的買賣照成交日列出代號與股數（賣出是負的）；一般轉帳、更早的與別人的不列", async () => {
+    const { bank, broker, etf } = await setup();
+    const theirBank = await insertAccount({ name: "別人的台銀", userId: other });
+    const theirBroker = await insertAccount({ name: "別人的證券", kind: "investment", userId: other });
+    const theirs = await insertHolding({ userId: other, accountId: theirBroker.id });
+
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-09-30" }), NOW);
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-05" }), NOW);
+    await sellHolding(me, sell(etf.id, bank.id), NOW);
+    await buyHolding(other, buy(theirs.id, theirBank.id, { date: "2026-10-06" }), NOW);
+    await getDb().insert(savingsTransactions).values({ userId: me, kind: "transfer", accountId: bank.id, counterAccountId: broker.id, amount: 100, date: "2026-10-07" });
+
+    expect(await tradeDays(me, "2026-10-01")).toEqual([
+      { date: "2026-10-05", symbol: "006208", shares: 19 },
+      { date: "2026-10-14", symbol: "006208", shares: -5 },
+    ]);
   });
 });
 

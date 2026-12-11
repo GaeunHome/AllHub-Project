@@ -28,14 +28,14 @@ export function ExpenseList({ rows, onSelect, selected }: ExpenseListProps) {
               <span className="flex items-baseline justify-between gap-3">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <span className="font-medium break-words text-ink">{row.name}</span>
-                  {row.over > 0 && <span className="text-sm font-medium text-ink">超過 {formatTwd(row.over)}</span>}
+                  {row.over > 0 && <span className="fin-warn text-sm font-medium">超過 {formatTwd(row.over)}</span>}
                 </span>
-                <span className="shrink-0 text-right tabular-nums">
+                <span className="shrink-0 text-right fin-num tabular-nums">
                   <span className="font-medium text-ink">{formatTwd(row.spent)}</span>
                   {row.budget !== null && <span className="text-ink-soft"> / {formatTwd(row.budget)}</span>}
                 </span>
               </span>
-              {row.barPercent !== null && <Meter percent={row.barPercent} />}
+              {row.barPercent !== null && <Meter percent={row.barPercent} over={row.over > 0} />}
             </span>
           </>
         );

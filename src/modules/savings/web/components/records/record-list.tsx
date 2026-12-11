@@ -121,8 +121,13 @@ function MonthPanel({ label, month, selected, onSelect }: { label: string; month
     <section aria-labelledby="savings-month-panel" className="card stack hidden min-w-0 overflow-hidden xl:sticky xl:top-20 xl:flex xl:w-80 xl:shrink-0 2xl:w-96">
       <CardHeader id="savings-month-panel">{label}</CardHeader>
       <FactList>
-        <Fact label="收入">{formatTwd(income)}</Fact>
-        <Fact label="支出">{formatTwd(expense)}</Fact>
+        {/* 收入照漲的紅 支出照跌的綠 站長要的 */}
+        <Fact label="收入">
+          <span className={income > 0 ? "fin-up" : ""}>{formatTwd(income)}</span>
+        </Fact>
+        <Fact label="支出">
+          <span className={expense > 0 ? "fin-down" : ""}>{formatTwd(expense)}</span>
+        </Fact>
         <Fact label={saved < 0 ? "多花" : "存下"}>{formatTwd(Math.abs(saved))}</Fact>
       </FactList>
       {month.expenses.length > 0 && <ExpenseList rows={month.expenses} selected={selected} onSelect={onSelect} />}
@@ -203,7 +208,7 @@ type RecordSummaryProps = {
  */
 function RecordSummary({ shown, total, totals, filtered, onClear, beside }: RecordSummaryProps) {
   return (
-    <div className={`flex min-h-9 flex-wrap items-center gap-x-6 gap-y-1 text-ink tabular-nums ${beside && !filtered ? "xl:hidden" : ""}`}>
+    <div className={`flex min-h-9 flex-wrap items-center gap-x-6 gap-y-1 text-ink fin-num tabular-nums ${beside && !filtered ? "xl:hidden" : ""}`}>
       {filtered && (
         <p>
           篩選後 {shown} 筆（共 {total} 筆）

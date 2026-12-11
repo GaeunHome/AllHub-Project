@@ -1,10 +1,10 @@
 /* 排除 Activity 藏起來的頁面 底色才不會漏到別頁 導覽列維持全站的樣子 */
-/* html 給底色 body 的背景才不會被當成畫布背景 站長選的藍綠是一片平的底色 */
+/* html 給底色 body 的背景才不會被當成畫布背景 盤後看盤風格是一片平的底色 面板比底亮一點 */
 :root:has(.theme-savings:not([data-activity-hidden])),
 :root:has(.theme-savings:not([data-activity-hidden])) body {
-  background-color: #f5f7fa;
+  background-color: #eef2f7;
 
   @variant dark {
-    background-color: #0b1220;
+    background-color: #070d18;
   }
 }

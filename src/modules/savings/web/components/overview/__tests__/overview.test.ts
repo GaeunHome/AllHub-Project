@@ -85,10 +85,12 @@ describe("這個月要做的事", () => {
     expect(textOf(markup)).toContain("逾期 20 天");
   });
 
-  it("日期與狀態各佔一格，不用符號串在一起", () => {
-    const markup = list([{ ...ROWS[1], date: "10/5 已結帳", note: "待填帳單" }]);
+  // 站長通過的盤後看盤樣稿 一件一列像帳本 日期欄只放月日 結帳這類字放在下面一行
+  it("日期在最前面一欄，已結帳與狀態在名稱下面一行，各自一格不用符號串在一起", () => {
+    const text = textOf(list([{ ...ROWS[1], date: "10/5 已結帳", note: "待填帳單" }]), { spaced: true });
 
-    expect(textOf(markup, { spaced: true })).toContain("國泰卡 10/5 已結帳 待填帳單");
+    expect(text).toContain("10/5 國泰卡");
+    expect(text).toContain("已結帳 待填帳單");
   });
 
   it("已繳、填帳單、入帳並分配、確認成功後那一列的按鈕會不見：關掉視窗，訊息用提示視窗", () => {

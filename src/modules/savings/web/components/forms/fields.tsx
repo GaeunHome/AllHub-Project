@@ -60,7 +60,7 @@ export function AmountField({ name, label, defaultValue, value, onValueChange, r
           aria-describedby={hint ? `${id}-hint` : undefined}
           data-autofocus={autoFocus || undefined}
           {...controlled}
-          className={`input pl-8 text-right font-semibold tabular-nums ${large ? "min-h-14 text-2xl" : ""}`}
+          className={`input pl-8 text-right font-semibold fin-num tabular-nums ${large ? "min-h-14 text-2xl" : ""}`}
         />
       </div>
       {hint && (

@@ -3,14 +3,13 @@
 import { useId, type ReactNode } from "react";
 import { DeleteMenuItem } from "@/core/ui/delete-menu-item";
 import { Dialog, useDialog } from "@/core/ui/dialog";
-import { Fact, FactList } from "@/core/ui/fact-list";
 import { MoreMenu } from "@/core/ui/more-menu";
 import type { DateKey } from "../../../lib/dates";
-import { formatTwd } from "../../../lib/money";
+import { formatSignedTwd, formatTwd } from "../../../lib/money";
 import type { HoldingView } from "../../account-details";
 import { deleteHoldingAction } from "../../actions-investments";
-import { averagePriceText, formatShares, priceText, profitText } from "../../format";
-import { CARD_GRID } from "../dashboard/layout";
+import { averagePriceText, formatShares, formatSignedPercent, priceText } from "../../format";
+import { toneClass, toneOf } from "../dashboard/quote-strip";
 import type { AccountOption } from "../forms/options";
 import { DialogMenuItem } from "../row-controls";
 import { Ticker } from "../visuals";
@@ -21,26 +20,40 @@ type HoldingsProps = {
   /** 買進扣款與賣出入帳能選的存款帳戶 */
   accounts: AccountOption[];
   today: DateKey;
-  /** 排在最後一格的新增持股 */
+  /** 表最下面的新增持股 */
   addTile?: ReactNode;
 };
 
-/** 一檔一張卡 買進賣出在卡片上 修改 股票分割與刪除收在 ⋮ */
+/**
+ * 一個證券帳戶的持股是一張表 一檔一列 買進賣出在列上 修改 股票分割與刪除收在 ⋮
+ * 寬螢幕照欄對齊 手機上名稱與市值一行 股數與收盤 損益一行 按鈕在下面
+ */
 export function Holdings({ holdings, accounts, today, addTile }: HoldingsProps) {
   return (
-    <ul className={CARD_GRID}>
-      {holdings.map((holding) => (
-        <HoldingCard key={holding.id} holding={holding} accounts={accounts} today={today} />
-      ))}
-      {addTile && <li className="grid">{addTile}</li>}
-    </ul>
+    <div className="card min-w-0 overflow-hidden p-0">
+      <ul className="fin-holdings">
+        <li aria-hidden="true" className="fin-holding fin-holding-head">
+          <span>代號 名稱</span>
+          <span>股數</span>
+          <span>均價</span>
+          <span>收盤</span>
+          <span>市值</span>
+          <span>損益</span>
+          <span />
+        </li>
+        {holdings.map((holding) => (
+          <HoldingRow key={holding.id} holding={holding} accounts={accounts} today={today} />
+        ))}
+      </ul>
+      {addTile && <div className="flex border-t border-line px-2 py-1.5">{addTile}</div>}
+    </div>
   );
 }
 
-type HoldingCardProps = Omit<HoldingsProps, "holdings" | "addTile"> & { holding: HoldingView };
+type HoldingRowProps = Omit<HoldingsProps, "holdings" | "addTile"> & { holding: HoldingView };
 
 /** 視窗放在選單外面 選單收起時才不會一起卸載 */
-function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
+function HoldingRow({ holding, accounts, today }: HoldingRowProps) {
   const buy = useDialog();
   const sell = useDialog();
   const edit = useDialog();
@@ -52,36 +65,49 @@ function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
   const canTrade = accounts.length > 0;
 
   return (
-    <li aria-labelledby={nameId} className="card flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 items-center gap-2">
+    <li aria-labelledby={nameId} className="fin-holding">
+      <span className="fin-holding-name">
         <Ticker symbol={holding.symbol} />
         <h3 id={nameId} className="min-w-0 font-semibold break-words text-ink">
           {holding.name}
         </h3>
-      </div>
-      <p className="text-3xl font-bold tracking-tight text-ink tabular-nums">
+      </span>
+      <span className="fin-holding-shares">
+        <span className="sr-only">股數 </span>
+        {formatShares(holding.shares)}
+      </span>
+      <span className="fin-holding-average">
+        <span className="sr-only">均價 </span>
+        {averagePriceText(holding) ?? "—"}
+      </span>
+      <span className="fin-holding-close">
+        <span className="fin-holding-label">收盤 </span>
+        {close ?? "股價暫時無法讀取"}
+      </span>
+      <span className="fin-holding-value">
         <span className="sr-only">市值 </span>
         {formatTwd(holding.value)}
-      </p>
-      <FactList className="flex-1">
-        {holding.priced && <Fact label="損益">{profitText(holding.profit, holding.profitPercent)}</Fact>}
-        <Fact label="股數">{formatShares(holding.shares)}</Fact>
-        <Fact label="均價">{averagePriceText(holding) ?? "—"}</Fact>
-        <Fact label="收盤">{close ?? "股價暫時無法讀取"}</Fact>
-      </FactList>
-      <div className="flex items-center gap-2">
-        <div className="button-row min-w-0 flex-1">
-          {canTrade && (
-            <button {...buy.triggerProps} aria-label={`買進：${label}`} className="btn-secondary btn-sm">
-              買進
-            </button>
-          )}
-          {canTrade && holding.shares > 0 && (
-            <button {...sell.triggerProps} aria-label={`賣出：${label}`} className="btn-secondary btn-sm">
-              賣出
-            </button>
-          )}
-        </div>
+      </span>
+      <span className={`fin-holding-profit ${holding.priced ? toneClass(toneOf(holding.profit)) : ""}`}>
+        {holding.priced && (
+          <>
+            <span className="sr-only">損益 </span>
+            {formatSignedTwd(holding.profit)}
+            {holding.profitPercent !== null && <span className="block text-xs">{formatSignedPercent(holding.profitPercent)}</span>}
+          </>
+        )}
+      </span>
+      <span className="fin-holding-actions">
+        {canTrade && (
+          <button {...buy.triggerProps} aria-label={`買進：${label}`} className="btn-secondary btn-sm">
+            買進
+          </button>
+        )}
+        {canTrade && holding.shares > 0 && (
+          <button {...sell.triggerProps} aria-label={`賣出：${label}`} className="btn-secondary btn-sm">
+            賣出
+          </button>
+        )}
         <MoreMenu label={`「${label}」的選項`}>
           <DialogMenuItem trigger={edit.triggerProps} icon="pencil" label="修改股數與成本" />
           {holding.shares > 0 && <DialogMenuItem trigger={split.triggerProps} icon="percent" label="股票分割" />}
@@ -93,7 +119,7 @@ function HoldingCard({ holding, accounts, today }: HoldingCardProps) {
             deletedMessage={`已刪除「${label}」`}
           />
         </MoreMenu>
-      </div>
+      </span>
       <Dialog {...buy.dialogProps} title={`買進 ${label}`}>
         <BuySellForm side="buy" holding={holding} accounts={accounts} today={today} onDone={buy.done} onCancel={buy.close} />
       </Dialog>

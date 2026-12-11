@@ -1,69 +1,97 @@
 /* 由 globals.css 在 @layer 外面引入 跟全站的 :root 變數同一層 */
 
-/* 站長選的藍綠 淺色是白底配深藍 深色是深海軍藍配亮藍 */
+/* 站長選的盤後看盤風格 淺色是灰白的底配白面板與深青 深色是深藍黑的底配青色 */
 /* 跟著全站的外觀切換 使用者要的 調色盤只放在外框上 */
 .theme-savings {
-  /* 強調色的字 分頁的底線與圖示 在白底上也有 4.5:1 */
-  --fin-accent: #1e40af;
-  --fin-accent-line: #c7d2fe;
+  /* 強調色 分頁 面板標題前的短線與圖示 在白底上也有 4.5:1 */
+  --fin-accent: #0e7490;
+  --fin-accent-line: #a5d8e2;
+  /* 台股的紅漲綠跌 站長要的 逾期與超過預算用橙色 不跟漲的紅色混在一起 */
+  --fin-up: #d92d20;
+  --fin-down: #0f8a5f;
+  --fin-warn: #b45309;
+  --fin-warn-soft: rgb(180 83 9 / 0.08);
+  /* 錯誤與逾期在理財頁也用橙色 紅色留給漲 */
+  --danger: #b45309;
+  --danger-soft: #fff7ed;
+  --danger-line: #fed7aa;
+  --danger-hover: #ffedd5;
+  --danger-dot: #f59e0b;
   /* 預算與目標的細長條 */
-  --fin-meter: #3b6fe0;
+  --fin-meter: #0e7490;
+  /* 圖表的四個顏色 收入照漲的紅 支出照跌的綠 存款藍 投資青 首頁卡片照 globals.css 的 */
+  --fin-income: var(--fin-up);
+  --fin-expense: var(--fin-down);
+  --fin-deposit: #2563eb;
+  --fin-investment: #0e7490;
   --surface: #ffffff;
   --surface-solid: #ffffff;
-  --surface-muted: #f1f5f9;
-  --surface-sunken: #e2e8f0;
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
+  --surface-muted: #f1f4f8;
+  --surface-sunken: #e3e9f1;
+  --line: #d5dde8;
+  --line-strong: #b8c4d4;
   --ink: #0f172a;
-  --ink-soft: #334155;
+  --ink-soft: #3b4a5e;
   --muted: #475569;
   --placeholder: #64748b;
-  --brand: #1e40af;
-  --brand-hover: #1d4ed8;
-  --brand-ink: #1e40af;
-  --brand-soft: #e8eefc;
-  --brand-line: #c7d2fe;
+  --brand: #0e7490;
+  --brand-hover: #0c6278;
+  --brand-ink: #0e7490;
+  --brand-soft: #e0f1f5;
+  --brand-line: #a5d8e2;
   --on-brand: #ffffff;
-  --focus: #1e40af;
-  --ring: rgb(30 64 175 / 0.22);
-  --accent: #1e40af;
-  --accent-ink: #1e40af;
-  --accent-soft: #e8eefc;
-  --accent-line: #c7d2fe;
-  --elevation-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 28px -24px rgb(15 23 42 / 0.3);
-  --elevation-lift: 0 16px 36px -16px rgb(15 23 42 / 0.28);
-  --skeleton-base: #e2e8f0;
+  --focus: #0e7490;
+  --ring: rgb(14 116 144 / 0.24);
+  --accent: #0e7490;
+  --accent-ink: #0e7490;
+  --accent-soft: #e0f1f5;
+  --accent-line: #a5d8e2;
+  /* 面板是細框 不浮起來 */
+  --elevation-card: none;
+  --elevation-lift: 0 12px 28px -18px rgb(15 23 42 / 0.35);
+  --skeleton-base: #e3e9f1;
   --skeleton-shine: rgb(255 255 255 / 0.6);
 
   @variant dark {
-    --fin-accent: #93c5fd;
-    --fin-accent-line: rgb(96 165 250 / 0.4);
-    --fin-meter: #60a5fa;
-    --surface: #111b2e;
-    --surface-solid: #111b2e;
-    --surface-muted: rgb(255 255 255 / 0.05);
-    --surface-sunken: rgb(255 255 255 / 0.09);
-    --line: rgb(148 163 184 / 0.16);
-    --line-strong: rgb(148 163 184 / 0.32);
-    --ink: #f1f5f9;
-    --ink-soft: #cbd5e1;
-    --muted: #94a3b8;
-    --placeholder: #94a3b8;
-    --brand: #60a5fa;
-    --brand-hover: #93c5fd;
-    --brand-ink: #93c5fd;
-    --brand-soft: rgb(96 165 250 / 0.14);
-    --brand-line: rgb(96 165 250 / 0.4);
-    --on-brand: #0b1220;
-    --focus: #60a5fa;
-    --ring: rgb(147 197 253 / 0.35);
-    --accent: #93c5fd;
-    --accent-ink: #93c5fd;
-    --accent-soft: rgb(96 165 250 / 0.14);
-    --accent-line: rgb(96 165 250 / 0.4);
-    --elevation-card: 0 18px 40px -28px rgb(0 0 0 / 0.9);
+    --fin-accent: #22d3ee;
+    --fin-accent-line: rgb(34 211 238 / 0.4);
+    --fin-up: #ff5a5f;
+    --fin-down: #2fd17c;
+    --fin-warn: #f5a524;
+    --fin-warn-soft: rgb(245 165 36 / 0.1);
+    --danger: #f5a524;
+    --danger-soft: rgb(245 165 36 / 0.12);
+    --danger-line: rgb(245 165 36 / 0.36);
+    --danger-hover: rgb(245 165 36 / 0.2);
+    --danger-dot: #f5a524;
+    --fin-meter: #22d3ee;
+    --fin-deposit: #3b82f6;
+    --fin-investment: #22d3ee;
+    --surface: #0c1524;
+    --surface-solid: #0c1524;
+    --surface-muted: #111d31;
+    --surface-sunken: #18263d;
+    --line: #1f2f48;
+    --line-strong: #2c4060;
+    --ink: #e6edf7;
+    --ink-soft: #a9b8cd;
+    --muted: #8a9bb3;
+    --placeholder: #8a9bb3;
+    --brand: #22d3ee;
+    --brand-hover: #67e8f9;
+    --brand-ink: #67e8f9;
+    --brand-soft: rgb(34 211 238 / 0.12);
+    --brand-line: rgb(34 211 238 / 0.4);
+    --on-brand: #04222b;
+    --focus: #22d3ee;
+    --ring: rgb(34 211 238 / 0.35);
+    --accent: #22d3ee;
+    --accent-ink: #67e8f9;
+    --accent-soft: rgb(34 211 238 / 0.12);
+    --accent-line: rgb(34 211 238 / 0.4);
+    --elevation-card: none;
     --elevation-lift: 0 16px 40px -16px rgb(0 0 0 / 0.8);
-    --skeleton-base: rgb(255 255 255 / 0.09);
-    --skeleton-shine: rgb(255 255 255 / 0.05);
+    --skeleton-base: #18263d;
+    --skeleton-shine: rgb(255 255 255 / 0.04);
   }
 }

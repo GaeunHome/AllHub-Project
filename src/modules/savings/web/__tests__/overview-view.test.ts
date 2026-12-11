@@ -5,7 +5,7 @@ import type { CategoryLike, CategoryMonthTotal } from "../../lib/ledger";
 import type { Quote } from "../../lib/quotes";
 import { accountsState, type AccountsInput, type OverviewAccount } from "../accounts-state";
 import { expenseRows } from "../expense-rows";
-import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, keyFigures, monthView, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
+import { accountTiles, categoryBars, checklistRows, checklistSummary, heroView, holdingRows, monthView, quickActionsView, urgentRows, type ChecklistRow } from "../overview-view";
 import type { PendingEntry } from "../pending-view";
 
 const CREATED = new Date("2026-01-05T02:00:00Z");
@@ -38,9 +38,9 @@ const input = (overrides: Partial<AccountsInput> = {}): AccountsInput => ({
   today: TODAY,
   ...overrides,
 });
-const heroOf = (overrides: Partial<AccountsInput> = {}) => {
+const heroOf = (overrides: Partial<AccountsInput> = {}, extras: Parameters<typeof heroView>[2] = {}) => {
   const data = input(overrides);
-  return heroView(data, accountsState(data));
+  return heroView(data, accountsState(data), extras);
 };
 
 describe("總資產大卡（合計的算法在 lib/ledger 的 assetSummary）", () => {
@@ -55,7 +55,38 @@ describe("總資產大卡（合計的算法在 lib/ledger 的 assetSummary）", 
   });
 
   it("沒有那一類帳戶就不寫那一段", () => {
-    expect(heroOf({ accounts: ACCOUNTS.filter((item) => item.kind === "deposit"), holdings: [] })).toEqual({ total: 132300, deposit: 132300, investment: null, cardOwed: null });
+    expect(heroOf({ accounts: ACCOUNTS.filter((item) => item.kind === "deposit"), holdings: [] })).toEqual({ total: 132300, change: null, deposit: 132300, settling: null, investment: null, cardOwed: null });
+  });
+
+  it("投資帶成本，損益的百分比照成本算（臺銀證券成本 113,000 加元大證券 45,000）", () => {
+    expect(heroOf().investment).toMatchObject({ cost: 158_000 });
+  });
+
+  it("比昨天照走勢算好的帶進來；還沒交割的只算啟用中的存款帳戶，寫最早的那一天（同一天的加起來）與之後還有幾天", () => {
+    const hero = heroOf({}, {
+      change: { total: 12_480, investment: 9_870 },
+      pending: [
+        { accountId: 1, date: "2026-10-16", amount: -4_916 },
+        { accountId: 2, date: "2026-10-16", amount: 1_300 },
+        { accountId: 1, date: "2026-10-19", amount: -1_000 },
+        { accountId: 8, date: "2026-10-15", amount: -9_999 },
+      ],
+    });
+    expect(hero.change).toEqual({ total: 12_480, investment: 9_870 });
+    expect(hero.settling).toEqual({ date: "2026-10-16", amount: -3_616, later: 1 });
+  });
+});
+
+describe("總覽的持股表", () => {
+  it("啟用中的證券帳戶的持股照市值由大到小（跟投資頁一樣），0 股的與停用帳戶的不列；市值照收盤價、損益照成本", () => {
+    const data = input({
+      holdings: [holding(1, "0050", 100, 18000), holding(2, "006208", 1000, 95000), { ...holding(3, "2330", 0, 0) }, { ...holding(4, "2412", 10, 1200), accountId: 9 }],
+    });
+    // 0050 100 股 × 195.00 = 19,500 成本 18,000 006208 1,000 股 × 106.50 = 106,500 成本 95,000
+    expect(holdingRows(data, accountsState(data)).map((row) => [row.symbol, row.value, row.profit])).toEqual([
+      ["006208", 106_500, 11_500],
+      ["0050", 19_500, 1_500],
+    ]);
   });
 });
 
@@ -195,17 +226,18 @@ describe("這個月要做的事", () => {
     expect(checklistSummary(ITEMS.filter((it) => it.state === "done"))).toEqual({ remaining: 0, next: null });
   });
 
-  // 站長同意的樣稿 一排四格 第四格是要先處理幾件 有逾期時另外寫幾件逾期
-  it("一排重點數字：本月收支照分類的合計；要先處理的是逾期與待填帳單（上個月的電費與國泰卡），其中逾期 1 件", () => {
-    const figures = keyFigures({ income: 43000, expense: 12000, saved: 31000 }, urgentRows(rows));
+  // 這個月要做的事的標題列寫幾件要先處理 跟首頁的今天要注意同一份
+  it("要先處理的是逾期與待填帳單（上個月的電費與國泰卡），其中逾期 1 件", () => {
+    const urgent = urgentRows(rows);
 
-    expect(figures).toEqual({ income: 43000, expense: 12000, saved: 31000, urgent: 2, overdue: 1 });
+    expect(urgent).toHaveLength(2);
+    expect(urgent.filter((row) => row.tone === "danger")).toHaveLength(1);
   });
 
   it("沒有逾期也沒有待填帳單：要先處理是 0 件", () => {
     const done = checklistRows({ items: ITEMS.filter((it) => it.state !== "overdue" && it.cardStage !== "needs-bill"), entries: ENTRIES, today: TODAY, incomeRules: new Set() });
 
-    expect(keyFigures({ income: 0, expense: 0, saved: 0 }, urgentRows(done))).toMatchObject({ urgent: 0, overdue: 0 });
+    expect(urgentRows(done)).toEqual([]);
   });
 });
 

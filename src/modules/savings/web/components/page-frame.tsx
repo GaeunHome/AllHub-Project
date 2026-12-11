@@ -3,47 +3,40 @@ import type { ModuleInfo } from "@/core/module";
 import { CardErrorBoundary } from "@/core/ui/card-error-boundary";
 import { FOCUS_FRAME } from "@/core/ui/focus-frame";
 import { PageTheme } from "@/core/ui/page-theme";
-import { Scene } from "@/core/ui/scene";
 import { SavingsNav, type SavingsSection } from "./savings-nav";
-
-/** 台北黃昏的照片 來源與授權在 public/images/finance/LICENSE.md */
-const BANNER_PHOTO = "/images/finance/taipei-dusk.webp";
 
 type SavingsPageFrameProps = {
   info: ModuleInfo;
   current: SavingsSection;
-  /** 橫幅右邊的按鈕 例如記一筆 手機上排到下面 */
+  /** 標題列右邊的按鈕 例如記一筆 */
   actions?: ReactNode;
-  /** 標題旁邊的小字 總覽寫現在的年月 */
+  /** 標題旁邊的小字 總覽寫今天的日期 */
   eyebrow?: ReactNode;
-  /** 橫幅裡標題下面的大數字 總覽放總資產 投資放總市值 */
+  /** 標題列下面的報價列 總覽放總資產 投資放總市值 */
   hero?: ReactNode;
   children: ReactNode;
 };
 
 /**
- * 站長選的藍綠配色 六頁共用同一張照片橫幅與分頁列
+ * 站長選的盤後看盤風格 六頁共用標題列與分頁 下面是報價列與面板
  * 整頁的外框一直都在 按鈕或那一列不見而附近沒有外框時焦點落在這裡
  */
 export function SavingsPageFrame({ info, current, actions, eyebrow, hero, children }: SavingsPageFrameProps) {
   return (
     <PageTheme accent={info.accent} className="theme-savings">
-      <div {...FOCUS_FRAME} className="page-stack">
-        {/* 分頁列跟橫幅是一組 距離比區塊之間近 */}
-        <div className="stack">
-          <Scene src={BANNER_PHOTO} eager className="fin-banner">
-            <div className="flex min-w-0 flex-col gap-4">
-              <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span aria-hidden="true" className="fin-banner-rule" />
-                <h1 className="fin-banner-title text-white">{info.name}</h1>
-                {eyebrow}
-              </header>
-              {hero}
-            </div>
-            {actions && <div className="fin-banner-actions">{actions}</div>}
-          </Scene>
-          <SavingsNav current={current} />
-        </div>
+      <div {...FOCUS_FRAME} className="flex flex-col gap-4">
+        <header className="fin-head">
+          <div className="fin-title">
+            <h1>{info.name}</h1>
+            {eyebrow}
+          </div>
+          {/* 寬螢幕分頁跟標題同一列 窄的時候換到動作下面 */}
+          <div className="order-last w-full min-w-0 lg:order-none lg:w-auto">
+            <SavingsNav current={current} />
+          </div>
+          {actions && <div className="fin-head-actions">{actions}</div>}
+        </header>
+        {hero}
         {children}
       </div>
     </PageTheme>
