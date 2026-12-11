@@ -1,6 +1,6 @@
 import type { AiProvider } from "../lib/subtitles/providers";
 
-export type AiProviderOption = { id: AiProvider; name: string; keyHint: string; note?: string };
+type AiProviderOption = { id: AiProvider; name: string; keyHint: string; note?: string };
 
 /**
  * 實際會用的 Claude 與 OpenAI 放前面

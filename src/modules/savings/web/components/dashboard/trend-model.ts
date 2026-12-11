@@ -23,7 +23,7 @@ export function flowSeries(totals: CategoryMonthTotal[], startMonths: MonthKey[]
     });
 }
 
-export type FlowColumn = FlowPoint & { incomeHeight: number; expenseHeight: number };
+type FlowColumn = FlowPoint & { incomeHeight: number; expenseHeight: number };
 
 export function flowChart(points: FlowPoint[]): { scale: NiceScale; columns: FlowColumn[]; empty: boolean } {
   const peak = Math.max(0, ...points.flatMap((p) => [p.income, p.expense]));

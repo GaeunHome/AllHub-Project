@@ -115,7 +115,7 @@ function captchaStep(raw: string | null): LoginStep {
 }
 
 /** Geetest v4 驗證完的結果 瀏覽器的 captcha.getValidate() */
-export type GeetestResult = { captcha_id: string; lot_number: string; pass_token: string; gen_time: string; captcha_output: string };
+type GeetestResult = { captcha_id: string; lot_number: string; pass_token: string; gen_time: string; captcha_output: string };
 
 /** 再登入一次時帶的 x-rpc-aigis 欄位順序照 genshin.py */
 export function aigisHeader(sessionId: string, result: GeetestResult): string {

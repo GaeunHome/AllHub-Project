@@ -1,4 +1,4 @@
-export type PlayerShortcut = "fullscreen" | "theater" | "exit";
+type PlayerShortcut = "fullscreen" | "theater" | "exit";
 
 export type ShortcutEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "repeat" | "isComposing" | "defaultPrevented"> & {
   target: EventTarget | null;

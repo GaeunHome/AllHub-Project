@@ -10,7 +10,7 @@ import { useKoreanVoice } from "../speech";
 import { useSayScript } from "./speak-button";
 import { OptionList, QuestionStem, ScriptView, TranslationView, WordChips, typeName } from "./topik-parts";
 
-export type TopikResultProps = {
+type TopikResultProps = {
   title: string;
   /** 交卷的時間 已經寫好的 例如 12/3 21:05 */
   when: string;

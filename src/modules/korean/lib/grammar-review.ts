@@ -14,7 +14,7 @@ export const lessonOfGrammarCard = (card: string): string | null => (card.starts
 export const GRAMMAR_DAILY = 5;
 
 /** 一課考幾題 */
-export const GRAMMAR_QUESTIONS = 3;
+const GRAMMAR_QUESTIONS = 3;
 
 /** 照這張卡複習過幾次輪著挑 下次換別的題目 全部輪過才重複 */
 export function pickGrammarItems<T>(items: readonly T[], reps: number, count = GRAMMAR_QUESTIONS): T[] {

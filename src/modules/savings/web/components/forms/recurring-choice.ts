@@ -43,7 +43,7 @@ export type RecurringFormState = {
   suggest: boolean;
 };
 
-export type RecurringFormEvent =
+type RecurringFormEvent =
   | { type: "type"; value: RecurringType }
   | { type: "interval"; value: IntervalMonths }
   | { type: "startMonth"; value: MonthKey }

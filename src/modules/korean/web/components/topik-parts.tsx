@@ -28,7 +28,7 @@ function withBlanks(text: string): ReactNode {
 }
 
 /** 公告與廣告照考卷框起來 訊息畫成手機的對話框 其他是一段短文 */
-export function PassageView({ passage }: { passage: TopikPassage }) {
+function PassageView({ passage }: { passage: TopikPassage }) {
   if (passage.form === "notice")
     return (
       <div className="kr-topik-notice" lang="ko">
@@ -93,7 +93,7 @@ export function ScriptView({ script }: { script: readonly ScriptLine[] }) {
 }
 
 /** 考卷上的韓文題目 下面是中文 */
-export function AskLine({ item }: { item: Pick<TopikItem, "ask" | "askZh"> }) {
+function AskLine({ item }: { item: Pick<TopikItem, "ask" | "askZh"> }) {
   return (
     <div className="stack gap-0.5">
       <p lang="ko" className="kr-topik-ask">

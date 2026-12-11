@@ -5,8 +5,8 @@ import type { MetroLine, Station } from "./timetable";
 // 轉乘最少 一樣多時站數最少 同名的站跨系統也算同一站
 // 半路折返的車有停到要下車的站也能搭 servedIds 是它們的終點
 
-export type MetroSystemData = { system: string; stations: Station[]; lines: MetroLine[] };
-export type NetworkLine = MetroLine & { system: string };
+type MetroSystemData = { system: string; stations: Station[]; lines: MetroLine[] };
+type NetworkLine = MetroLine & { system: string };
 export type MetroNetwork = { stations: Station[]; lines: NetworkLine[] };
 export type MetroLeg = { line: string; color: string; system: string; from: Station; to: Station; towardId: string; towardName: string; stops: number; stationIds: string[]; servedIds: string[] };
 

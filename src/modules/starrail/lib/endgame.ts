@@ -20,7 +20,7 @@ export type TeamMember = { id: number | null; level: number | null; icon: string
 export type ChallengeBuff = { name: string | null; description: string | null; icon: string | null };
 
 /** 末日幻影這一期的首領 上半 下半與星啟模式各一隻 */
-export type EndgameBoss = { name: string | null; icon: string | null };
+type EndgameBoss = { name: string | null; icon: string | null };
 
 /**
  * slot 是第幾隊 node_1 到 node_3 沒挑戰的那一隊不列出 編號照樣對得上

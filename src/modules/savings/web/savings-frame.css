@@ -1,0 +1,137 @@
+/* 理財 插圖 照片橫幅 分頁 區段標題與圖示 由 globals.css 照順序接在 savings.css 後面引入 */
+
+/* 理財的插圖 原圖的顏色換成網站的 深色模式另外一組 來源見 public/illustrations/LICENSE.md */
+.fin-illustration {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  --illu-accent: var(--accent);
+  --illu-ink: #2f2e41;
+  --illu-ink-2: #3f3d56;
+  --illu-line: #e6e6e6;
+  --illu-soft: #f2f2f2;
+  --illu-mid: #cfd2d9;
+  --illu-paper: #ffffff;
+
+  @variant dark {
+    --illu-ink: #5a5f6c;
+    --illu-ink-2: #6e7484;
+    --illu-line: #2c2f36;
+    --illu-soft: #24272c;
+    --illu-mid: #3d414a;
+    --illu-paper: #32363e;
+  }
+}
+
+/* 站長選的藍綠 底色與字色在 theme.css 這裡是只有理財有的樣子 */
+
+/* 照片橫幅 站長同意的樣稿 左邊是標題與總資產 右邊是常用動作 手機上動作排到下面 */
+/* 外圈一條淡淡的白線 畫在圖的上面 */
+.fin-banner {
+  @apply grid min-h-36 items-end gap-x-8 gap-y-5 p-5 sm:px-8 sm:py-7 lg:grid-cols-[minmax(0,1fr)_auto];
+  outline: 1px solid rgb(255 255 255 / 0.18);
+  outline-offset: -1px;
+}
+/* 有總資產或總市值時拉高 數字是主角 骨架也標著 串流進來時不會跳 */
+.fin-banner:has(.fin-hero) {
+  @apply lg:min-h-72;
+}
+.fin-banner .scene-image {
+  object-position: center 62%;
+}
+/* 照片的天空很亮 左邊用海軍藍壓得比場景圖深 淺色深色同一層 */
+.fin-banner .scene-scrim {
+  background: linear-gradient(90deg, rgb(15 23 42 / 0.88) 0%, rgb(15 23 42 / 0.6) 45%, rgb(15 23 42 / 0.1) 80%);
+}
+.fin-banner-rule {
+  width: 1.75rem;
+  height: 1px;
+  background-color: #93c5fd;
+}
+/* 沒有大數字的分頁標題大一點 有大數字時縮成數字上面的一行小字 */
+.fin-banner-title {
+  @apply text-2xl font-bold tracking-tight sm:text-3xl;
+}
+.fin-banner:has(.fin-hero) .fin-banner-title {
+  @apply text-sm font-semibold tracking-wider;
+}
+.fin-banner-actions {
+  @apply min-w-0 lg:w-48;
+}
+/* 照片上的次要按鈕是半透明的玻璃 字寫死白色 */
+.fin-glass {
+  border-color: rgb(255 255 255 / 0.32);
+  color: #fff;
+  background-color: rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(6px);
+}
+.fin-glass:hover:not(:disabled, [aria-disabled="true"]),
+.fin-glass[aria-expanded="true"] {
+  background-color: rgb(255 255 255 / 0.24);
+}
+/* 大數字下面一排小格 半透明的玻璃 */
+.fin-banner-fact {
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background-color: rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(6px);
+}
+/* 手機捲動時每個模糊的格子都要重算 觸控裝置改成深一點的半透明 不模糊也蓋得住後面的照片 */
+@media (pointer: coarse) {
+  .fin-glass,
+  .fin-banner-fact {
+    background-image: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12));
+    background-color: rgb(15 23 42 / 0.35);
+    backdrop-filter: none;
+  }
+}
+
+/* 底線式的分頁 目前這一頁是強調色 線畫在框裡 橫向捲動時才不會被切掉 */
+.fin-tabs {
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.fin-tab {
+  @apply inline-flex min-h-11 items-center px-4 font-semibold whitespace-nowrap;
+  color: var(--ink-soft);
+  transition:
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.fin-tab:hover {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--line-strong);
+}
+.fin-tab[aria-current] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--fin-accent);
+}
+
+/* 區段標題前面一顆小菱形 */
+.fin-heading > h2::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  rotate: 45deg;
+  border-radius: 1px;
+  background-color: var(--fin-accent);
+}
+
+/* 分類與帳戶類型的圓形圖示 理財頁是淡藍色 首頁卡片照全站的灰 */
+.fin-tile {
+  color: var(--ink-soft);
+  background-color: var(--surface-muted);
+}
+.theme-savings .fin-tile {
+  color: var(--fin-accent);
+  background-color: var(--accent-soft);
+}
+
+/* 主要按鈕是平的主色 照片上的記一筆多一層影子 才從照片上浮出來 */
+.fin-banner-button.btn-primary {
+  box-shadow: 0 8px 22px -12px rgb(0 0 0 / 0.6);
+}
+/* 一排重點數字裡要先處理的那一格 淡淡的主色 */
+.card.fin-attention {
+  border-color: var(--fin-accent-line);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--brand) 9%, transparent), transparent);
+}

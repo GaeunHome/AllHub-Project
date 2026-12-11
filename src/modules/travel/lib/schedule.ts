@@ -2,10 +2,10 @@
 // 這就是使用者用 Excel 時最麻煩的地方
 
 /** 一天從幾點開始 第一個點可以用固定時間改 */
-export const DAY_START_MINUTES = 9 * 60;
+const DAY_START_MINUTES = 9 * 60;
 const MINUTES_PER_DAY = 24 * 60;
 
-export type ScheduleInput = { id: number; stayMinutes: number; travelMinutes: number; fixedTime: string | null };
+type ScheduleInput = { id: number; stayMinutes: number; travelMinutes: number; fixedTime: string | null };
 
 /** late 是比固定時間晚到幾分鐘 wait 是早到要等幾分鐘 */
 export type ScheduledItem = { id: number; arrive: number; leave: number; late: number; wait: number };

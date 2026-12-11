@@ -28,7 +28,7 @@ export function TravelHomeCard({ info }: { info: ModuleInfo }) {
   );
 }
 
-export async function TodayTrip() {
+async function TodayTrip() {
   const { today, trip } = await loadTodayTrip();
   if (!trip) return null;
   return (

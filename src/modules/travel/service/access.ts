@@ -6,7 +6,7 @@ import { userAvatar } from "@/core/db/users";
 import { travelMembers, travelTrips } from "../data/schema";
 import { TravelUserError, TripNotFoundError } from "./errors";
 
-export type Trip = typeof travelTrips.$inferSelect;
+type Trip = typeof travelTrips.$inferSelect;
 
 /** 暱稱優先 service 不 import 登入 所以寫在 SQL 裡 */
 export const displayName = sql<string>`coalesce(${coreUsers.nickname}, ${coreUsers.username})`;

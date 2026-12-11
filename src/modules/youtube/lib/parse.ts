@@ -33,7 +33,7 @@ export function parseVideoId(input: string): string | null {
   return candidate && VIDEO_ID.test(candidate) ? candidate : null;
 }
 
-export type ChannelInput = { kind: "id"; channelId: string } | { kind: "handle"; handle: string };
+type ChannelInput = { kind: "id"; channelId: string } | { kind: "handle"; handle: string };
 
 /** 接受 UC 開頭的頻道 id /channel/ 網址 @handle 或 /@handle 網址 */
 export function parseChannelInput(input: string): ChannelInput | null {
@@ -51,7 +51,7 @@ export function parseChannelInput(input: string): ChannelInput | null {
   return null;
 }
 
-export type YoutubeInput = { kind: "video"; videoId: string } | { kind: "channel"; channel: ChannelInput } | { kind: "invalid" };
+type YoutubeInput = { kind: "video"; videoId: string } | { kind: "channel"; channel: ChannelInput } | { kind: "invalid" };
 
 /** 列表頁只有一個輸入框 影片網址開觀看頁 頻道網址或 @帳號就追蹤 兩種不會重疊 */
 export function classifyYoutubeInput(input: string): YoutubeInput {

@@ -27,7 +27,7 @@ const AVATARS = {
   sakura: "櫻花",
 } as const;
 
-export type AvatarId = keyof typeof AVATARS;
+type AvatarId = keyof typeof AVATARS;
 
 export const AVATAR_IDS = Object.keys(AVATARS) as AvatarId[];
 

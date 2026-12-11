@@ -101,7 +101,7 @@ export function parseStartDate(raw: string, today: DateKey): Parsed<DateKey | nu
 /** 別人的帳戶 信用卡或格式不對的 id 修改分配時整批不寫 */
 export const ALLOCATION_ACCOUNT_INVALID = "找不到帳戶，請重新整理頁面";
 
-export type AllocationInput = { accountId: number; monthlyPlan: number | null; targetAmount: number | null };
+type AllocationInput = { accountId: number; monthlyPlan: number | null; targetAmount: number | null };
 
 /**
  * 修改分配 一個帳戶一組 空白是不設

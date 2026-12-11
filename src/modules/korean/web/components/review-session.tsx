@@ -16,7 +16,7 @@ import { addPending, flushPending, readPending, usePendingCount } from "../pendi
 import { useKoreanVoice } from "../speech";
 import { FlashCard } from "./flash-card";
 
-export type ReviewPlanProps = { due: SyncedCard[]; fresh: string[]; files: string[] };
+type ReviewPlanProps = { due: SyncedCard[]; fresh: string[]; files: string[] };
 
 type Kind = "new" | "review" | "again";
 type Item = { id: string; card: CardState; kind: Kind };

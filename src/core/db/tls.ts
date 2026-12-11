@@ -4,7 +4,7 @@ import { SUPABASE_ROOT_CA } from "./supabase-ca.ts";
 // 只能 import node 內建模組與帶 .ts 副檔名的相對路徑
 
 /** 給 postgres 的 ssl 選項 會蓋過網址的 sslmode */
-export type DatabaseSsl = false | "verify-full" | { ca: string; rejectUnauthorized: true };
+type DatabaseSsl = false | "verify-full" | { ca: string; rejectUnauthorized: true };
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 const SUPABASE_DOMAINS = [".supabase.com", ".supabase.co"];

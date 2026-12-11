@@ -35,7 +35,7 @@ export function isSamePlace(items: readonly TripItem[], { itemId, toDay, beforeI
   return sameOrder(movedIds(ids, itemId, beforeId), ids);
 }
 
-export type CardBox = { id: number; top: number; height: number };
+type CardBox = { id: number; top: number; height: number };
 
 /** 落在一項的上半部就放它前面 比全部都低就放最後 回傳 null */
 export function beforeIdAt(cards: readonly CardBox[], y: number): number | null {

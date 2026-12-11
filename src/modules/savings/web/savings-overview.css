@@ -1,0 +1,88 @@
+/* 理財 總覽的待辦時間軸 常用動作的選項與開始設定 由 globals.css 照順序接在 savings.css 後面引入 */
+
+/* 這個月要做的事 一條直線串起來 線畫在標記的正中間 */
+.fin-timeline {
+  @apply flex flex-col;
+}
+.fin-timeline-row {
+  @apply relative py-3;
+}
+.fin-timeline-row::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(0.875rem - 1px);
+  width: 2px;
+  background-color: var(--line-strong);
+}
+.fin-timeline-row:first-child::before {
+  top: 50%;
+}
+.fin-timeline-row:last-child::before {
+  bottom: 50%;
+}
+.fin-timeline-mark {
+  @apply relative z-1 grid size-7 place-items-center rounded-full;
+  background-color: var(--surface-solid);
+}
+.fin-timeline-row[data-next] .fin-timeline-mark {
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* 視窗裡先選對象 每一個是一整列的按鈕 */
+.fin-pick {
+  @apply flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 text-left;
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-solid);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.fin-pick:hover {
+  border-color: var(--muted);
+  background-color: var(--surface-muted);
+}
+
+/* 開始設定還沒做的步驟寫第幾步 */
+.fin-step-number {
+  @apply inline-grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background-color: var(--surface-solid);
+}
+
+/* 收起和略過存在瀏覽器 兩種樣子都畫好 */
+/* html 的屬性在第一次繪製前標好 決定顯示哪一種 */
+.fin-setup-closed,
+.fin-step-skipped {
+  display: none;
+}
+html[data-fin-setup="hidden"] .fin-setup:not([data-required]),
+html[data-fin-setup="collapsed"] .fin-setup:not([data-required]) .fin-setup-open {
+  display: none;
+}
+html[data-fin-setup="collapsed"] .fin-setup:not([data-required]) .fin-setup-closed {
+  display: inline-flex;
+}
+html[data-fin-skip~="deposit"] .fin-setup:not([data-required]) [data-step="deposit"] .fin-step-todo,
+html[data-fin-skip~="credit"] .fin-setup:not([data-required]) [data-step="credit"] .fin-step-todo,
+html[data-fin-skip~="investment"] .fin-setup:not([data-required]) [data-step="investment"] .fin-step-todo,
+html[data-fin-skip~="salary"] .fin-setup:not([data-required]) [data-step="salary"] .fin-step-todo,
+html[data-fin-skip~="recurring"] .fin-setup:not([data-required]) [data-step="recurring"] .fin-step-todo {
+  display: none;
+}
+html[data-fin-skip~="deposit"] .fin-setup:not([data-required]) [data-step="deposit"] .fin-step-skipped,
+html[data-fin-skip~="credit"] .fin-setup:not([data-required]) [data-step="credit"] .fin-step-skipped,
+html[data-fin-skip~="investment"] .fin-setup:not([data-required]) [data-step="investment"] .fin-step-skipped,
+html[data-fin-skip~="salary"] .fin-setup:not([data-required]) [data-step="salary"] .fin-step-skipped,
+html[data-fin-skip~="recurring"] .fin-setup:not([data-required]) [data-step="recurring"] .fin-step-skipped {
+  display: flex;
+}
+html[data-fin-skip~="deposit"] .fin-setup:not([data-required]) [data-step="deposit"] .fin-step-title,
+html[data-fin-skip~="credit"] .fin-setup:not([data-required]) [data-step="credit"] .fin-step-title,
+html[data-fin-skip~="investment"] .fin-setup:not([data-required]) [data-step="investment"] .fin-step-title,
+html[data-fin-skip~="salary"] .fin-setup:not([data-required]) [data-step="salary"] .fin-step-title,
+html[data-fin-skip~="recurring"] .fin-setup:not([data-required]) [data-step="recurring"] .fin-step-title {
+  color: var(--ink-soft);
+}

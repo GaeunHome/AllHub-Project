@@ -11,7 +11,7 @@ import { SESSION_COOKIE, SESSION_DAYS, signSession, verifySessionToken } from ".
 import { findSessionRow, LAST_SEEN_INTERVAL_MS, touchLastSeen, type SessionUser } from "./users";
 
 export { canUseModule, deniedModules } from "./module-access";
-export type { SessionUser, UserRole } from "./users";
+export type { SessionUser } from "./users";
 
 export async function createSession(userId: string, version: number): Promise<void> {
   const store = await cookies();

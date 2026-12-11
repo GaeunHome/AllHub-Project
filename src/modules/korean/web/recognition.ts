@@ -9,12 +9,12 @@ import { createLocalPref, onOff } from "@/core/ui/local-pref";
 const LANG = "ko-KR";
 const LOCAL = { langs: [LANG], processLocally: true };
 
-export type LocalAvailability = "available" | "downloadable" | "downloading" | "unavailable";
+type LocalAvailability = "available" | "downloadable" | "downloading" | "unavailable";
 
 type Alternative = { transcript: string };
 type RecognitionResult = ArrayLike<Alternative> & { isFinal: boolean };
 
-export type RecognitionLike = {
+type RecognitionLike = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;

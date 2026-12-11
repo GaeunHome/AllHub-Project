@@ -18,7 +18,7 @@ export type PeakStage = {
   avatars: TeamMember[];
 };
 
-export type PeakBuff = ChallengeBuff;
+type PeakBuff = ChallengeBuff;
 
 export type PeakBoss = PeakStage & {
   hardMode: boolean;

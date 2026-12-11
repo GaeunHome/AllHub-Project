@@ -146,7 +146,7 @@ export type ChecklistRow = {
 const TO_DO: readonly ChecklistState[] = ["todo", "overdue"];
 
 /** 還要做的 包括逾期的 */
-export const isToDo = (item: Pick<ChecklistItem, "state">) => TO_DO.includes(item.state);
+const isToDo = (item: Pick<ChecklistItem, "state">) => TO_DO.includes(item.state);
 
 /** 信用卡的日期 待填帳單是結帳日 填了之後是截止日 */
 function dateLabel(item: ChecklistItem): string {
@@ -212,7 +212,7 @@ export function checklistRows(view: Pick<ChecklistView, "items" | "entries" | "t
   });
 }
 
-export type UrgentRow = { key: string; tone: "danger" | "warning"; title: string; detail: string };
+type UrgentRow = { key: string; tone: "danger" | "warning"; title: string; detail: string };
 
 /** 不能再放著的事 逾期的與等著填的帳單 首頁與總覽的提示列共用 */
 export function urgentRows(rows: readonly ChecklistRow[]): UrgentRow[] {
@@ -237,9 +237,9 @@ export function checklistSummary(items: readonly ChecklistItem[]): { remaining: 
 }
 
 /** 本月支出的一列多了分類圖示 未分類用其他的圖示 */
-export type MonthExpenseRow = ExpenseRow & { icon: CategoryIcon };
+type MonthExpenseRow = ExpenseRow & { icon: CategoryIcon };
 
-export type MonthView = MonthTotals & { rows: MonthExpenseRow[] };
+type MonthView = MonthTotals & { rows: MonthExpenseRow[] };
 
 export function monthView(categories: (CategoryLike & { icon: string | null })[], totals: CategoryMonthTotal[], month: MonthKey): MonthView {
   const byId = new Map(categories.map((category) => [String(category.id), category]));

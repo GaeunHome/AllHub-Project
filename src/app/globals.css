@@ -361,9 +361,16 @@
   /* 模組的元件樣式放在各模組的 web/ 照這個順序引入 */
   /* 要排在觸控放大的規則前面 小按鈕才會被放大到 44px */
   @import "../modules/savings/web/savings.css";
+  @import "../modules/savings/web/savings-overview.css";
+  @import "../modules/savings/web/savings-frame.css";
+  @import "../modules/savings/web/savings-card-face.css";
   @import "../modules/youtube/web/youtube.css";
   @import "../modules/twitch/web/twitch.css";
   @import "../modules/starrail/web/starrail.css";
+  @import "../modules/starrail/web/starrail-endgame.css";
+  @import "../modules/starrail/web/starrail-panels.css";
+  @import "../modules/starrail/web/starrail-pass.css";
+  @import "../modules/starrail/web/starrail-cards.css";
   @import "../modules/travel/web/travel.css";
   @import "../modules/transit/web/transit.css";
   @import "../modules/transit/web/transit-routes.css";
@@ -377,6 +384,14 @@
   @import "../modules/weather/web/weather.css";
   @import "../modules/youtube/web/player.css";
   @import "../modules/korean/web/korean.css";
+  @import "../modules/korean/web/korean-review.css";
+  @import "../modules/korean/web/korean-words.css";
+  @import "../modules/korean/web/korean-home.css";
+  @import "../modules/korean/web/korean-hangul.css";
+  @import "../modules/korean/web/korean-lesson.css";
+  @import "../modules/korean/web/korean-shadowing.css";
+  @import "../modules/korean/web/korean-topik.css";
+  @import "../modules/korean/web/korean-topik-pictures.css";
 
   /* 只有沒要求減少動態時才加上閃動 滑入 搖動與浮起 */
   @media (prefers-reduced-motion: no-preference) {

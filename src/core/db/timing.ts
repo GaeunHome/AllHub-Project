@@ -7,7 +7,7 @@ import dc from "node:diagnostics_channel";
 /** 從排隊到拿到結果超過這麼久的查詢另外記一行 */
 export const SLOW_QUERY_MS = 300;
 /** 等連線池超過這麼久記一行 代表同時的查詢比連線多 */
-export const SLOW_LEASE_MS = 100;
+const SLOW_LEASE_MS = 100;
 /** 每幾個查詢記一行摘要 看得出平常一個查詢要多久 */
 export const SUMMARY_EVERY = 200;
 

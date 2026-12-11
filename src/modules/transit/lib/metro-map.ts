@@ -7,7 +7,7 @@ import type { Station } from "./timetable";
 
 export type MapPoint = { x: number; y: number };
 /** 站名放在點的哪一邊 n 是上面 e 是右邊 */
-export type LabelSide = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+type LabelSide = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 type Point = readonly [x: number, y: number];
 type Hub = { at: Point; side: LabelSide };
@@ -290,7 +290,7 @@ export type MapStation = MapPoint & {
   color: string;
   transfer: boolean;
 };
-export type MapLine = { key: string; color: string; ids: string[]; points: MapPoint[] };
+type MapLine = { key: string; color: string; ids: string[]; points: MapPoint[] };
 export type MetroMap = {
   width: number;
   height: number;

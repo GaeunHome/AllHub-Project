@@ -12,7 +12,7 @@ import type { SyncedCard } from "./sync";
 // userId 一律是登入者 每個讀取都只看自己的列
 // 今天是哪一天由呼叫端決定 快取裡不讀現在的時間
 
-export type StudyDay = { day: string; reviews: number; newCards: number; lessons: number };
+type StudyDay = { day: string; reviews: number; newCards: number; lessons: number };
 
 export type StudySummary = {
   /** 還沒標已經會了的卡 照到期的台北日期分組 */

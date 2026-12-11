@@ -1,0 +1,105 @@
+/* 韓文學習 學習首頁的課程清單 跟讀圓點 字母表入口與首頁卡片的大數字 由 globals.css 照順序接在 korean.css 後面引入 */
+
+/* 首頁卡片的大數字 */
+.kr-big {
+  @apply text-[2.75rem] leading-none font-bold tracking-tight tabular-nums;
+}
+
+/* 課程地圖展開後的課 對齊的清單 完成的打勾是綠 建議的下一課是主色淡底 */
+.kr-lessons {
+  @apply grid grid-cols-1 gap-1.5 pb-4 @xl:grid-cols-2 sm:pl-12;
+}
+.kr-lesson-row {
+  @apply flex min-h-11 items-center gap-2.5 rounded-[0.625rem] px-3 py-1.5;
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+.kr-lesson-row:hover {
+  background-color: var(--surface-muted);
+}
+.kr-lesson-row[data-done] {
+  color: var(--ink-soft);
+}
+.kr-lesson-row[data-next] {
+  border-color: var(--brand-line);
+  background-color: var(--brand-soft);
+}
+.kr-lesson-no {
+  @apply w-5 shrink-0 text-xs font-bold tabular-nums;
+  color: var(--ink-soft);
+}
+.kr-lesson-mark {
+  @apply shrink-0;
+  color: var(--success);
+}
+.kr-lesson-dot {
+  @apply size-4 shrink-0 rounded-full;
+  border: 1.5px solid var(--line-strong);
+}
+.kr-lesson-row[data-next] .kr-lesson-dot {
+  border: 2px solid var(--brand);
+  background-color: var(--brand);
+  box-shadow: inset 0 0 0 2.5px var(--surface-solid);
+}
+.kr-lesson-name {
+  @apply flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden whitespace-nowrap;
+}
+.kr-lesson-name .kr-display {
+  @apply text-[1.0625rem] font-semibold;
+}
+.kr-lesson-zh {
+  @apply min-w-0 truncate text-sm;
+}
+.kr-lesson-name > .kr-lesson-zh:only-child {
+  @apply text-base;
+}
+.kr-lesson-next {
+  @apply shrink-0 text-xs font-bold;
+  color: var(--brand-ink);
+}
+
+/* 今天的跟讀 每一組一個圓點 練過的實心打勾 今天的朱紅圈 跟這週的圓圈同一種樣子 */
+.kr-sets {
+  @apply flex flex-col gap-2 pt-3;
+  border-top: 1px solid var(--line);
+}
+.kr-set-dots {
+  @apply grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1.5;
+}
+.kr-set-dot {
+  @apply inline-flex aspect-square w-full max-w-9 items-center justify-center rounded-full text-sm font-bold tabular-nums;
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+}
+.kr-set-dot:hover {
+  border-color: var(--brand);
+}
+.kr-set-dot[data-done] {
+  color: var(--on-brand);
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+.kr-set-dot[data-today] {
+  color: var(--accent-ink);
+  border: 2px solid var(--accent);
+}
+/* 觸控裝置上圓點放大到 44px 放不下就換行 */
+@media (pointer: coarse) {
+  .kr-set-dots {
+    @apply grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))];
+  }
+  .kr-set-dot {
+    @apply max-w-11;
+  }
+}
+
+/* 字母表入口的一排小字母 */
+.kr-jamo-strip {
+  @apply flex flex-wrap gap-2;
+}
+.kr-jamo-mini {
+  @apply inline-flex size-11 items-center justify-center rounded-[0.625rem] text-[1.375rem];
+  font-family: var(--kr-display);
+  border: 1px solid var(--line);
+  background-color: var(--surface-solid);
+}

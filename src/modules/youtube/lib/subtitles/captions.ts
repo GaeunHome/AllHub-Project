@@ -9,7 +9,7 @@ import type { Cue } from "./format";
 // 官方 API 只能讀自己頻道的字幕 所以讀觀看頁 再問 InnerTube
 // 兩個都非官方 雲端主機可能一起被擋 那時請使用者上傳
 
-export type CaptionFetchResult =
+type CaptionFetchResult =
   | { ok: true; cues: Cue[]; kind: "manual" | "auto"; language: string }
   | { ok: false; reason: "no_korean" | "blocked" | "unavailable" | "error"; message: string };
 

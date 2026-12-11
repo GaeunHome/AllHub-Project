@@ -6,7 +6,7 @@ import type { Departure } from "./timetable";
 
 export const TICK_MS = 5000;
 /** 開車前多久才開始問即時資料 台鐵的看板也只有前後 30 分鐘 */
-export const LIVE_WINDOW_MS = 30 * 60_000;
+const LIVE_WINDOW_MS = 30 * 60_000;
 export const LIVE_INTERVAL_MS = 60_000;
 
 /** estimate 是還有幾秒到 捷運只給到分鐘 公車有秒 status 是沒有車時的說明 */

@@ -4,7 +4,7 @@ import type { SubtitleMode } from "../lib/subtitles/format";
 export type SubtitleLang = "zh-Hant" | "ko";
 
 /** 第二行一律是韓文原文 */
-export type SubtitleDisplay = { primary: string; primaryLang: SubtitleLang; secondary?: string; badge?: string };
+type SubtitleDisplay = { primary: string; primaryLang: SubtitleLang; secondary?: string; badge?: string };
 
 /** 還沒翻好的先顯示韓文加小標示 不留白 失敗或暫停時不能說翻譯中 */
 export function subtitleDisplay(source: string, target: string | null | undefined, mode: SubtitleMode, translating: boolean): SubtitleDisplay {

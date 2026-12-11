@@ -6,7 +6,7 @@ import "server-only";
 /** OAuth 回應的欄位 expires_in 是秒 */
 export type OAuthToken = { access_token: string; expires_in: number };
 
-export type TokenCache = {
+type TokenCache = {
   /** 快到期前 refreshMarginMs 就重拿 同時要的共用同一個請求 */
   get(): Promise<string>;
   /** 對方提早作廢時丟掉 下一次重拿 */

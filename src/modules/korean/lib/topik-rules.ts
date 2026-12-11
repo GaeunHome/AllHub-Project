@@ -55,7 +55,7 @@ export const typeOfNumber = (no: number): TopikType | undefined => TOPIK_TYPES.f
 
 // ---------- 內容的形狀 ----------
 
-export type TopikSpeaker = "w" | "m";
+type TopikSpeaker = "w" | "m";
 
 export const SPEAKER_LABELS: Record<TopikSpeaker, string> = { w: "女子", m: "男子" };
 
@@ -65,17 +65,17 @@ export const SPEAKER_PITCH: Record<TopikSpeaker, number> = { w: 1.25, m: 0.75 };
 export type ScriptLine = { who: TopikSpeaker; ko: string; zh: string };
 
 /** text 是一般的短文 notice 是公告與廣告 照考卷框起來 message 是手機訊息 ko 與 zh 一行對一行 titleZh 是標題的中文 */
-export type PassageForm = "text" | "notice" | "message";
+type PassageForm = "text" | "notice" | "message";
 export type TopikPassage = { form: PassageForm; title?: string; titleZh?: string; ko: string[]; zh: string[] };
 
 /** 填空的括號 短文與題目裡寫成這樣 */
 export const TOPIK_BLANK = "( )";
 
 /** 插圖的元件 人 東西 拿在手上或放在東西上的小物 at 是從左到右第幾格 */
-export type PicturePerson = "man" | "woman";
-export type PictureThing = "table" | "chair" | "shelf" | "bus" | "tree";
+type PicturePerson = "man" | "woman";
+type PictureThing = "table" | "chair" | "shelf" | "bus" | "tree";
 export type PictureProp = "book" | "phone" | "cup" | "umbrella" | "bag";
-export type PicturePose = "stand" | "sit" | "walk";
+type PicturePose = "stand" | "sit" | "walk";
 
 export type PictureItem =
   | { el: PicturePerson; at: number; pose?: PicturePose; hold?: PictureProp; face?: "left" | "right" }
@@ -91,7 +91,7 @@ export const PICTURE_THINGS: readonly PictureThing[] = ["table", "chair", "shelf
 export const PICTURE_PROPS: readonly PictureProp[] = ["book", "phone", "cup", "umbrella", "bag"];
 
 /** 生詞 畫面在題目旁邊列出來 */
-export type TopikWord = { ko: string; zh: string };
+type TopikWord = { ko: string; zh: string };
 
 /**
  * 一題 answer 是第幾個選項 1 到 4 看圖題用 pictures 其他用 options ask 沒寫就用題型的 quote 是題目下面框起來的句子
@@ -110,7 +110,7 @@ export type TopikPaper = { id: string; title: string; kind: "full" | "demo"; min
 export type TopikContent = { sets: TopikSet[]; papers: TopikPaper[]; retired: { questions: string[]; papers: string[] } };
 
 export const TOPIK_SET_ID = /^(?:listen|read)-[a-z]+-\d{3}$/;
-export const TOPIK_QUESTION_ID = /^(?:listen|read)-[a-z]+-\d{3}[ab]?$/;
+const TOPIK_QUESTION_ID = /^(?:listen|read)-[a-z]+-\d{3}[ab]?$/;
 /** 完整卷 full-NN 示範卷 demo-NN */
 export const TOPIK_PAPER_ID = /^(?:full|demo)-\d{2}$/;
 
@@ -125,7 +125,7 @@ export const FULL_EXAM = { listen: 30, read: 40, minutes: 100 } as const;
 /** 迷你模擬考從題型練習的題庫抽 照正式考卷的比例分給各題型 */
 export const MINI_PAPER_ID = "mini";
 export const MINI_EXAM = { listen: 10, read: 10, minutes: 25 } as const;
-export const MINI_PLAN: Record<TopikTypeId, number> = {
+const MINI_PLAN: Record<TopikTypeId, number> = {
   "listen-reply": 1,
   "listen-next": 1,
   "listen-place": 1,
@@ -143,7 +143,7 @@ export const MINI_PLAN: Record<TopikTypeId, number> = {
 };
 
 /** 一輪題型練習最多幾題 */
-export const PRACTICE_SIZE = 10;
+const PRACTICE_SIZE = 10;
 
 /** 正式考卷每題的配分 第 52 回與第 60 回的正解與配分表一樣 index 0 是第 1 題 */
 export const TOPIK_POINTS: readonly number[] = [
@@ -169,7 +169,7 @@ export const levelLabel = (level: TopikLevel) => (level === 0 ? "未達 1 級" :
 
 /** 一份作答 chosen 是每題選了第幾個 沒答是 0 */
 export type SheetQuestion = { id: string; type: TopikTypeId; points: number; answer: number };
-export type TypeRate = { type: TopikTypeId; right: number; total: number };
+type TypeRate = { type: TopikTypeId; right: number; total: number };
 export type SheetScore = { listen: number; read: number; total: number; level: TopikLevel; wrong: string[]; byType: TypeRate[] };
 
 export function scoreSheet(questions: readonly SheetQuestion[], chosen: Readonly<Record<string, number>>): SheetScore {
@@ -193,7 +193,7 @@ export const ratePercent = (rate: Pick<TypeRate, "right" | "total">) => (rate.to
 // ---------- 抽題 ----------
 
 /** 有種子的亂數 迷你模擬考用網址上的種子抽 重新整理或回來繼續時是同一份 */
-export function seededRandom(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -298,7 +298,7 @@ export const typeItemId = (type: TopikTypeId) => `topik:${type}`;
 export const answerItemId = (paper: string, question: string) => `topik:${paper}:${question}`;
 export const bestItemId = (paper: string, section: TopikSection) => `topik:${paper}:best-${section}`;
 
-export type TopikItemRef = { kind: "type"; type: TopikTypeId } | { kind: "answer"; paper: string; question: string } | { kind: "best"; paper: string; section: TopikSection };
+type TopikItemRef = { kind: "type"; type: TopikTypeId } | { kind: "answer"; paper: string; question: string } | { kind: "best"; paper: string; section: TopikSection };
 
 export function parseTopikItem(item: string): TopikItemRef | null {
   const parts = item.split(":");

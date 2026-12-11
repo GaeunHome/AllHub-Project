@@ -85,7 +85,7 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
 }
 
 /** 確認待處理的一期 金額可以跟預計的不同 shares 只有定期定額要 */
-export type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; note: string | null; shares: number | null };
+type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; note: string | null; shares: number | null };
 
 export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount" | "date" | "note" | "shares">, today: DateKey): Parsed<ConfirmInput> {
   const occurrence = parseOccurrenceFields(fields);
@@ -101,7 +101,7 @@ export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount"
   return ok({ ...occurrence.value, amount: amount.value, date: date.value, note: note.value, shares: shares.value });
 }
 
-export type OccurrenceInput = { ruleId: number; period: MonthKey };
+type OccurrenceInput = { ruleId: number; period: MonthKey };
 
 export function parseOccurrenceFields(fields: Fields<"ruleId" | "period">): Parsed<OccurrenceInput> {
   const ruleId = parseSerialId(fields.ruleId);
