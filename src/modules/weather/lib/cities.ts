@@ -27,7 +27,7 @@ export const WORLD_CITIES: readonly WorldPlace[] = [
   { name: "洛杉磯", country: "us", latitude: 34.0522, longitude: -118.2437, timezone: "America/Los_Angeles" },
 ];
 
-export type PlaceChoice = { kind: "county"; name: County; country: null; latitude: null; longitude: null; timezone: null } | ({ kind: "world" } & WorldPlace);
+type PlaceChoice = { kind: "county"; name: County; country: null; latitude: null; longitude: null; timezone: null } | ({ kind: "world" } & WorldPlace);
 
 const isCounty = (name: string): name is County => (COUNTIES as readonly string[]).includes(name);
 

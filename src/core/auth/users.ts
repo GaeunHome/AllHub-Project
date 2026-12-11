@@ -10,7 +10,6 @@ import { hashPassword, needsRehash, newPasswordProblem, normalizeUsername, usern
 import { nicknameProblem, normalizeNickname } from "./nickname";
 import type { SessionClaims } from "./session";
 
-export type { UserRole } from "../db/schema";
 /** denied 是不能用的模組 跟登入檢查同一次查詢讀到 沒帶時權限檢查自己查 */
 export type SessionUser = { id: string; username: string; nickname: string | null; avatar: string | null; role: UserRole; denied?: readonly string[] };
 

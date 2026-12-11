@@ -1,7 +1,7 @@
 /** native 是瀏覽器的 Fullscreen API pseudo 是用 CSS 蓋滿視窗的頁內全螢幕 */
 export type FullscreenMode = "off" | "native" | "pseudo";
 
-export type FullscreenAction = "enter-native" | "enter-pseudo" | "exit-native" | "exit-pseudo";
+type FullscreenAction = "enter-native" | "enter-pseudo" | "exit-native" | "exit-pseudo";
 
 /** 真的全螢幕以瀏覽器為準 按 Esc 離開時只有 fullscreenchange 知道 頁內全螢幕自己記 */
 export function fullscreenMode({ native, pseudo }: { native: boolean; pseudo: boolean }): FullscreenMode {

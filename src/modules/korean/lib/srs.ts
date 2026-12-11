@@ -24,11 +24,11 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 /** 學習中的步驟 單位是分鐘 */
-export const LEARNING_STEPS = [1, 10] as const;
-export const RELEARNING_STEPS = [10] as const;
-export const GRADUATING_DAYS = 1;
-export const EASY_DAYS = 4;
-export const START_EASE = 2500;
+const LEARNING_STEPS = [1, 10] as const;
+const RELEARNING_STEPS = [10] as const;
+const GRADUATING_DAYS = 1;
+const EASY_DAYS = 4;
+const START_EASE = 2500;
 export const MIN_EASE = 1300;
 const EASE_DROP_LAPSE = 200;
 const EASE_DROP_HARD = 150;

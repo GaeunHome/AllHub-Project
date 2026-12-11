@@ -1,0 +1,84 @@
+/* 韓文學習 TOPIK 看圖題的插圖 由 globals.css 照順序接在 korean.css 後面引入 */
+
+/* 看圖題的插圖 線條是字色 填色用主題的變數 深色模式跟著換 */
+/* 臉與頭髮兩種外觀都用固定的膚色與深色頭髮 深色模式的線條是淺色 臉照樣看得清楚 */
+.kr-pic {
+  @apply block h-auto w-full overflow-hidden rounded-lg;
+  --kr-pic-skin: #f6dcc4;
+  --kr-pic-hair: #3a2d25;
+  --kr-pic-cloth-w: var(--accent-line);
+  --kr-pic-cloth-m: var(--brand-line);
+  --kr-pic-bag: var(--warning-line);
+  --kr-pic-leaf: var(--success-line);
+  color: var(--ink);
+
+  /* 深色的 -line 是半透明 疊在別的東西上會透出後面 所以先跟底色混成不透明 */
+  @variant dark {
+    --kr-pic-skin: #e8c8aa;
+    --kr-pic-hair: #2b211b;
+    --kr-pic-cloth-w: color-mix(in srgb, var(--accent) 35%, var(--surface-solid));
+    --kr-pic-cloth-m: color-mix(in srgb, var(--brand) 55%, var(--surface-solid));
+    --kr-pic-bag: color-mix(in srgb, var(--warning) 32%, var(--surface-solid));
+    --kr-pic-leaf: color-mix(in srgb, var(--success) 30%, var(--surface-solid));
+  }
+}
+.kr-pic-wall {
+  fill: var(--surface-muted);
+}
+.kr-pic-floor,
+.kr-pic-ground {
+  fill: var(--surface-sunken);
+}
+.kr-pic-sky {
+  fill: var(--brand-soft);
+}
+.kr-pic-window,
+.kr-pic-cloud,
+.kr-pic-cup {
+  fill: var(--surface-solid);
+}
+.kr-pic-skin {
+  fill: var(--kr-pic-skin);
+}
+.kr-pic-eye {
+  fill: var(--kr-pic-hair);
+}
+.kr-pic-sun {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.kr-pic-rain {
+  stroke: var(--brand-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.kr-pic-hair {
+  fill: var(--kr-pic-hair);
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.kr-pic-phone {
+  fill: currentColor;
+}
+.kr-pic-cloth-w {
+  fill: var(--kr-pic-cloth-w);
+}
+.kr-pic-cloth-m {
+  fill: var(--kr-pic-cloth-m);
+}
+.kr-pic-book,
+.kr-pic-bus {
+  fill: var(--brand);
+}
+.kr-pic-bag {
+  fill: var(--kr-pic-bag);
+}
+.kr-pic-umbrella {
+  fill: var(--accent);
+}
+.kr-pic-wood {
+  fill: var(--line-strong);
+}
+.kr-pic-leaf {
+  fill: var(--kr-pic-leaf);
+}

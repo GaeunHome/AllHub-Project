@@ -9,7 +9,7 @@ import { moveRouteAction } from "../actions";
 import { startRouteDrag } from "../route-drag";
 import { beforeIdOf } from "../route-sort";
 
-export type SortableItem = { id: number; label: string; node: ReactNode };
+type SortableItem = { id: number; label: string; node: ReactNode };
 
 type Sorting = { move: (id: number, step: -1 | 1) => void; canMove: (id: number, step: -1 | 1) => boolean };
 

@@ -6,10 +6,10 @@ export type SayCell = { text: string; say?: string; note?: string; mute?: boolea
 export type LessonTable = { columns?: string[]; rows: { label?: string; cells: (SayCell | null)[] }[]; conj?: boolean; highlight?: number[] };
 
 /** 例詞 念法照韓國語基礎辭典 src 是 krdict:<詞條編號> */
-export type LessonExample = { ko: string; pron: string; zh: string; src: string };
+type LessonExample = { ko: string; pron: string; zh: string; src: string };
 
 /** 規則的示意 寫法的字變成念法的字 */
-export type RuleDemo = { from: string[]; to: string[]; note: string };
+type RuleDemo = { from: string[]; to: string[]; note: string };
 
 /** 聽音選字 每題從一組裡念一個 選項就是那一組 */
 export type ListenQuiz = { kind: "listen"; count: number; groups: string[][]; tip: string };
@@ -28,9 +28,9 @@ export const sourceNote = (sentence: { src: string; by?: string }) => (sentence.
 export const BLANK = "___";
 
 /** 選擇題看中文選韓文 填空從選項選一個放進空格 排序把詞塊排成句子 accept 是也算對的其他順序 */
-export type ChoiceItem = { type: "choice"; prompt: string; answer: string; options: string[]; explain: string };
-export type FillItem = { type: "fill"; ko: string; zh: string; hint?: string; answer: string; options: string[]; explain: string };
-export type OrderItem = { type: "order"; zh: string; answer: string; chunks: string[]; accept?: string[]; explain: string };
+type ChoiceItem = { type: "choice"; prompt: string; answer: string; options: string[]; explain: string };
+type FillItem = { type: "fill"; ko: string; zh: string; hint?: string; answer: string; options: string[]; explain: string };
+type OrderItem = { type: "order"; zh: string; answer: string; chunks: string[]; accept?: string[]; explain: string };
 export type GrammarItem = ChoiceItem | FillItem | OrderItem;
 export type GrammarQuiz = { kind: "grammar"; items: GrammarItem[] };
 
@@ -66,7 +66,7 @@ export const lessonItemId = (id: string) => `lesson:${id}`;
 export const LESSON_ID_PATTERN = /^(?:letters|rule|grammar)-[a-z-]{1,30}$/;
 
 /** 第一次就答對的比例 80 分以上算完成 */
-export const PASS_SCORE = 80;
+const PASS_SCORE = 80;
 
 export const isPassed = (score: number) => score >= PASS_SCORE;
 

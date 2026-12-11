@@ -11,14 +11,14 @@ export function keepSameFeed(current: NotificationFeed | null, next: Notificatio
 
 export type PollResult = { status: "ok"; feed: NotificationFeed } | { status: "unauthorized" };
 
-export type PollerOptions = {
+type PollerOptions = {
   load: (signal: AbortSignal) => Promise<PollResult>;
   onFeed: (feed: NotificationFeed) => void;
   onUnauthorized?: () => void;
   isHidden: () => boolean;
 };
 
-export type Poller = { refresh(): void; visibilityChanged(): void; stop(): void };
+type Poller = { refresh(): void; visibilityChanged(): void; stop(): void };
 
 /**
  * 不依賴 React 的輪詢 每次讀完才排下一次 請求不會重疊

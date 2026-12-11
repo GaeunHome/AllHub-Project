@@ -5,7 +5,7 @@ import { levelPosition } from "./scale";
 // 環境部 aqx_p_432 空氣品質指標 每個測站一筆 每小時更新
 
 /** 環境部公告的 AQI 分級 上限含在那一級裡 */
-export const AQI_LEVELS = [
+const AQI_LEVELS = [
   { max: 50, label: "良好" },
   { max: 100, label: "普通" },
   { max: 150, label: "對敏感族群不健康" },

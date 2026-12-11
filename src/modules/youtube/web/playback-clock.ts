@@ -10,7 +10,7 @@ export const JITTER_DEADBAND_MS = 40;
 /** 太久沒有新的回報就不再往前推 例如播放器卡住 免得字幕一路跑到後面 */
 export const MAX_EXTRAPOLATION_MS = 2000;
 
-export type PlaybackClock = {
+type PlaybackClock = {
   readonly playing: boolean;
   /** 每一幀或暫停時的輪詢把 getCurrentTime 的毫秒數交進來 值變了才是新的回報 */
   observe(reportedMs: number, now: number): void;

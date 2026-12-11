@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storageEvent } from "@/dev/fake-storage";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -6,7 +7,6 @@ function fakeStorage(initial: Record<string, string> = {}) {
 }
 
 /** 瀏覽器只在其他分頁觸發 storage 事件 用來模擬別的分頁改了設定 */
-const storageEvent = (key: string | null) => Object.assign(new Event("storage"), { key });
 
 // prefs 會記住建立過的偏好 每個測試重新載入 才不會沿用上一個測試的狀態
 async function loadPrefs(initial: Record<string, string> = {}) {

@@ -8,18 +8,18 @@ import { parseTopikItem } from "../lib/topik-rules";
 // 作答與課的分數先存在這台裝置 整批送出 送不出去就留著 下次打開時再送
 // key 帶使用者 id 同一台電腦換人登入時不會送到別人的帳號
 
-export type PendingAnswer = { card: string; rating: Rating; at: string };
+type PendingAnswer = { card: string; rating: Rating; at: string };
 export type PendingProgress = { item: string; score: number; at: string };
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const SYNC_API = "/api/korean/sync";
 
-export const pendingKey = (userId: string) => `allhub:korean:pending:${userId}`;
-export const pendingProgressKey = (userId: string) => `allhub:korean:pending-progress:${userId}`;
+const pendingKey = (userId: string) => `allhub:korean:pending:${userId}`;
+const pendingProgressKey = (userId: string) => `allhub:korean:pending-progress:${userId}`;
 
 /** 同一個分頁裡改了待存檔的題數 畫面的小標籤跟著更新 */
-export const PENDING_EVENT = "korean-pending";
+const PENDING_EVENT = "korean-pending";
 
 const storeOf = (): Store | null => {
   try {
@@ -59,7 +59,7 @@ function writeList(key: string, items: unknown[], store: Store | null): void {
 }
 
 export const readPending = (userId: string, store = storeOf()): PendingAnswer[] => readList(pendingKey(userId), isAnswer, store);
-export const readPendingProgress = (userId: string, store = storeOf()): PendingProgress[] => readList(pendingProgressKey(userId), isProgress, store);
+const readPendingProgress = (userId: string, store = storeOf()): PendingProgress[] => readList(pendingProgressKey(userId), isProgress, store);
 
 /** 作答或課的分數還有沒存檔的 */
 export const hasPending = (userId: string) => readPending(userId).length > 0 || readPendingProgress(userId).length > 0;
@@ -96,7 +96,7 @@ export function progressBatch(entries: readonly PendingProgress[], max = SYNC_MA
 const sameAnswer = (a: PendingAnswer, b: PendingAnswer) => a.card === b.card && a.at === b.at && a.rating === b.rating;
 const sameProgress = (a: PendingProgress, b: PendingProgress) => a.item === b.item && a.at === b.at && a.score === b.score;
 
-export type SyncOutcome = { ok: true; saved: number } | { ok: false };
+type SyncOutcome = { ok: true; saved: number } | { ok: false };
 
 /**
  * 送出這台裝置上還沒存檔的作答與課的分數 成功才從裝置上拿掉送出去的那幾筆

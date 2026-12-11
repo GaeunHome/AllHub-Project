@@ -13,7 +13,7 @@ export const WORD_FILTERS: readonly { id: WordFilter; label: string }[] = [
   { id: "known", label: "已經會了" },
 ];
 
-export const WORDS_PER_PAGE = 50;
+const WORDS_PER_PAGE = 50;
 
 /** 沒有列是還沒學 有列沒標已經會了的都算學習中 */
 function filterOf(card: WordCard | undefined): Exclude<WordFilter, "all"> {
@@ -30,7 +30,7 @@ export function filterWords(entries: readonly VocabEntry[], cards: ReadonlyMap<s
   return entries.filter((entry) => (filter === "all" || filterOf(cards.get(entry.id)) === filter) && (needle === "" || entry.ko.includes(needle) || entry.zh.includes(needle)));
 }
 
-export type WordPage<T> = { items: T[]; page: number; pages: number; from: number; to: number; total: number };
+type WordPage<T> = { items: T[]; page: number; pages: number; from: number; to: number; total: number };
 
 /** from to 是這一頁的第幾個到第幾個 從 1 算 頁數超過時退回最後一頁 */
 export function pageOf<T>(list: readonly T[], page: number, size = WORDS_PER_PAGE): WordPage<T> {

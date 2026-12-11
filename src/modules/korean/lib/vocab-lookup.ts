@@ -11,7 +11,7 @@ const NOUN_POS = new Set(["名詞", "依存名詞", "代名詞", "數詞", "副�
 const SHORT_NOUN_POS = new Set(["名詞", "依存名詞", "代名詞"]);
 
 /** 一次最多列幾個詞條 */
-export const LOOKUP_LIMIT = 8;
+const LOOKUP_LIMIT = 8;
 
 let headwords: Promise<Map<string, VocabEntry[]>> | undefined;
 

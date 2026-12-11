@@ -34,7 +34,7 @@ export const isBusCity = (value: string): value is keyof typeof BUS_CITIES => Ob
 const BUS_LINE = /^[\p{L}\p{N}()（）-]{1,20}$/u;
 export const isBusLine = (value: string) => BUS_LINE.test(value);
 
-export type BusStop = { id: string; name: string };
+type BusStop = { id: string; name: string };
 export type BusDirection = { direction: number; name: string; stops: BusStop[] };
 export type BusEta = { seconds: number | null; status: string | null };
 export type BusSchedule = { headway: { min: number; max: number } | null; departures: string[] };

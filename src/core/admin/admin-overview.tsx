@@ -62,7 +62,7 @@ export function HealthTiles({ services, crons, users, locked, invites, expiryDay
   );
 }
 
-export type LockedNotice = { id: string; name: string; lockedUntil: Date };
+type LockedNotice = { id: string; name: string; lockedUntil: Date };
 
 type Problem = { key: string; tone: "danger" | "warning"; title: string; detail: string | null };
 

@@ -22,7 +22,7 @@ export const RECENT_AUDIT_LIMIT = 5;
 
 type PanelModule = Pick<ModuleInfo, "id" | "name" | "icon" | "accent">;
 
-export type UserPanelProps = {
+type UserPanelProps = {
   user: ManagedUser;
   name: string;
   self: boolean;

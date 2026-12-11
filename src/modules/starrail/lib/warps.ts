@@ -76,7 +76,7 @@ export function interpretWarpPage(json: unknown): HoyolabResult<WarpPage> {
   return explainRejected(interpretWith(json, parseWarpPage));
 }
 
-export type FiveStar = {
+type FiveStar = {
   name: string;
   /** 官方的圖片網址 畫面用之前要經 externalAssetUrl */
   icon: string | null;

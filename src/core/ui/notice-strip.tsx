@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, type UiIconName } from "./icon";
 
-export type NoticeTone = "danger" | "warning" | "info";
+type NoticeTone = "danger" | "warning" | "info";
 
 const TONE_ICONS: Record<NoticeTone, UiIconName> = { danger: "circle-alert", warning: "bell-ring", info: "circle-dot" };
 

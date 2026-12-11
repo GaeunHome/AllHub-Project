@@ -39,7 +39,8 @@ vi.mock("@/modules/youtube/lib/api", { spy: true });
 
 const twitchApi = mocksOf(await import("@/modules/twitch/lib/api"), "getStreams", "listSubscriptions", "createSubscription", "deleteSubscription");
 const youtubeApi = mocksOf(await import("@/modules/youtube/lib/api"), "hubRequest", "checkIsShort");
-const { handleNotification, syncSubscriptions } = await import("@/modules/twitch/service/streamers");
+const { handleNotification } = await import("@/modules/twitch/service/stream-events");
+const { syncSubscriptions } = await import("@/modules/twitch/service/subscriptions");
 const { handleFeed, renewSubscriptions } = await import("@/modules/youtube/service/channels");
 const { reencryptApiKeys } = await import("@/modules/youtube/service/ai-settings");
 const { postDueRecurring } = await import("@/modules/savings/service/recurring");

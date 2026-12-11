@@ -24,14 +24,14 @@ const MODULE_ID = "savings";
 const PAGE = "/savings";
 
 /** 手機的鎖定畫面別人看得到 金額與名稱只留在鈴鐺裡 使用者要的 */
-export const LOCK_SCREEN_PUSH = { title: "理財有一件事要處理" };
+const LOCK_SCREEN_PUSH = { title: "理財有一件事要處理" };
 const RECURRING_PAGE = "/savings/recurring";
 // 信用卡在帳單的截止日前幾天提醒繳款
 const CARD_NOTICE_DAYS = 3;
 // 訂閱在續訂前幾天提醒 來得及取消
 const RENEWAL_NOTICE_DAYS = 3;
 
-export type NoticeResult = { sent: number; failed: number };
+type NoticeResult = { sent: number; failed: number };
 
 // 寄出失敗時把認領退回去 明天的排程或重送時還能再寄
 const RELEASE_LOG = { module: "savings", what: "退回到期通知的認領失敗" };

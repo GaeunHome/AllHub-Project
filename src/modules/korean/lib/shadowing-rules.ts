@@ -8,7 +8,7 @@ import type { LessonReview } from "./lesson-rules";
  * pron 是照標準發音法寫的念法 不含括號 詞之間照韓文的空格分開 alt 是另一種也標準的念法 note 是念法的說明
  * src 是 tatoeba:<句子 id> 加作者 by 或 ai lesson 是它練的文法課 從文法課挑的句子中文可以重寫
  */
-export type ShadowSentence = { ko: string; pron: string; alt?: string; zh: string; src: string; by?: string; lesson?: string; note?: string };
+type ShadowSentence = { ko: string; pron: string; alt?: string; zh: string; src: string; by?: string; lesson?: string; note?: string };
 
 /** 一組 6 到 8 句 照文法課的順序由淺到深 review 是另一個 AI 盲審的紀錄 */
 export type ShadowSet = { id: string; title: string; sentences: ShadowSentence[]; review?: LessonReview[] };
@@ -54,7 +54,7 @@ export function todaysShadowSet(setIds: readonly string[], progress: readonly Sh
   return setIds[((daysBetweenKeys(ROTATION_START, today) % count) + count) % count];
 }
 
-export type SpokenPart = { text: string; miss: boolean };
+type SpokenPart = { text: string; miss: boolean };
 
 /** 一個字拆成初聲 中聲 收音 沒有收音就只有兩個 */
 const jamoOf = (char: string): string[] => {

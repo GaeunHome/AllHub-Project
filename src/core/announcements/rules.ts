@@ -6,10 +6,10 @@ import { DAY_MS, HOUR_MS, MINUTE_MS, formatTaipeiHourMinute, formatTaipeiMonthDa
 // 公告的規則 瀏覽器的表單也用 不碰資料庫
 
 export const ANNOUNCEMENT_KIND_LABELS: Record<AnnouncementKind, string> = { outage: "停止服務", maintenance: "不停機維護", general: "一般公告" };
-export const ANNOUNCEMENT_TITLE_MAX = 60;
-export const ANNOUNCEMENT_BODY_MAX = 2000;
+const ANNOUNCEMENT_TITLE_MAX = 60;
+const ANNOUNCEMENT_BODY_MAX = 2000;
 
-export type AnnouncementFields = Record<"kind" | "title" | "body" | "startsAt" | "endsAt" | "pinned", string>;
+type AnnouncementFields = Record<"kind" | "title" | "body" | "startsAt" | "endsAt" | "pinned", string>;
 export type AnnouncementInput = { kind: AnnouncementKind; title: string; body: string; startsAt: Date | null; endsAt: Date | null; pinned: boolean };
 /** 表單的日期時間沒有時區 一律當台北時間 */
 function parseTaipeiTime(raw: string): Date | null {

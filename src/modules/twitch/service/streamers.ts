@@ -1,39 +1,18 @@
 import "server-only";
-import { and, count, desc, eq, getTableColumns, or } from "drizzle-orm";
-import { expireTags } from "@/core/cache";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import { takeCooldown } from "@/core/cooldown";
-import { db, type Executor } from "@/core/db";
+import { db } from "@/core/db";
 import { missingTwitchEnv } from "@/core/env";
-import { logError } from "@/core/errors";
-import { notify } from "@/core/notify";
-import { deleteExpired } from "@/core/retention/cleanup";
-import { trackService } from "@/core/status";
-import {
-  TwitchApiError,
-  createSubscription,
-  deleteSubscription,
-  eventSubCallbackUrl,
-  getStreams,
-  getUsersByLogin,
-  listSubscriptions,
-  type StreamEventType,
-} from "../lib/api";
-import type { EventSubSubscription, StreamEvent } from "../lib/eventsub";
-import { subscriptionFailure, subscriptionsHealthy } from "../lib/subscriptions";
-import { normalizeLogin, twitchChannelUrl } from "../lib/urls";
+import { getUsersByLogin } from "../lib/api";
+import { subscriptionsHealthy } from "../lib/subscriptions";
+import { normalizeLogin } from "../lib/urls";
 import { twitchFollows, twitchStreamEvents, twitchStreamers, type FollowedStreamer, type TwitchStreamer } from "../data/schema";
-import { twitchTags } from "./cache-tags";
 import { TwitchUserError } from "./errors";
+import { deleteIfUnfollowed, deleteSubscriptionsOf, ensureSubscriptions, syncSubscriptions } from "./subscriptions";
 
-const EVENT_TYPES: StreamEventType[] = ["stream.online", "stream.offline"];
-// service 不能 import 模組根目錄的 info.ts 模組 id 寫在這裡
-const MODULE_ID = "twitch";
 
 /** 同步訂閱每人每分鐘只能按一次 按一次就要對每位主播呼叫 Twitch API */
 const MANUAL_SYNC_COOLDOWN_MS = 60_000;
-
-/** 不是這些狀態的訂閱不會再收到通知 同步時刪掉重建 */
-const HEALTHY_STATUSES = new Set(["enabled", "webhook_callback_verification_pending"]);
 
 /** 還沒設定 Twitch 應用程式時直接說去哪裡設定 不要只顯示加入主播失敗 */
 function requireTwitchSetup(): void {
@@ -134,101 +113,6 @@ export async function removeStreamer(userId: string, streamerId: number): Promis
 }
 
 /**
- * 回傳是否都刪掉了 主播已經從資料庫刪除
- * 刪訂閱失敗留下的孤兒訂閱 送來的通知會被 handleNotification 忽略
- */
-async function deleteSubscriptionsOf(streamer: TwitchStreamer): Promise<boolean> {
-  let failed = false;
-  for (const subscriptionId of [streamer.onlineSubscriptionId, streamer.offlineSubscriptionId]) {
-    if (!subscriptionId) continue;
-    try {
-      await deleteSubscription(subscriptionId);
-    } catch (error) {
-      // Twitch 那邊已經不存在就當作刪除成功
-      if (error instanceof TwitchApiError && error.status === 404) continue;
-      failed = true;
-      logError("twitch", "刪除訂閱失敗", error, subscriptionId);
-    }
-  }
-  return !failed;
-}
-
-/**
- * existing 的 key 是 type:broadcasterId
- * 用主播對應不用存的 id 遺失時才不會重複建立收到 409
- */
-async function ensureSubscriptions(streamer: TwitchStreamer, existing: Map<string, EventSubSubscription>): Promise<TwitchStreamer> {
-  const ids: Partial<Record<StreamEventType, string | null>> = {};
-  const statuses: string[] = [];
-
-  for (const type of EVENT_TYPES) {
-    let subscription = existing.get(`${type}:${streamer.broadcasterId}`);
-    try {
-      if (subscription && !HEALTHY_STATUSES.has(subscription.status)) {
-        await deleteSubscription(subscription.id);
-        subscription = undefined;
-      }
-      subscription ??= await createSubscription(type, streamer.broadcasterId);
-      ids[type] = subscription.id;
-      statuses.push(subscription.status);
-    } catch (error) {
-      ids[type] = null;
-      statuses.push(subscriptionFailure(error));
-      logError("twitch", "建立訂閱失敗", error, type, streamer.broadcasterId);
-    }
-  }
-
-  const [updated] = await db()
-    .update(twitchStreamers)
-    .set({
-      onlineSubscriptionId: ids["stream.online"],
-      offlineSubscriptionId: ids["stream.offline"],
-      subscriptionStatus: [...new Set(statuses)].join("；"),
-    })
-    .where(eq(twitchStreamers.id, streamer.id))
-    .returning();
-  return updated;
-}
-
-/**
- * 對照 Twitch 上的訂閱清單更新狀態 缺的或壞掉的重建
- * 沒人追蹤的主播連同訂閱一起刪掉 例如最後一位追蹤者刪了帳號
- */
-export function syncSubscriptions(): Promise<string> {
-  return trackService("twitch:eventsub", syncAllSubscriptions);
-}
-
-async function syncAllSubscriptions(): Promise<string> {
-  const subscriptions = await listSubscriptions();
-  const callback = eventSubCallbackUrl();
-  const existing = new Map(
-    subscriptions
-      // 開發與正式共用同一個 Twitch 應用程式時 別的環境建的訂閱不會送到這裡
-      .filter((s) => s.condition?.broadcaster_user_id && s.transport?.callback === callback)
-      .map((s) => [`${s.type}:${s.condition!.broadcaster_user_id}`, s] as const),
-  );
-
-  const streamers = await db()
-    .select({ streamer: twitchStreamers, followers: count(twitchFollows.userId) })
-    .from(twitchStreamers)
-    .leftJoin(twitchFollows, eq(twitchFollows.streamerId, twitchStreamers.id))
-    .groupBy(twitchStreamers.id)
-    .orderBy(twitchStreamers.login);
-  let healthy = 0;
-  let removed = 0;
-  for (const { streamer, followers } of streamers) {
-    if (followers === 0) {
-      if (await removeUnfollowed(streamer)) removed++;
-      continue;
-    }
-    const updated = await ensureSubscriptions(streamer, existing);
-    if (subscriptionsHealthy(updated)) healthy++;
-  }
-  const kept = streamers.length - removed;
-  return `${kept} 位主播，${healthy} 位訂閱正常；Twitch 上共 ${subscriptions.length} 個訂閱${removed ? `；刪除 ${removed} 位沒有人追蹤的主播` : ""}`;
-}
-
-/**
  * 按同步訂閱時處理的是全站共用的訂閱 誰按都一樣
  * 回應只說他自己追蹤的主播 不透露全站的數量
  */
@@ -240,141 +124,4 @@ export async function syncSubscriptionsFor(userId: string, now = new Date()): Pr
   const mine = await listFollowedStreamers(userId);
   if (mine.length === 0) return "已同步。你還沒有追蹤任何主播";
   return `已同步你追蹤的 ${mine.length} 位主播，${mine.filter(subscriptionsHealthy).length} 位訂閱正常`;
-}
-
-/** 呼叫的交易要先鎖住主播 數完到刪掉之間才不會有人加追蹤 */
-async function deleteIfUnfollowed(tx: Executor, streamerId: number): Promise<boolean> {
-  const [{ followers }] = await tx.select({ followers: count() }).from(twitchFollows).where(eq(twitchFollows.streamerId, streamerId));
-  if (followers > 0) return false;
-  await tx.delete(twitchStreamers).where(eq(twitchStreamers.id, streamerId));
-  return true;
-}
-
-/** 刪除前在交易裡再確認一次沒人追蹤 剛好有人加追蹤就留著 */
-async function removeUnfollowed(streamer: TwitchStreamer): Promise<boolean> {
-  const deleted = await db().transaction(async (tx) => {
-    const [locked] = await tx.select({ id: twitchStreamers.id }).from(twitchStreamers).where(eq(twitchStreamers.id, streamer.id)).for("update");
-    return locked ? deleteIfUnfollowed(tx, streamer.id) : false;
-  });
-  if (deleted) await deleteSubscriptionsOf(streamer);
-  return deleted;
-}
-
-/** 開台通知送達時 Helix /streams 常常還查不到這場直播 */
-const STREAM_LOOKUP_RETRIES = 2;
-const STREAM_LOOKUP_DELAY_MS = 3000;
-
-export type NotificationOptions = {
-  /** 查直播資訊與推通知延到回應之後 route 傳 after 進來 預設立即執行 */
-  defer?: (task: () => Promise<void>) => void;
-  sleep?: (ms: number) => Promise<void>;
-};
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-export async function handleNotification(
-  messageId: string,
-  subscription: EventSubSubscription,
-  event: StreamEvent,
-  { defer, sleep = wait }: NotificationOptions = {},
-): Promise<void> {
-  if (subscription.type !== "stream.online" && subscription.type !== "stream.offline") return;
-
-  // 主播已經刪了但 Twitch 上的訂閱還沒刪掉時會收到 直接忽略
-  const [tracked] = await db().select({ id: twitchStreamers.id }).from(twitchStreamers).where(eq(twitchStreamers.broadcasterId, event.broadcaster_user_id));
-  if (!tracked) return;
-
-  if (subscription.type === "stream.offline") return markOffline(tracked.id);
-
-  // 先用 message_id 佔位去重 Twitch 重送時就不會重查或重複通知
-  const [inserted] = await db()
-    .insert(twitchStreamEvents)
-    .values({
-      messageId,
-      broadcasterId: event.broadcaster_user_id,
-      startedAt: event.started_at ? new Date(event.started_at) : undefined,
-    })
-    .onConflictDoNothing({ target: twitchStreamEvents.messageId })
-    .returning({ id: twitchStreamEvents.id });
-  if (!inserted) return;
-
-  await db().update(twitchStreamers).set({ isLive: true }).where(eq(twitchStreamers.id, tracked.id));
-  // webhook 寫入後下一個請求就要看到開台 不能先給舊的
-  expireTags(twitchTags.events, twitchTags.streamers);
-
-  const announce = async () => {
-    try {
-      await announceOnline(inserted.id, tracked.id, event, sleep);
-    } catch (error) {
-      logError("twitch", "開台通知失敗", error);
-    }
-  };
-  if (defer) defer(announce);
-  else await announce();
-}
-
-/** 關台只改直播中 不留紀錄也不通知 重送或本來就不是直播中時沒有寫入 不讓快取失效 */
-async function markOffline(streamerId: number): Promise<void> {
-  const updated = await db()
-    .update(twitchStreamers)
-    .set({ isLive: false })
-    .where(and(eq(twitchStreamers.id, streamerId), eq(twitchStreamers.isLive, true)))
-    .returning({ id: twitchStreamers.id });
-  if (updated.length > 0) expireTags(twitchTags.streamers);
-}
-
-/**
- * 開台通知沒有標題和分類 要另外查 查不到才重試 也不影響紀錄與通知
- * 沒人要收通知時照樣補上直播資訊
- */
-async function announceOnline(eventId: number, streamerId: number, event: StreamEvent, sleep: (ms: number) => Promise<void>): Promise<void> {
-  let stream: { title: string; game_name: string } | undefined;
-  for (let attempt = 0; attempt <= STREAM_LOOKUP_RETRIES && !stream; attempt++) {
-    if (attempt > 0) await sleep(STREAM_LOOKUP_DELAY_MS);
-    try {
-      [stream] = await getStreams([event.broadcaster_user_id]);
-    } catch (error) {
-      // 丟錯通常是設定或權限問題 重試也不會好
-      logError("twitch", "查詢直播資訊失敗", error);
-      break;
-    }
-  }
-  if (stream) {
-    await db().update(twitchStreamEvents).set({ title: stream.title, category: stream.game_name }).where(eq(twitchStreamEvents.id, eventId));
-    expireTags(twitchTags.events);
-  }
-
-  // 查完直播資訊才讀追蹤者 等待重試時改的通知開關也算數
-  const followers = await db()
-    .select({ userId: twitchFollows.userId })
-    .from(twitchFollows)
-    .where(and(eq(twitchFollows.streamerId, streamerId), eq(twitchFollows.notifyEnabled, true)));
-  if (followers.length === 0) return;
-  const lines = [stream?.title, stream?.game_name && `分類：${stream.game_name}`].filter((line): line is string => !!line);
-  await notify({
-    recipients: followers.map((follower) => follower.userId),
-    module: MODULE_ID,
-    kind: "stream_online",
-    title: `${event.broadcaster_user_name} 開台了`,
-    body: lines.join("\n"),
-    url: twitchChannelUrl(event.broadcaster_user_login),
-  });
-}
-
-/**
- * EventSub 只收 10 分鐘內的訊息
- * 刪舊紀錄不影響 message id 去重
- */
-export async function cleanupStreamEvents(now = new Date()): Promise<string> {
-  return deleteExpired(twitchStreamEvents.receivedAt, "開台紀錄", now);
-}
-
-export async function handleRevocation(subscription: EventSubSubscription): Promise<void> {
-  const column = subscription.type === "stream.online" ? "onlineSubscriptionId" : "offlineSubscriptionId";
-  const updated = await db()
-    .update(twitchStreamers)
-    .set({ [column]: null, subscriptionStatus: `訂閱已被撤銷：${subscription.status}` })
-    .where(or(eq(twitchStreamers.onlineSubscriptionId, subscription.id), eq(twitchStreamers.offlineSubscriptionId, subscription.id)))
-    .returning({ id: twitchStreamers.id });
-  if (updated.length > 0) expireTags(twitchTags.streamers);
 }

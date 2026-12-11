@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storageEvent } from "@/dev/fake-storage";
 import { createLocalPref } from "../local-pref";
 
 type Size = "small" | "medium" | "large";
@@ -22,7 +23,6 @@ const brokenStorage = {
  * 瀏覽器只在其他分頁觸發 storage 事件 用來模擬別的分頁改了設定
  * 清空時 key 是 null
  */
-const storageEvent = (key: string | null) => Object.assign(new Event("storage"), { key });
 
 const sizePref = () => createLocalPref<Size>({ key: "test:size", defaultValue: "medium", parse: (stored) => (SIZES.includes(stored) ? (stored as Size) : undefined) });
 

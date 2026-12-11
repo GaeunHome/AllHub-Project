@@ -6,7 +6,7 @@ import type { ProgressRow } from "./study";
 
 export const MINI_TITLE = "迷你模擬考";
 
-export const paperTitle = (paper: string) => (paper === MINI_PAPER_ID ? MINI_TITLE : (findPaper(paper)?.title ?? paper));
+const paperTitle = (paper: string) => (paper === MINI_PAPER_ID ? MINI_TITLE : (findPaper(paper)?.title ?? paper));
 
 /** 一份卷子 最高分是總分最高的那一次 latestAt 是最近一次交卷的時間 */
 export type PaperRecord = { paper: string; attempts: number; latestAt: string; best: { listen: number; read: number; total: number; level: TopikLevel } };

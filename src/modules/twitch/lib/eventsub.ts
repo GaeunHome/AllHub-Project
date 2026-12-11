@@ -22,7 +22,7 @@ export type StreamEvent = {
   started_at?: string;
 };
 
-export type EventSubMessage =
+type EventSubMessage =
   | { kind: "rejected"; reason: string }
   /** 簽章正確但格式不對 Twitch 不該送出 但不能讓它變成 500 */
   | { kind: "malformed"; reason: string }

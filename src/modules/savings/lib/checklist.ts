@@ -12,10 +12,10 @@ import { PENDING_LOOKAHEAD_DAYS, occurrencesBetween, pendingOccurrences, recurri
 export type ChecklistState = "done" | "skipped" | "todo" | "overdue" | "auto" | "auto-done";
 
 /** 薪水的金額前面加加號 定期定額跟其他固定收支一樣 */
-export type ChecklistKind = "salary" | "card" | "recurring";
+type ChecklistKind = "salary" | "card" | "recurring";
 
 /** unbilled 是還沒結帳 needs-bill 是待填帳單 unpaid 是待繳 paid 是繳清 */
-export type ChecklistCardStage = "unbilled" | "needs-bill" | "unpaid" | "paid";
+type ChecklistCardStage = "unbilled" | "needs-bill" | "unpaid" | "paid";
 
 export type ChecklistItem = {
   /** 跟待處理的 key 一樣 用來找視窗的內容 */
@@ -46,7 +46,7 @@ export type ChecklistItem = {
 export type ChecklistRecord = { recurringId: number; recurringPeriod: string | null; kind: TransactionKind; amount: number; date: DateKey };
 
 /** 填過的帳單與繳了多少 dueDate 是填的 還沒順延 */
-export type ChecklistStatement = { accountId: number; statementDate: DateKey; dueDate: DateKey; amount: number; paid: number; lastPaidOn: DateKey | null };
+type ChecklistStatement = { accountId: number; statementDate: DateKey; dueDate: DateKey; amount: number; paid: number; lastPaidOn: DateKey | null };
 
 /** 登入者自己的帳戶 分類與持股 信用卡多了結帳日 */
 export type ChecklistContext = Omit<PendingContext, "accounts"> & { accounts: (PendingContext["accounts"][number] & { statementDay: number | null })[] };

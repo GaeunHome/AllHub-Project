@@ -23,7 +23,7 @@ import {
 
 const CONTENT = content as TopikContent;
 
-export const TOPIK_SETS: readonly TopikSet[] = CONTENT.sets;
+const TOPIK_SETS: readonly TopikSet[] = CONTENT.sets;
 export const TOPIK_PAPERS: readonly TopikPaper[] = CONTENT.papers;
 
 type Located = { set: TopikSet; question: TopikQuestion };
@@ -127,7 +127,7 @@ export function miniItems(ids: readonly string[]): TopikItem[] {
 export const miniAvailable = (): boolean => miniQuestionIds(1) !== null;
 
 /** 迷你模擬考的種子 放在網址上 */
-export const MINI_SEED_MAX = 2_000_000_000;
+const MINI_SEED_MAX = 2_000_000_000;
 export const newMiniSeed = (random: () => number = Math.random) => Math.floor(random() * MINI_SEED_MAX) + 1;
 export const parseMiniSeed = (value: unknown): number | null => {
   const seed = typeof value === "string" && /^\d{1,10}$/.test(value) ? Number(value) : NaN;
@@ -146,7 +146,7 @@ export function reviewedAll(items: readonly Pick<TopikItem, "setId">[]): boolean
 export const topikNote = (reviewed: boolean) => `題目由 AI 撰寫${reviewed ? " 經另一個 AI 盲審" : ""} 不是考古題 有錯請回報站長`;
 
 /** 這一題在不在這份卷子裡 迷你模擬考是題庫裡的任何一題 */
-export function inPaper(paper: string, question: string): boolean {
+function inPaper(paper: string, question: string): boolean {
   if (paper === MINI_PAPER_ID) return BANK_QUESTIONS.has(question);
   const found = PAPERS.get(paper);
   return found !== undefined && [...found.listen, ...found.read].some((entry) => entry.q === question);

@@ -97,7 +97,7 @@ export type CreditDetail = DetailBase & {
   history: BillHistoryRow[];
 };
 
-export type AccountDetail = DepositDetail | InvestmentDetail | CreditDetail;
+type AccountDetail = DepositDetail | InvestmentDetail | CreditDetail;
 
 const ZERO_BALANCE: AccountBalance = { balance: 0, cost: null, profit: null, owed: null };
 

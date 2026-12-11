@@ -3,7 +3,7 @@ import { levelPosition } from "./scale";
 // 天氣頁的今天的細節 台灣與國外整理成同一種形狀 級數與等級照氣象署的表
 
 /** level 與 gust 是蒲福風級 speed 是每秒公尺 氣象署的一週預報沒有陣風 */
-export type Wind = { direction: string | null; level: number | null; speed: number | null; gust: number | null };
+type Wind = { direction: string | null; level: number | null; speed: number | null; gust: number | null };
 
 /**
  * comfort 是氣象署的舒適度 國外沒有

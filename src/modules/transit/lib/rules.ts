@@ -10,7 +10,7 @@ export const TRACKED_LIMIT = 3;
 const STATION_ID = /^[A-Za-z0-9-]{1,20}$/;
 export const isStationId = (value: string) => STATION_ID.test(value);
 
-export type RouteInput = { mode: Mode; system: string; line: string; originId: string; destinationId: string };
+type RouteInput = { mode: Mode; system: string; line: string; originId: string; destinationId: string };
 
 // 公車的迄站欄位放方向 0 是去程 1 是返程
 const BUS_DIRECTION = /^\d{1,3}$/;

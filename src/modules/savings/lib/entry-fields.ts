@@ -29,7 +29,7 @@ export function parseEntryCore(fields: Fields<"kind" | "accountId" | "counterAcc
   return ok({ kind, accountId: accountId.value, counterAccountId: counterAccountId.value, categoryId: categoryId.value, amount: amount.value, note: note.value });
 }
 
-export type EntryInput = EntryCore & { date: DateKey };
+type EntryInput = EntryCore & { date: DateKey };
 
 export function parseEntryFields(fields: Fields<"kind" | "accountId" | "counterAccountId" | "categoryId" | "amount" | "date" | "note">, today: DateKey): Parsed<EntryInput> {
   const core = parseEntryCore(fields);
@@ -39,7 +39,7 @@ export function parseEntryFields(fields: Fields<"kind" | "accountId" | "counterA
   return ok({ ...core.value, date: date.value });
 }
 
-export type BalanceInput = { accountId: number; actual: number };
+type BalanceInput = { accountId: number; actual: number };
 
 /** actual 是銀行或券商 App 上的數字 存款與投資都不會是負的 */
 export function parseBalanceFields(fields: Fields<"accountId" | "actual">): Parsed<BalanceInput> {

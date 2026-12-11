@@ -7,7 +7,7 @@ const SERVICE_WORKER = "/sw.js";
 // 登出不能被推送服務卡住 等不到就先登出 舊訂閱之後推不到會被刪掉
 const LOGOUT_WAIT_MS = 3000;
 
-export type PushSupport = "ready" | "install" | "unsupported";
+type PushSupport = "ready" | "install" | "unsupported";
 
 /** iPhone 的 Safari 要加到主畫面再從主畫面打開才有推播 */
 export function pushSupport(): PushSupport {

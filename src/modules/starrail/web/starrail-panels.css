@@ -1,0 +1,191 @@
+/* 星穹鐵道 開拓月曆 星瓊來源 活動日曆 開拓力 分頁與躍遷紀錄 由 globals.css 照順序接在 starrail.css 後面引入 */
+
+/* 開拓月曆 最近三個月的直條 選到的月份金色 其他淡白 數字寫在柱頂 */
+.sr-month-chart {
+  margin: 0;
+}
+.sr-month-cols {
+  @apply flex items-end gap-4;
+}
+.sr-month-cols > li {
+  @apply flex flex-col items-center gap-1.5;
+}
+.sr-month-value,
+.sr-month-name {
+  @apply text-xs font-semibold text-ink;
+}
+.sr-month-track {
+  @apply flex h-20 w-6 items-end;
+}
+.sr-month-bar {
+  @apply block w-full rounded-t-[4px];
+  min-height: 2px;
+  background-color: rgb(255 255 255 / 0.22);
+}
+.sr-month-cols > [data-selected] .sr-month-bar {
+  background: linear-gradient(to top, var(--sr-gauge-from), var(--sr-gauge-to));
+}
+.sr-month-cols > [data-selected] .sr-month-name {
+  color: var(--sr-gold-ink);
+}
+/* 星瓊來源 名稱 橫條 數量 百分比 手機上橫條換到名稱下面 */
+.sr-source-list {
+  @apply divide-y divide-line border-t border-line;
+}
+.sr-source-row {
+  @apply grid items-center gap-x-4 gap-y-2 px-5 py-3 sm:px-6;
+  grid-template-columns: minmax(0, 1fr) auto 3rem;
+  grid-template-areas: "name amount percent" "bar bar bar";
+}
+.sr-source-name {
+  @apply truncate text-ink;
+  grid-area: name;
+}
+.sr-source-track {
+  @apply block h-2 overflow-hidden rounded-full;
+  grid-area: bar;
+  background-color: rgb(255 255 255 / 0.08);
+}
+.sr-source-bar {
+  @apply block h-full rounded-full;
+  background: linear-gradient(90deg, var(--sr-gauge-from), var(--sr-gauge-to));
+}
+.sr-source-amount {
+  @apply text-right text-base font-semibold text-ink;
+  grid-area: amount;
+}
+.sr-source-percent {
+  @apply text-right text-sm text-ink;
+  grid-area: percent;
+}
+@media (min-width: 40rem) {
+  .sr-source-row {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 5rem 3rem;
+    grid-template-areas: "name bar amount percent";
+  }
+}
+/* 活動日曆的進度與時間 細細的一條金色 */
+.sr-meter {
+  @apply block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full;
+  background-color: rgb(255 255 255 / 0.1);
+}
+.sr-meter-fill {
+  @apply block h-full rounded-full;
+  background: linear-gradient(90deg, var(--sr-gauge-from), var(--sr-gauge-to));
+}
+/* 卡池的五星大圖 底色是稀有度的顏色 */
+.sr-pool-art {
+  @apply relative size-16 shrink-0 overflow-hidden rounded-xl sm:size-[4.5rem];
+  box-shadow: 0 0 0 1px var(--sr-gold-line);
+}
+/* 開拓力的圓環 使用者要的 從正上方順時針畫 數字放中間 */
+.sr-ring {
+  @apply relative grid size-36 place-items-center;
+}
+.sr-ring-svg {
+  @apply absolute inset-0 size-full -rotate-90;
+}
+.sr-ring-track,
+.sr-ring-value {
+  fill: none;
+  stroke-width: 8;
+}
+.sr-ring-track {
+  stroke: rgb(255 255 255 / 0.1);
+}
+.sr-ring-value {
+  stroke: var(--sr-gauge-to);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgb(241 210 142 / 0.45));
+}
+.sr-ring-label {
+  @apply relative flex flex-col items-center gap-1;
+}
+/* 委託獎勵的圖示 */
+.sr-reward {
+  @apply relative size-11 shrink-0 overflow-hidden rounded-lg;
+  background-color: var(--sr-avatar-bg);
+  box-shadow: 0 0 0 1px var(--sr-gold-line);
+}
+.sr-tab {
+  @apply inline-flex min-h-9 cursor-pointer items-center px-3.5 text-sm font-medium;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+.sr-tab:hover {
+  color: var(--ink);
+}
+.sr-tab[aria-selected="true"],
+.sr-tab[aria-current="page"] {
+  color: var(--sr-gold);
+  border-bottom-color: var(--sr-gold);
+}
+/* 帳號分頁是切角的小面板 選到的是金框 */
+.sr-account-tab {
+  @apply inline-flex min-h-11 shrink-0 items-center gap-1.5 px-4 text-sm font-medium whitespace-nowrap;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  background-color: rgb(255 255 255 / 0.04);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.sr-account-tab:hover {
+  color: var(--ink);
+  background-color: rgb(255 255 255 / 0.08);
+}
+.sr-account-tab[aria-current="page"] {
+  border-color: var(--sr-gold-line);
+  color: var(--ink);
+  background-color: var(--sr-gold-soft);
+}
+
+/* 躍遷紀錄 頭像 名稱 抽數條 抽數 手機上抽數條換到第二行 */
+.sr-warp-track {
+  @apply block h-2 overflow-hidden rounded-full;
+  background-color: rgb(255 255 255 / 0.1);
+}
+.sr-warp-fill {
+  @apply block h-full rounded-full bg-sr-gold;
+}
+/* 使用者要的 快到保底時換成亮金色 會發光 數字也換成金色 */
+.sr-warp-row[data-near] .sr-warp-fill {
+  background: linear-gradient(90deg, var(--sr-gauge-from), #ffe6a8);
+  box-shadow: 0 0 10px rgb(241 210 142 / 0.65);
+}
+.sr-warp-row[data-near] .sr-warp-pulls {
+  color: var(--sr-gold-ink);
+}
+.sr-warp-row {
+  @apply grid items-center gap-x-3 gap-y-1.5 py-2.5;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "avatar name pulls" "avatar bar bar";
+}
+.sr-warp-avatar {
+  grid-area: avatar;
+}
+.sr-warp-name {
+  @apply flex min-w-0 items-center gap-2;
+  grid-area: name;
+}
+.sr-warp-bar {
+  grid-area: bar;
+}
+.sr-warp-pulls {
+  grid-area: pulls;
+}
+@media (min-width: 40rem) {
+  .sr-warp-row {
+    grid-template-columns: auto minmax(0, 13rem) minmax(0, 1fr) 4.5rem;
+    grid-template-areas: "avatar name bar pulls";
+    @apply gap-x-4;
+  }
+  .sr-warp-pulls {
+    @apply text-right;
+  }
+}

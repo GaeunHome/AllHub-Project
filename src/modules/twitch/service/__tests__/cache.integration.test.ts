@@ -9,7 +9,8 @@ vi.mock("../../lib/api", { spy: true });
 
 const { getStreams } = mocksOf(await import("../../lib/api"), "getStreams");
 const { cachedRecentEvents, cachedStreamers } = await import("../cached");
-const { handleNotification, handleRevocation } = await import("../streamers");
+const { handleNotification } = await import("../stream-events");
+const { handleRevocation } = await import("../subscriptions");
 
 const offlineSub = { ...ONLINE_SUBSCRIPTION, id: "sub-off", type: "stream.offline" };
 

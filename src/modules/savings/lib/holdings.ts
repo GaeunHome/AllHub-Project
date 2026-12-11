@@ -10,7 +10,7 @@ import type { Quote } from "./quotes";
 export type HoldingLike = { id: number; accountId: number; symbol: string; name: string; shares: number; cost: number; sortOrder: number };
 
 /** 沒有報價時市值先用成本 priced 是 false 讓畫面寫股價暫時讀不到 */
-export type HoldingValue = {
+type HoldingValue = {
   holdingId: number;
   shares: number;
   cost: number;

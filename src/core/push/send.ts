@@ -7,8 +7,8 @@ import { pushKeys, type PushKeys } from "../env";
 import { logError } from "../errors";
 import { HttpStatusError, externalFetch } from "../external-url";
 
-export type PushMessage = { title: string; body: string; url: string | null };
-export type PushTarget = { id: number; userId: string };
+type PushMessage = { title: string; body: string; url: string | null };
+type PushTarget = { id: number; userId: string };
 
 const CONCURRENCY = 4;
 // webhook 與排程都在等 一支手機最多等這麼久

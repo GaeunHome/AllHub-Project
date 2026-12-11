@@ -6,7 +6,7 @@ import { dropIndex } from "./route-sort";
 
 type PointerLike = Event & { pointerId: number; clientY: number };
 
-export type DragHooks = {
+type DragHooks = {
   /** 其他卡片目前的中線 照傳進來的順序 手指靠近邊緣時先捲再量 */
   middles: (others: readonly number[], pointerY: number) => number[];
   /** 順序變了 畫面跟著換 */

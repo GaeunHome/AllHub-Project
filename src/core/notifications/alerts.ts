@@ -31,7 +31,7 @@ export function claimAlerts(ids: number[], storage: KeyValueStorage | null): num
 /** 每個模組各自的兩種提醒方式 */
 export type AlertKind = "sound" | "browser";
 
-export type AlertPlan = { toasts: NotificationItem[]; sound: boolean; system: NotificationItem[] };
+type AlertPlan = { toasts: NotificationItem[]; sound: boolean; system: NotificationItem[] };
 
 /**
  * 兩種都關的模組只算進未讀數 連提示卡片也不跳

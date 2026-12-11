@@ -7,7 +7,7 @@ import { Scene } from "@/core/ui/scene";
 import { SavingsNav, type SavingsSection } from "./savings-nav";
 
 /** 台北黃昏的照片 來源與授權在 public/images/finance/LICENSE.md */
-export const BANNER_PHOTO = "/images/finance/taipei-dusk.webp";
+const BANNER_PHOTO = "/images/finance/taipei-dusk.webp";
 
 type SavingsPageFrameProps = {
   info: ModuleInfo;

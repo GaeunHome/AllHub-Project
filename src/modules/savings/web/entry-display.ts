@@ -22,7 +22,7 @@ export function entryTitle(entry: EntryNames, accountKind?: AccountKind): string
 }
 
 /** 名稱下面的兩欄 帳戶一欄 備註一欄 沒有就是 null */
-export type EntryDetails = { account: string | null; note: string | null };
+type EntryDetails = { account: string | null; note: string | null };
 
 /** 轉帳的帳戶已經在名稱裡 備註當了名稱就改寫未分類 */
 export function entryDetails(entry: EntryNames): EntryDetails {
@@ -38,7 +38,7 @@ export function isTrade(record: TradeNames & { kind: TransactionKind }): boolean
   return record.kind === "transfer" && record.shares !== null && record.shares !== 0;
 }
 
-export function tradeTitle({ shares, holdingSymbol }: TradeNames): string {
+function tradeTitle({ shares, holdingSymbol }: TradeNames): string {
   const count = formatNumber(Math.abs(shares ?? 0));
   return `${(shares ?? 0) > 0 ? "買進" : "賣出"}${holdingSymbol ? ` ${holdingSymbol}` : ""} ${count} 股`;
 }

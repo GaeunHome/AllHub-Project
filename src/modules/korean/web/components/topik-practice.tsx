@@ -14,7 +14,7 @@ import { SPEECH_RATES, useKoreanVoice, type SpeechRateId } from "../speech";
 import { useSayScript } from "./speak-button";
 import { OptionList, QuestionStem, ScriptView, TranslationView, WordChips, typeName } from "./topik-parts";
 
-export type TopikPracticeProps = {
+type TopikPracticeProps = {
   userId: string;
   type: Pick<TopikType, "id" | "section" | "from" | "to" | "tip">;
   items: TopikItem[];

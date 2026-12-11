@@ -2,7 +2,7 @@
 // 是猜的 不是詞法分析 對不到或多對的都有 純函式 不 import 任何東西 瀏覽器與伺服器都能用
 
 /** word 是原本的詞 noun 是去掉助詞或 이다 的名詞 predicate 是用言的原形 以 다 結尾 */
-export type LemmaKind = "word" | "noun" | "predicate";
+type LemmaKind = "word" | "noun" | "predicate";
 
 export type LemmaCandidate = { form: string; kind: LemmaKind };
 
