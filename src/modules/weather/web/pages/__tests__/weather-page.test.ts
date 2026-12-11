@@ -5,10 +5,7 @@ import { TEST_SESSION, requireSession } from "@/dev/session-stub";
 import { stubWeatherEnv } from "@/dev/test-env";
 import { markup, mocksOf, textOf } from "@/dev/test-helpers";
 import type { WeatherPlace } from "../../../data/schema";
-import { NO_DETAILS, hourPoint, weekDay } from "../../../dev/fixtures";
-import { cityPhoto, photoCredit } from "../../../lib/city-photos";
-import type { PlaceTab } from "../../place-tabs";
-import { weekRows } from "../../weekly-view";
+import { forecastWith, hourPoint, weekDay } from "../../../dev/fixtures";
 
 stubWeatherEnv();
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
@@ -16,327 +13,210 @@ vi.mock("../../../service/cached", { spy: true });
 vi.mock("../../../service/weather", { spy: true });
 vi.mock("@/core/ui/toast", () => import("@/dev/toast-stub"));
 
-const cached = mocksOf(await import("../../../service/cached"), "cachedSettings", "cachedPlaces", "cachedCountyWeek", "cachedCountyHours", "cachedWorldWeek", "cachedStations", "cachedWarnings");
+const cached = mocksOf(await import("../../../service/cached"), "cachedSettings", "cachedPlaces", "cachedForecasts", "cachedCountyWeek", "cachedCountyHours", "cachedWorldWeek", "cachedStations", "cachedTaiwanWarnings");
 const keys = mocksOf(await import("../../../service/weather"), "weatherKeys");
-const { WeatherPageBody, WeekWithHours } = await import("../weather-page");
-const { NextHours } = await import("../../components/next-hours");
-const { AirAndWarnings } = await import("../../components/air-and-warnings");
-const { TodayDetailsWithHours } = await import("../../components/today-details");
-const { CityOverview } = await import("../../components/city-overview");
+const { WeatherPageBody } = await import("../weather-page");
+const { WeekWithHours, NowWithHours, ChartWithHours } = await import("../../components/place-detail");
+const { PlaceChips } = await import("../../components/place-chips");
 
-const html = async (place?: string) => markup((await WeatherPageBody({ searchParams: Promise.resolve({ place }) })) as ReactElement);
+const page = async (place?: string) => (await WeatherPageBody({ searchParams: Promise.resolve({ place }) })) as ReactElement;
+const html = async (place?: string) => markup(await page(place));
 const RAIN = [weekDay(taipeiDateKey(new Date()), { weather: "短暫雨", high: 20, low: 15, rain: 70 })];
-const place = (id: number, name: string) => ({ id, userId: TEST_SESSION.id, kind: "world", name, country: "us", latitude: 47.6, longitude: -122.3, timezone: "America/Los_Angeles", createdAt: new Date(), sortOrder: 0 }) satisfies WeatherPlace;
+const world = (id: number, name: string, country: string, latitude: number, longitude: number, timezone = "Asia/Tokyo") =>
+  ({ id, userId: TEST_SESSION.id, kind: "world", name, country, latitude, longitude, timezone, createdAt: new Date(), sortOrder: id }) satisfies WeatherPlace;
+const TOKYO = world(7, "東京", "jp", 35.6895, 139.6917);
+const SEOUL = world(8, "首爾", "kr", 37.5665, 126.978, "Asia/Seoul");
+/** 台北時間 10/19 早上 7 點 跟假預報的時段對得上 */
+const MORNING = new Date("2026-10-18T23:00:00.000Z");
+
+/** 地圖上某個縣市的連結 */
+const countyLink = (body: string, county: string) => body.match(new RegExp(`<a[^>]*aria-label="${county}[^"]*"[^>]*>`))?.[0] ?? "";
 
 beforeEach(() => {
   requireSession.mockReset().mockResolvedValue(TEST_SESSION);
   cached.cachedSettings.mockReset().mockResolvedValue({ county: "臺北市", rainAlert: true, warningAlert: true });
   cached.cachedPlaces.mockReset().mockResolvedValue([]);
+  cached.cachedForecasts.mockReset().mockResolvedValue({ 臺北市: forecastWith([70, 40]), 臺中市: forecastWith([10, 0], { minTemp: 20, maxTemp: 31 }, "臺中市") });
   cached.cachedCountyWeek.mockReset().mockResolvedValue(RAIN);
   cached.cachedCountyHours.mockReset().mockResolvedValue(null);
-  cached.cachedWorldWeek.mockReset().mockResolvedValue({ days: RAIN, hours: [], utcOffsetSeconds: 0 });
+  cached.cachedWorldWeek.mockReset().mockResolvedValue({ days: RAIN, hours: [], utcOffsetSeconds: 9 * 3600 });
   cached.cachedStations.mockReset().mockResolvedValue([]);
-  cached.cachedWarnings.mockReset().mockResolvedValue([]);
+  cached.cachedTaiwanWarnings.mockReset().mockResolvedValue({});
   keys.weatherKeys.mockReset().mockReturnValue({ forecast: true, airQuality: true });
 });
 
-describe("天氣頁的大圖", () => {
-  it("內建地點用那個地點的照片 說明裡標示作者與授權", async () => {
-    const photo = cityPhoto("臺北市");
-    const page = await html();
+afterEach(() => vi.useRealTimers());
 
-    expect(page).toContain(`src="${photo?.src}"`);
-    expect(textOf(page)).toContain(photo && photoCredit(photo));
+describe("全臺的地圖（使用者選的地圖版，照真的縣市邊界畫）", () => {
+  it("22 個縣市都是連結；首頁的縣市連到 home，其他縣市用縣市名（沒存過也能看）", async () => {
+    const body = await html();
+
+    expect(body.match(/class="wx-area"/g)).toHaveLength(22);
+    expect(countyLink(body, "臺北市")).toContain('href="/weather?place=home"');
+    expect(countyLink(body, "臺中市")).toContain(`href="/weather?place=${encodeURIComponent("臺中市")}"`);
   });
 
-  it("預報讀不到時照片照常顯示", async () => {
-    cached.cachedCountyWeek.mockResolvedValue(null);
+  it("預設看首頁的縣市：右邊是它，地圖上它是目前選的那一塊", async () => {
+    const body = await html();
 
-    expect(await html()).toContain(`src="${cityPhoto("臺北市")?.src}"`);
+    expect(body).toMatch(/<h2[^>]*id="wx-place"[^>]*>臺北市<\/h2>/);
+    expect(countyLink(body, "臺北市")).toContain('aria-current="page"');
+    expect(textOf(body)).not.toContain("回到臺北市");
   });
 
-  it("舊的英文搜尋加進來的城市照常能用：退回照天氣挑的場景圖 沒有照片的標示", async () => {
-    cached.cachedPlaces.mockResolvedValue([place(7, "Seattle, United States")]);
-    const page = await html("7");
+  it("點別的縣市：右邊換成它、讀它的一週預報，多一顆回到首頁的縣市", async () => {
+    const body = await html("臺中市");
 
-    expect(page).toContain('src="/images/scenes/weather-rain-day.svg"');
-    expect(textOf(page)).toContain("Seattle, United States");
-    expect(textOf(page)).not.toContain("照片：");
-  });
-});
-
-describe("城市列：膠囊只放名稱 排序與移除在管理視窗（使用者要的：不用拖曳）", () => {
-  beforeEach(() => {
-    cached.cachedPlaces.mockResolvedValue([place(7, "東京"), place(8, "首爾")]);
+    expect(body).toMatch(/<h2[^>]*id="wx-place"[^>]*>臺中市<\/h2>/);
+    expect(cached.cachedCountyWeek).toHaveBeenCalledWith("臺中市");
+    expect(body).toMatch(/href="\/weather\?place=home"[^>]*>.*回到臺北市/);
   });
 
-  it("膠囊上沒有把手與移除鈕 整顆就是連到那個城市的連結", async () => {
-    const page = await html();
+  it("全台的預報一次讀，地圖上的數字白天寫這一段的最高溫", async () => {
+    vi.useFakeTimers({ now: MORNING, toFake: ["Date"] });
+    const body = await html();
 
-    expect(page).not.toContain("的順序");
-    expect(page).not.toContain('aria-label="移除東京"');
-    expect(page).toContain('href="/weather?place=7"');
-    expect(page).toContain('href="/weather?place=8"');
+    expect(cached.cachedForecasts).toHaveBeenCalledOnce();
+    expect(countyLink(body, "臺中市")).toContain('aria-label="臺中市 31°"');
+    expect(textOf(body)).toContain("今天白天最高");
   });
 
-  it("首頁選的縣市排第一個", async () => {
-    const page = await html();
+  it("指標的分頁：溫度、降雨、空品、特報；沒設環境部的授權碼時沒有空品，也不讀空氣品質", async () => {
+    expect(textOf(await html())).toMatch(/溫度降雨空品特報/);
 
-    expect(page.indexOf(">臺北市<")).toBeLessThan(page.indexOf("東京"));
-  });
-
-  it("城市再多管理鈕都看得到：放在會橫向捲動的列外面", async () => {
-    const page = await html();
-    const row = page.match(/<nav[^>]*aria-label="城市".*?<\/nav>/)?.[0] ?? "";
-
-    expect(textOf(row)).toContain("東京");
-    expect(textOf(row)).not.toContain("管理");
-    expect(textOf(page)).toContain("管理");
+    keys.weatherKeys.mockReturnValue({ forecast: true, airQuality: false });
+    cached.cachedStations.mockClear();
+    expect(textOf(await html())).not.toContain("空品");
+    expect(cached.cachedStations).not.toHaveBeenCalled();
   });
 });
 
-describe("半夜打開：氣象署的第一段還是昨晚", () => {
-  afterEach(() => vi.useRealTimers());
+describe("右邊選到的地方", () => {
+  it("還在生效的特報一則一行寫結束時間；讀不到時說暫時無法讀取", async () => {
+    vi.useFakeTimers({ now: MORNING, toFake: ["Date"] });
+    cached.cachedTaiwanWarnings.mockResolvedValue({ 臺北市: [{ label: "大雨特報", severe: false, end: "2026-10-19T12:00:00.000Z" }] });
+    expect(textOf(await html())).toContain("大雨特報，到 20:00");
 
-  it("台灣的第一列是真的今天，昨晚那一段不列，照片旁的數字也看今天", async () => {
+    cached.cachedTaiwanWarnings.mockResolvedValue(null);
+    expect(textOf(await html())).toContain("天氣特報暫時無法讀取");
+  });
+
+  it("建議一列一件：帶傘跟首頁卡片一樣看現在這一段與下一段", async () => {
+    vi.useFakeTimers({ now: MORNING, toFake: ["Date"] });
+    const body = textOf(await html());
+
+    expect(body).toContain("帶傘要帶，今天白天降雨 70%");
+  });
+
+  it("半夜打開：氣象署的第一段還是昨晚，一週從真的今天開始", async () => {
     vi.useFakeTimers({ now: new Date("2026-11-07T03:20:00+08:00"), toFake: ["Date"] });
     cached.cachedCountyWeek.mockResolvedValue([
       weekDay("2026-11-06", { weather: "陰", high: 19, low: 15, rain: 80 }),
       weekDay("2026-11-07", { weather: "晴", high: 28, low: 21, rain: 10 }),
       weekDay("2026-11-08", { weather: "多雲", high: 26, low: 20, rain: 20 }),
     ]);
-    const page = await html();
+    const body = textOf(await html());
 
-    expect(textOf(page)).toContain("最高 28°");
-    expect(textOf(page)).not.toContain("80%");
+    expect(body).toContain("今天 21° 到 28°");
+    expect(body).not.toContain("80%");
+  });
+
+  it("預報讀不到時照樣有地圖與名稱，寫暫時無法讀取", async () => {
+    cached.cachedCountyWeek.mockResolvedValue(null);
+    cached.cachedForecasts.mockResolvedValue(null);
+    const body = textOf(await html());
+
+    expect(body).toContain("臺北市");
+    expect(body).toContain("一週預報暫時無法讀取");
+  });
+});
+
+describe("國外的城市（地圖換成那一區，也畫國界）", () => {
+  beforeEach(() => {
+    cached.cachedPlaces.mockResolvedValue([TOKYO, SEOUL]);
+  });
+
+  it("選了東京：標題寫日本、有回到全臺；同一區的首爾也標在地圖上；只有溫度與降雨", async () => {
+    const body = await html("7");
+    const text = textOf(body);
+
+    expect(body).toMatch(/<h1[^>]*>日本<\/h1>/);
+    expect(body).toContain('aria-label="東京');
+    expect(body).toContain('aria-label="首爾');
+    expect(text).toContain("全臺");
+    expect(text).toMatch(/溫度降雨/);
+    expect(text).not.toContain("空品");
+    expect(body).toContain(">日本</text>");
+  });
+
+  it("國外沒有空氣品質與特報，不讀台灣的特報給它", async () => {
+    const text = textOf(await html("7"));
+
+    expect(text).not.toContain("天氣特報暫時無法讀取");
+    expect(text).not.toContain("AQI");
+  });
+
+  it("以前用英文搜尋加的城市照常能用（不在內建清單）", async () => {
+    cached.cachedPlaces.mockResolvedValue([world(9, "Seattle, United States", "us", 47.6, -122.3, "America/Los_Angeles")]);
+
+    expect(textOf(await html("9"))).toContain("Seattle, United States");
+  });
+});
+
+describe("我的城市", () => {
+  it("首頁的縣市排第一個，每顆連到那個城市", async () => {
+    cached.cachedPlaces.mockResolvedValue([TOKYO]);
+    const row = (await html()).match(/<nav[^>]*aria-label="我的城市".*?<\/nav>/)?.[0] ?? "";
+
+    expect(textOf(row).indexOf("臺北市")).toBeLessThan(textOf(row).indexOf("東京"));
+    expect(row).toContain('href="/weather?place=7"');
+  });
+
+  it("城市再多管理鈕都看得到：放在會橫向捲動的那一排外面", async () => {
+    cached.cachedPlaces.mockResolvedValue([TOKYO, SEOUL]);
+    const body = await html();
+    const row = body.match(/<nav[^>]*aria-label="我的城市".*?<\/nav>/)?.[0] ?? "";
+
+    expect(textOf(row)).toContain("東京");
+    expect(textOf(row)).not.toContain("管理");
+    expect(textOf(body)).toContain("管理");
+  });
+
+  it("地圖上點的縣市已經存過：亮那一顆膠囊，不另外多一個", async () => {
+    cached.cachedPlaces.mockResolvedValue([{ ...TOKYO, id: 5, kind: "county", name: "高雄市", country: null, latitude: null, longitude: null, timezone: null }]);
+    const body = await html("高雄市");
+
+    const chip = body.match(/<a[^>]*href="\/weather\?place=5"[^>]*>/)?.[0] ?? "";
+    expect(chip).toContain('aria-current="page"');
   });
 });
 
 describe("一週預報點開看每小時", () => {
-  const rows = weekRows(RAIN);
   const NEXT_DAYS = "2099-01-01";
   const future = [hourPoint(`${NEXT_DAYS}T09:00`, { temperature: 20, rain: 30, weather: "晴" })];
   const days = [...RAIN, { ...RAIN[0], date: NEXT_DAYS }];
-  const buttons = (page: string) => page.match(/<button/g)?.length ?? 0;
+  const buttons = (body: string) => body.match(/<button/g)?.length ?? 0;
+  const now = new Date();
 
   it("國外的每小時跟一週預報同一個回應 不用多問一次", async () => {
-    await WeekWithHours({ rows: weekRows(days), county: null, week: { days, hours: future, utcOffsetSeconds: 0 } });
+    await WeekWithHours({ county: null, week: { days, hours: future, utcOffsetSeconds: 0 }, now });
 
     expect(cached.cachedCountyHours).not.toHaveBeenCalled();
   });
 
   it("台灣另外讀氣象署 有每小時的那天才能點開", async () => {
     cached.cachedCountyHours.mockResolvedValue(future);
-
-    const page = markup(await WeekWithHours({ rows: weekRows(days), county: "臺北市", week: { days, hours: null, utcOffsetSeconds: 8 * 3600 } }));
+    const body = markup(await WeekWithHours({ county: "臺北市", week: { days, hours: null, utcOffsetSeconds: 8 * 3600 }, now }));
 
     expect(cached.cachedCountyHours).toHaveBeenCalledWith("臺北市");
-    expect(buttons(page)).toBe(1);
+    expect(buttons(body)).toBe(1);
   });
 
   it("讀不到每小時時一週預報照常 只是不能點開", async () => {
-    const page = markup(await WeekWithHours({ rows, county: "臺北市", week: { days: RAIN, hours: null, utcOffsetSeconds: 8 * 3600 } }));
+    const body = markup(await WeekWithHours({ county: "臺北市", week: { days: RAIN, hours: null, utcOffsetSeconds: 8 * 3600 }, now }));
 
-    expect(buttons(page)).toBe(0);
-    expect(textOf(page)).toContain("70%");
-  });
-});
-
-describe("今天的細節：跟一週預報同一個回應 不多讀", () => {
-  const TAIPEI = { feelsHigh: 27, feelsLow: 19, humidity: 78, dewPoint: 18, comfort: "舒適", wind: { direction: "東北風", level: 3, speed: 5, gust: null }, uv: 6, sunrise: null, sunset: null };
-
-  it("台灣的縣市照一週預報的今天畫出體感溫度、濕度、風與紫外線，沒有日出日落", async () => {
-    cached.cachedCountyWeek.mockResolvedValue([{ ...RAIN[0], details: TAIPEI }]);
-    const text = textOf(await html(), { spaced: true });
-
-    expect(text).toContain("體感溫度 19–27°");
-    expect(text).toContain("濕度 78%");
-    expect(text).toContain("風 東北風 3 級");
-    expect(text).toContain("紫外線 6 高量級");
-    expect(text).not.toContain("日出");
-  });
-
-  it("國外的城市多了日出與日落", async () => {
-    cached.cachedPlaces.mockResolvedValue([place(7, "東京")]);
-    cached.cachedWorldWeek.mockResolvedValue({ days: [{ ...RAIN[0], details: { ...NO_DETAILS, sunrise: "06:05", sunset: "16:38" } }], hours: [], utcOffsetSeconds: 0 });
-    const text = textOf(await html("7"), { spaced: true });
-
-    expect(text).toContain("日出 06:05");
-    expect(text).toContain("日落 16:38");
-  });
-
-  it("台灣的每小時讀到後補上接下來 24 小時的最高最低在幾點：跟上面那一排共用同一份，不多讀", async () => {
-    vi.useFakeTimers({ now: AFTERNOON, toFake: ["Date"] });
-    const hour = (time: string, feels: number, humidity: number) => hourPoint(time, { feels, humidity });
-    cached.cachedCountyHours.mockResolvedValue([hour("2026-11-07T15:00", 29, 60), hour("2026-11-08T05:00", 18, 90)]);
-    const week = { days: [{ ...RAIN[0], details: TAIPEI }], hours: null, utcOffsetSeconds: 8 * 3600 };
-    const text = textOf(markup(await TodayDetailsWithHours({ county: "臺北市", week, details: TAIPEI })), { spaced: true });
-    vi.useRealTimers();
-
-    expect(cached.cachedCountyHours).toHaveBeenCalledWith("臺北市");
-    expect(text).toContain("最高 29° 15:00");
-    expect(text).toContain("最低 18° 明天 05:00");
-    expect(text).toContain("最高 90% 明天 05:00");
-  });
-
-  it("細節都讀不到時整區不出現", async () => {
-    expect(textOf(await html())).not.toContain("今天的細節");
-  });
-});
-
-// 台北時間 11/7 14:30
-const AFTERNOON = new Date("2026-11-07T06:30:00Z");
-const TODAY = "2026-11-07";
-
-describe("接下來 24 小時：一直看得到的每小時", () => {
-  beforeEach(() => vi.useFakeTimers({ now: AFTERNOON, toFake: ["Date"] }));
-  afterEach(() => vi.useRealTimers());
-
-  const hourly = (from: string, count: number) => Array.from({ length: count }, (_, index) => hourPoint(new Date(Date.parse(`${from}:00Z`) + index * 3_600_000).toISOString().slice(0, 16), { temperature: 20, rain: 30, weather: "晴" }));
-  const items = (page: string) => page.match(/<li/g)?.length ?? 0;
-
-  it("國外用一週預報同一個回應的每小時，從現在這一小時起列 24 格，不多問一次", async () => {
-    const page = markup(await NextHours({ county: null, week: { days: [], hours: hourly("2026-11-07T03:00", 48), utcOffsetSeconds: 0 } }));
-
-    expect(items(page)).toBe(24);
-    expect(textOf(page)).toContain("06:00");
-    expect(cached.cachedCountyHours).not.toHaveBeenCalled();
-  });
-
-  it("台灣另外讀氣象署的每小時", async () => {
-    cached.cachedCountyHours.mockResolvedValue(hourly("2026-11-07T14:00", 30));
-    const page = markup(await NextHours({ county: "臺北市", week: { days: [], hours: null, utcOffsetSeconds: 8 * 3600 } }));
-
-    expect(cached.cachedCountyHours).toHaveBeenCalledWith("臺北市");
-    expect(items(page)).toBe(24);
-  });
-
-  it("讀不到每小時時整區不出現", async () => {
-    expect(await NextHours({ county: "臺北市", week: { days: [], hours: null, utcOffsetSeconds: 8 * 3600 } })).toBeNull();
-  });
-});
-
-describe("空氣品質與特報：只有台灣的縣市", () => {
-  beforeEach(() => vi.useFakeTimers({ now: AFTERNOON, toFake: ["Date"] }));
-  afterEach(() => vi.useRealTimers());
-
-  const section = async () => textOf(markup(await AirAndWarnings({ county: "臺北市" })), { spaced: true });
-
-  it("台灣的縣市有這一區，國外的城市沒有", async () => {
-    cached.cachedPlaces.mockResolvedValue([place(7, "東京")]);
-
-    expect(textOf(await html())).toContain("空氣品質與特報");
-    expect(textOf(await html("7"))).not.toContain("空氣品質");
-    expect(textOf(await html("7"))).not.toContain("特報");
-  });
-
-  it("空氣品質照縣市裡最差的測站，還在生效的特報加上結束時間，已經結束的不列", async () => {
-    cached.cachedStations.mockResolvedValue([
-      { county: "臺北市", site: "士林", aqi: 35, publishedAt: "2026/11/07 14:00:00", pm25: null, pm10: null, o3: null, pollutant: null },
-      { county: "臺北市", site: "萬華", aqi: 108, publishedAt: "2026/11/07 14:00:00", pm25: null, pm10: null, o3: null, pollutant: null },
-      { county: "高雄市", site: "前鎮", aqi: 156, publishedAt: "2026/11/07 14:00:00", pm25: null, pm10: null, o3: null, pollutant: null },
-    ]);
-    cached.cachedWarnings.mockResolvedValue([
-      { label: "大雨特報", severe: false, end: "2026-11-07T12:00:00.000Z" },
-      { label: "濃霧特報", severe: false, end: "2026-11-07T04:00:00.000Z" },
-    ]);
-    const text = await section();
-
-    expect(cached.cachedWarnings).toHaveBeenCalledWith("臺北市");
-    expect(text).toContain("108");
-    expect(text).toContain("對敏感族群不健康");
-    expect(text).toContain("萬華");
-    expect(text).not.toContain("前鎮");
-    expect(text).toContain("大雨特報 到 20:00");
-    expect(text).not.toContain("濃霧");
-  });
-
-  it("使用者選的污染物數字＋測站清單：PM2.5、PM10、臭氧、主要污染物與縣市裡每個測站，等級寫成一般的字，不用小標籤", async () => {
-    const station = (site: string, aqi: number, pm25: number | null = null, pollutant: string | null = null) => ({ county: "臺北市" as const, site, aqi, publishedAt: "2026/11/07 14:00:00", pm25, pm10: pm25 && pm25 * 2, o3: 33, pollutant });
-    cached.cachedStations.mockResolvedValue([station("士林", 35), station("萬華", 108, 41, "細懸浮微粒"), station("中山", 55)]);
-    cached.cachedWarnings.mockResolvedValue([{ label: "大雨特報", severe: false, end: "2026-11-07T12:00:00.000Z" }]);
-    const page = markup(await AirAndWarnings({ county: "臺北市" }));
-    const text = textOf(page, { spaced: true });
-
-    expect(text).toContain("PM2.5 41 μg/m³");
-    expect(text).toContain("PM10 82 μg/m³");
-    expect(text).toContain("臭氧 33 ppb");
-    expect(text).toContain("主要污染物 細懸浮微粒");
-    expect(text).toMatch(/各測站 萬華 108 .*中山 55 .*士林 35/);
-    expect(page).not.toMatch(/class="[^"]*\bchip\b/);
-  });
-
-  it("沒有特報時直接說沒有", async () => {
-    expect(await section()).toContain("目前沒有天氣特報");
-  });
-
-  it("讀不到時說暫時無法讀取，不說成沒有特報", async () => {
-    cached.cachedStations.mockResolvedValue(null);
-    cached.cachedWarnings.mockResolvedValue(null);
-    const text = await section();
-
-    expect(text).toContain("暫時無法讀取");
-    expect(text).not.toContain("目前沒有");
-  });
-
-  it("沒設環境部的授權碼時不讀也不顯示空氣品質，特報照常", async () => {
-    keys.weatherKeys.mockReturnValue({ forecast: true, airQuality: false });
-    const text = await section();
-
-    expect(cached.cachedStations).not.toHaveBeenCalled();
-    expect(text).not.toContain("AQI");
-    expect(text).toContain("目前沒有天氣特報");
-  });
-});
-
-describe("我的城市：清單裡每個城市一張小卡片", () => {
-  beforeEach(() => vi.useFakeTimers({ now: AFTERNOON, toFake: ["Date"] }));
-  afterEach(() => vi.useRealTimers());
-
-  const HOME = { key: "home", id: null, kind: "county", name: "臺北市", country: null, latitude: null, longitude: null, timezone: null } satisfies PlaceTab;
-  const TOKYO = { key: "7", id: 7, kind: "world", name: "東京", country: "jp", latitude: 35.6895, longitude: 139.6917, timezone: "Asia/Tokyo" } satisfies PlaceTab;
-  const SEOUL = { key: "8", id: 8, kind: "world", name: "首爾", country: "kr", latitude: 37.5665, longitude: 126.978, timezone: "Asia/Seoul" } satisfies PlaceTab;
-  const tabs = [HOME, TOKYO, SEOUL];
-  const cards = (page: string) => page.split("<li").slice(1).map((card) => textOf(`<li${card}`, { spaced: true }));
-
-  beforeEach(() => {
-    cached.cachedCountyWeek.mockResolvedValue([weekDay(TODAY, { weather: "陰短暫雨", high: 21, low: 17 })]);
-    cached.cachedWorldWeek.mockImplementation(async (latitude: number) => ({ days: [weekDay(TODAY, latitude === TOKYO.latitude ? { weather: "晴", high: 18, low: 9 } : { weather: "雪", high: 3, low: -4 })], hours: [], utcOffsetSeconds: 0 }));
-  });
-
-  it("照清單的順序，首頁的縣市在最前面；每張都連到那個城市，跟城市膠囊同一個網址", async () => {
-    const page = markup(await CityOverview({ tabs, selectedKey: "7" }));
-
-    expect([...page.matchAll(/href="([^"]+)"/g)].map(([, href]) => href)).toEqual(["/weather?place=home", "/weather?place=7", "/weather?place=8"]);
-  });
-
-  it("正在看的城市標出來", async () => {
-    const page = markup(await CityOverview({ tabs, selectedKey: "7" }));
-    const current = [...page.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)];
-
-    expect(current).toHaveLength(1);
-    expect(current[0][0]).toContain('href="/weather?place=7"');
-  });
-
-  it("每張寫那個城市今天的天氣與高低溫：台灣照縣市讀，國外照座標讀", async () => {
-    const [taipei, tokyo, seoul] = cards(markup(await CityOverview({ tabs, selectedKey: "home" })));
-
-    expect(cached.cachedCountyWeek).toHaveBeenCalledWith("臺北市");
-    expect(cached.cachedWorldWeek).toHaveBeenCalledWith(TOKYO.latitude, TOKYO.longitude, "Asia/Tokyo");
-    expect(cached.cachedWorldWeek).toHaveBeenCalledWith(SEOUL.latitude, SEOUL.longitude, "Asia/Seoul");
-    expect(taipei).toContain("陰短暫雨");
-    expect(taipei).toMatch(/21°.*17°/);
-    expect(tokyo).toContain("晴");
-    expect(tokyo).toMatch(/18°.*9°/);
-    expect(seoul).toMatch(/3°.*-4°/);
-  });
-
-  it("讀不到預報的城市照樣列出，寫暫時無法讀取", async () => {
-    cached.cachedWorldWeek.mockResolvedValue(null);
-    const [, tokyo] = cards(markup(await CityOverview({ tabs, selectedKey: "home" })));
-
-    expect(tokyo).toContain("東京");
-    expect(tokyo).toContain("暫時無法讀取");
+    expect(buttons(body)).toBe(0);
+    expect(textOf(body)).toContain("70%");
   });
 });
 
@@ -346,25 +226,25 @@ describe("切換城市", () => {
   function boundaries(node: unknown): Boundary[] {
     if (Array.isArray(node)) return node.flatMap(boundaries);
     if (!isValidElement<{ children?: unknown }>(node)) return [];
+    if (typeof node.type === "function" && node.type.name === "PlaceDetail") return boundaries((node.type as (props: unknown) => unknown)(node.props));
     const inner = boundaries(node.props.children);
     if (node.type !== Suspense) return inner;
     const child = node.props.children;
     return [{ key: node.key, section: isValidElement(child) ? child.type : null }, ...inner];
   }
-  const sectionsOf = async (place?: string) => boundaries(await WeatherPageBody({ searchParams: Promise.resolve({ place }) }));
-  const keyOf = (found: Boundary[], section: unknown) => {
-    const boundary = found.find((entry) => entry.section === section);
-    expect(boundary, String(section)).toBeDefined();
-    return boundary?.key;
-  };
+  const keyOf = (found: Boundary[], section: unknown) => found.find((entry) => entry.section === section)?.key;
 
-  it("每小時、接下來 24 小時、今天的細節、空氣品質與特報跟著城市換成新的區塊：點了別的城市不用等它們讀完，先顯示載入中；我的城市那區不跟著換", async () => {
-    cached.cachedPlaces.mockResolvedValue([{ ...place(8, "高雄市"), kind: "county", country: null, latitude: null, longitude: null, timezone: null }]);
-    cached.cachedCountyWeek.mockResolvedValue([{ ...RAIN[0], details: { ...NO_DETAILS, humidity: 78 } }]);
-    const taipei = await sectionsOf();
-    const kaohsiung = await sectionsOf("8");
+  it("現在的溫度、一週的每小時與 36 小時的圖跟著城市換成新的區塊：點了別的縣市不用等它們讀完，先顯示載入中", async () => {
+    const taipei = boundaries(await page());
+    const taichung = boundaries(await page("臺中市"));
 
-    for (const section of [WeekWithHours, NextHours, TodayDetailsWithHours, AirAndWarnings]) expect(keyOf(kaohsiung, section), section.name).not.toBe(keyOf(taipei, section));
-    expect(keyOf(kaohsiung, CityOverview)).toBe(keyOf(taipei, CityOverview));
+    for (const section of [NowWithHours, WeekWithHours, ChartWithHours]) {
+      expect(keyOf(taipei, section), section.name).toBeDefined();
+      expect(keyOf(taichung, section), section.name).not.toBe(keyOf(taipei, section));
+    }
+  });
+
+  it("我的城市那一排不跟著換（不在跟著城市換的區塊裡）", async () => {
+    expect(boundaries(await page()).some((entry) => entry.section === PlaceChips)).toBe(false);
   });
 });

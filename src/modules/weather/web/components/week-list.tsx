@@ -40,7 +40,7 @@ function ClickableDay({ row, hours }: { row: WeekRow; hours: HourColumn[] }) {
 /** hours 以日期為 key 氣象署只有三天 沒有每小時的那天不能點開 */
 export function WeekList({ rows, hours }: { rows: WeekRow[]; hours: Record<string, HourColumn[]> }) {
   return (
-    <ul aria-label="一週預報" className="card wx-week">
+    <ul aria-label="一週預報" className="wx-week">
       {rows.map((row) => {
         const columns = hours[row.date];
         return (

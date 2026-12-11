@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { WeatherArt } from "../weather-view";
-import type { DetailArt } from "../weekly-view";
+import type { AdviceArt } from "../detail-view";
 
 // 圖都是 public/images 的靜態檔 來源與授權寫在各自資料夾的 LICENSE.md
 
@@ -8,8 +8,8 @@ export function WeatherImage({ art, alt, size }: { art: WeatherArt; alt: string;
   return <Image src={`/images/weather/${art}.png`} alt={alt} width={size} height={size} unoptimized className="shrink-0" />;
 }
 
-/** 今天的細節 空氣品質與特報每一格標題旁的小圖 */
-export type TileArt = DetailArt | "leaf" | "mask" | "warning" | "check";
+/** 建議清單與特報每一列左邊的小圖 */
+export type TileArt = AdviceArt | "warning";
 
 /** 旁邊就是標題 對報讀器是裝飾 */
 export function TileImage({ art }: { art: TileArt }) {

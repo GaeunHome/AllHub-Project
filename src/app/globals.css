@@ -518,6 +518,29 @@
   }
 }
 
+/* 天氣頁地圖上選到的縣市 慢慢升起一點點 使用者覺得太浮誇 只升 5px 放大由各縣市自己給 */
+@keyframes wx-rise {
+  from {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  to {
+    transform: translateY(-5px) scale(var(--wx-lift-scale, 1.02));
+    filter: drop-shadow(0 7px 5px var(--wx-lift-shadow));
+  }
+}
+
+@keyframes wx-sink {
+  from {
+    transform: translateY(-5px) scale(var(--wx-lift-scale, 1.02));
+    filter: drop-shadow(0 7px 5px var(--wx-lift-shadow));
+  }
+  to {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
 @keyframes bell-ring {
   15% {
     transform: rotate(14deg);

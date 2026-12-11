@@ -1,4 +1,4 @@
-import { aqiLevel, aqiPosition, aqiWarns, countyAqi, countyStations, type Station } from "../lib/aqi";
+import { aqiWarns, countyAqi, type Station } from "../lib/aqi";
 import type { County } from "../lib/counties";
 import { isNight, periodLabel, upcomingPeriods, type Forecast, type ForecastPeriod } from "../lib/forecast";
 import { rainOutlook, type RainLevel } from "../lib/rain";
@@ -88,13 +88,8 @@ export type WarningRow = { label: string; severe: boolean; until: string | null 
 export const warningRows = (warnings: readonly Warning[], now: Date): WarningRow[] =>
   activeWarnings(warnings, now).map(({ label, severe, end }) => ({ label, severe, until: end === null ? null : `到 ${warningEndText(end, now)}` }));
 
-/** 天氣頁的測站清單 at 是色條上的位置 */
-export type StationRow = { site: string; aqi: number; level: string; at: number };
-
-/** 數字與污染物照縣市最差的測站 首頁卡片只用前面幾個 */
-export type AirView = NonNullable<WeatherView["air"]> & { pm25: number | null; pm10: number | null; o3: number | null; pollutant: string | null; stations: StationRow[] };
-
-const roundedOrNull = (value: number | null) => (value === null ? null : Math.round(value));
+/** 照縣市最差的測站 首頁卡片與天氣頁共用 */
+export type AirView = NonNullable<WeatherView["air"]>;
 
 /** 照縣市裡最差的測站 這個縣市沒有測站時是 null */
 export function airView(stations: readonly Station[], county: County): AirView | null {
@@ -106,11 +101,6 @@ export function airView(stations: readonly Station[], county: County): AirView |
     site: air.site,
     time: publishedHour(air.publishedAt),
     warn: aqiWarns(air.aqi),
-    pm25: roundedOrNull(air.pm25),
-    pm10: roundedOrNull(air.pm10),
-    o3: roundedOrNull(air.o3),
-    pollutant: air.pollutant,
-    stations: countyStations(stations, county).map(({ site, aqi }) => ({ site, aqi, level: aqiLevel(aqi), at: aqiPosition(aqi) })),
   };
 }
 

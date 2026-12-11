@@ -28,21 +28,21 @@ describe("讀預報與空氣品質", () => {
   it("沒有授權碼時不對外請求，回 null（卡片改說明要設定）", async () => {
     vi.stubEnv("CWA_API_KEY", "");
     vi.stubEnv("MOENV_API_KEY", "");
-    const { fetchForecast, fetchStations, weatherKeys } = await load();
+    const { fetchForecasts, fetchStations, weatherKeys } = await load();
     const fetch = fakeFetch(() => new Response("{}"));
 
     expect(weatherKeys()).toEqual({ forecast: false, airQuality: false });
-    expect(await fetchForecast("臺北市", fetch.impl)).toBeNull();
+    expect(await fetchForecasts(["臺北市"], fetch.impl)).toBeNull();
     expect(await fetchStations(fetch.impl)).toBeNull();
     expect(fetch.calls).toEqual([]);
   });
 
   it("授權碼被拒（401）或連不上：回 null，log 只記錯誤種類與狀態碼，不含授權碼", async () => {
     stubWeatherEnv();
-    const { fetchForecast, fetchStations } = await load();
+    const { fetchForecasts, fetchStations } = await load();
     const log = captureErrorLog();
 
-    expect(await fetchForecast("臺北市", fakeFetch(() => new Response("Unauthorized", { status: 401 })).impl)).toBeNull();
+    expect(await fetchForecasts(["臺北市"], fakeFetch(() => new Response("Unauthorized", { status: 401 })).impl)).toBeNull();
     expect(await fetchStations(fakeFetch(() => Promise.reject(new TypeError(`fetch failed ${TEST_WEATHER_ENV.MOENV_API_KEY}`))).impl)).toBeNull();
 
     const text = loggedText(log);
@@ -52,11 +52,11 @@ describe("讀預報與空氣品質", () => {
     expect(text).not.toContain(TEST_WEATHER_ENV.MOENV_API_KEY);
   });
 
-  it("正常回應：預報只取選的縣市；空氣品質是全台的測站", async () => {
+  it("正常回應：預報只取要的縣市；空氣品質是全台的測站", async () => {
     stubWeatherEnv();
-    const { fetchForecast, fetchStations } = await load();
+    const { fetchForecasts, fetchStations } = await load();
 
-    const forecast = await fetchForecast("高雄市", fakeFetch(() => Response.json(forecastJson("高雄市"))).impl);
+    const forecast = (await fetchForecasts(["高雄市"], fakeFetch(() => Response.json(forecastJson("高雄市"))).impl))?.get("高雄市");
     const stations = await fetchStations(fakeFetch(() => Response.json(aqiJson())).impl);
 
     expect(forecast).toMatchObject({ county: "高雄市", periods: expect.any(Array) });

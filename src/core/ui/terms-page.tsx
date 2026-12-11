@@ -75,9 +75,9 @@ export function TermsPage() {
           <li>exchange-api（經 jsDelivr 與 Cloudflare）：旅遊分帳記外幣時，伺服器讀那一天的匯率，只送出日期。</li>
           <li>手機的推送服務（Apple、Google、Mozilla、Microsoft）：開啟手機通知時，通知經它們送到你的手機。內容有加密，它們看不到，只知道有一則通知要送；理財的通知在手機上不寫金額。</li>
           <li>
-            天氣頁的城市照片來自 Wikimedia Commons，每張的作者、授權與原始網址見
-            <a href="https://github.com/GaeunHome/AllHub-Project/blob/main/public/images/cities/LICENSE.md" target="_blank" rel="noreferrer" className="link">
-              照片授權清單
+            天氣頁的地圖：臺灣縣市界線來自內政部國土測繪中心（政府資料開放授權條款），國界來自 Natural Earth，跟著網站放成靜態檔，網站執行時不連這些來源；出處與授權見
+            <a href="https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/weather/lib/maps/LICENSE.md" target="_blank" rel="noreferrer" className="link">
+              地圖的授權
             </a>
             。
           </li>

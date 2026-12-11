@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WeatherPlace } from "../../data/schema";
-import { PLACE_HOME, placeTabs } from "../place-tabs";
+import { PLACE_HOME, pickPlace, placeTabs } from "../place-tabs";
 
 const place = (id: number, kind: "county" | "world", name: string): WeatherPlace =>
   ({ id, userId: "u", kind, name, country: kind === "world" ? "jp" : null, latitude: null, longitude: null, timezone: null, sortOrder: id, createdAt: new Date(0) }) as WeatherPlace;
@@ -23,5 +23,26 @@ describe("天氣頁的城市膠囊", () => {
 
   it("還沒選首頁的縣市：只有存著的城市", () => {
     expect(placeTabs(null, PLACES).map(({ key }) => key)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("網址上的城市（?place=）", () => {
+  const tabs = placeTabs({ county: "新竹市" }, PLACES);
+
+  it("自己清單裡的 key 就選它；別人的 id 或亂填回第一個（首頁的縣市）", () => {
+    expect(pickPlace(tabs, "3").name).toBe("東京");
+    expect(pickPlace(tabs, "99").key).toBe(PLACE_HOME);
+    expect(pickPlace(tabs, "<script>").key).toBe(PLACE_HOME);
+    expect(pickPlace(tabs, undefined).key).toBe(PLACE_HOME);
+  });
+
+  it("地圖上點的縣市：沒存過的臨時當一個（key 是縣市名），「台」也認得", () => {
+    expect(pickPlace(tabs, "臺中市")).toMatchObject({ key: "臺中市", kind: "county", name: "臺中市", id: null });
+    expect(pickPlace(tabs, "台中市").name).toBe("臺中市");
+  });
+
+  it("點的縣市已經存過或是首頁的縣市：選那一顆膠囊，不另外多一個", () => {
+    expect(pickPlace(tabs, "桃園市").key).toBe("1");
+    expect(pickPlace(tabs, "新竹市").key).toBe(PLACE_HOME);
   });
 });

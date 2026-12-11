@@ -15,5 +15,8 @@ export function rainOutlook(periods: readonly ForecastPeriod[]): RainOutlook | n
     .filter((period): period is ForecastPeriod & { rain: number } => period.rain !== null)
     .reduce<RainOutlook["peak"] | null>((best, period) => (best === null || period.rain > best.rain || (period.rain === best.rain && period.start < best.start) ? period : best), null);
   if (peak === null) return null;
-  return { level: peak.rain >= UMBRELLA_PERCENT ? "umbrella" : peak.rain >= MAYBE_PERCENT ? "maybe" : "dry", peak };
+  return { level: rainLevel(peak.rain), peak };
 }
+
+/** 國外沒有 12 小時的時段 照今天的降雨機率用同樣的門檻 */
+export const rainLevel = (percent: number): RainLevel => (percent >= UMBRELLA_PERCENT ? "umbrella" : percent >= MAYBE_PERCENT ? "maybe" : "dry");

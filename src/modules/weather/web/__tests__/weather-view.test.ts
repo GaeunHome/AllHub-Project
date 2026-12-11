@@ -107,20 +107,12 @@ describe("卡片的背景圖", () => {
   });
 });
 
-describe("天氣頁的空氣品質：使用者選的污染物數字＋測站清單", () => {
+describe("空氣品質（首頁卡片與天氣頁共用）", () => {
   const station = (site: string, aqi: number, extra: Partial<Station> = {}): Station => ({ county: "臺北市", site, aqi, publishedAt: "2026/11/09 09:00:00", pm25: null, pm10: null, o3: null, pollutant: null, ...extra });
-  const STATIONS = [station("士林", 35), station("萬華", 62, { pm25: 18, pm10: 35, o3: 41.4, pollutant: "細懸浮微粒" }), station("松山", 48), station("板橋", 71, { county: "新北市" })];
+  const STATIONS = [station("士林", 35), station("萬華", 62), station("松山", 48), station("板橋", 71, { county: "新北市" })];
 
-  it("大數字與污染物照縣市最差的測站，臭氧四捨五入；別的縣市的測站不算", () => {
-    expect(airView(STATIONS, "臺北市")).toMatchObject({ aqi: 62, level: "普通", site: "萬華", time: "09:00", pm25: 18, pm10: 35, o3: 41, pollutant: "細懸浮微粒" });
-  });
-
-  it("這個縣市的每個測站從差排到好，各自寫等級", () => {
-    expect(airView(STATIONS, "臺北市")?.stations.map(({ site, aqi, level }) => [site, aqi, level])).toEqual([
-      ["萬華", 62, "普通"],
-      ["松山", 48, "良好"],
-      ["士林", 35, "良好"],
-    ]);
+  it("照縣市最差的測站寫 AQI、等級、測站與時間；別的縣市的測站不算", () => {
+    expect(airView(STATIONS, "臺北市")).toEqual({ aqi: 62, level: "普通", site: "萬華", time: "09:00", warn: false });
   });
 
   it("這個縣市沒有測站時是 null", () => {

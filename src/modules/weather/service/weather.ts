@@ -83,15 +83,6 @@ async function readCwaJson(endpoint: string, what: string, county: County | null
   return readJson(url, what, fetchImpl, timeoutMs);
 }
 
-/** 讀不到或沒有授權碼回 null 少了欄位時只記欄位名稱 */
-export async function fetchForecast(county: County, fetchImpl?: typeof fetch): Promise<Forecast | null> {
-  const json = await readCwaJson(FORECAST_URL, "天氣預報", county, fetchImpl);
-  if (json === null) return null;
-  const { forecast, missing } = parseForecast(json, county);
-  logMissing("weather", "天氣預報", missing);
-  return forecast;
-}
-
 /**
  * 全台一次讀 再挑出要的縣市 回應裡沒有的縣市不放進結果
  * 讀不到 沒有授權碼或一個縣市都解析不出來回 null
