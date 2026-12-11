@@ -29,7 +29,7 @@ export function cardStyles(accounts: readonly Pick<OverviewAccount, "id" | "kind
 }
 
 /** 信用卡卡面下面的幾列 action 是這張卡現在要按的 標籤只給待填帳單與逾期 */
-export type CardStatusView = { facts: FactRow[]; badge: Badge | null; action: "bill" | "pay" | null };
+type CardStatusView = { facts: FactRow[]; badge: Badge | null; action: "bill" | "pay" | null };
 
 type CardStatusSource = Pick<CreditDetail, "needsBill" | "statementDate" | "dueDate" | "remainingDue" | "statementAmount" | "owedNow" | "unbilled" | "balance" | "status" | "daysLeft" | "statementDay">;
 

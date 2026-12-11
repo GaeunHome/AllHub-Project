@@ -40,7 +40,7 @@ export type TripExpense = {
   payers: Payment[];
   shares: Share[];
 };
-export type TripSettlement = { id: number; fromUser: string; toUser: string; amountTwd: number };
+type TripSettlement = { id: number; fromUser: string; toUser: string; amountTwd: number };
 export type TripMoney = { expenses: TripExpense[]; settlements: TripSettlement[] };
 
 function parsed(input: ExpenseInput) {

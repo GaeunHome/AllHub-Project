@@ -1,10 +1,9 @@
 import { cardTotals } from "../lib/cards";
 import type { ChecklistItem, ChecklistState } from "../lib/checklist";
 import { daysBetween, dueText, formatSlashDate, latestOf, type DateKey } from "../lib/dates";
-import { categoryIconOf, type AccountKind, type CardStyle, type CategoryIcon, type EntryKind } from "../lib/kinds";
-import { UNCATEGORIZED_KEY, monthTotals, type CategoryLike, type CategoryMonthTotal, type MonthTotals } from "../lib/ledger";
+import type { AccountKind, CardStyle, EntryKind } from "../lib/kinds";
+import type { CategoryLike } from "../lib/ledger";
 import { formatTwd } from "../lib/money";
-import type { MonthKey } from "../lib/month";
 import { PENDING_LOOKAHEAD_DAYS } from "../lib/recurring";
 import { setupStatus, type SetupStatus } from "../lib/setup";
 import type { PendingSettlement } from "../service/flows";
@@ -13,7 +12,7 @@ import type { AccountsInput, AccountsState } from "./accounts-state";
 import { cardStatusView, cardStyles } from "./accounts-view";
 import type { AccountOption, CategoryOption, EntryFormOptions } from "./components/forms/options";
 import type { BalanceAccount } from "./components/forms/update-balance";
-import { expenseRows, type ExpenseRow } from "./expense-rows";
+import type { ExpenseRow } from "./expense-rows";
 import { balanceAccounts, categoryOptions, depositOptions, entryFormOptions } from "./form-options";
 import { overdueBadge, plannedAmount } from "./format";
 import type { ChecklistView } from "./overview-data";
@@ -254,20 +253,6 @@ export function urgentRows(rows: readonly ChecklistRow[]): UrgentRow[] {
 export function checklistSummary(items: readonly ChecklistItem[]): { remaining: number; next: ChecklistItem | null } {
   const toDo = items.filter(isToDo);
   return { remaining: toDo.length, next: toDo[0] ?? null };
-}
-
-/** 本月支出的一列多了分類圖示 未分類用其他的圖示 */
-type MonthExpenseRow = ExpenseRow & { icon: CategoryIcon };
-
-type MonthView = MonthTotals & { rows: MonthExpenseRow[] };
-
-export function monthView(categories: (CategoryLike & { icon: string | null })[], totals: CategoryMonthTotal[], month: MonthKey): MonthView {
-  const byId = new Map(categories.map((category) => [String(category.id), category]));
-  const rows = expenseRows(categories, totals, month).map((row) => {
-    const category = row.category === UNCATEGORIZED_KEY ? undefined : byId.get(row.category);
-    return { ...row, icon: category ? categoryIconOf(category.icon, "expense") : ("circle-dot" as const) };
-  });
-  return { ...monthTotals(totals, month), rows };
 }
 
 /** percent 是橫條畫多長 overBudget 是超過預算 畫成紅色 */

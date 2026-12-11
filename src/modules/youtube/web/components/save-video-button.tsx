@@ -10,7 +10,7 @@ import { removeSavedVideoAction, saveVideoAction } from "../actions";
  * 這一頁剛自動加入的影片 續翻不重繪頁面 伺服器算繪的還是保留
  * clear 在使用者自己移除後放掉
  */
-export type AutoSaved = { videoId: string | null; clear: () => void };
+type AutoSaved = { videoId: string | null; clear: () => void };
 
 export const AutoSavedContext = createContext<AutoSaved>({ videoId: null, clear: () => {} });
 

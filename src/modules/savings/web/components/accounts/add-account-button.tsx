@@ -9,7 +9,7 @@ import { useLinkedTrigger } from "../settings/open-from-link";
 
 const ADD_LABELS: Record<AccountKind, string> = { deposit: "新增銀行帳戶", investment: "新增證券帳戶", credit: "新增信用卡" };
 
-export type AddAccountButtonProps = {
+type AddAccountButtonProps = {
   /** 新增的一定是這種帳戶 */
   kind: AccountKind;
   /** 信用卡的扣款帳戶 只列存款帳戶 停用的也帶上 表單會濾掉 */

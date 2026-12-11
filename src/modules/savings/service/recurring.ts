@@ -25,7 +25,7 @@ export type RecurringFields = Record<RecurringFieldName, string>;
 /** period 是 YYYY-MM amount 是實際的金額 shares 只有定期定額要 */
 /** settleDate 只有定期定額用 沒帶照 T+2 */
 export type ConfirmFields = { ruleId: string; period: string; amount: string; date: string; settleDate?: string; note: string; shares: string };
-export type SkipFields = { ruleId: string; period: string };
+type SkipFields = { ruleId: string; period: string };
 
 const own = (userId: string, id: number) => and(eq(savingsRecurring.id, id), eq(savingsRecurring.userId, userId));
 

@@ -9,7 +9,7 @@ import { PLACE_LIMIT } from "../lib/places";
 
 // userId 一律是登入者 表單送來的 id 只決定操作哪一筆 別人的當作不存在
 
-export class PlaceUserError extends UserError {
+class PlaceUserError extends UserError {
   name = "PlaceUserError";
 }
 

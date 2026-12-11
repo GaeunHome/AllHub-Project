@@ -31,9 +31,9 @@ import { nextSortOrder, ownAccounts, requireAccount, valid, withUniqueName, type
 // 鎖的順序跟刪除帳號 帳戶 持股的連帶刪除一樣 使用者 帳戶 持股 再寫紀錄
 
 /** 表單的原始字串 accountId 是投資帳戶 symbol 是台股代號 */
-export type HoldingFields = { accountId: string; symbol: string; shares: string; cost: string };
+type HoldingFields = { accountId: string; symbol: string; shares: string; cost: string };
 /** 對帳用 直接改目前的股數與總成本 不產生紀錄 */
-export type HoldingUpdateFields = { shares: string; cost: string };
+type HoldingUpdateFields = { shares: string; cost: string };
 /** kind 是 split 或 reverse ratio 是 1 股變成幾股或幾股併成 1 股 */
 export type SplitFields = { kind: string; ratio: string };
 /** fromAccountId 是扣款的存款帳戶 amount 是實際扣款 含手續費 */
@@ -41,9 +41,9 @@ export type BuyFields = { holdingId: string; fromAccountId: string; shares: stri
 /** toAccountId 是入帳的存款帳戶 amount 是實際入帳 */
 export type SellFields = { holdingId: string; toAccountId: string; shares: string; amount: string; date: string; settleDate: string; note: string };
 
-export type TradeResult = { holding: SavingsHolding; transaction: SavingsTransaction };
+type TradeResult = { holding: SavingsHolding; transaction: SavingsTransaction };
 /** before 是換算前的股數 */
-export type SplitResult = { holding: SavingsHolding; before: number };
+type SplitResult = { holding: SavingsHolding; before: number };
 
 /** 代號查不到時 complete 說兩個清單是不是都讀到了 */
 export type QuoteLookup = (symbol: string) => Promise<{ quote: Quote } | { quote: null; complete: boolean }>;
@@ -147,7 +147,7 @@ async function lockTrade(executor: Executor, userId: string, input: TradeInput):
 }
 
 /** 確認定期定額時帶上是哪一條固定收支的哪一期 */
-export type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: number; amount: number; date: DateKey; settleDate: DateKey; note: string | null; recurring?: { ruleId: number; period: MonthKey } };
+type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: number; amount: number; date: DateKey; settleDate: DateKey; note: string | null; recurring?: { ruleId: number; period: MonthKey } };
 
 /**
  * 呼叫端已經照順序鎖好帳戶與持股

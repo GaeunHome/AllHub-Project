@@ -13,7 +13,7 @@ import { allOf, moveWithin, nextSortOrder, valid, withUniqueName } from "./share
  * kind 只在新增時有效 monthlyBudget 只有支出能設
  * 空字串是不設或沒選
  */
-export type CategoryFields = { kind: string; name: string; monthlyBudget: string; icon: string };
+type CategoryFields = { kind: string; name: string; monthlyBudget: string; icon: string };
 
 const own = (userId: string, id: number) => and(eq(savingsCategories.id, id), eq(savingsCategories.userId, userId));
 

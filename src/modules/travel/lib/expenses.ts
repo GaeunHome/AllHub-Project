@@ -12,15 +12,15 @@ const HOME_RATE_MICROS = 1_000_000;
 // 使用者選的八類 舊的帳沒有類別算其他
 export const EXPENSE_CATEGORIES = { food: "餐飲", transport: "交通", lodging: "住宿", tickets: "門票", shopping: "購物", fun: "娛樂", souvenirs: "伴手禮", other: "其他" } as const;
 export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
-export const isExpenseCategory = (value: string): value is ExpenseCategory => Object.hasOwn(EXPENSE_CATEGORIES, value);
+const isExpenseCategory = (value: string): value is ExpenseCategory => Object.hasOwn(EXPENSE_CATEGORIES, value);
 
 export const SPLIT_MODES = { even: "平分", amount: "照金額", ratio: "照比例" } as const;
 export type SplitMode = keyof typeof SPLIT_MODES;
 const isSplitMode = (value: string): value is SplitMode => Object.hasOwn(SPLIT_MODES, value);
 /** 照比例時每個人最多幾份 */
-export const MAX_UNITS = 99;
+const MAX_UNITS = 99;
 
-export const EXPENSE_TITLE_MAX = 40;
+const EXPENSE_TITLE_MAX = 40;
 export const EXPENSE_LIMIT = 300;
 // 越南盾與印尼盾一筆就上千萬 上限要比理財高
 const MAX_AMOUNT_CENTS = 2_000_000_000;
@@ -28,13 +28,13 @@ const MAX_RATE_MICROS = 2_000_000_000;
 const MAX_TWD = 100_000_000;
 const RATE_ROUNDING = 100_000_000;
 
-export type ExpenseValues = { title: string; amountCents: number; currency: Currency; rateMicros: number; spentOn: string; category: ExpenseCategory };
+type ExpenseValues = { title: string; amountCents: number; currency: Currency; rateMicros: number; spentOn: string; category: ExpenseCategory };
 /** 誰刷了多少 外幣的分 */
 export type Payment = { userId: string; amountCents: number };
 /** weight 平分是 null 照比例是份數 照金額是外幣的分 */
 export type Share = { userId: string; weight: number | null };
 export type ExpenseLine = { payers: readonly Payment[]; rateMicros: number; shares: readonly Share[] };
-export type SettlementLine = { fromUser: string; toUser: string; amountTwd: number };
+type SettlementLine = { fromUser: string; toUser: string; amountTwd: number };
 export type Transfer = { from: string; to: string; amount: number };
 
 export const isCurrency = (value: string): value is Currency => Object.hasOwn(CURRENCIES, value);
@@ -168,7 +168,7 @@ export function expenseParts({ payers, rateMicros, shares }: ExpenseLine): { pai
   };
 }
 
-export type PersonTotals = { paid: number; share: number; balance: number };
+type PersonTotals = { paid: number; share: number; balance: number };
 
 /** 差額正的是別人要給他 負的是他要給別人 還過的錢已經算進去 */
 export function personTotals(expenses: readonly ExpenseLine[], settlements: readonly SettlementLine[]): Map<string, PersonTotals> {

@@ -17,22 +17,22 @@ export type SessionUser = { id: string; username: string; nickname: string | nul
  * 每錯 failures 次鎖一次 依序用 minutes 的分鐘數 之後都用最後一個
  * 上限不設太長 知道帳號的人可以故意鎖住別人
  */
-export const LOGIN_LOCK = { failures: 5, minutes: [15, 30, 60] } as const;
+const LOGIN_LOCK = { failures: 5, minutes: [15, 30, 60] } as const;
 
 /** disabled 只在密碼正確時出現 不知道密碼的人分不出帳號存在或停用 */
-export type AuthResult = { id: string; sessionVersion: number; disabled?: true };
+type AuthResult = { id: string; sessionVersion: number; disabled?: true };
 
-export type ChangePasswordResult =
+type ChangePasswordResult =
   | { ok: true; sessionVersion: number }
   | { ok: false; reason: "wrong_password" | "invalid" | "not_found" | "conflict"; error: string };
 
-export type LogoutOthersResult = { ok: true; sessionVersion: number } | { ok: false; reason: "wrong_password" | "not_found"; error: string };
+type LogoutOthersResult = { ok: true; sessionVersion: number } | { ok: false; reason: "wrong_password" | "not_found"; error: string };
 
-export type DeleteAccountResult = { ok: true } | { ok: false; reason: "wrong_password" | "last_owner" | "not_found"; error: string };
+type DeleteAccountResult = { ok: true } | { ok: false; reason: "wrong_password" | "last_owner" | "not_found"; error: string };
 
-export type UpdateNicknameResult = { ok: true; nickname: string | null } | { ok: false; error: string };
+type UpdateNicknameResult = { ok: true; nickname: string | null } | { ok: false; error: string };
 
-export type UpdateAvatarResult = { ok: true; avatar: string | null } | { ok: false; error: string };
+type UpdateAvatarResult = { ok: true; avatar: string | null } | { ok: false; error: string };
 
 const NOT_FOUND_MESSAGE = "找不到這個帳號，請重新登入";
 

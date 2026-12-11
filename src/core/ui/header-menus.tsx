@@ -5,7 +5,7 @@ import { createContext, Suspense, use, useCallback, useEffect, useLayoutEffect, 
 import { closeMenu, toggleMenu } from "./menu-state";
 import { useOutsidePress } from "./outside-press";
 
-export type HeaderMenuId = "notifications" | "account";
+type HeaderMenuId = "notifications" | "account";
 
 type HeaderMenusValue = {
   open: HeaderMenuId | null;

@@ -21,7 +21,7 @@ export function balanceHint(balance: number, text: string): string {
 }
 
 /** 股數與均價換算前後的寫法 比例還沒填或伺服器不收時 after 是 null 均價在 0 股時是 null */
-export type SplitPreview = { shares: string; average: string | null; after: { shares: string; average: string | null } | null };
+type SplitPreview = { shares: string; average: string | null; after: { shares: string; average: string | null } | null };
 
 /** 總成本不變 所以均價跟著股數重算 規則跟伺服器同一套 */
 export function splitPreview(holding: { shares: number; cost: number }, kind: SplitKind, ratioText: string): SplitPreview {
@@ -52,7 +52,7 @@ export type SalaryLine = AllocationLine & { text: string; amount: number | null;
  * remainder 是留在入帳帳戶的錢 薪水沒填或打錯時是 null
  * 有一行打錯或分出去的比薪水多時 blocked 不能送出
  */
-export type SalaryPreview = { lines: SalaryLine[]; remainder: number | null; blocked: boolean };
+type SalaryPreview = { lines: SalaryLine[]; remainder: number | null; blocked: boolean };
 
 /** 改過的行用改過的字 edits 以帳戶 id 為 key */
 export function salaryPreview(accounts: readonly SalaryAccountOption[], receivingAccountId: number, salaryText: string, edits: Readonly<Record<number, string>>): SalaryPreview {
@@ -67,8 +67,8 @@ export function salaryPreview(accounts: readonly SalaryAccountOption[], receivin
 }
 
 /** 發薪分配視窗的狀態 edits 是改過的各行的字 */
-export type SalaryFormState = { receivingId: number; salaryText: string; edits: Record<number, string> };
-export type SalaryFormEvent = { type: "salary"; text: string } | { type: "receiving"; id: number } | { type: "edit"; accountId: number; text: string };
+type SalaryFormState = { receivingId: number; salaryText: string; edits: Record<number, string> };
+type SalaryFormEvent = { type: "salary"; text: string } | { type: "receiving"; id: number } | { type: "edit"; accountId: number; text: string };
 
 /** 換入帳帳戶時建議會跟著變 原本的入帳帳戶可能變成一行 改過的金額一起清掉 */
 export function salaryFormReducer(state: SalaryFormState, event: SalaryFormEvent): SalaryFormState {

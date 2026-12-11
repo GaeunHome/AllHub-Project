@@ -66,7 +66,7 @@ export function TransferAccounts({ choice, accounts }: { choice: EntryChoiceCont
   );
 }
 
-export type EntryFormProps = {
+type EntryFormProps = {
   accounts: readonly SelectableAccount[];
   categories: readonly CategoryOption[];
   today: string;

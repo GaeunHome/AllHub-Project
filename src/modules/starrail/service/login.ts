@@ -19,7 +19,7 @@ import { linkAccount, type RoleChoice } from "./link";
 export type LoginFields = { account: string; password: string; deviceId: string; aigis?: string; verify?: string; code?: string };
 
 /** roles 時 cookie 交給瀏覽器 選好伺服器後跟貼上的一樣再送一次 */
-export type LoginOutcome =
+type LoginOutcome =
   | { step: "captcha"; captcha: CaptchaChallenge }
   | { step: "email"; verify: string }
   | { step: "roles"; roles: RoleChoice[]; cookie: string }

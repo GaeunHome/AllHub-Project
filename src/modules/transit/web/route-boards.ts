@@ -10,7 +10,7 @@ import { mapRead, type Read } from "../service/timetable";
 // 交給倒數卡片的資料 倒數在瀏覽器算 伺服器只給時刻表
 
 /** status 是公車沒有車時的說明 例如末班車已過 */
-export type RouteBoard = { route: TransitRoute; departures: Departure[]; problem: string | null; status: string | null };
+type RouteBoard = { route: TransitRoute; departures: Departure[]; problem: string | null; status: string | null };
 
 /** 今天快沒車了才讀明天 不然每條路線一天多用一次額度 */
 const MIN_UPCOMING = 3;

@@ -25,12 +25,12 @@ export type ExpenseDraft = {
   portions: Record<string, string>;
 };
 export type ExpenseRow = { id: number; title: string; category: ExpenseCategory; twd: string; paid: string; split: string; draft: ExpenseDraft; people: TripMember[] };
-export type DayGroup = { key: string; label: string; rows: ExpenseRow[] };
-export type CategoryTotal = { category: ExpenseCategory; label: string; money: string };
+type DayGroup = { key: string; label: string; rows: ExpenseRow[] };
+type CategoryTotal = { category: ExpenseCategory; label: string; money: string };
 export type DetailLine = { text: string; money: string };
 export type PersonRow = { id: string; name: string; paid: string; share: string; balance: string; detail: { paid: DetailLine[]; shares: DetailLine[]; repayments: DetailLine[] } };
 export type TransferRow = { key: string; from: string; to: string; amount: number; text: string; money: string };
-export type SettledRow = { id: number; text: string; money: string };
+type SettledRow = { id: number; text: string; money: string };
 export type ExpenseBoard = {
   summary: string | null;
   total: string | null;

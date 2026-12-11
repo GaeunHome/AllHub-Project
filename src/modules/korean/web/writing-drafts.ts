@@ -5,7 +5,7 @@ import type { BlankMark } from "../lib/writing-rules";
 // key 帶使用者 id 同一台電腦換人登入時看不到別人寫的
 
 /** 51 52 是兩個空格 53 54 是一篇文章 savedAt 是最後一次改的時間 */
-export type WritingDraft = { kind: "blanks"; blanks: Record<BlankMark, string>; savedAt: number } | { kind: "text"; text: string; savedAt: number };
+type WritingDraft = { kind: "blanks"; blanks: Record<BlankMark, string>; savedAt: number } | { kind: "text"; text: string; savedAt: number };
 
 /** 模擬寫作 seed 是網址上的種子 clock 存的時候一律是暫停的 */
 export type WritingMockSession = { seed: number; chart: string; essay: string; texts: { chart: string; essay: string }; clock: ExamClock };

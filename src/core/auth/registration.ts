@@ -7,7 +7,7 @@ import { consumeInvite, inviteDeniedModules, isInviteToken } from "./invites";
 /** 邀請碼不對 過期 撤銷 用完都用這一句 不讓拿舊連結的人分辨是哪一種 */
 export const INVITE_INVALID_MESSAGE = "邀請連結無效、已過期或已用完，請向站長索取新的連結";
 
-export type RegisterInput = { code: string; username: string; password: string; confirmPassword: string };
+type RegisterInput = { code: string; username: string; password: string; confirmPassword: string };
 export type RegisterResult = { ok: true; id: string; sessionVersion: number; deniedModules: string[] } | { ok: false; reason: "invalid" | "invite" | "taken"; error: string };
 
 const INVITE_INVALID: RegisterResult = { ok: false, reason: "invite", error: INVITE_INVALID_MESSAGE };

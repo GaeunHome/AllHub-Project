@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { formatSignedTwd, formatTwd } from "../../../lib/money";
 
 /** 漲跌照台股紅漲綠跌 警示是橙色 */
-export type QuoteTone = "up" | "down" | "warn";
+type QuoteTone = "up" | "down" | "warn";
 
 const TONE_CLASS: Record<QuoteTone, string> = { up: "fin-up", down: "fin-down", warn: "fin-warn" };
 

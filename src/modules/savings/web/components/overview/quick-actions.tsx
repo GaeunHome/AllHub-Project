@@ -23,7 +23,7 @@ import { BuySellForm } from "../investments/holding-forms";
 import { DialogMenuItem } from "../row-controls";
 import { Lines, Ticker } from "../visuals";
 
-export type ActionId = EntryKind | "card" | "trade" | "balance";
+type ActionId = EntryKind | "card" | "trade" | "balance";
 
 const TITLES: Record<ActionId, string> = { expense: "記一筆", income: "記一筆", transfer: "記一筆", card: "信用卡", trade: "買賣股票", balance: "更新餘額" };
 

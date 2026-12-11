@@ -6,8 +6,7 @@ import type { RecurringPreset } from "../../paths";
 // 固定收支表單的欄位連動 不依賴 React 才能直接測
 
 /** 定期定額是買進持股的轉帳 表單上跟轉帳分開 */
-export const RECURRING_TYPES = ["expense", "income", "transfer", "regular"] as const;
-export type RecurringType = (typeof RECURRING_TYPES)[number];
+export type RecurringType = "expense" | "income" | "transfer" | "regular";
 export const RECURRING_TYPE_LABELS: Record<RecurringType, string> = { expense: "支出", income: "收入", transfer: "轉帳", regular: "定期定額" };
 
 export function recurringTypeOf(rule: { kind: EntryKind; holdingId: number | null }): RecurringType {

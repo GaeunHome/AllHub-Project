@@ -7,8 +7,8 @@ import { toasts } from "@/dev/toast-stub";
 vi.mock("../actions", () => ({ createInviteAction: vi.fn() }));
 vi.mock("../../ui/toast", () => import("@/dev/toast-stub"));
 
-const { CreateInvite, InviteLinkDialog, submitInvite } = await import("../create-invite-form");
-const { announceOnce, forgetCreated } = await import("../created-link");
+const { CreateInvite, InviteLinkDialog } = await import("../create-invite-form");
+const { announceOnce, forgetCreated, submitLink } = await import("../created-link");
 const { createInviteAction } = await import("../actions");
 
 const MODULES = [{ id: "twitch", name: "Twitch", icon: "/icons/brands/twitch.svg" as const }];
@@ -91,12 +91,12 @@ describe("建立後跳出的連結（InviteLinkDialog）", () => {
   });
 });
 
-describe("送出建立邀請（submitInvite）", () => {
+describe("送出建立邀請（submitLink）", () => {
   it("建立時不把上一條連結送回伺服器：完整的連結只在建立的回應裡出現一次", async () => {
     const formData = new FormData();
     vi.mocked(createInviteAction).mockResolvedValueOnce(FAILED);
 
-    await submitInvite(vi.fn())(CREATED, formData);
+    await submitLink(createInviteAction, vi.fn())(CREATED, formData);
 
     expect(createInviteAction).toHaveBeenCalledExactlyOnceWith({}, formData);
   });
@@ -105,7 +105,7 @@ describe("送出建立邀請（submitInvite）", () => {
     const onCreated = vi.fn();
     vi.mocked(createInviteAction).mockResolvedValueOnce(CREATED);
 
-    expect(await submitInvite(onCreated)({}, new FormData())).toEqual({ message: CREATED.message });
+    expect(await submitLink(createInviteAction, onCreated)({}, new FormData())).toEqual({ message: CREATED.message });
     expect(onCreated).toHaveBeenCalledExactlyOnceWith({ link: LINK, message: CREATED.message });
   });
 
@@ -113,7 +113,7 @@ describe("送出建立邀請（submitInvite）", () => {
     const onCreated = vi.fn();
     vi.mocked(createInviteAction).mockResolvedValueOnce(FAILED);
 
-    expect(await submitInvite(onCreated)({}, new FormData())).toEqual(FAILED);
+    expect(await submitLink(createInviteAction, onCreated)({}, new FormData())).toEqual(FAILED);
     expect(onCreated).not.toHaveBeenCalled();
   });
 });

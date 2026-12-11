@@ -7,7 +7,7 @@ import { addTransactionAction } from "../../actions-records";
 import { EntryForm } from "./entry-form";
 import type { EntryFormOptions } from "./options";
 
-export type QuickAddButtonProps = EntryFormOptions & {
+type QuickAddButtonProps = EntryFormOptions & {
   /** 從帳戶卡片打開時帶入這個帳戶 沒給就用上次用的 */
   accountId?: number;
   defaultKind?: EntryKind;

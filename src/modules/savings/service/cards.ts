@@ -30,7 +30,7 @@ export type PayCardFields = { cardId: string; fromAccountId: string; amount: str
 /** amount 與 dueDate 照銀行的帳單 statementDate 沒填是這一期 categoryId 是補記的刷卡的分類 */
 export type CardBillFields = { cardId: string; amount: string; statementDate: string; dueDate: string; categoryId: string };
 
-export const PAY_CARD_NOTE = "繳卡費";
+const PAY_CARD_NOTE = "繳卡費";
 // 從紀錄頁看得出這一筆是填帳單時補的
 const UNRECORDED_NOTE = "未記錄的刷卡（帳單差額）";
 const BILL_ADJUST_NOTE = "帳單差額";
@@ -41,7 +41,7 @@ const KEPT_BILLS = 5;
 export type CardBillRecord = CardStatement & { paid: number; lastPaidOn: DateKey | null };
 
 /** difference 正的是補記的刷卡 負的是記成調整的 0 是跟紀錄一樣 */
-export type BillEntry = { bill: SavingsCardBill; card: CardRow; difference: number };
+type BillEntry = { bill: SavingsCardBill; card: CardRow; difference: number };
 
 type CardRow = Pick<SavingsAccount, "id" | "name" | "kind" | "active" | "openingBalance" | "statementDay" | "createdAt" | "startDate">;
 

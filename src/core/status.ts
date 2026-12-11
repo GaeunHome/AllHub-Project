@@ -6,7 +6,7 @@ import { errorKind, logError } from "./errors";
 // 附帶的紀錄 寫不進去只記 log 不能讓排程或操作失敗
 // 快取函式裡不能寫 只有打開頁面才讀的資料記不到
 
-export type CronRun = { task: string; startedAt: Date; durationMs: number; ok: boolean; summary: string };
+type CronRun = { task: string; startedAt: Date; durationMs: number; ok: boolean; summary: string };
 export type CronStatusRow = typeof coreCronStatus.$inferSelect;
 export type ServiceStatusRow = typeof coreServiceStatus.$inferSelect;
 

@@ -80,7 +80,7 @@ function NextToDo({ next, today }: { next: ChecklistItem; today: string }) {
 }
 
 /** 跟有事要做時一樣四列 載入完不會跳 */
-export function FinanceSnapshotSkeleton() {
+function FinanceSnapshotSkeleton() {
   return (
     <LoadingState label="載入資產與要做的事…">
       <FactsSkeleton widths={["w-32", "w-20", "w-28", "w-32"]} />

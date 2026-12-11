@@ -13,7 +13,7 @@ import { AmountField } from "./fields";
 /** 信用卡照帳單繳 有持股的投資帳戶照股價算 都不能更新餘額 */
 export type BalanceAccount = { id: number; name: string; kind: "deposit" | "investment"; balance: number };
 
-export type UpdateBalanceButtonProps = { account: BalanceAccount };
+type UpdateBalanceButtonProps = { account: BalanceAccount };
 
 const FIGURE_LABELS: Record<BalanceAccount["kind"], string> = { deposit: "餘額", investment: "目前市值" };
 

@@ -92,7 +92,7 @@ export async function updateAccount(userId: string, id: number, fields: AccountF
 }
 
 /** 修改分配的一個帳戶 空字串是不設 */
-export type AllocationFields = { accountId: string; monthlyPlan: string; targetAmount: string };
+type AllocationFields = { accountId: string; monthlyPlan: string; targetAmount: string };
 
 /**
  * 一次改好幾個帳戶的每月規劃與目標 同一個交易

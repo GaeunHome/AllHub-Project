@@ -31,7 +31,7 @@ import { BillForm, BillHistory } from "./card-bill";
 import { CardFace } from "./card-face";
 import { PayCardForm } from "./pay-card-form";
 
-export type AccountsContext = {
+type AccountsContext = {
   /** 記一筆的帳戶與分類 填帳單時差額的分類也從這裡選 */
   options: EntryFormOptions;
   /** 繳卡費能選的存款帳戶 */

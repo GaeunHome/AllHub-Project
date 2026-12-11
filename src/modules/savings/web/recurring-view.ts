@@ -15,7 +15,7 @@ import { sortByNextDate } from "./settings-display";
 // 每月固定頁與投資頁的定期定額 伺服器整理好畫面要的形狀
 
 /** 這一期到了或 7 天內會到 跟總覽的這個月要做的事是同一期 */
-export type DueView = {
+type DueView = {
   period: MonthKey;
   date: DateKey;
   status: DueStatus;
@@ -66,7 +66,7 @@ export type RecurringFormOptions = { accounts: AccountChoice[]; categories: Cate
 /** 每月固定頁最上面一排 不是每月的照每月平均 停用的不算 */
 export type RecurringFigures = { income: number; expense: number; subscription: number; regularBuy: number };
 
-export type RecurringPageView = {
+type RecurringPageView = {
   figures: RecurringFigures;
   salaries: SalaryView[];
   regularBuys: RegularBuyView[];

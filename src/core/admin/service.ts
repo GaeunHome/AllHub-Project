@@ -11,7 +11,7 @@ import { AUDIT_PAGE_SIZE, type AuditQuery } from "./audit-query";
 /** 管理頁的使用者清單 不含密碼雜湊與登入失敗紀錄 */
 export type ManagedUser = { id: string; username: string; nickname: string | null; avatar: string | null; role: UserRole; createdAt: Date; disabledAt: Date | null };
 
-export type LockedUser = { id: string; lockedUntil: Date };
+type LockedUser = { id: string; lockedUntil: Date };
 
 /** 只記不能用的 沒有列出來的模組都能用 */
 export type ModuleDenial = { userId: string; moduleId: string };
@@ -54,7 +54,7 @@ export async function deleteUser(actorId: string, userId: string): Promise<boole
   return rows.length > 0;
 }
 
-export type IssuedPasswordReset = { username: string; token: string; expiresAt: Date };
+type IssuedPasswordReset = { username: string; token: string; expiresAt: Date };
 
 /**
  * 只簽出連結 不改密碼也不登出 對方設好新密碼時才生效

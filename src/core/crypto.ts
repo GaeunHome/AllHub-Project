@@ -24,7 +24,7 @@ export function decrypt(payload: string, keyBase64: string): string {
 }
 
 type Key = { id: string; secret: string };
-export type Keyring = { current: Key; previous: Key[] };
+type Keyring = { current: Key; previous: Key[] };
 
 export function createKeyring(current: string, previous: readonly string[] = []): Keyring {
   return { current: toKey(current), previous: previous.map(toKey) };
@@ -84,7 +84,7 @@ export function needsReencrypt(payload: string, keyring: Keyring = keyringFromEn
   return !payload.startsWith(`${VERSION}.${keyring.current.id}.`);
 }
 
-export type ReencryptOptions<T> = {
+type ReencryptOptions<T> = {
   /** 存在資料庫的密文 */
   ciphertext: (item: T) => string;
   /** 只在密文還是讀出來的那一份時寫回 回傳有沒有寫入 這期間換上的新值不能被舊的蓋掉 */

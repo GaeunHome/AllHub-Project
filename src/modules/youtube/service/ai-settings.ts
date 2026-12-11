@@ -57,7 +57,7 @@ export async function getSettingsView(userId: string): Promise<SettingsView> {
   };
 }
 
-export type SettingsInput = {
+type SettingsInput = {
   provider: AiProvider;
   /** 空字串或沒給就不變更 */
   keys: Partial<Record<AiProvider, string>>;

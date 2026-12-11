@@ -6,7 +6,7 @@ import { cache } from "react";
 /** 等太久就放行 正常不會等到 只是保險 */
 const GATE_TIMEOUT_MS = 10_000;
 
-export type SearchGate = { open: () => void; done: Promise<void> };
+type SearchGate = { open: () => void; done: Promise<void> };
 
 export function createGate(): SearchGate {
   let open = () => {};

@@ -7,7 +7,7 @@ import { PUSH_DEVICE_LIMIT } from "./rules";
 
 // userId 一律是登入者 endpoint 是這支手機 所有寫入都同時比對兩個
 
-export type PushDevice = { endpoint: string; p256dh: string; auth: string };
+type PushDevice = { endpoint: string; p256dh: string; auth: string };
 
 const mine = (userId: string, endpoint: string) => and(eq(corePushSubscriptions.endpoint, endpoint), eq(corePushSubscriptions.userId, userId));
 

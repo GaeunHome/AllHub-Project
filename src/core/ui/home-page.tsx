@@ -106,7 +106,7 @@ export async function GreetingName() {
 }
 
 /** 日期要用這次請求的時間算 預先算好的話過了午夜還是昨天 */
-export async function TodayDate() {
+async function TodayDate() {
   await connection();
   return formatTaipeiLongDate(new Date());
 }

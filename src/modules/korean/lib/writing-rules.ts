@@ -8,7 +8,7 @@ export type WritingTypeId = 51 | 52 | 53 | 54;
 export type BlankMark = "㉠" | "㉡";
 
 /** answer 是最好的寫法 also 是也算對的寫法 */
-export type WritingBlank = { answer: string; also: string[] };
+type WritingBlank = { answer: string; also: string[] };
 
 type WritingWord = { ko: string; zh: string };
 
@@ -141,7 +141,7 @@ export const isWritingScore = (score: number): score is WritingScore => WRITING_
 export const SHEET_COLS = 20;
 
 /** indent 是段落開頭空的那一格 pad 是換段時上一段剩下的格子 tail 是擠在同一格的句號或逗號 */
-export type SheetCell = { text: string; kind: "char" | "alnum" | "punct" | "space" | "indent" | "pad"; tail?: string };
+type SheetCell = { text: string; kind: "char" | "alnum" | "punct" | "space" | "indent" | "pad"; tail?: string };
 
 const ALNUM = /[0-9A-Za-z]/;
 const PUNCT = /[.,?!:;'"“”‘’()~…-]/;
@@ -193,7 +193,7 @@ export function layoutSheet(text: string, cols = SHEET_COLS): SheetCell[] {
 
 export const countCells = (text: string): number => layoutSheet(text).length;
 
-export type LengthState = "short" | "ok" | "over";
+type LengthState = "short" | "ok" | "over";
 
 /** 53 與 54 題的字數在不在範圍內 填空題一律 ok */
 export function lengthState(type: WritingTypeId, count: number): LengthState {
@@ -230,7 +230,7 @@ export const writingItemId = (prompt: string) => `write:${prompt}`;
 export const writingLengthItemId = (prompt: string) => `write:${prompt}:len`;
 export const mockItemId = (prompt: string) => `write:mock:${prompt}`;
 
-export type WritingItemRef = { kind: "score" | "length" | "mock"; prompt: string };
+type WritingItemRef = { kind: "score" | "length" | "mock"; prompt: string };
 
 export function parseWritingItem(item: string): WritingItemRef | null {
   const parts = item.split(":");

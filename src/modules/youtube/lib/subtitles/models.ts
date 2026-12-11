@@ -1,6 +1,6 @@
 import type { AiProvider } from "./providers";
 
-export type AiModelOption = { id: string; label: string };
+type AiModelOption = { id: string; label: string };
 
 /**
  * 模型換代時只改這裡 每家第一個是預設 其他照便宜到貴

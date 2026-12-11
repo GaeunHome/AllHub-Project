@@ -5,7 +5,6 @@
 .theme-savings {
   /* 強調色 分頁 面板標題前的短線與圖示 在白底上也有 4.5:1 */
   --fin-accent: #0e7490;
-  --fin-accent-line: #a5d8e2;
   /* 台股的紅漲綠跌 站長要的 逾期與超過預算用橙色 不跟漲的紅色混在一起 */
   --fin-up: #d92d20;
   --fin-down: #0f8a5f;
@@ -54,7 +53,6 @@
 
   @variant dark {
     --fin-accent: #22d3ee;
-    --fin-accent-line: rgb(34 211 238 / 0.4);
     --fin-up: #ff5a5f;
     --fin-down: #2fd17c;
     --fin-warn: #f5a524;
