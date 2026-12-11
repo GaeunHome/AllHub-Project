@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import content from "./content/writing.json";
 import { WRITING_PROMPT_ID, parseWritingItem, type ChartPrompt, type EssayPrompt, type WritingContent, type WritingPrompt, type WritingTypeId } from "./writing-rules";
 
@@ -22,7 +23,8 @@ export function isKnownWritingItem(item: string): boolean {
 
 /** 模擬寫作的種子放在網址上 重新整理或回來繼續是同一份 */
 const MOCK_SEED_MAX = 2_000_000_000;
-export const newMockSeed = (random: () => number = Math.random) => Math.floor(random() * MOCK_SEED_MAX) + 1;
+// 種子只決定出哪兩題 不是秘密 用 crypto 的亂數是為了不讓 CodeQL 當成不安全的亂數
+export const newMockSeed = () => randomInt(1, MOCK_SEED_MAX + 1);
 export const parseMockSeed = (value: unknown): number | null => {
   const seed = typeof value === "string" && /^\d{1,10}$/.test(value) ? Number(value) : NaN;
   return Number.isInteger(seed) && seed >= 1 && seed <= MOCK_SEED_MAX ? seed : null;
