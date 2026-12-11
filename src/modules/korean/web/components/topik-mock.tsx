@@ -14,6 +14,7 @@ import { useToast } from "@/core/ui/toast";
 import type { TopikItem } from "../../lib/topik";
 import { SECTION_LABELS, SPEAKER_PITCH, answerItemId, formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type ExamClock, type TopikSection } from "../../lib/topik-rules";
 import { addPendingProgress, flushPending } from "../pending-answers";
+import { useExamPause } from "../exam-pause";
 import { useKoreanVoice } from "../speech";
 import { clearMockSession, parseMockSession, rawMockSession, sameExam, writeMockSession, type MockSession } from "../topik-session";
 import { useSayScript } from "./speak-button";
@@ -248,44 +249,29 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
   const dialog = useDialog();
   const [tab, setTab] = useState<TopikSection | null>(null);
   const latest = useRef(session);
-  const hiddenAt = useRef<number | null>(null);
   const item = paper.items[session.current];
   const answered = paper.items.filter((entry) => entry.id in session.chosen).length;
   const sectionItems = (section: TopikSection) => paper.items.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.section === section);
   const shownTab = tab ?? item.section;
 
-  // 存的時鐘一律是暫停的 作答一改就存 剩下的時間由 MockAutosave 定時存
-  const save = useCallback(() => {
+  // 存的時鐘一律是暫停的 作答一改就存 剩下的時間由 MockAutosave 定時存 離開這一頁時暫停計時
+  const persist = useCallback(() => {
     if (!submittedRef.current) writeMockSession(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
   }, [userId, submittedRef]);
+  const isPaused = useExamPause(setSession, persist);
+  const save = useCallback(() => {
+    if (!isPaused()) persist();
+  }, [isPaused, persist]);
+  const timeUp = useCallback(
+    (byTime: boolean) => {
+      if (!isPaused()) onSubmit(byTime);
+    },
+    [isPaused, onSubmit],
+  );
   useEffect(() => {
     latest.current = session;
     save();
   }, [session, save]);
-
-  // 離開這一頁 關掉分頁或 Activity 藏起頁面時暫停計時 回來時把藏起來的時間補回去
-  useEffect(() => {
-    const hidden = hiddenAt.current;
-    hiddenAt.current = null;
-    const resume =
-      hidden === null
-        ? undefined
-        : window.setTimeout(() => {
-            const gap = Date.now() - hidden;
-            setSession((current) => (current && current.clock.since !== null ? { ...current, clock: { ...current.clock, since: current.clock.since + gap } } : current));
-          }, 0);
-    const pause = () => {
-      if (!submittedRef.current) writeMockSession(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
-    };
-    window.addEventListener("pagehide", pause);
-    return () => {
-      window.clearTimeout(resume);
-      window.removeEventListener("pagehide", pause);
-      hiddenAt.current = Date.now();
-      pause();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在掛上與藏起來時跑，作答的變化由上面那個存
-  }, []);
 
   const go = (index: number) => {
     setTab(null);
@@ -312,7 +298,7 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
             </span>
           </span>
         </div>
-        <ExamTimer clock={session.clock} onSubmit={onSubmit} />
+        <ExamTimer clock={session.clock} onSubmit={timeUp} />
         <MockAutosave save={save} />
         <button {...dialog.triggerProps} className="btn-secondary btn-sm">
           交卷

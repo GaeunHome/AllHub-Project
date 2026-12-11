@@ -12,6 +12,7 @@ import { useToast } from "@/core/ui/toast";
 import { formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type ExamClock } from "../../lib/topik-rules";
 import { MOCK_WRITING_MINUTES, countCells, lengthItemScore, lengthState, mockItemId, writingItemId, writingLengthItemId, type ChartPrompt, type EssayPrompt, type WritingScore } from "../../lib/writing-rules";
 import { addPendingProgress, flushPending } from "../pending-answers";
+import { useExamPause } from "../exam-pause";
 import { clearWritingMock, parseWritingMock, rawWritingMock, writeWritingMock, writingMockHref, type WritingMockSession } from "../writing-drafts";
 import { ChartFigure, EssayBox, PromptAsk } from "./writing-prompt";
 import { SelfRating, TextResult, type SaveState } from "./writing-result";
@@ -149,50 +150,25 @@ type MockDeskProps = {
 function MockDesk({ userId, chart, essay, session, setSession, submittedRef, onSubmit, note }: MockDeskProps) {
   const dialog = useDialog();
   const latest = useRef(session);
-  const hiddenAt = useRef<number | null>(null);
-  // 藏起來到補回時間之前 時鐘還是舊的 這段時間不算時間到也不存
-  const paused = useRef(false);
 
-  // 存的時鐘一律是暫停的 改了字就存 剩下的時間由 MockAutosave 定時存
-  const save = useCallback(() => {
-    if (!submittedRef.current && !paused.current) writeWritingMock(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
+  // 存的時鐘一律是暫停的 改了字就存 剩下的時間由 MockAutosave 定時存 離開這一頁時暫停計時
+  const persist = useCallback(() => {
+    if (!submittedRef.current) writeWritingMock(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
   }, [userId, submittedRef]);
+  const isPaused = useExamPause(setSession, persist);
+  const save = useCallback(() => {
+    if (!isPaused()) persist();
+  }, [isPaused, persist]);
   const timeUp = useCallback(
     (byTime: boolean) => {
-      if (!paused.current) onSubmit(byTime);
+      if (!isPaused()) onSubmit(byTime);
     },
-    [onSubmit],
+    [isPaused, onSubmit],
   );
   useEffect(() => {
     latest.current = session;
     save();
   }, [session, save]);
-
-  // 離開這一頁 關掉分頁或 Activity 藏起頁面時暫停計時 回來時把藏起來的時間補回去
-  useEffect(() => {
-    const hidden = hiddenAt.current;
-    hiddenAt.current = null;
-    const resume =
-      hidden === null
-        ? undefined
-        : window.setTimeout(() => {
-            const gap = Date.now() - hidden;
-            setSession((current) => (current && current.clock.since !== null ? { ...current, clock: { ...current.clock, since: current.clock.since + gap } } : current));
-            paused.current = false;
-          }, 0);
-    const pause = () => {
-      if (!submittedRef.current && !paused.current) writeWritingMock(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
-    };
-    window.addEventListener("pagehide", pause);
-    return () => {
-      window.clearTimeout(resume);
-      window.removeEventListener("pagehide", pause);
-      hiddenAt.current = Date.now();
-      pause();
-      paused.current = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在掛上與藏起來時跑，寫的字由上面那個存
-  }, []);
 
   const change = (part: Part, value: string) => setSession((current) => current && { ...current, texts: { ...current.texts, [part]: value } });
   const chartCount = countCells(session.texts.chart);
