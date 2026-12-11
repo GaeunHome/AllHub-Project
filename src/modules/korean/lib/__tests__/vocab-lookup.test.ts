@@ -4,7 +4,7 @@ import { findInVocab } from "../vocab-lookup";
 // 詞庫是國語院的學習用詞彙 意思照韓國語基礎辭典 答案是那個詞的原形與詞性
 const found = async (word: string) => (await findInVocab(word)).map((entry) => `${entry.ko} ${entry.pos}`);
 
-describe("查單字：字幕裡的詞對到韓文學習的詞庫（初級 A＋中級 B）", () => {
+describe("查單字：字幕裡的詞對到韓文學習的詞庫（初級 A、中級 B 與高級 C）", () => {
   it("名詞去掉助詞後直接對：날씨가 → 날씨、학교에서 → 학교", async () => {
     expect(await found("날씨가")).toEqual(["날씨 名詞"]);
     expect(await found("학교에서")).toEqual(["학교 名詞"]);
@@ -12,7 +12,8 @@ describe("查單字：字幕裡的詞對到韓文學習的詞庫（初級 A＋�
 
   it("用言照原形對：좋네요 → 좋다、먹었어요 → 먹다、더워요 → 덥다、몰라요 → 모르다、바빠요 → 바쁘다", async () => {
     expect(await found("좋네요")).toEqual(["좋다 形容詞"]);
-    expect(await found("먹었어요")).toEqual(["먹다 動詞"]);
+    // C 級另外收了 귀가 먹다 那個耳聾的 먹다 同形詞都列 意思是吃的照詞庫順序排前面
+    expect((await findInVocab("먹었어요")).map((entry) => `${entry.ko} ${entry.pos} ${entry.level}`)).toEqual(["먹다 動詞 A", "먹다 動詞 C"]);
     expect(await found("더워요")).toEqual(["덥다 形容詞"]);
     expect(await found("몰라요")).toEqual(["모르다 動詞"]);
     expect(await found("바빠요")).toEqual(["바쁘다 形容詞"]);
