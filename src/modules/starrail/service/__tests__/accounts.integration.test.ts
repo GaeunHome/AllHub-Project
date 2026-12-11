@@ -572,15 +572,18 @@ describe("帳號的快取（starrail:accounts）只在帳號那一列真的改�
     expect(expiredTags()).toEqual([]);
   });
 
-  it("開拓力排程寫了提醒狀態（通知或重設）_失效", async () => {
+  // 那一欄只有排程自己讀 帳號清單與 HoYoLAB 的快取都沒讀它 站長決定不再為它讓所有人重查
+  it("開拓力排程只寫了提醒狀態（通知或重設）_不失效，頁面不用重查十幾個 HoYoLAB 端點", async () => {
     hoyolab.fetchDailyNote.mockResolvedValue(ok(note(285)));
     await checkStaminaAll(NOON);
-    expect(expiredTags()).toEqual(["starrail:accounts"]);
+    expect(expiredTags()).toEqual([]);
+    expect((await getDb().select().from(starrailAccounts))[0].lastStaminaAlertAt).not.toBeNull();
 
     resetNextCache();
     hoyolab.fetchDailyNote.mockResolvedValue(ok(note(100)));
     await checkStaminaAll(NOON);
-    expect(expiredTags()).toEqual(["starrail:accounts"]);
+    expect(expiredTags()).toEqual([]);
+    expect((await getDb().select().from(starrailAccounts))[0].lastStaminaAlertAt).toBeNull();
   });
 
   it("開拓力排程發現 cookie 失效（標記從沒有變成有）_失效；下一小時還是失效、標記沒變_不再失效", async () => {
