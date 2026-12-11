@@ -272,7 +272,7 @@ fork 這個 repo 部署的，照版本標籤升級：
   - db-migrate 套用 `0001_asset_trend`（`0001_announcement_pin` 已經併進基準檔，基準檔的時間戳記等於它），一開始設 `lock_timeout = 5s`：只新增資產走勢的 `savings_asset_snapshots`（開 RLS），不動既有的表。
   - 排程多一條 `savings:trend`（每天台北 00:45，`vercel.json` 已經寫好，部署後 Vercel 自動加上，共 66 條）。第一次跑完之前，資產走勢的投資照成本算。
   - 部署比 db-migrate 先完成時：總覽的資產走勢讀不到那張表，只有那張卡片顯示讀不到、可以重試，其他照常；db-migrate 跑完重新整理就好。
-  - 部署後確認瀏覽器快取有生效：`curl -sI https://allhub-project.vercel.app/icons/ui/bell.svg | grep -i cache-control` 要看到 `max-age=604800`；登入後在瀏覽器的開發者工具看 `/images/` 的圖，回應要有 `private, max-age=86400`。沒有的話是 Vercel 蓋掉了 proxy 加的標頭，回報再處理。
+  - 部署後確認瀏覽器快取有生效：`curl -sI https://allhub-project.vercel.app/icons/ui/bell.svg | grep -i cache-control` 要看到 `max-age=604800`；登入後在瀏覽器的開發者工具看 `/images/` 的圖，回應要有 `private, max-age=604800`。沒有的話是 Vercel 蓋掉了 proxy 加的標頭，回報再處理。
   - 要退回 v0.2.9 時可以用 Instant Rollback：v0.2.9 不讀這張表，多出來的排程路徑會回 404，不影響其他排程。
 - **從 v0.2.8 升級到 v0.2.9**：一般的升級，推送前不用另外設定，排程與環境變數都沒變。
   - db-migrate 套用 `0001_announcement_pin`（`0001_route_order_and_cleanup` 已經併進基準檔，基準檔的時間戳記等於它），一開始設 `lock_timeout = 5s`：`core_announcements.pinned`（站長勾的置頂到跑馬燈，預設 false，以前的公告不置頂），並刪掉 `youtube_settings.id`（使用者要的翻譯設定改用 `user_id` 當主鍵，分兩版做的第二版；v0.2.8 已經不讀寫它，部署空窗期不受影響，identity 的 sequence 跟著刪）。

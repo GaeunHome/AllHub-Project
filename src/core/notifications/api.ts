@@ -21,11 +21,14 @@ const markRequest = z.discriminatedUnion("action", [
 ]);
 
 /** 權限每次讀最新 快取的通知不分模組 回應前才濾掉 */
-const feedOf = async (user: SessionUser) => jsonResponse(withoutModules(await cachedFeed(user.id), await deniedModules(user)));
+const feedOf = async (user: SessionUser) => withoutModules(await cachedFeed(user.id), await deniedModules(user));
 
-/** session 失效時回 401 例如在別的裝置改了密碼 前端就停止輪詢 */
+/**
+ * session 失效時回 401 例如在別的裝置改了密碼 前端就停止輪詢
+ * viewer 讓分頁之間轉送輪詢結果時認得出是誰的 換人登入時不會收下別人的
+ */
 export async function GET(): Promise<Response> {
-  return withSession(GUARD, feedOf);
+  return withSession(GUARD, async (user) => jsonResponse({ ...(await feedOf(user)), viewer: user.id }));
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -35,6 +38,6 @@ export async function POST(request: Request): Promise<Response> {
     else await markAllNotificationsRead(user.id, { module: body.module, hidden: await deniedModules(user) });
     // 同一請求裡失效過的 tag 會讓下面直接讀新資料 回傳的未讀數就是標完之後的
     expireTags(notificationsTag);
-    return feedOf(user);
+    return jsonResponse(await feedOf(user));
   });
 }
