@@ -39,12 +39,12 @@ src/
 - **依賴只能往下**：模組內是 `web → service → data → lib`。`web` 只能 `import type` data 的型別，不能直接存取資料庫，也不直接用會寫資料庫的 `core/notify`、`core/cooldown`、`core/auth/attempts`（經過 service）；`service`、`data`、`lib` 不碰登入（`@/core/auth`、`next/headers`），使用者 id 由 `web` 傳進來。
 - **`dev/` 只給測試**：模組的 `dev/`（假外部服務、測試共用的 fixture）只有測試能 import；fixture 自己只用同模組的 `lib`、`data`（寫假資料要用資料表物件）與 `src/dev` 的測試輔助。
 - **模組 id 一致**：`info.ts` 的 `id`、通知與 log 的 `module`、認領與冷卻的 scope（`<id>:種類`）、瀏覽器偏好的 key（`allhub:<id>:…`）都用資料夾名稱。
-- **Server Action 先確認登入與權限**：`"use server"` 檔的每個 export，第一個敘述是 `await requireSession()`、`await requireOwner()` 或模組的 `await requireModule("<模組 id>")`（id 要跟資料夾一樣）；不用登入的只有登入、註冊、登出。模組的 web 層一律用 `requireModule`，頁面與首頁卡片也是；回應登入者的 Route Handler 要有 `canUseModule()`。
+- **Server Action 先確認登入與權限**：`"use server"` 檔的每個 export，第一個敘述是 `await requireSession()`、`await requireOwner()` 或模組的 `await requireModule("<模組 id>")`（id 要跟資料夾一樣）；不用登入的只有登入、註冊、重設密碼、登出。模組的 web 層一律用 `requireModule`，頁面與首頁卡片也是；回應登入者的 Route Handler 要有 `canUseModule()`。
 - **`src/app` 只做轉接**：
   - 頁面只 render 模組 `web/pages/` 或 core 的頁面元件。
   - route handler 只轉接，例如 `export { GET } from …`；排程的 `api/cron/[task]` 例外，把模組的排程清單交給 core 的 `runCron()`（core 不能 import 模組清單）。
   - 測試檢查的是 `src/app` 只透過模組的 `info`、`cron`、`web/pages`、`web/routes` 使用模組；core 只用頁面元件、route handler、排程、robots、外觀與登入檢查（測試裡的允許清單）。
-- **首頁卡片**：每個模組的首頁卡片放在自己的 `web/pages/home-card.tsx`，由 `src/app/(main)/page.tsx` 組合後交給 core 的 `HomePage` 排版（core 不 import 模組）；每張卡片都要組合到首頁。要放進最上面「今天要注意」的事放在 `web/pages/home-notices.tsx`（回傳 `NoticeItem`，沒有事就是空的），一樣由那個頁面組合，傳給 `notices`。只有首頁卡片、沒有自己頁面的模組（例如天氣）在 `info.ts` 設 `homeOnly: true`，導覽列與首頁的模組入口就不列出它，卡片標題列也不放連結。
+- **首頁卡片**：每個模組的首頁卡片放在自己的 `web/pages/home-card.tsx`，由 `src/app/(main)/page.tsx` 組合後交給 core 的 `HomePage` 排版（core 不 import 模組）；每張卡片都要組合到首頁。要放進最上面「今天要注意」的事放在 `web/pages/home-notices.tsx`（回傳 `NoticeItem`，沒有事就是空的），一樣由那個頁面組合，傳給 `notices`。只有首頁卡片、沒有自己頁面的模組（例如提醒與倒數）在 `info.ts` 設 `homeOnly: true`，導覽列與首頁的模組入口就不列出它，卡片標題列也不放連結。
 - **資料表的位置**：只能定義在 `core/db/schema.ts`（表名以 `core_` 開頭）或模組的 `data/schema.ts`（表名以 `<id>_` 開頭）；每張表都加 `.enableRLS()`（見〈安全〉的資料庫的 RLS）。
 - **樣式的位置**：CSS 只有 `src/app/globals.css`、core 的 `src/core/ui/styles/` 與模組 `web/` 底下的檔，後兩種都由 `globals.css` 照固定的順序引入一次（拆檔時比對編譯出來的 CSS 要一字不差）；模組的檔只寫自己前綴的 class（`MODULE_CSS_PREFIXES`）與自己的 `.theme-<id>`，`globals.css` 與 `core/ui/styles` 裡的模組 class 只剩跟 core 或兩個模組共用的幾條（`SHARED_IN_GLOBALS`）。
 - **環境變數**：都定義在 `core/env.ts`，順序同 `.env.example`（由 `env.test.ts` 檢查）；其他地方不直接讀 `process.env`（少數例外列在 `.claude/rules/architecture.md`，也由 `architecture.test.ts` 檢查）。
@@ -93,7 +93,7 @@ src/
 | `starrail_redeem_codes` | 跟著帳號 | 自動兌換試過的兌換碼（社群公開的碼）與結果，試過的不再送出 | 永久，移除帳號時一起刪 |
 | `savings_accounts` | 依使用者 | 理財的帳戶：自己取的名稱、類型（存款、投資、信用卡）、用途文字、起始餘額、每月規劃、目標；信用卡的結帳日、扣款帳戶、自動扣繳與卡面顏色。不存帳號、卡號 | 永久 |
 | `savings_categories` | 依使用者 | 收入、支出的分類與圖示，支出分類的每月預算 | 永久 |
-| `savings_transactions` | 依使用者 | 收入、支出、轉帳與調整（更新餘額、帳單差額）；買賣持股、確認固定收支記下的也在這裡 | 永久（刪除帳戶時，跟它有關的紀錄一起刪） |
+| `savings_transactions` | 依使用者 | 收入、支出、轉帳與調整（更新餘額、帳單差額）；買賣持股、確認固定收支記下的也在這裡，買賣另外存交割日 `settle_date`（存款到交割日才算） | 永久（刪除帳戶時，跟它有關的紀錄一起刪） |
 | `savings_recurring` | 依使用者 | 固定收支：每幾個月一次、遇假日提前或延後；薪水與定期定額到期請你確認，其他的（含訂閱）到期自動記帳 | 永久 |
 | `savings_holdings` | 依使用者 | 投資帳戶的持股：代號、名稱、目前股數與總成本 | 永久（刪除投資帳戶時一起刪） |
 | `savings_card_bills` | 依使用者 | 信用卡帳單：結帳日、截止日（照帳單填的）與金額 | 每張卡留最新 5 張 |
@@ -103,9 +103,9 @@ src/
 | `transit_routes` | 依使用者 | 交通的常用路線：交通工具、起訖站（公車是路線、站牌與方向）、有沒有追蹤（每人最多 12 條） | 永久 |
 | `reminders_items` | 依使用者 | 提醒與倒數：標題、日期（台北時間）、提前幾天開始通知、重複方式 | 不重複的日期過了隔天早上刪除，重複的留到自己刪 |
 | `korean_cards` | 依使用者 | 韓文學習每張學過的卡（卡片 id 是韓國語基礎辭典的詞條編號）：學習階段、間隔、熟練度、次數、下次到期與最後作答的時間 | 永久 |
-| `korean_progress` | 依使用者 | 韓文學習的課、跟讀與 TOPIK 練習的進度（item id 是 `lesson:<課 id>`、`shadow:<組 id>`、TOPIK 題型練習 `topik:<題型>`、模擬考每題 `topik:<卷>:<題目>` 與最高分 `topik:<卷>:best-listen`／`best-read`）：課的最高分、跟讀最近一次的自評、題型練習最近一次的答對率、模擬考每題最近一次選了第幾個與總分最高那一次的聽力與閱讀、次數、第一次及格或練完的時間與最後一次練習的時間 | 永久 |
+| `korean_progress` | 依使用者 | 韓文學習的課、跟讀、TOPIK 練習與寫作的進度（item id 是 `lesson:<課 id>`、`shadow:<組 id>`、TOPIK 題型練習 `topik:<題型>`、模擬考每題 `topik:<卷>:<題目>` 與最高分 `topik:<卷>:best-listen`／`best-read`、寫作的自評 `write:<題目>`、字數 `write:<題目>:len` 與模擬寫作的字數 `write:mock:<題目>`）：課的最高分、跟讀最近一次的自評、題型練習最近一次的答對率、模擬考每題最近一次選了第幾個與總分最高那一次的聽力與閱讀、寫作每一題最近一次的自評與字數、次數、第一次及格或練完的時間與最後一次練習的時間 | 永久 |
 | `korean_settings` | 依使用者 | 每日新單字、連續天數與最長紀錄、最後一次學習的台北日期（每人一列，第一次存檔或改設定時才建） | 永久 |
-| `korean_days` | 依使用者 | 每天複習幾題、學了幾個新單字、上完幾課、練完幾組跟讀與 TOPIK 的練習和模擬考（`lessons` 一起算，每人每天一列） | 400 天，同步時順便刪自己更早的 |
+| `korean_days` | 依使用者 | 每天複習幾題、學了幾個新單字、上完幾課、練完幾組跟讀與 TOPIK 的練習和模擬考、自評了幾題寫作（`lessons` 一起算，每人每天一列） | 400 天，同步時順便刪自己更早的 |
 
 - **擁有權**：Server Action、頁面與 Route Handler 都用登入者的 id 呼叫 service，service 的 SQL 同時比對 `user_id`，別人的 id 一律當作不存在。例外是 YouTube 的翻譯：所有人共用，字幕下載也不檢查擁有權。
   - 續翻用觀看者自己的 API Key；別人發起、還沒翻完的翻譯不會自動用他的 Key 接著翻，要他在觀看頁按「用我的 API Key 繼續翻譯」。
@@ -136,7 +136,6 @@ src/
 | `weather:rain` | 開著下雨通知的人，選的縣市今天白天或今晚的降雨機率 50% 以上時提醒帶傘（全台的預報一次讀；每人每天最多一則，重送不會重寄；停用的使用者略過；沒設定氣象署的授權碼時不做） | 每天 06:00 | Vercel Cron |
 | `reminders:daily` | 寄今天到期與提前那天的提醒（同一天重跑不重複），再刪掉日期過了的項目；中午那一次補寄早上沒寄出去的，也涵蓋早上才新增的；停用的使用者不寄也不刪 | 每天 07:00、12:00 | Vercel Cron |
 | `starrail:redeem` | 替打開自動兌換的帳號，兌換社群兌換碼清單上還沒試過的碼（清單最多 50 個；每次約 30 秒、同一個 HoYoLAB 帳號每 6 秒一個，剩下的隔天再試；成功時通知） | 每天 12:00 | Vercel Cron |
-
 | `weather:warnings` | 開著警特報通知的人，選的縣市有天氣特報或警報時通知（全台一次讀；同一縣市同一種特報每人每天最多一則，一天從台北 6 點算起；結束時間已過的不寄；停用的使用者略過） | 大約每小時 | Vercel Cron |
 
 **Vercel Cron**
@@ -156,7 +155,7 @@ src/
 - `cron.yml` 只用來手動執行：在 Actions 頁面按 Run workflow，可以指定任何排程（例如補跑、換金鑰後立刻重新加密）。它需要 GitHub Secrets 的 `HUB_URL` 與 `CRON_SECRET`。公開 repo 的 Actions log 誰都看得到，所以只印 HTTP 狀態碼、不印回應內容；不是 2xx 時 workflow 失敗，排程本身的結果看系統狀態頁。
 - 為什麼不用 GitHub 的定時排程：`starrail:stamina` 以前由 `cron.yml` 每 30 分鐘呼叫，但 GitHub 常常略過，實際一天只跑 4–5 次、間隔 3–8 小時，開拓力提醒晚了好幾個小時才到。
 - 其他 workflow：
-  - `ci.yml`：在 PR 與 main 上跑兩個同時進行的工作：一個跑測試，另一個依序跑 lint、建置、型別檢查（各自最多 30 分鐘）。
+  - `ci.yml`：在 PR 與 main 上同時跑兩個工作：測試分成三份同時跑（`--pool=forks`，一份失敗時其他份照跑），另一個依序跑 lint、建置、型別檢查（各自最多 15 分鐘）。
   - `db-migrate.yml`：main 的 migration 有變動或手動執行時，套用 migration。
 
 **手動執行**
@@ -183,7 +182,7 @@ src/
 - **永久保留**：追蹤名單、保留的影片、翻譯設定與加密的 API Key、連結的 HoYoLAB 帳號與自動兌換試過的兌換碼、理財的帳戶、分類、紀錄、固定收支、持股（信用卡帳單見下一條，資產走勢每天的投資市值只留 60 天）、天氣選的縣市與下雨通知的開關。刪除帳號時，這些連同他的網站通知與簽到紀錄一起刪除。
 - **信用卡帳單：每張卡只留最新 5 張**。`savings:recurring` 每天清掉更舊的；填帳單時補的那一筆紀錄留著，餘額不會變。
 - **提醒與倒數**：不重複的日期當天還在，隔天早上由 `reminders:daily` 刪掉，排程跑之前畫面就不顯示了；重複的留到自己刪。停用的使用者不刪，恢復後的下一次排程才刪。
-- **韓文學習每天的學習量**（`korean_days`）：留 400 天，不加排程，每次存檔時在同一個交易裡順便刪掉自己更早的；停用的人不會存檔，資料凍結，恢復後下一次存檔才清。學過的卡、課、跟讀與 TOPIK 練習的進度與設定永久保留（模擬考每一份只留最近一次的作答與最高分）；跟讀的錄音與語音辨識的結果不存。
+- **韓文學習每天的學習量**（`korean_days`）：留 400 天，不加排程，每次存檔時在同一個交易裡順便刪掉自己更早的；停用的人不會存檔，資料凍結，恢復後下一次存檔才清。學過的卡、課、跟讀、TOPIK 練習與寫作的進度與設定永久保留（模擬考每一份只留最近一次的作答與最高分，寫作每一題只留最近一次的自評與字數）；跟讀的錄音與語音辨識的結果不存，寫作的文章只存在使用者自己的瀏覽器。
 - **共用、刪除帳號後留下**：翻譯好的字幕（發起人改成 null，發起時的專有名詞表也留在翻譯裡）；主播與頻道在沒有人追蹤時，由取消追蹤的最後一個人或每天的 `twitch:sync`、`youtube:renew` 刪掉。
 - **不存**：畫面上即時讀的外部資料（最新的頭像、直播的觀看人數與預覽圖、遊戲封面、觀看頁的影片資訊、即時便箋、星穹鐵道的遊戲頭像、角色、開拓月曆、活動日曆、終局戰績、證交所與櫃買中心的收盤價、天氣預報、警特報與空氣品質、TDX 的車站、時刻表、票價、行車時間與即時資料）只放在快取裡，見下方〈快取〉；手動輸入的兌換碼與兌換結果不存也不快取。會存進資料庫的平台資料是追蹤時存下的主播與頻道名稱和頭像網址、主播有沒有在直播（EventSub 寫入的 `is_live`）、影片的標題與發布時間、連結時查到的星穹鐵道帳號資料（UID、暱稱、伺服器、開拓等級與 cookie 裡的 `ltuid`）、自動兌換試過的兌換碼與結果（只記成功、已兌換、過期、無效這類不會變的）、保留影片時的標題與頻道名稱快照、新增持股時抄下的股票名稱，以及上面列的通知、開台與簽到紀錄、翻譯（使用聲明第四節照這份寫）。圖片由瀏覽器直接向平台的 CDN 載入，網站不轉送也不存（星穹鐵道的元素、命途、屬性小圖示是固定的遊戲素材，內建在 `public/icons/starrail/`）。
 - **`core_rate_limits`**：註冊與邀請碼的嘗試次數（IP 只存雜湊，時間窗一小時）、星穹鐵道帳號密碼登入的嘗試次數（帳號 id 的雜湊，每小時 5 次）、改密碼、登出其他裝置與刪除帳號再輸入密碼的次數（帳號 id 的雜湊，15 分鐘 5 次）、用過的驗證碼 nonce 的雜湊、手動同步與續訂的冷卻時間（帳號 id 的雜湊，60 秒）、HoYoLAB 換新登入的冷卻時間（帳號 id 與 HoYoLAB 帳號 id 的雜湊，60 秒）、星穹鐵道的提醒與自動兌換的 cookie 通知發過了沒（遊戲帳號與期別的雜湊，避免同一件事提醒兩次）、天氣的下雨提醒與警特報今天寄過了沒（帳號 id、日期與特報種類的雜湊）、提醒與倒數今天寄過了沒（項目 id 與日期的雜湊）、排程異常今天通知過站長沒（排程名稱與日期的雜湊）。超過一天的紀錄會在下一次有人登入、註冊、按同步或續訂、排程發提醒時順便刪除，不另外排程。
@@ -294,7 +293,7 @@ src/
    - `src/modules/__tests__/cron.cache.integration.test.ts` 的 `EXPECTED` 加一列（這個排程讓哪些 tag 失效）。
    - 更新上方的排程表。
 6. **環境變數**（有的話）：加在 `src/core/env.ts`，並依同樣順序加進 `.env.example`；`src/dev/test-env.ts` 加這組的測試值與 `stub…Env()`，並放進跨模組測試用的 `stubAllEnv()`（`env.test.ts` 檢查）；取得方式寫進 [密鑰](secrets.md)。
-7. **首頁卡片**（選填）：在 `web/pages/home-card.tsx` 用 `core/ui/home-card.tsx` 的 `HomeCard` 包住卡片內容（標題列先出現，內容有自己的 Suspense 骨架與錯誤邊界），內容先 `requireSession()` 再讀自己的 `service/cached.ts`；再到 `src/app/(main)/page.tsx` 把它放進 `top`（最上面，寬螢幕 3:2）、`wide`（一張一列，彼此不並排）、`half`（平常一張一列，2xl 以上跟 `compact` 那組各佔半列）或 `compact`（兩張並排）。卡片外框是 `@container`，內容的欄數用容器查詢（`@md:`、`@4xl:`）依卡片寬度決定。`HomeCard` 的 `variant="plain"` 拿掉卡片外框（影片這類本來就有圖的內容），`variant="bare"` 連標題列都由內容自己畫（天氣），`art` 是標題列的背景圖。
+7. **首頁卡片**（選填）：在 `web/pages/home-card.tsx` 用 `core/ui/home-card.tsx` 的 `HomeCard` 包住卡片內容（標題列先出現，內容有自己的 Suspense 骨架與錯誤邊界），內容先 `requireModule("<模組 id>")` 再讀自己的 `service/cached.ts`；再到 `src/app/(main)/page.tsx` 把它放進 `top`（最上面，寬螢幕 3:2）、`wide`（一張一列，彼此不並排）、`half`（平常一張一列，2xl 以上跟 `compact` 那組各佔半列）或 `compact`（兩張並排）。卡片外框是 `@container`，內容的欄數用容器查詢（`@md:`、`@4xl:`）依卡片寬度決定。`HomeCard` 的 `variant="plain"` 拿掉卡片外框（影片這類本來就有圖的內容），`variant="bare"` 連標題列都由內容自己畫（天氣），`art` 是標題列的背景圖。
 8. **讀寫資料與通知**：
    - 每個人自己的資料表加 `user_id`（NOT NULL，外鍵指向 `core_users`、`on delete cascade`），service 的讀寫一律比對登入者的 id，並寫擁有權（IDOR）測試（規則見 `.claude/rules/multi-user.md`）。
    - 在 `src/__tests__/account-deletion.integration.test.ts` 的 `seedEverything` 補一筆這張表的資料（寫 SQL）：測試從資料庫的外鍵列出每張指向 `core_users` 的表，沒放資料、不是 cascade 或可以是空的都會失敗。

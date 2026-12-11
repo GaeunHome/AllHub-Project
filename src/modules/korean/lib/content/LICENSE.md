@@ -8,11 +8,12 @@
 
 | 檔案 | 授權 | 來源 |
 |---|---|---|
-| `vocab/a-*.json`、`vocab/b-*.json` | CC BY-SA 2.0 KR（整份） | 韓國語基礎辭典、學習用詞彙目錄、Tatoeba 的例句 |
+| `vocab/a-*.json`、`vocab/b-*.json`、`vocab/c-*.json` | CC BY-SA 2.0 KR（整份） | 韓國語基礎辭典、學習用詞彙目錄、Tatoeba 的例句 |
 | `vocab/index.json`、`ids.lock`、`vocab/loaders.ts` | 卡片 id 是韓國語基礎辭典的詞條編號，跟詞庫檔同樣標 CC BY-SA 2.0 KR | 同上 |
 | `lessons.json` | CC BY-SA 2.0 KR（整份） | 發音規則課的例詞與題目的念法來自韓國語基礎辭典（每個記了詞條編號 `krdict:<編號>`）；說明、中文意思、干擾選項與解說由 AI 撰寫 |
 | `grammar.json` | 例句照各自來源：Tatoeba 的句子是 CC BY 2.0 FR（每句記 `src: "tatoeba:<句子 id>"` 與作者帳號 `by`）；其他（說明、變化表、標 `src: "ai"` 的例句、中文翻譯、練習題）是本專案自己寫的，跟程式碼一樣是 MIT | Tatoeba 的韓文句子 |
 | `shadowing.json` | 跟讀的句子從 `grammar.json` 的例句挑，授權同上：Tatoeba 的句子是 CC BY 2.0 FR（一樣記 `src` 與 `by`）；分組、念法、標 `src: "ai"` 的句子與中文翻譯是本專案自己寫的（MIT） | Tatoeba 的韓文句子 |
+| `topik.json`、`writing.json` | 照 TOPIK 的題型自己出（不用考古題），題目、選項、對話稿、參考答案、範文、中文翻譯與解說由 AI 撰寫、另一個 AI 盲審，是本專案自己寫的，跟程式碼一樣是 MIT | — |
 | `hangul.json`、`lessons.lock` | 字母、名稱與羅馬拼音是韓文字母與國語的羅馬字表記法本身，沒有著作；課與跟讀的組的 id 是本專案編的 | — |
 
 ## 韓國語基礎辭典（한국어기초사전）

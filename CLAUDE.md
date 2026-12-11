@@ -6,7 +6,7 @@ AllHub Project：個人整合系統。
 
 - 使用者：站長管理，其他人只能用站長的邀請連結註冊；各模組的資料依使用者分開，只有 YouTube 的翻譯與旅遊的旅程共用。
 - 技術：Next.js 16 App Router＋TypeScript＋Drizzle＋PostgreSQL＋Tailwind 4，部署到 Vercel Hobby＋Supabase。
-- 文件：各模組與 core 幾個功能的注意事項在各自資料夾的 `CLAUDE.md`（見下面的〈規則在哪裡〉）；`README.md`（精簡的專案首頁）、`CHANGELOG.md`（每一版的更新紀錄）、`LICENSE`（MIT）、`.github/CONTRIBUTING.md`（回報問題與送 PR 的流程）、`.github/SECURITY.md`（私下回報漏洞）與 `docs/`：部署 `deploy.md`、密鑰 `secrets.md`、模組 `modules.md`、架構 `architecture.md`、本機開發 `development.md`、還沒做的規劃 `plans/`。
+- 文件：各模組與 core 幾個功能的注意事項在各自資料夾的 `CLAUDE.md`（見下面的〈規則在哪裡〉）；`README.md`（精簡的專案首頁）、`CHANGELOG.md`（每一版的更新紀錄）、`LICENSE`（MIT）、`.github/CONTRIBUTING.md`（回報問題與送 PR 的流程）、`.github/SECURITY.md`（私下回報漏洞）與 `docs/`：部署 `deploy.md`、密鑰 `secrets.md`、模組 `modules.md`、架構 `architecture.md`、本機開發 `development.md`、還沒做的規劃 `plans/`（目前沒有）。
 
 ## 規則在哪裡
 
@@ -55,4 +55,4 @@ AllHub Project：個人整合系統。
 - main 受保護：改動都開分支、走 PR、squash 合併，分支前綴與 PR 標題見 `.github/CONTRIBUTING.md`；版本號與 `CHANGELOG.md` 只在站長發版的 `release/vX.Y.Z` PR 裡改（使用者要的，`version-guard.yml` 擋），一般的 PR 不升版，發版見 `.claude/rules/deploy.md`。
 - 提交、打標籤、推送、開 PR 與合併都要使用者說了才做。
 - README 保持精簡，細節寫在 docs/；新增功能時更新對應的 docs 頁；每個版本更新 `CHANGELOG.md`（見 `.claude/rules/deploy.md` 的發版）。
-- 還沒做的功能規劃放 `docs/plans/`：一個功能一個檔，開頭寫狀態，列出做法、待決定與上線時要改的文件；做完時把內容搬進對應的文件、刪掉規劃。
+- 還沒做的功能規劃放 `docs/plans/`（目前沒有，有規劃時再建）：一個功能一個檔，開頭寫狀態，列出做法、待決定與上線時要改的文件；做完時把內容搬進對應的文件、刪掉規劃。
