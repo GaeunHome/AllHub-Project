@@ -191,6 +191,11 @@
   grid-area: submit;
   justify-self: end;
 }
+/* 模擬寫作沒有進度條 字數 時間與交卷排成一列 手機上打字時才不會被擋住太多 */
+.kr-wr-bar-mock {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "count timer submit";
+}
 @media (min-width: 40rem) {
   .kr-wr-bar {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -333,7 +338,9 @@
 }
 .kr-wr-chart {
   display: block;
+  align-self: center;
   width: 100%;
+  max-width: 24rem;
   height: auto;
   color: var(--ink);
 }
@@ -346,42 +353,43 @@
   stroke: var(--ink-soft);
   stroke-width: 1.2;
 }
+/* 手機上圖表縮到快 300 寬 字照圖的座標寫大一點 縮小後也有 12px 左右 */
 .kr-wr-chart text {
   fill: var(--ink);
-  font-size: 11px;
+  font-size: 13px;
 }
 .kr-wr-chart .kr-wr-tick {
   fill: var(--ink-soft);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 .kr-wr-chart .kr-wr-val {
   font-weight: 800;
 }
-.kr-wr-chart .kr-wr-l0,
-.kr-wr-chart .kr-wr-l1 {
+.kr-wr-l0,
+.kr-wr-l1 {
   fill: none;
   stroke: var(--ink);
   stroke-width: 2;
   stroke-linejoin: round;
 }
-.kr-wr-chart .kr-wr-l1 {
+.kr-wr-l1 {
   stroke-dasharray: 6 4;
 }
-.kr-wr-chart .kr-wr-m0 {
+.kr-wr-m0 {
   fill: var(--ink);
   stroke: var(--surface-solid);
   stroke-width: 2;
 }
-.kr-wr-chart .kr-wr-m1 {
+.kr-wr-m1 {
   fill: var(--surface-solid);
   stroke: var(--ink);
   stroke-width: 2;
 }
-.kr-wr-chart .kr-wr-b0 {
+.kr-wr-b0 {
   fill: var(--ink);
 }
-.kr-wr-chart .kr-wr-b1 {
+.kr-wr-b1 {
   fill: var(--surface-solid);
   stroke: var(--ink);
   stroke-width: 1.5;
@@ -502,7 +510,7 @@
   height: 1.125rem;
   border: 1px solid var(--kr-sheet);
   background: var(--surface-solid);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
@@ -527,8 +535,14 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding-top: 1rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--line);
+}
+/* 收起時整列都點得到 觸控也有 44px */
+.kr-wr-preview > summary {
+  display: flex;
+  min-height: 2.75rem;
+  cursor: pointer;
 }
 
 /* 交卷後 你寫的與範文並排 下面是自我檢查與自評 */

@@ -147,8 +147,9 @@
   background-color: var(--surface-muted);
 }
 /* 平常收起來 標題那一列就看得到有幾人 還有幾項 */
+/* 標題列用負邊距蓋住卡片的內距 手機點整張卡片都會打開 不是只有那一行字 */
 .trv-fold > summary {
-  @apply flex min-h-7 cursor-pointer list-none items-center gap-2 font-medium text-ink;
+  @apply -m-5 flex min-h-11 cursor-pointer list-none items-center gap-2 p-5 font-medium text-ink sm:-m-6 sm:p-6;
 }
 .trv-fold > summary::-webkit-details-marker {
   display: none;
@@ -166,7 +167,7 @@
   transition: rotate 150ms ease;
 }
 .trv-fold[open] > summary {
-  @apply mb-4;
+  @apply mb-0 pb-4 sm:mb-0 sm:pb-4;
 }
 .trv-fold[open] > summary::after {
   rotate: -135deg;

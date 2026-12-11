@@ -183,13 +183,7 @@ export function WritingPractice({ userId, prompt, position, nextHref, note }: Wr
               ) : (
                 <>
                   <textarea className="input kr-wr-textarea" lang="ko" aria-label="答案" rows={prompt.type === 54 ? 16 : 9} value={shownText} onChange={(event) => changeText(event.target.value)} spellCheck={false} />
-                  <details className="kr-wr-preview" open>
-                    <summary className="font-semibold">原稿紙預覽</summary>
-                    <div className="stack gap-3">
-                      <SheetLegend type={prompt.type} />
-                      <ManuscriptSheet text={shownText} type={prompt.type} />
-                    </div>
-                  </details>
+                  <SheetPreview text={shownText} type={prompt.type} />
                 </>
               )}
             </section>
@@ -201,6 +195,23 @@ export function WritingPractice({ userId, prompt, position, nextHref, note }: Wr
   );
 }
 
+/** 手機上原稿紙比答案長很多 一開始收起來 寬螢幕放在答案旁邊一開始就打開 */
+const NARROW = "(max-width: 51.99rem)";
+
+function SheetPreview({ text, type }: { text: string; type: WritingPrompt["type"] }) {
+  const narrow = useClientValue(() => window.matchMedia(NARROW).matches, false);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  return (
+    <details className="disclosure kr-wr-preview" open={choice ?? !narrow} onToggle={(event) => setChoice(event.currentTarget.open)}>
+      <summary>原稿紙預覽</summary>
+      <div className="stack gap-3">
+        <SheetLegend type={type} />
+        <ManuscriptSheet text={text} type={type} />
+      </div>
+    </details>
+  );
+}
+
 /** 練習時照建議的時間倒數 超過了也不交卷 只寫超過多久 */
 function PracticeTimer({ startedAt, minutes }: { startedAt: number | null; minutes: number }) {
   const now = useClockStep(1000);
@@ -208,7 +219,7 @@ function PracticeTimer({ startedAt, minutes }: { startedAt: number | null; minut
   return (
     <p className="kr-wr-timer" data-over={left < 0 ? "" : undefined}>
       <Icon name="timer" className="size-4" />
-      <span>{left < 0 ? "超過建議時間" : "建議時間剩下"}</span>
+      <span className="max-sm:sr-only">{left < 0 ? "超過建議時間" : "建議時間剩下"}</span>
       <b role="timer">{formatClock(Math.abs(left))}</b>
     </p>
   );

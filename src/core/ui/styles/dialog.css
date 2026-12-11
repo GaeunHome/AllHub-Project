@@ -1,9 +1,9 @@
 /* core 的元件樣式 彈出視窗 圖示按鈕 選單裡的開關圖示與 i 說明框 */
 
-/* 共用的彈出視窗 core/ui/dialog.tsx */
-/* 手機從底部升起撐滿寬度 寬螢幕置中 標題列固定只有本文捲動 */
+/* 共用的彈出視窗 core/ui/dialog.tsx 手機從底部升起撐滿寬度 寬螢幕置中 */
+/* 標題列固定只有本文捲動 文字一律靠左 從置中的空狀態裡打開時才不會跟著置中 */
 .dialog {
-  @apply m-0 mt-auto flex w-full max-w-none flex-col overflow-hidden rounded-t-2xl p-0;
+  @apply m-0 mt-auto flex w-full max-w-none flex-col overflow-hidden rounded-t-2xl p-0 text-left;
   /* iOS 的鍵盤只縮小 visualViewport 由 dialog.tsx 量好寫進這兩個變數 */
   /* 視窗排在看得到的範圍裡 下緣在鍵盤上面 寬螢幕的 inset 會蓋掉 */
   top: var(--dialog-top, 0px);

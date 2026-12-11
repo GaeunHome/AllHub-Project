@@ -70,6 +70,13 @@
   @apply text-white;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
 }
+/* 首頁卡片的白字疊在場景圖上 窄的卡片雷雨的閃電會落在字後面 加陰影才讀得到 */
+.wx-card-text {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.85),
+    0 1px 4px rgb(0 0 0 / 0.6),
+    0 0 12px rgb(0 0 0 / 0.35);
+}
 /* 寬螢幕一週放在照片右邊 長條不會拉滿整頁 一進來整頁都看得到 窄的時候卡片壓在圖的下緣 */
 .wx-layout {
   @apply lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-stretch lg:gap-6;
