@@ -9,7 +9,7 @@ import type { LatestAttempt } from "../../service/topik-results";
 import type { ShadowView, TodayView } from "../korean-view";
 import { DailyNewPicker } from "./daily-new-picker";
 
-/** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連城市照片授權的做法 */
+/** 授權與出處寫在 repo 的 LICENSE.md 照使用聲明連地圖授權的做法 */
 const LICENSE_URL = "https://github.com/GaeunHome/AllHub-Project/blob/main/src/modules/korean/lib/content/LICENSE.md";
 
 /** 字母表入口的一排字母 */

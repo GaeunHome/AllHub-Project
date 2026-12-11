@@ -39,7 +39,7 @@ function columnsByWidth(selector: string): Map<string, string[] | null> {
 }
 
 describe("天氣頁的格線（web/weather.css）", () => {
-  it.each([".wx-layout", ".wx-more"])("%s 放了橫向滑的一排：每個寬度都寫明欄，最小寬度是 0，手機上整頁不會左右滑", (selector) => {
+  it.each([".wx-board"])("%s 放了橫向滑的 36 小時：每個寬度都寫明欄，最小寬度是 0，手機上整頁不會左右滑", (selector) => {
     const widths = columnsByWidth(selector);
 
     expect(widths.size, `${selector} 不是格線`).toBeGreaterThan(0);

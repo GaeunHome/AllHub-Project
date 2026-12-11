@@ -1,6 +1,5 @@
 import { asRecord, numberOf, text } from "@/core/json";
 import { normalizeCounty, type County } from "./counties";
-import { levelPosition } from "./scale";
 
 // 環境部 aqx_p_432 空氣品質指標 每個測站一筆 每小時更新
 
@@ -15,13 +14,11 @@ const AQI_LEVELS = [
 ] as const;
 
 export function aqiLevel(aqi: number): (typeof AQI_LEVELS)[number]["label"] {
-  return (AQI_LEVELS.find((level) => aqi <= level.max) ?? AQI_LEVELS[AQI_LEVELS.length - 1]).label;
+  return AQI_LEVELS[aqiLevelIndex(aqi)].label;
 }
 
-/** 危害沒有上限 色條畫到 500 */
-const AQI_TOP = 500;
-
-export const aqiPosition = (aqi: number): number => levelPosition(aqi, AQI_LEVELS.map((level) => level.max), AQI_TOP);
+/** 第幾級 從 0 開始 天氣頁的地圖照它上色 */
+export const aqiLevelIndex = (aqi: number): number => AQI_LEVELS.findIndex((level) => aqi <= level.max);
 
 const [, MODERATE] = AQI_LEVELS;
 

@@ -27,6 +27,9 @@ export const WORLD_CITIES: readonly WorldPlace[] = [
   { name: "洛杉磯", country: "us", latitude: 34.0522, longitude: -118.2437, timezone: "America/Los_Angeles" },
 ];
 
+/** 天氣頁標題旁寫的國名 只有內建清單用到的國家 以前自訂的城市不在這裡就不寫 */
+export const COUNTRY_NAMES: Readonly<Record<string, string>> = { jp: "日本", kr: "韓國", hk: "香港", mo: "澳門", sg: "新加坡", th: "泰國", my: "馬來西亞", vn: "越南", id: "印尼", au: "澳洲", gb: "英國", fr: "法國", us: "美國" };
+
 type PlaceChoice = { kind: "county"; name: County; country: null; latitude: null; longitude: null; timezone: null } | ({ kind: "world" } & WorldPlace);
 
 const isCounty = (name: string): name is County => (COUNTIES as readonly string[]).includes(name);

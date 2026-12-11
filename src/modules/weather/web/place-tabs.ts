@@ -1,4 +1,5 @@
 import type { WeatherPlace } from "../data/schema";
+import { normalizeCounty, type County } from "../lib/counties";
 
 /** 首頁選的縣市排第一個 不是 weather_places 的列 不能在這裡刪 */
 export const PLACE_HOME = "home";
@@ -15,9 +16,19 @@ export function placeTabs(settings: { county: string } | null, places: readonly 
   return [...home, ...others.map(({ id, kind, name, country, latitude, longitude, timezone }) => ({ key: String(id), id, kind, name, country, latitude, longitude, timezone }))];
 }
 
-/** 網址上的城市只從自己的清單挑 別人的 id 或亂填都回第一個 */
-export function pickPlace<T extends { key: string }>(tabs: readonly T[], requested: string | string[] | undefined): T {
-  return tabs.find((tab) => tab.key === requested) ?? tabs[0];
+/** 地圖上點的縣市還沒存過時臨時當一個 key 就是縣市名 */
+const countyTab = (county: County): PlaceTab => ({ key: county, id: null, kind: "county", name: county, country: null, latitude: null, longitude: null, timezone: null });
+
+/**
+ * 網址上的城市只從自己的清單挑 別人的 id 或亂填都回第一個
+ * 22 個縣市是固定的清單 地圖上點哪一個都能看 存過的就亮那一顆膠囊
+ */
+export function pickPlace(tabs: readonly PlaceTab[], requested: string | string[] | undefined): PlaceTab {
+  const found = tabs.find((tab) => tab.key === requested);
+  if (found) return found;
+  const county = typeof requested === "string" ? normalizeCounty(requested) : null;
+  if (county === null) return tabs[0];
+  return tabs.find((tab) => tab.kind === "county" && tab.name === county) ?? countyTab(county);
 }
 
 export const placeHref = (key: string) => `/weather?place=${encodeURIComponent(key)}`;

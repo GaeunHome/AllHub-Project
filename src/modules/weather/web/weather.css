@@ -1,19 +1,332 @@
-/* 照片的天空常常很亮 上緣再壓暗 膠囊與 i 圓圈才讀得到 */
-/* 手機上字鋪滿下半部 下緣也要壓暗 */
-.wx-hero .scene-scrim::before {
-  @apply absolute inset-0;
-  content: "";
-  background: linear-gradient(180deg, rgb(7 13 28 / 0.5) 0%, rgb(7 13 28 / 0) 38%);
+/* 首頁卡片的白字疊在場景圖上 窄的卡片雷雨的閃電會落在字後面 加陰影才讀得到 */
+.wx-card-text {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.85),
+    0 1px 4px rgb(0 0 0 / 0.6),
+    0 0 12px rgb(0 0 0 / 0.35);
 }
-@media (width < 40rem) {
-  .wx-hero .scene-scrim::before {
-    background: linear-gradient(180deg, rgb(7 13 28 / 0.5) 0%, rgb(7 13 28 / 0) 34%, rgb(7 13 28 / 0) 42%, rgb(7 13 28 / 0.62) 100%);
+
+/* 使用者選的地圖版 一整塊 寬螢幕左邊地圖右邊資訊 手機一欄 */
+/* 一欄也要寫 minmax(0, 1fr) 不然 36 小時的圖會撐開整欄 手機上整頁可以左右滑 */
+.wx-board {
+  @apply grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)];
+  border-color: var(--line);
+  background-color: var(--surface);
+}
+.wx-board {
+  /* 溫度 0 度以下到 34 度以上九級 降雨每 20% 一級 空品照環境部六級 特報沒有 特報 警報 */
+  --wx-sea: #e6eff9;
+  --wx-sea-line: #c9dbf0;
+  --wx-land: #dfe5ec;
+  --wx-land-far: #edf1f5;
+  --wx-border: #ffffff;
+  --wx-country-ink: #5b6675;
+  --wx-label: #10213a;
+  --wx-lift-shadow: rgb(15 23 42 / 0.28);
+  --wx-chart-line: #ea580c;
+  --wx-chart-rain: #dbe6fe;
+  --wx-temp-0: #8f9ef0;
+  --wx-temp-1: #a9c1f5;
+  --wx-temp-2: #9fd3f3;
+  --wx-temp-3: #b9e5cf;
+  --wx-temp-4: #e6f0a0;
+  --wx-temp-5: #fde68a;
+  --wx-temp-6: #fdba74;
+  --wx-temp-7: #f87171;
+  --wx-temp-8: #e0526b;
+  --wx-rain-0: #eef4fb;
+  --wx-rain-1: #cfe2f8;
+  --wx-rain-2: #a6c8f2;
+  --wx-rain-3: #6fa3e8;
+  --wx-rain-4: #3b7ddb;
+  --wx-aqi-0: #a7e3a1;
+  --wx-aqi-1: #f6e27a;
+  --wx-aqi-2: #f7b267;
+  --wx-aqi-3: #ef7b6b;
+  --wx-aqi-4: #b08bc4;
+  --wx-aqi-5: #9c5a6b;
+  --wx-warn-0: #dfe5ec;
+  --wx-warn-1: #f8d27a;
+  --wx-warn-2: #ef7b6b;
+
+  @variant dark {
+    --wx-sea: #0e1722;
+    --wx-sea-line: #1d2b3d;
+    --wx-land: #2a313b;
+    --wx-land-far: #1b222c;
+    --wx-border: #0e1722;
+    --wx-country-ink: #8b97a8;
+    --wx-label: #ffffff;
+    --wx-lift-shadow: rgb(0 0 0 / 0.6);
+    --wx-chart-line: #fb923c;
+    --wx-chart-rain: #1e3a5f;
+    --wx-temp-0: #4a55b0;
+    --wx-temp-1: #3b6fc0;
+    --wx-temp-2: #2f86b8;
+    --wx-temp-3: #2b9a74;
+    --wx-temp-4: #7f9a2c;
+    --wx-temp-5: #b8902a;
+    --wx-temp-6: #c0682a;
+    --wx-temp-7: #c04545;
+    --wx-temp-8: #a8325a;
+    --wx-rain-0: #1b2633;
+    --wx-rain-1: #1d3550;
+    --wx-rain-2: #22497a;
+    --wx-rain-3: #2b61a8;
+    --wx-rain-4: #3b7ddb;
+    --wx-aqi-0: #2d5b33;
+    --wx-aqi-1: #6b6224;
+    --wx-aqi-2: #7a4d1f;
+    --wx-aqi-3: #7a2f2a;
+    --wx-aqi-4: #553a66;
+    --wx-aqi-5: #5c2a36;
+    --wx-warn-0: #232b36;
+    --wx-warn-1: #7a5a12;
+    --wx-warn-2: #8a2f2a;
   }
 }
-.wx-hero-body {
-  @apply flex min-h-96 flex-col justify-between gap-8 p-5 pb-12 sm:p-6 sm:pb-12 lg:h-full lg:pb-6;
+
+/* 左邊的地圖 底色是海 */
+.wx-map {
+  @apply flex min-w-0 flex-col gap-3 p-4 sm:p-5 lg:border-r;
+  border-color: var(--line);
+  background-color: var(--wx-sea);
 }
-/* 放不下時右緣淡出 看得出還能滑 不會切在管理按鈕旁邊 */
+.wx-map-head {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2;
+}
+.wx-map-title {
+  @apply text-xl font-bold text-ink;
+}
+/* 分頁在手機上撐滿一整行 寬一點時靠右 */
+.wx-metrics {
+  @apply w-full sm:ml-auto sm:w-auto;
+}
+.wx-map-canvas {
+  @apply flex min-h-0 flex-1 items-center justify-center;
+}
+/* 浮起來的縣市會超出一點點 不裁掉 國外的地圖切在框裡 */
+.wx-svg {
+  @apply block h-auto w-full;
+  max-height: 40rem;
+  overflow: visible;
+}
+.wx-svg-region {
+  @apply rounded-xl;
+  overflow: hidden;
+}
+.wx-area {
+  cursor: pointer;
+  outline: none;
+}
+.wx-county {
+  stroke: var(--wx-border);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  transition: filter 0.35s;
+}
+.wx-area:hover .wx-county {
+  filter: brightness(1.06) saturate(1.12);
+}
+/* 拿起來之後原本的位置變暗 像留下的凹槽 */
+.wx-county[data-socket],
+.wx-area:hover .wx-county[data-socket] {
+  filter: brightness(0.82) saturate(0.85);
+}
+.wx-area:focus-visible .wx-county,
+.wx-area:focus-visible .wx-pin-drop {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.wx-inset {
+  fill: transparent;
+  stroke: var(--wx-sea-line);
+  stroke-dasharray: 4 3;
+}
+.wx-label {
+  pointer-events: none;
+  fill: var(--wx-label);
+}
+.wx-label text {
+  paint-order: stroke;
+  stroke: transparent;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+/* 寫在海上的字描一圈海的顏色 細線不會穿過字 */
+.wx-label[data-sea] {
+  fill: var(--ink);
+}
+.wx-label[data-sea] text {
+  stroke: var(--wx-sea);
+}
+.wx-label[data-light] {
+  fill: #fff;
+}
+.wx-label-name {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.wx-label-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.wx-lead {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 0.9;
+}
+/* 選到的縣市複製一份慢慢升起 滑鼠點不到它 點的是下面那一塊 */
+.wx-lift {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+}
+.wx-lift[data-state="up"] {
+  animation: wx-rise 0.9s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+.wx-lift[data-state="down"] {
+  animation: wx-sink 0.5s ease-in both;
+}
+.wx-lift-shape {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.wx-lift-chip rect {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+.wx-lift-chip text {
+  fill: var(--ink);
+}
+.wx-lift-chip .wx-label-name {
+  font-size: 11px;
+  font-weight: 700;
+}
+/* 減少動態時不播 動畫的時間縮到很短 沉下去的那一塊才會收掉 */
+@media (prefers-reduced-motion: reduce) {
+  .wx-lift[data-state] {
+    animation-duration: 1ms;
+  }
+  .wx-pin-body,
+  .wx-pin-ground {
+    transition: none;
+  }
+}
+
+/* 國外 我的城市所在的國家深一點 */
+.wx-country {
+  fill: var(--wx-land-far);
+  stroke: var(--wx-sea-line);
+  stroke-width: 0.8;
+}
+.wx-country[data-mine] {
+  fill: var(--wx-land);
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.wx-country-name {
+  fill: var(--wx-country-ink);
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.wx-reference circle {
+  fill: var(--surface);
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+}
+.wx-reference text {
+  font-size: 11px;
+  fill: var(--ink-soft);
+  paint-order: stroke;
+  stroke: var(--wx-land);
+  stroke-width: 3px;
+}
+.wx-pin text {
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--wx-land);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.wx-pin-name {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.wx-pin-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.wx-pin-drop {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.wx-pin-dot {
+  fill: var(--surface);
+}
+.wx-pin-ground {
+  fill: var(--wx-lift-shadow);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 0.9s cubic-bezier(0.25, 0.1, 0.25, 1),
+    opacity 0.9s;
+}
+.wx-pin-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.9s cubic-bezier(0.25, 0.1, 0.25, 1),
+    filter 0.9s;
+}
+.wx-pin[data-up] .wx-pin-body {
+  transform: translateY(-5px) scale(1.12);
+  filter: drop-shadow(0 7px 5px var(--wx-lift-shadow));
+}
+.wx-pin[data-up] .wx-pin-ground {
+  transform: scale(0.8);
+  opacity: 0.7;
+}
+
+.wx-legend {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft;
+}
+.wx-legend-bar {
+  @apply h-2 max-w-60 flex-1 rounded-full;
+}
+.wx-legend-bar[data-metric="temperature"] {
+  background: linear-gradient(90deg, var(--wx-temp-1), var(--wx-temp-2), var(--wx-temp-3), var(--wx-temp-4), var(--wx-temp-5), var(--wx-temp-6), var(--wx-temp-7), var(--wx-temp-8));
+}
+.wx-legend-bar[data-metric="rain"] {
+  background: linear-gradient(90deg, var(--wx-rain-0), var(--wx-rain-1), var(--wx-rain-2), var(--wx-rain-3), var(--wx-rain-4));
+}
+.wx-legend-swatch {
+  @apply inline-flex items-center gap-1.5;
+}
+.wx-legend-swatch i {
+  @apply size-3 rounded-sm;
+}
+/* 手機上資訊在地圖下面 點了之後地圖下先寫一行 寬螢幕資訊就在旁邊 不用 */
+.wx-selected {
+  @apply flex items-center gap-2 rounded-xl border px-3 py-2 text-ink lg:hidden;
+  border-color: var(--line);
+  background-color: var(--surface);
+}
+.wx-selected-go {
+  @apply ml-auto inline-flex shrink-0 items-center gap-1 font-semibold;
+  color: var(--brand-ink);
+}
+
+/* 我的城市 放不下時右緣淡出 看得出還能滑 */
+.wx-places-row {
+  @apply flex min-w-0 flex-1 items-center gap-2 border-t border-dashed pt-3 text-ink;
+  border-color: var(--wx-sea-line);
+}
 .wx-places {
   @apply flex min-w-0 flex-1 gap-1.5 overflow-x-auto;
   padding-inline-end: 1.25rem;
@@ -21,28 +334,26 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent);
 }
 .wx-chip {
-  @apply inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-white;
-  background-color: rgb(255 255 255 / 0.18);
-  backdrop-filter: blur(8px);
+  @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap text-ink;
+  border-color: var(--wx-sea-line);
+  background-color: var(--surface);
 }
 .wx-chip[aria-current="page"],
-.wx-chip[data-current],
 .wx-chip:has(> [data-pending]) {
-  color: rgb(15 23 42);
-  background-color: #fff;
+  border-color: var(--ink);
+  color: var(--surface);
+  background-color: var(--ink);
 }
 /* 點了別的城市還沒換好時 那顆先亮起來 原本的變回一般的樣子 */
 .wx-places:has([data-pending]) .wx-chip[aria-current="page"]:not(:has(> [data-pending])) {
-  color: #fff;
-  background-color: rgb(255 255 255 / 0.18);
+  border-color: var(--wx-sea-line);
+  color: var(--ink);
+  background-color: var(--surface);
 }
-/* 手機捲動時每顆模糊的膠囊都要重算 觸控裝置改成深一點的半透明 不模糊也蓋得住後面的照片 */
+/* 列會橫向捲動 超出的部分會被裁掉 所以直接把觸控的按鈕做到 44px 高 */
 @media (pointer: coarse) {
-  .wx-chip,
-  .wx-places:has([data-pending]) .wx-chip[aria-current="page"]:not(:has(> [data-pending])) {
-    background-image: linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.18));
-    background-color: rgb(15 23 42 / 0.25);
-    backdrop-filter: none;
+  .wx-chip {
+    @apply min-h-11;
   }
 }
 /* 管理視窗的一列 手機從底部升起時按鈕要留在拇指按得到的右邊 */
@@ -52,44 +363,61 @@
 .wx-place-name {
   @apply inline-flex min-w-0 items-center gap-2 font-medium break-words text-ink;
 }
-/* 列會橫向捲動 超出的部分會被裁掉 所以直接把觸控的按鈕做到 44px 高 */
-@media (pointer: coarse) {
-  .wx-chip {
-    @apply min-h-11;
-  }
+
+/* 右邊選到的地方 使用者要的 字級只有三種 */
+.wx-detail {
+  @apply flex min-w-0 flex-col gap-4 p-4 text-ink sm:p-6;
+  scroll-margin-top: 5rem;
 }
-.wx-city {
-  @apply flex items-center gap-2 text-2xl font-bold text-white;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+/* 點了別的地方還沒換好時先淡一點 */
+.wx-board:has(.wx-map [data-pending]) .wx-detail {
+  opacity: 0.6;
 }
-.wx-temp {
-  @apply text-8xl leading-none font-extralight tracking-tight text-white tabular-nums sm:text-9xl;
-  text-shadow: 0 2px 20px rgb(0 0 0 / 0.3);
+.wx-detail-head {
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-2;
 }
-.wx-today {
-  @apply text-white;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
+.wx-detail-name {
+  @apply text-xl font-bold;
 }
-/* 首頁卡片的白字疊在場景圖上 窄的卡片雷雨的閃電會落在字後面 加陰影才讀得到 */
-.wx-card-text {
-  text-shadow:
-    0 0 2px rgb(0 0 0 / 0.85),
-    0 1px 4px rgb(0 0 0 / 0.6),
-    0 0 12px rgb(0 0 0 / 0.35);
+.wx-detail-home {
+  @apply ml-auto self-center;
 }
-/* 寬螢幕一週放在照片右邊 長條不會拉滿整頁 一進來整頁都看得到 窄的時候卡片壓在圖的下緣 */
-.wx-layout {
-  @apply lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-stretch lg:gap-6;
+.wx-alert {
+  @apply flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 font-semibold;
+  background-color: var(--warning-soft);
 }
+.wx-alert[data-severe] {
+  background-color: var(--danger-soft);
+}
+.wx-now {
+  @apply flex items-center gap-4;
+}
+.wx-now-temp {
+  @apply text-5xl leading-none font-semibold tracking-tight tabular-nums;
+}
+.wx-now-weather {
+  @apply text-xl font-bold;
+}
+.wx-summary {
+  @apply leading-relaxed;
+}
+.wx-advice {
+  @apply grid border-t border-line sm:grid-cols-2 sm:gap-x-7;
+}
+.wx-advice-row {
+  @apply grid items-center gap-2.5 border-b border-line py-2.5;
+  grid-template-columns: 1.75rem 2.6em minmax(0, 1fr);
+}
+
+/* 一週 一天一列 最後一格給可以點開的箭頭 一直留著 每小時讀到時版面才不會動 */
 .wx-week {
-  @apply relative mx-3 -mt-6 flex flex-col gap-0 py-2 sm:mx-6 lg:m-0 lg:justify-center;
+  @apply flex flex-col;
 }
 .wx-day {
   @apply border-t border-line first:border-t-0;
 }
-/* 最後一格給可以點開的箭頭 一直留著 每小時讀到時版面才不會動 */
 .wx-row {
-  @apply grid w-full items-center gap-2 py-2.5 text-left sm:gap-3;
+  @apply grid w-full items-center gap-2 py-2 text-left sm:gap-3;
   grid-template-columns: 3.5rem 2rem 2.5rem 2rem minmax(0, 1fr) 2rem 1rem;
 }
 .wx-row-button {
@@ -110,7 +438,7 @@
   @apply text-lg font-bold;
 }
 .wx-rain {
-  @apply text-sm font-semibold text-accent tabular-nums;
+  @apply font-semibold text-accent tabular-nums;
 }
 .wx-low {
   @apply text-right text-ink-soft tabular-nums;
@@ -126,177 +454,43 @@
   @apply absolute inset-y-0 rounded-full;
   background: linear-gradient(90deg, #4a9dea, #f7b733 60%, #f2694a);
 }
-.wx-page {
-  @apply flex flex-col gap-6;
-}
-/* 寬螢幕跟上面一樣 3:2 兩欄 手機一欄 */
-/* 一欄也要寫 minmax(0, 1fr) 不然 24 小時那一排會撐開整欄 */
-.wx-more {
-  @apply grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)];
-}
-.wx-wide {
-  @apply lg:col-span-2;
-}
-/* 左欄疊兩張卡片 最小寬度 0 橫向滑的一排才不會撐開 */
-.wx-column {
-  @apply flex min-w-0 flex-col gap-6;
-}
-/* 接下來 24 小時 寬的時候格子撐滿整排 放不下才滑 */
-.wx-hours-fill > .wx-hour {
-  flex: 1 0 4rem;
-}
-/* 今天的細節 每格至少 8.5rem 手機兩欄 寬的時候一排放完 */
-.wx-tiles {
-  @apply grid gap-3;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-}
-.wx-tile {
+
+/* 接下來 36 小時 手機上放不下時橫向滑 */
+.wx-chart {
   @apply flex flex-col gap-1;
 }
-.wx-tile-label {
-  @apply flex items-center gap-2 text-sm font-medium text-ink-soft;
+.wx-chart-scroll {
+  @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
 }
-.wx-tile-value {
-  @apply text-2xl font-semibold text-ink tabular-nums;
+.wx-chart-svg {
+  @apply block h-auto w-full min-w-xl sm:min-w-0;
 }
-/* 使用者選的小量表 推到格子最下面 同一排的量表才對齊 */
-.wx-tile-meter {
-  @apply mt-auto pt-2;
+.wx-chart-svg text {
+  font-size: 13px;
+  fill: var(--ink-soft);
 }
-.wx-meter {
-  @apply relative block h-2 rounded-full;
-  background-color: color-mix(in srgb, var(--ink) 12%, transparent);
+.wx-chart-svg .wx-chart-temp {
+  fill: var(--ink);
+  font-weight: 600;
 }
-/* 濕度是水位 */
-.wx-meter[data-kind="fill"] {
-  background-image: linear-gradient(to right, #3b8beb var(--wx-at), transparent var(--wx-at));
+.wx-chart-rain rect {
+  fill: var(--wx-chart-rain);
 }
-/* 紫外線五級 綠黃橘紅紫 跟氣象署的分級圖一樣 */
-.wx-meter[data-kind="uv"] {
-  background-image: linear-gradient(to right, #4caf50 0 20%, #f5c518 20% 40%, #f39c12 40% 60%, #e5463b 60% 80%, #8e44ad 80%);
+.wx-chart-svg .wx-chart-rain text {
+  fill: var(--brand-ink);
 }
-/* 空氣品質六級 跟環境部的分級顏色一樣 */
-.wx-meter[data-kind="aqi"] {
-  background-image: linear-gradient(to right, #3cb54a 0 16.667%, #f5c518 16.667% 33.333%, #f39c12 33.333% 50%, #e5463b 50% 66.667%, #8e44ad 66.667% 83.333%, #8b1a2b 83.333%);
+.wx-chart-line {
+  fill: none;
+  stroke: var(--wx-chart-line);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
 }
-/* 日出到日落 中午最亮 */
-.wx-meter[data-kind="daylight"] {
-  background-image: linear-gradient(to right, #f6a04a, #fde68a 50%, #f6a04a);
+.wx-chart-dot {
+  fill: var(--surface);
+  stroke: var(--wx-chart-line);
+  stroke-width: 2;
 }
-/* 標記夾在色條裡 圓點不會超出兩端 */
-.wx-meter:not([data-kind="fill"])::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: clamp(0.4375rem, var(--wx-at), calc(100% - 0.4375rem));
-  @apply size-3.5 rounded-full;
-  translate: -50% -50%;
-  border: 3px solid var(--surface-solid);
-  background-color: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
-}
-.wx-meter[data-kind="daylight"]::after {
-  background-color: #f59e0b;
-}
-/* 風向 上面一小格是北 箭頭指著風吹過去的方向 */
-.wx-compass {
-  @apply relative grid size-9 place-items-center rounded-full text-ink;
-  border: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
-}
-.wx-compass::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: 50%;
-  width: 2px;
-  height: 0.375rem;
-  translate: -50% 0;
-  background-color: var(--ink);
-}
-.wx-compass-arrow {
-  @apply grid place-items-center;
-}
-/* 大數字下面的幾行 使用者選的每格多兩三個數字 */
-.wx-tile-line {
-  @apply text-ink;
-}
-/* 空氣品質與特報 放得下時並排 空氣品質寬一點 測站才排得下兩欄 */
-.wx-air {
-  @apply flex flex-wrap gap-3;
-}
-.wx-air-part {
-  flex: 2 1 16rem;
-}
-.wx-warning-part {
-  flex: 1 1 9rem;
-}
-/* 沒有特報時縮成一行 空氣品質撐滿 */
-.wx-air-line {
-  @apply flex basis-full items-center gap-2 font-semibold text-ink;
-}
-/* 左欄最下面的卡片撐到跟右欄一樣高 格子跟著拉長 量表在最下面 */
-.wx-fill {
-  @apply flex-1;
-}
-.wx-fill > .wx-tiles {
-  @apply flex-1;
-}
-/* PM2.5 PM10 臭氧 一排三格 */
-.wx-pollutants {
-  @apply grid grid-cols-3 gap-2 py-2;
-}
-.wx-stations-block {
-  @apply flex flex-col gap-2 border-t pt-3;
-  border-color: var(--line);
-}
-/* 各測站 寬的時候兩三欄 */
-.wx-stations {
-  @apply grid gap-x-4 gap-y-3;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-}
-.wx-station {
-  @apply flex flex-col gap-1.5;
-}
-.wx-warnings {
-  @apply flex flex-col gap-3;
-}
-/* 左邊一條線 警報紅色 特報黃色 不用小標籤 */
-.wx-warning {
-  @apply flex flex-col gap-0.5 pl-3;
-  border-left: 3px solid var(--warning-dot);
-}
-.wx-warning[data-severe] {
-  border-left-color: var(--danger);
-}
-/* 我的城市 手機也放得下兩欄 寬螢幕卡片大一點 城市少時靠左排 不拉成長條 */
-.wx-cities {
-  @apply grid gap-3;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-}
-@media (width >= 64rem) {
-  .wx-cities {
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  }
-}
-.wx-city-card {
-  @apply flex h-full flex-col gap-2 rounded-2xl p-4;
-  border: 1px solid var(--line);
-  background-color: var(--surface);
-  box-shadow: var(--elevation-card);
-}
-a.wx-city-card:hover {
-  background-color: var(--surface-muted);
-}
-/* 正在看的城市用深色的粗框 不只靠顏色 報讀器靠 aria-current */
-.wx-city-card[aria-current="page"],
-.wx-city-card:has(> [data-pending]) {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.wx-cities:has([data-pending]) .wx-city-card[aria-current="page"]:not(:has(> [data-pending])) {
-  border-color: var(--line);
-  box-shadow: var(--elevation-card);
-}
-.wx-city-name {
-  @apply inline-flex min-w-0 items-center gap-1.5 font-semibold break-words text-ink;
+.wx-chart-divider line {
+  stroke: var(--line-strong);
+  stroke-dasharray: 4 4;
 }

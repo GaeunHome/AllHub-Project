@@ -39,7 +39,7 @@ AllHub 是個人製作、非商業的整合網站，把平常會用到的小工�
   - 貼 Google Maps 連結就帶入地點，也有留言與出發前清單。
   - 旅途中打開就看到下一站與導航，行程可以複製成文字貼到 LINE。
 - **交通**：查高鐵、台鐵、捷運與公車的班次，台鐵與捷運可以搜尋或依縣市、路線選站，火車可以照出發時間篩選、存常用車次，高鐵、台鐵與捷運看得到票價，捷運有大約的總時間；追蹤的路線有路線圖與每 5 秒更新的倒數，開車前用即時資料校正。站長要先申請免費的 TDX 金鑰。
-- **天氣**：卡片的背景圖跟著天氣與日夜換，顯示現在與接下來兩個時段的天氣、接下來幾小時、降雨機率與空氣品質，天氣頁有每個城市的真實照片、一週與每小時預報、今天的細節，以及空氣品質的污染物與各測站。站長要先申請免費的授權碼。
+- **天氣**：卡片的背景圖跟著天氣與日夜換，顯示現在與接下來兩個時段的天氣、接下來幾小時、降雨機率與空氣品質，天氣頁是全臺的縣市地圖（溫度、降雨、空品、特報）與國外城市的地圖，旁邊是選到的地方的建議、一週與接下來 36 小時。站長要先申請免費的授權碼。
   - 會下雨時早上提醒帶傘，有特報或警報時也會通知，都可以關掉。
 - **提醒與倒數**：寫下要記得的事與日期，可以選當天或提前幾天通知，可以每月或每年重複，不重複的日期過了自動刪除。
 - **韓文學習**：單字間隔複習（A、B、C 級）、字母與發音規則、文法 1–3 級與文法複習、跟讀、TOPIK I 題型練習與模擬考、TOPIK II 寫作；YouTube 觀看頁可以查單字。
@@ -133,7 +133,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 - 範例頭像與天氣圖：[Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT，授權全文在 `public/images/avatars/LICENSE.md`、`public/images/weather/LICENSE.md`）。
 - 國旗：[circle-flags](https://github.com/HatScripts/circle-flags)（MIT，授權全文在 `public/images/flags/LICENSE.md`）。
 - 登入頁的照片：[Wikimedia Commons](https://commons.wikimedia.org) 上 Ken Marshall 拍的台北黃昏（CC BY 4.0）與夜景（CC BY 2.0），縮小並轉成 WebP，見 [public/auth-photos/LICENSE.md](public/auth-photos/LICENSE.md)。
-- 天氣頁的城市照片：[Wikimedia Commons](https://commons.wikimedia.org) 的 44 張照片（CC0、公有領域、CC BY、CC BY-SA，每張的作者與授權見 [public/images/cities/LICENSE.md](public/images/cities/LICENSE.md)）。
+- 天氣頁的地圖：臺灣縣市界線來自內政部國土測繪中心〈直轄市、縣市界線〉（[政府資料開放授權條款－第 1 版](https://data.gov.tw/license)），國界來自 [Natural Earth](https://www.naturalearthdata.com)（公有領域），見 [src/modules/weather/lib/maps/LICENSE.md](src/modules/weather/lib/maps/LICENSE.md)。
 - 理財頁的插圖：[unDraw](https://undraw.co)（unDraw License，可以商用與修改，見 [public/illustrations/LICENSE.md](public/illustrations/LICENSE.md)）。
 
 **遊戲素材**（著作權屬於 HoYoverse（COGNOSPHERE），不在本專案的授權範圍內，詳見 [public/icons/LICENSE.md](public/icons/LICENSE.md)）
