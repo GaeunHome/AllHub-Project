@@ -75,11 +75,9 @@ async function checkStamina(account: StarrailAccount, now: Date, changes: Accoun
   if (!note.ok) return { ok: false, error: note.message };
 
   const action = staminaAlertAction(note.data, account.staminaAlertThreshold, account.lastStaminaAlertAt !== null);
-  const alerted = action === "alert" && (await alertStamina(account, note.data, now, changes));
-  if (action === "reset") {
-    await db().update(starrailAccounts).set({ lastStaminaAlertAt: null }).where(eq(starrailAccounts.id, account.id));
-    changes.changed = true;
-  }
+  // 提醒的狀態只有這個排程自己讀 快取都沒讀它 寫了也不讓帳號的快取失效
+  const alerted = action === "alert" && (await alertStamina(account, note.data, now));
+  if (action === "reset") await db().update(starrailAccounts).set({ lastStaminaAlertAt: null }).where(eq(starrailAccounts.id, account.id));
   const reminded = account.gameReminders ? await sendReminders(account, note.data, now, changes) : [];
   return {
     ok: true,
@@ -91,14 +89,13 @@ async function checkStamina(account: StarrailAccount, now: Date, changes: Accoun
  * 先用條件式 update 認領這一輪 同一小時重送的排程只有一個認領得到
  * 通知寫不進去就退回認領 下一次排程再通知
  */
-async function alertStamina(account: StarrailAccount, note: DailyNote, now: Date, changes: AccountChanges): Promise<boolean> {
+async function alertStamina(account: StarrailAccount, note: DailyNote, now: Date): Promise<boolean> {
   const claimed = await db()
     .update(starrailAccounts)
     .set({ lastStaminaAlertAt: now })
     .where(and(eq(starrailAccounts.id, account.id), isNull(starrailAccounts.lastStaminaAlertAt)))
     .returning({ id: starrailAccounts.id });
   if (claimed.length === 0) return false;
-  changes.changed = true;
   const fullAt = staminaFullAt(note, now);
   await sendOrRelease(
     () =>
