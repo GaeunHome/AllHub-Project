@@ -1,22 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DeleteMenuItem } from "@/core/ui/delete-menu-item";
-import { Dialog, useDialog } from "@/core/ui/dialog";
-import { MoreMenu } from "@/core/ui/more-menu";
 import { StatusChip } from "@/core/ui/status-chip";
-import { deleteRecurringAction, setRecurringActiveAction } from "../../actions-recurring";
 import { overdueBadge, recurringNext } from "../../format";
-import { choosableAccounts } from "../../form-math";
-import { SAVINGS_PATHS } from "../../paths";
 import type { RecurringFormOptions, RecurringRowView } from "../../recurring-view";
 import type { SalaryAccountOption } from "../forms/options";
-import { RecurringForm } from "../forms/recurring-form";
-import { SalaryForm } from "../forms/salary-dialog";
-import { ConfirmForm } from "../pending/confirm-form";
-import { ActiveSwitch, DialogMenuItem, SkipButton } from "../row-controls";
-import { useLinkedTrigger } from "../settings/open-from-link";
 import { Lines, Ticker } from "../visuals";
+import { RecurringDueButtons, RecurringEditDialog, RecurringMenu, RecurringSettleDialog, RecurringSwitch, useRecurringRow } from "./recurring-row-controls";
 
 type RecurringRowProps = {
   row: RecurringRowView;
@@ -46,18 +36,11 @@ const ROW =
 
 /** 點名稱修改 到期的動作與啟用開關直接放在列上 刪除收在 ⋮ */
 export function RecurringRow({ row, leading, title, symbol, schedule, amountText, form, salaryAccounts = [], skipOnRow = false, openFromLink = false, children }: RecurringRowProps) {
-  const edit = useDialog();
-  const settle = useDialog();
-  const editTrigger = useLinkedTrigger(edit, openFromLink, SAVINGS_PATHS.recurring);
-  const { due, draft } = row;
+  const controls = useRecurringRow(row, { openFromLink, skipOnRow });
+  const { editTrigger, badge, fade } = controls;
+  const { due } = row;
   const overdue = due?.status === "overdue";
-  const settleLabel = due?.salary ? "入帳並分配" : "確認";
-  // 報讀器與確認視窗用規則的名稱 定期定額沒取名時是代號加定期定額
-  const name = row.title;
-  const badge = row.paused === "rule" ? "已停用" : row.paused === "account" ? "帳戶已停用" : null;
   const next = recurringNext(row);
-  // 停用的淡一點 開關與按鈕不跟著變淡 寬螢幕外層是 contents 所以淡化寫在每一格上
-  const fade = row.paused ? "opacity-60" : "";
 
   return (
     <li className={ROW}>
@@ -89,46 +72,18 @@ export function RecurringRow({ row, leading, title, symbol, schedule, amountText
       </div>
       {due && (
         <div className="button-row col-[1/3] row-start-2 sm:col-[2/4] lg:col-[6/7] lg:row-start-1 lg:justify-end">
-          <button {...settle.triggerProps} aria-label={`${settleLabel}：${name}`} className="btn-secondary btn-sm">
-            {settleLabel}
-          </button>
-          {skipOnRow && <SkipButton name={name} ruleId={row.id} period={due.period} />}
+          <RecurringDueButtons controls={controls} className="btn-secondary btn-sm" />
         </div>
       )}
       <span className="col-start-3 row-start-1 sm:col-start-4 lg:col-start-7">
-        <ActiveSwitch action={setRecurringActiveAction} id={row.id} active={draft.active} name={name} pausedHint="停用後不會再記帳或提醒，已經記好的紀錄會留著" />
+        <RecurringSwitch controls={controls} />
       </span>
       <span className="col-start-4 row-start-1 sm:col-start-5 lg:col-start-8">
-        <MoreMenu label={`「${name}」的選項`}>
-          <DialogMenuItem trigger={edit.triggerProps} icon="pencil" label="修改" />
-          {due && !skipOnRow && <SkipButton name={name} ruleId={row.id} period={due.period} inMenu />}
-          <DeleteMenuItem
-            action={deleteRecurringAction}
-            fields={{ id: row.id }}
-            confirmMessage={`確定刪除「${name} ${amountText}」？已經記好的紀錄會留著。`}
-            label="刪除"
-            deletedMessage={`已刪除「${name}」`}
-          />
-        </MoreMenu>
+        <RecurringMenu controls={controls} amountText={amountText} />
       </span>
       {children && <div className={`col-[1/-1] sm:col-[2/-1] lg:row-start-2 ${due ? "row-start-3" : "row-start-2"}`}>{children}</div>}
-      <Dialog {...edit.dialogProps} title={`修改「${name}」`}>
-        <RecurringForm
-          rule={draft}
-          accounts={choosableAccounts(form.accounts, draft.accountId, draft.counterAccountId)}
-          categories={form.categories}
-          holdings={choosableAccounts(form.holdings, draft.holdingId)}
-          today={form.today}
-          onDone={edit.done}
-          onCancel={edit.close}
-        />
-      </Dialog>
-      {due && (
-        <Dialog {...settle.dialogProps} title={`${settleLabel}：${name}`} size={due.salary ? "lg" : "md"}>
-          {due.confirm && <ConfirmForm draft={due.confirm} today={form.today} onDone={settle.done} onCancel={settle.close} />}
-          {due.salary && <SalaryForm accounts={salaryAccounts} categories={form.categories} today={form.today} prefill={due.salary} onDone={settle.done} onCancel={settle.close} />}
-        </Dialog>
-      )}
+      <RecurringEditDialog controls={controls} form={form} />
+      <RecurringSettleDialog controls={controls} form={form} salaryAccounts={salaryAccounts} />
     </li>
   );
 }
