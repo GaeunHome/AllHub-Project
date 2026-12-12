@@ -108,7 +108,7 @@ function TaiwanSvg({ view, metric, lift }: { view: TaiwanMapView; metric: MapMet
   return (
     <svg viewBox={view.viewBox} className="wx-svg" role="group" aria-label={`全臺各縣市的${METRIC_LABELS[metric]}`}>
       {view.insets.map((inset) => (
-        <Link key={inset.county} href={byName.get(inset.county)?.href ?? "#"} prefetch={false} tabIndex={-1} aria-hidden onClick={() => lift.pick(inset.county)}>
+        <Link key={inset.county} href={byName.get(inset.county)?.href ?? "#"} prefetch={false} scroll={false} tabIndex={-1} aria-hidden onClick={() => lift.pick(inset.county)}>
           <rect className="wx-inset" x={inset.x} y={inset.y} width={inset.width} height={inset.height} rx={8} />
         </Link>
       ))}
@@ -117,6 +117,7 @@ function TaiwanSvg({ view, metric, lift }: { view: TaiwanMapView; metric: MapMet
           key={county.county}
           href={county.href}
           prefetch={false}
+          scroll={false}
           aria-label={`${county.county} ${valueText(county.figure, metric)}`.trim()}
           aria-current={county.county === lift.lifted ? "page" : undefined}
           onClick={() => lift.pick(county.county)}
@@ -174,7 +175,7 @@ function RegionSvg({ view, metric, lift, label }: { view: RegionMapView; metric:
         </g>
       ))}
       {pins.map((pin) => (
-        <Link key={pin.key} href={pin.href} prefetch={false} aria-label={`${pin.name} ${valueText(pin.figure, metric)}`.trim()} aria-current={pin.key === lift.lifted ? "page" : undefined} onClick={() => lift.pick(pin.key)} className="wx-area">
+        <Link key={pin.key} href={pin.href} prefetch={false} scroll={false} aria-label={`${pin.name} ${valueText(pin.figure, metric)}`.trim()} aria-current={pin.key === lift.lifted ? "page" : undefined} onClick={() => lift.pick(pin.key)} className="wx-area">
           <PinMark pin={pin} metric={metric} up={pin.key === lift.lifted} />
           <PendingMark />
         </Link>
@@ -252,7 +253,7 @@ export function WeatherMap({ view, metrics, title, subtitle, backHref, selected,
     <div className="wx-map">
       <div className="wx-map-head">
         {backHref && (
-          <Link href={backHref} className="btn-secondary btn-sm">
+          <Link href={backHref} scroll={false} className="btn-secondary btn-sm">
             <Icon name="chevron-left" className="size-4" />
             全臺
           </Link>

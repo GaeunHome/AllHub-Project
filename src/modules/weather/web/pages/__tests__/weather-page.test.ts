@@ -12,6 +12,13 @@ vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("../../../service/cached", { spy: true });
 vi.mock("../../../service/weather", { spy: true });
 vi.mock("@/core/ui/toast", () => import("@/dev/toast-stub"));
+// 換頁後捲不捲動不會寫進 HTML 標在連結上才驗得到
+vi.mock("next/link", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/link")>();
+  const { createElement } = await import("react");
+  const Link = (props: Parameters<typeof actual.default>[0]) => createElement(actual.default, { ...props, "data-scroll": String(props.scroll ?? true) } as typeof props);
+  return { ...actual, default: Link };
+});
 
 const cached = mocksOf(await import("../../../service/cached"), "cachedSettings", "cachedPlaces", "cachedForecasts", "cachedCountyWeek", "cachedCountyHours", "cachedWorldWeek", "cachedStations", "cachedTaiwanWarnings");
 const keys = mocksOf(await import("../../../service/weather"), "weatherKeys");
@@ -188,6 +195,27 @@ describe("我的城市", () => {
 
     const chip = body.match(/<a[^>]*href="\/weather\?place=5"[^>]*>/)?.[0] ?? "";
     expect(chip).toContain('aria-current="page"');
+  });
+});
+
+describe("換城市不跳回頁面最上面（使用者要的）", () => {
+  const placeLinks = (body: string) => [...body.matchAll(/<a[^>]*href="\/weather\?place=[^"]*"[^>]*>/g)].map((match) => match[0]);
+
+  it("全臺地圖的縣市與外島小框、我的城市、回到首頁的縣市都留在原本捲到的位置", async () => {
+    cached.cachedPlaces.mockResolvedValue([TOKYO]);
+    const links = placeLinks(await html("臺中市"));
+
+    expect(links.length).toBeGreaterThan(22);
+    for (const link of links) expect(link).toContain('data-scroll="false"');
+  });
+
+  it("國外地圖的釘子與回到全臺也一樣", async () => {
+    cached.cachedPlaces.mockResolvedValue([TOKYO, SEOUL]);
+    const links = placeLinks(await html("7"));
+
+    expect(links.some((link) => link.includes('aria-label="首爾'))).toBe(true);
+    expect(links.filter((link) => link.includes('href="/weather?place=home"')).length).toBeGreaterThanOrEqual(2);
+    for (const link of links) expect(link).toContain('data-scroll="false"');
   });
 });
 
