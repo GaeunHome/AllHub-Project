@@ -300,12 +300,13 @@
   grid-area: actions;
 }
 /* 手機上收盤前面寫出標籤 寬螢幕有表頭 只留給報讀器 按鈕那一欄固定寬 每一列的欄才對得齊 */
+/* 名稱那欄 2.2 份 1024 寬時國泰永續高股息這類七個字的名稱才不會斷成兩行 數字欄還放得下 */
 @media (width >= 64rem) {
   .fin-holding-label {
     @apply sr-only;
   }
   .fin-holding {
-    grid-template-columns: minmax(0, 1.6fr) repeat(5, minmax(0, 1fr)) 10rem;
+    grid-template-columns: minmax(0, 2.2fr) repeat(5, minmax(0, 1fr)) 10rem;
     grid-template-areas: none;
   }
   .fin-holding > * {
@@ -431,6 +432,57 @@
   .fin-rec-extra {
     grid-area: 2 / 2 / auto / -1;
   }
+}
+
+/* 投資頁的持股配置 上面一條分 ETF 與個股 兩段之間 2px 的縫 */
+.fin-split {
+  display: flex;
+  height: 0.625rem;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: var(--surface-sunken);
+}
+/* 單一個股超過四成的提醒 跟逾期一樣是橙色 */
+.fin-alert {
+  @apply flex items-center gap-2 rounded px-2.5 py-2 text-sm font-semibold;
+  color: var(--fin-warn);
+  background-color: var(--fin-warn-soft);
+}
+
+/* 每月回顧的四格 格子之間的細線是外框的底色 */
+.fin-figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background-color: var(--line);
+}
+.fin-figs > div {
+  @apply flex min-w-0 flex-col gap-0.5 px-3 py-2;
+  background-color: var(--surface);
+}
+.fin-figs dt {
+  @apply text-xs font-medium;
+  color: var(--ink-soft);
+}
+.fin-figs dd {
+  @apply text-lg font-semibold;
+}
+.fin-figs dd + dd {
+  @apply flex flex-wrap gap-x-2.5 text-xs font-medium;
+  color: var(--ink-soft);
+}
+/* 買賣明細一筆一列 日期 買賣與名稱 金額一行 股數與賣出的已實現損益在下面 */
+.fin-trade {
+  @apply grid grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-1 py-2.5 text-sm;
+  border-top: 1px solid var(--line);
+}
+.fin-trade-realized {
+  @apply col-span-2 col-start-2 flex justify-between gap-2 rounded px-2 py-1.5 font-semibold;
+  background-color: var(--surface-muted);
 }
 
 /* 資產走勢上有買賣的那天 長條底下一個小記號 買是紅 賣是綠 */

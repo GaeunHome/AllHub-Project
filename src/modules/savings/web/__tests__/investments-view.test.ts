@@ -63,6 +63,24 @@ describe("投資頁", () => {
     expect(view.brokerages[0]).toMatchObject({ priced: false, value: 39000 });
   });
 
+  it("持股配置：只合起來啟用中的證券帳戶的持股，市值跟持股表同一套（停用帳戶裡沒有股價的 2330 不算）", () => {
+    // 25,347 ÷ 44,847 是 56.5% 19,500 是 43.5% 都是 00 開頭的 ETF
+    expect(investmentsView(SOURCES).allocation).toEqual({
+      priced: true,
+      total: 44847,
+      groups: [{ kind: "etf", value: 44847, percent: 100 }],
+      rows: [
+        { symbol: "006208", name: "富邦台灣50", kind: "etf", value: 25347, percent: 56.5, concentrated: false },
+        { symbol: "0050", name: "元大台灣50", kind: "etf", value: 19500, percent: 43.5, concentrated: false },
+      ],
+    });
+  });
+
+  it("持股配置：股價讀不到時不算比例；沒有持股時是 null（整張不畫）", () => {
+    expect(investmentsView({ ...SOURCES, quotes: null }).allocation).toEqual({ priced: false });
+    expect(investmentsView({ ...SOURCES, holdings: [] }).allocation).toBeNull();
+  });
+
   it("停用的證券帳戶不在這頁（在帳戶頁的已停用），只算有幾個", () => {
     expect(investmentsView(SOURCES).pausedCount).toBe(1);
   });

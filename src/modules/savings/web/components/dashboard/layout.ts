@@ -20,6 +20,19 @@ export const OVERVIEW_HOLDINGS = "flex min-w-0 flex-col gap-3 lg:col-start-1 lg:
 /** 資產走勢與本月收支 lg 在左欄下面 xl 在最左欄 */
 export const OVERVIEW_CHARTS = "flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-2 xl:col-start-1 xl:row-start-1";
 
+/**
+ * 站長通過的投資頁樣稿 2xl 右邊多一欄放持股配置與每月回顧 第二列撐滿 定期定額才緊接在持股下面
+ * 文件順序是持股 配置與回顧 定期定額 也是手機的順序 寬螢幕由各欄自己的 col-start 放回原位
+ */
+export const INVESTMENTS_COLUMNS = "grid gap-8 2xl:grid-cols-[minmax(0,1fr)_25rem] 2xl:grid-rows-[auto_1fr] 2xl:items-start";
+
+export const INVESTMENTS_HOLDINGS = "min-w-0 2xl:col-start-1 2xl:row-start-1";
+
+/** 1280 到 1535 放右欄時持股與定期定額的名稱被擠成好幾行 所以 2xl 才疊在右欄 之前兩張並排在持股下面 */
+export const INVESTMENTS_SIDE = "grid min-w-0 gap-8 md:grid-cols-2 md:items-start 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1 2xl:grid-cols-1";
+
+export const INVESTMENTS_REGULAR = "min-w-0 2xl:col-start-1 2xl:row-start-2";
+
 /** 一個東西一張卡 同一列等寬等高 寬螢幕多排幾張 帳戶 持股 每月固定與分類共用 */
 export const CARD_GRID = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 

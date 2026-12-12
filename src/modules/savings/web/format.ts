@@ -23,6 +23,9 @@ export function formatSignedPercent(percent: number): string {
   return percent > 0 ? `+${fixed}%` : `${fixed}%`;
 }
 
+/** 佔多少 到小數一位 例如 43.5% 整數也寫 21.0% 一欄才對得齊 */
+export const shareText = (percent: number) => `${percent.toFixed(1)}%`;
+
 export const formatShares = (shares: number) => `${formatNumber(shares)} 股`;
 
 /** 股價存成整數的分 例如 $258.70 */

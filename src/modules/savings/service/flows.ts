@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, min, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { savingsAccounts, savingsHoldings, savingsTransactions } from "../data/schema";
 import type { DateKey } from "../lib/dates";
 import type { CategoryKind, TransactionKind } from "../lib/kinds";
 import type { AccountDayFlow, AccountMonthFlow, CategoryMonthTotal } from "../lib/ledger";
 import { dateToMonth, type MonthKey } from "../lib/month";
+import type { TradeRecord } from "../lib/review";
 
 // 紀錄的彙總 餘額 資產走勢 信用卡帳單與統計都從這裡讀 算不算進餘額只定義在 countsInBalance
 
@@ -103,6 +104,21 @@ export async function tradeDays(userId: string, since: DateKey): Promise<TradeDa
     .where(and(eq(t.userId, userId), isNotNull(t.shares), gte(t.date, since)))
     .orderBy(asc(t.date), asc(t.id));
   return rows.flatMap((row) => (row.shares === null ? [] : [{ date: row.date, symbol: row.symbol, shares: row.shares }]));
+}
+
+/**
+ * 投資頁每月回顧的買賣 照成交日新的在前 since 當天也算
+ * 持股刪掉後紀錄留著 代號與名稱是 null 賣出的已實現損益才不會不見
+ */
+export async function tradeRecords(userId: string, since: DateKey): Promise<TradeRecord[]> {
+  const h = savingsHoldings;
+  const rows = await db()
+    .select({ id: t.id, date: t.date, symbol: h.symbol, name: h.name, shares: t.shares, amount: t.amount, costChange: t.costChange })
+    .from(t)
+    .leftJoin(h, and(eq(h.id, t.holdingId), eq(h.userId, userId)))
+    .where(and(eq(t.userId, userId), isNotNull(t.shares), isNotNull(t.costChange), gte(t.date, since)))
+    .orderBy(desc(t.date), desc(t.id));
+  return rows.flatMap(({ shares, costChange, ...row }) => (shares === null || costChange === null ? [] : [{ ...row, shares, costChange }]));
 }
 
 /** 最早有紀錄的月份 紀錄頁的月份選單用 開始記帳以前補記的也算 沒有紀錄是 null */
