@@ -1,4 +1,4 @@
-import { dueText, formatSlashDate } from "../lib/dates";
+import { dueText, formatSlashDate, type DateKey } from "../lib/dates";
 import type { TransactionKind } from "../lib/kinds";
 import { formatNumber, formatSignedTwd, formatTwd } from "../lib/money";
 import { formatMonth, formatMonthShort, type MonthKey } from "../lib/month";
@@ -45,7 +45,7 @@ export const overdueBadge = (daysLeft: number) => ({ label: dueText(daysLeft), t
 export const pausedName = (name: string, active: boolean | undefined) => (active === false ? `${name}（已停用）` : name);
 
 /**
- * 固定收支那一列金額下面那幾行 要處理的那一期寫日期與還有幾天 其他寫下一期
+ * 投資頁定期定額那一列金額下面那幾行 要處理的那一期寫日期與還有幾天 其他寫下一期
  * 逾期的天數在標籤上不重複 停用的不寫
  */
 export function recurringNext(row: Pick<RecurringRowView, "nextDate" | "due" | "paused">): string[] {
@@ -54,4 +54,17 @@ export function recurringNext(row: Pick<RecurringRowView, "nextDate" | "due" | "
   const { date, status, daysLeft, laterCount } = row.due;
   const day = formatSlashDate(date);
   return [status === "today" ? `${day} 今天到期` : `${day} 到期`, ...(status === "upcoming" ? [dueText(daysLeft)] : []), ...(laterCount > 0 ? [`還有 ${laterCount} 期`] : [])];
+}
+
+/**
+ * 每月固定總表週期那一欄的下一期 到期日與還有幾天寫成一行 按鈕才接得在同一行
+ * 超過半年的日期才寫年份 12 月時才不會每列都寫 逾期的天數在標籤上不重複
+ */
+export function recurringNextLines(row: Pick<RecurringRowView, "nextDate" | "due" | "paused">, today: DateKey): string[] {
+  if (row.paused !== null) return [];
+  if (!row.due) return row.nextDate === null ? [] : [`下一期 ${formatSlashDate(row.nextDate, today)}`];
+  const { date, status, daysLeft, laterCount } = row.due;
+  const day = formatSlashDate(date, today);
+  const main = status === "today" ? `${day} 今天到期` : status === "upcoming" ? `${day} 到期 ${dueText(daysLeft)}` : `${day} 到期`;
+  return [main, ...(laterCount > 0 ? [`還有 ${laterCount} 期`] : [])];
 }

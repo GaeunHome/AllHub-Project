@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accountRow, ruleRow } from "../../dev/fixtures";
 import type { AccountBalance } from "../../lib/ledger";
 import type { PendingRuleRow } from "../../lib/pending";
-import { recurringNext } from "../format";
+import { recurringNext, recurringNextLines } from "../format";
 import { recurringPageView, whenText, type RecurringSources } from "../recurring-view";
 
 // 今天是 2026-10-16 星期五 人事總處 2026 年辦公日曆表 10/9 週五放假 10/10 週六
@@ -112,8 +112,39 @@ describe("訂閱有自己一區", () => {
     expect(others.map((row) => row.id)).toEqual([44]);
   });
 
+  // 總表選了訂閱時最下面的每月合計就是訂閱平均每月花多少
   it("平均每月＝月繳加上年繳除以 12，停用的不算：390 + 1,200 / 12 = 490", () => {
-    expect(withSubscriptions().subscriptionMonthly).toBe(490);
+    expect(withSubscriptions().totals.subscription.expense).toBe(490);
+  });
+});
+
+describe("總表最下面的每月合計跟著篩選", () => {
+  const { totals } = recurringPageView({
+    ...SOURCES,
+    rules: [
+      ...SOURCES.rules,
+      rule(41, { name: "Netflix", amount: 390, subscription: true, mode: "auto" }),
+      rule(42, { name: "iCloud", amount: 1490, intervalMonths: 12, startMonth: "2027-03-01", subscription: true, mode: "auto" }),
+      rule(43, { name: "停用的訂閱", amount: 500, subscription: true, active: false }),
+      rule(45, { kind: "income", name: "房租收入", categoryId: 21, amount: 6000, intervalMonths: 3, startMonth: "2026-09-01" }),
+    ],
+  });
+
+  it("薪水只有收入、定期定額只有扣款、訂閱只有支出（年繳照每月平均，停用的不算）", () => {
+    expect(totals.salary).toEqual({ income: 52000, expense: 0, regularBuy: 0 });
+    expect(totals["regular-buy"]).toEqual({ income: 0, expense: 0, regularBuy: 5000 });
+    // 390 加 1490 除以 12 約 514.17
+    expect(totals.subscription).toEqual({ income: 0, expense: 514, regularBuy: 0 });
+  });
+
+  it("其他：收入與支出分開加總，停用的、用到停用帳戶的與一般轉帳不算", () => {
+    // 收入是每季 6000 除以 3 支出是房租 15000 加電費 1200 除以 2 加 390 加手機 599 健身房停用 轉到舊帳戶的不算
+    expect(totals.other).toEqual({ income: 2000, expense: 16589, regularBuy: 0 });
+  });
+
+  it("全部：跟最上面一排的收入、支出與定期定額一樣", () => {
+    // 支出是其他的 16589 加上訂閱 390 與 1490 除以 12 約 17103.17
+    expect(totals.all).toEqual({ income: 54000, expense: 17103, regularBuy: 5000 });
   });
 });
 
@@ -232,5 +263,23 @@ describe("recurringNext：金額下面那幾行（要處理的那一期或下一
   it("還不用處理的寫下一期；停用的不寫", () => {
     expect(nextOf(33)).toEqual(["下一期 11/20"]);
     expect(nextOf(35)).toEqual([]);
+  });
+});
+
+// 站長看了樣稿 B 的實作 覺得到期日 還有幾天與按鈕三行太長 年繳的下一期看不出是哪一年
+describe("recurringNextLines：總表週期那一欄的下一期", () => {
+  const linesOf = (id: number) => recurringNextLines(view().others.find((item) => item.id === id)!, TODAY);
+
+  it("要處理的那一期：日期與還有幾天寫成一行；之後還有的另外一行", () => {
+    expect(linesOf(32)).toEqual(["10/20 到期 還有 4 天"]);
+    expect(linesOf(37)).toEqual(["9/1 到期", "還有 1 期"]);
+  });
+
+  it("還不用處理的寫下一期，超過半年的才寫年份；停用的不寫", () => {
+    expect(linesOf(33)).toEqual(["下一期 11/20"]);
+    // 10/16 看隔年 3/18 是 153 天後 6/1 是 228 天後
+    expect(recurringNextLines({ paused: null, nextDate: "2027-03-18", due: null }, TODAY)).toEqual(["下一期 3/18"]);
+    expect(recurringNextLines({ paused: null, nextDate: "2027-06-01", due: null }, TODAY)).toEqual(["下一期 2027/6/1"]);
+    expect(linesOf(35)).toEqual([]);
   });
 });

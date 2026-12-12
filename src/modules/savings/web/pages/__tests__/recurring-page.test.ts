@@ -7,18 +7,14 @@ import { accountRow, ruleRow } from "../../../dev/fixtures";
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/savings/recurring" }));
 vi.mock("../../../service/cached", { spy: true });
-// 三區換成只記下收到什麼的替身 這裡只看頁面讀了誰的資料與網址參數
-vi.mock("../../components/recurring/salary-section", () => ({ SalarySection: vi.fn(() => null) }));
-vi.mock("../../components/recurring/regular-buy-list", () => ({ RegularBuyList: vi.fn(() => null) }));
-vi.mock("../../components/recurring/other-recurring-list", () => ({ OtherRecurringList: vi.fn(() => null) }));
+// 總表換成只記下收到什麼的替身 這裡只看頁面讀了誰的資料與網址參數
+vi.mock("../../components/recurring/recurring-table", () => ({ RecurringTable: vi.fn(() => null) }));
 
 // 固定在台北時間 2026-10-16 中午
 vi.useFakeTimers({ now: new Date("2026-10-16T04:00:00Z"), toFake: ["Date"] });
 
 const cached = mocksOf(await import("../../../service/cached"), "cachedAccounts", "cachedAccountFlows", "cachedRecurring", "cachedCategories", "cachedHoldings", "cachedQuotes");
-const { SalarySection } = await import("../../components/recurring/salary-section");
-const { RegularBuyList } = await import("../../components/recurring/regular-buy-list");
-const { OtherRecurringList } = await import("../../components/recurring/other-recurring-list");
+const { RecurringTable } = await import("../../components/recurring/recurring-table");
 const { RecurringSection } = await import("../recurring-page");
 
 const CREATED = new Date("2026-08-01T02:00:00Z");
@@ -28,7 +24,8 @@ const RULES = [rule(30, { kind: "income", name: "薪水", allocate: true, dayOfM
 const HOLDINGS = [{ id: 50, userId: "u", accountId: 6, symbol: "006208", name: "富邦台灣50", shares: 238, cost: 24000, sortOrder: 0, createdAt: CREATED }];
 
 const visit = async (search: Record<string, string | string[] | undefined> = {}) => markup(await RecurringSection({ searchParams: Promise.resolve(search) }));
-const propsOf = (component: unknown) => vi.mocked(component as (props: Record<string, unknown>) => null).mock.calls[0][0];
+const tableProps = () => vi.mocked(RecurringTable as unknown as (props: Record<string, unknown>) => null).mock.calls[0][0];
+const tableView = () => tableProps().view as Record<"salaries" | "regularBuys" | "subscriptions" | "others", { id: number }[]>;
 
 beforeEach(() => {
   requireSession.mockReset();
@@ -38,7 +35,7 @@ beforeEach(() => {
   cached.cachedCategories.mockReset().mockResolvedValue([]);
   cached.cachedHoldings.mockReset().mockResolvedValue(HOLDINGS);
   cached.cachedQuotes.mockReset().mockResolvedValue([]);
-  for (const component of [SalarySection, RegularBuyList, OtherRecurringList]) vi.mocked(component).mockClear();
+  vi.mocked(RecurringTable).mockClear();
 });
 
 describe("每月固定頁", () => {
@@ -50,12 +47,15 @@ describe("每月固定頁", () => {
     for (const read of ["cachedAccounts", "cachedAccountFlows", "cachedRecurring", "cachedCategories", "cachedHoldings"] as const) expect(cached[read].mock.calls[0]?.[0]).toBe(OTHER_SESSION.id);
   });
 
-  it("薪水、定期定額、其他固定收支各一區", async () => {
+  // 站長選的樣稿 B 不再一種一張卡
+  it("薪水、定期定額、訂閱、其他固定收支都交給同一張總表", async () => {
     await visit();
 
-    expect((propsOf(SalarySection).items as { id: number }[]).map((item) => item.id)).toEqual([30]);
-    expect(propsOf(RegularBuyList).items).toEqual([]);
-    expect((propsOf(OtherRecurringList).items as { id: number }[]).map((item) => item.id)).toEqual([32]);
+    const view = tableView();
+    expect(view.salaries.map((item) => item.id)).toEqual([30]);
+    expect(view.regularBuys).toEqual([]);
+    expect(view.subscriptions).toEqual([]);
+    expect(view.others.map((item) => item.id)).toEqual([32]);
   });
 
   // 站長要的 訂閱那一格寫明含在固定支出裡 不用相加
@@ -80,16 +80,18 @@ describe("每月固定頁", () => {
     expect(cached.cachedQuotes).toHaveBeenCalledWith(["006208"]);
   });
 
+  // 新增鈕跟著篩選 先篩好那一種 新增鈕才在畫面上 關掉視窗後焦點回得去
   it.each([
-    [{ add: "salary" }, [true, false, false]],
-    [{ add: "regular-buy" }, [false, true, false]],
-    [{ add: "other" }, [false, false, true]],
-    [{ add: "account" }, [false, false, false]],
-    [{ add: ["salary", "other"] }, [false, false, false]],
-  ])("網址 %j（總覽的開始設定連過來）_打開哪一區的新增：%j", async (search, opens) => {
+    [{ add: "salary" }, "salary"],
+    [{ add: "regular-buy" }, "regular-buy"],
+    [{ add: "subscription" }, "subscription"],
+    [{ add: "other" }, "other"],
+    [{ add: "account" }, null],
+    [{ add: ["salary", "other"] }, null],
+  ])("網址 %j（總覽的開始設定連過來）_先篩好那一種並打開它的新增：%s", async (search, preset) => {
     await visit(search);
 
-    expect([propsOf(SalarySection).openAdd, propsOf(RegularBuyList).openAdd, propsOf(OtherRecurringList).openAdd]).toEqual(opens);
+    expect(tableProps()).toMatchObject({ openAdd: preset, initialFilter: preset ?? "all" });
   });
 
   it.each([
@@ -100,8 +102,7 @@ describe("每月固定頁", () => {
   ])("網址 %j（這個月要做的事的修改連過來）_只打開自己的那一條：%s", async (search, openEditId) => {
     await visit(search);
 
-    expect(propsOf(OtherRecurringList).openEditId).toBe(openEditId);
-    expect(propsOf(SalarySection).openEditId).toBe(openEditId);
+    expect(tableProps()).toMatchObject({ openEditId, initialFilter: "all" });
   });
 
   it("別人的固定收支 id_讀的是登入者自己的清單，不在裡面就不打開", async () => {
@@ -110,7 +111,7 @@ describe("每月固定頁", () => {
 
     await visit({ edit: "32" });
 
-    expect(propsOf(OtherRecurringList).openEditId).toBeNull();
+    expect(tableProps().openEditId).toBeNull();
   });
 
   it("還沒有帳戶_說明並連到新增銀行帳戶", async () => {
@@ -119,6 +120,6 @@ describe("每月固定頁", () => {
     const markup = await visit();
 
     expect(markup).toContain('href="/savings/accounts?add=deposit"');
-    expect(SalarySection).not.toHaveBeenCalled();
+    expect(RecurringTable).not.toHaveBeenCalled();
   });
 });

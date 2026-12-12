@@ -328,6 +328,111 @@
   }
 }
 
+/* 每月固定的總表 每一列自己是一個 grid 跟表頭用同一組欄寬 欄位才對得齊 */
+/* 手機上名稱 金額 開關與 ⋮ 一行 帳戶與週期一行 到期的按鈕再一行 圖示讓位給名稱 */
+.fin-rec-row {
+  @apply grid items-center gap-x-2 gap-y-2 py-3;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.fin-rec-head,
+.fin-rec-icon {
+  display: none;
+}
+.fin-rec-name {
+  @apply flex min-w-0 flex-col items-start gap-0.5;
+  grid-area: 1 / 1;
+}
+.fin-rec-amount {
+  @apply flex flex-col items-end gap-0.5 text-right whitespace-nowrap;
+  grid-area: 1 / 2;
+}
+.fin-rec-switch {
+  grid-area: 1 / 3;
+}
+.fin-rec-more {
+  grid-area: 1 / 4;
+}
+.fin-rec-meta {
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm;
+  grid-column: 1 / -1;
+}
+.fin-rec-when {
+  display: contents;
+}
+/* 到期時那一期的日期與按鈕排成一行 放不下才換行 */
+.fin-rec-due {
+  @apply flex basis-full flex-wrap items-center gap-x-2 gap-y-1;
+}
+.fin-rec-extra {
+  grid-column: 1 / -1;
+}
+@media (width >= 40rem) {
+  .fin-rec-row {
+    @apply gap-x-3;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .fin-rec-icon {
+    display: block;
+    grid-area: 1 / 1;
+  }
+  .fin-rec-name {
+    grid-area: 1 / 2;
+  }
+  .fin-rec-amount {
+    grid-area: 1 / 3;
+  }
+  .fin-rec-switch {
+    grid-area: 1 / 4;
+  }
+  .fin-rec-more {
+    grid-area: 1 / 5;
+  }
+  .fin-rec-meta,
+  .fin-rec-extra {
+    grid-column: 2 / -1;
+  }
+}
+/* 寬螢幕一欄一件事 只有名稱與帳戶會伸縮 到期的按鈕在週期那一欄裡 不另外留一欄 */
+/* 開關與 ⋮ 的欄固定寬 觸控裝置放大到 44px 也放得下 表頭沒有它們也對得齊 */
+@media (width >= 64rem) {
+  .fin-rec-row,
+  .fin-rec-head {
+    @apply gap-x-4;
+    grid-template-columns: 2rem minmax(0, 1.4fr) minmax(0, 1fr) 15rem 8.5rem 2.75rem 2.75rem;
+  }
+  .fin-rec-head {
+    @apply grid py-2 text-xs font-semibold;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink-soft);
+  }
+  .fin-rec-meta {
+    display: contents;
+  }
+  .fin-rec-account {
+    grid-area: 1 / 3;
+  }
+  .fin-rec-when {
+    @apply flex flex-col items-start gap-0.5 text-sm;
+    grid-area: 1 / 4;
+  }
+  .fin-rec-due {
+    @apply basis-auto;
+  }
+  .fin-rec-amount {
+    grid-area: 1 / 5;
+  }
+  .fin-rec-switch {
+    grid-area: 1 / 6;
+  }
+  .fin-rec-more {
+    grid-area: 1 / 7;
+    justify-self: end;
+  }
+  .fin-rec-extra {
+    grid-area: 2 / 2 / auto / -1;
+  }
+}
+
 /* 資產走勢上有買賣的那天 長條底下一個小記號 買是紅 賣是綠 */
 .fin-trade-mark {
   position: absolute;
