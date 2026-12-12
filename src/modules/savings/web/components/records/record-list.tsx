@@ -4,7 +4,6 @@ import { useRef, useState, type ChangeEvent, type ReactNode, type RefObject } fr
 import { Fact, FactList } from "@/core/ui/fact-list";
 import { FOCUS_FRAME } from "@/core/ui/focus-frame";
 import { CardHeader } from "@/core/ui/page-header";
-import { formatDay } from "../../../lib/dates";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS, CATEGORY_KINDS, CATEGORY_KIND_LABELS, TRANSACTION_KINDS, TRANSACTION_KIND_LABELS } from "../../../lib/kinds";
 import { UNCATEGORIZED_KEY, type MonthTotals } from "../../../lib/ledger";
 import { formatTwd } from "../../../lib/money";
@@ -14,7 +13,6 @@ import { pausedName } from "../../format";
 import { NO_FILTERS, filterRecords, groupByDate, hasFilters, recordTotals, type RecordFilters, type RecordItem } from "../../record-filter";
 import { ExpenseList } from "../dashboard/expense-list";
 import type { AccountChoice, CategoryOption } from "../forms/options";
-import { ListGroup } from "../row-controls";
 import { RecordRow } from "./record-row";
 
 type RecordListProps = {
@@ -24,7 +22,7 @@ type RecordListProps = {
   today: string;
   /** 工具列最前面的月份切換 由伺服器算好連結 */
   monthSwitcher: ReactNode;
-  /** 沒有紀錄時的說明與側欄的標題 例如本月或 9 月 */
+  /** 沒有紀錄時的說明 表格與側欄的標題 例如本月或 9 月 */
   monthLabel: string;
   /** 側欄寫這個月的合計與各分類的支出 不跟著篩選 */
   month?: { totals: MonthTotals; expenses: ExpenseRow[] };
@@ -78,24 +76,41 @@ export function RecordList({ records, accounts, categories, today, monthSwitcher
           ) : shown.length === 0 ? (
             <p className="text-ink">沒有符合篩選條件的紀錄。</p>
           ) : (
-            <div className="card divide-y divide-line overflow-hidden p-0">
-              {groupByDate(shown).map((group) => (
-                <ListGroup
-                  key={group.date}
-                  id={`savings-day-${group.date}`}
-                  as="h2"
-                  title={
-                    <span className="flex items-center gap-2">
-                      {formatDay(group.date)}
-                      {group.date === today && <span className="font-normal">今天</span>}
-                    </span>
-                  }
-                >
-                  {group.records.map((record) => (
-                    <RecordRow key={record.id} record={record} accounts={accounts} categories={categories} today={today} />
-                  ))}
-                </ListGroup>
-              ))}
+            // clip 不是捲動容器 表頭才停得住 圓角照樣裁掉
+            <div className="card overflow-clip p-0">
+              <table className="fin-records">
+                <caption className="sr-only">{monthLabel}的紀錄</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="fin-records-date">
+                      <span className="max-md:sr-only">日期</span>
+                    </th>
+                    <th scope="col" className="fin-records-category">
+                      <span className="max-md:sr-only">分類</span>
+                    </th>
+                    <th scope="col" className="fin-records-name">
+                      <span className="max-md:sr-only">名稱與備註</span>
+                    </th>
+                    <th scope="col" className="fin-records-account">
+                      <span className="max-md:sr-only">帳戶</span>
+                    </th>
+                    <th scope="col" className="fin-records-amount">
+                      <span className="max-md:sr-only">金額</span>
+                    </th>
+                    <th scope="col" className="fin-records-menu">
+                      <span className="sr-only">選項</span>
+                    </th>
+                  </tr>
+                </thead>
+                {/* 一天一組 日期只寫在第一列 換一天的線深一點 */}
+                {groupByDate(shown).map((group) => (
+                  <tbody key={group.date}>
+                    {group.records.map((record, index) => (
+                      <RecordRow key={record.id} record={record} accounts={accounts} categories={categories} today={today} dayRows={index === 0 ? group.records.length : undefined} />
+                    ))}
+                  </tbody>
+                ))}
+              </table>
             </div>
           )}
         </div>

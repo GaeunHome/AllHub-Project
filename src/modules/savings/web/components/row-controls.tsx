@@ -69,31 +69,6 @@ export function ListRow({ title, detail, amount, badge, muted = false, trigger, 
   );
 }
 
-type ListGroupProps = {
-  id: string;
-  /** 上面沒有區段標題時用 h2 例如紀錄頁的日期 */
-  as?: "h2" | "h3";
-  title: ReactNode;
-  /** 標題列右邊 例如小計 跟列的金額對齊 */
-  aside?: ReactNode;
-  /** 列尾有 ⋮ 時右邊讓出選單的寬度 金額才對得齊 */
-  withMenu?: boolean;
-  children: ReactNode;
-};
-
-/** 卡片清單裡的一組 例如帳戶的存款 紀錄頁的一天 */
-export function ListGroup({ id, as: Heading = "h3", title, aside, withMenu = false, children }: ListGroupProps) {
-  return (
-    <section aria-labelledby={id}>
-      <Heading id={id} className="card-row flex items-center justify-between gap-3 border-b border-line bg-surface-muted py-2 text-sm font-semibold text-ink">
-        {title}
-        {aside && <span className={withMenu ? "pr-9 pointer-coarse:pr-11" : undefined}>{aside}</span>}
-      </Heading>
-      <ul className="divide-y divide-line">{children}</ul>
-    </section>
-  );
-}
-
 /** 選單送出後不會收起 連按幾次就能移好幾格 */
 export function MoveMenuItems({ action, id, isFirst, isLast }: { action: RowAction; id: number; isFirst: boolean; isLast: boolean }) {
   return (

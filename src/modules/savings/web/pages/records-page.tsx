@@ -105,12 +105,16 @@ function RecordsSkeleton() {
         <Skeleton className="h-11 w-full rounded-lg lg:w-96" />
       </div>
       <Skeleton className="h-5 w-56 xl:hidden" />
-      <div className="card divide-y divide-line p-0">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="card-row flex min-h-14 items-center gap-3">
+      {/* 帳本表格 寬螢幕上面一條表頭 一列一筆 手機一列兩行 */}
+      <div className="card divide-y divide-line overflow-clip p-0">
+        <div className="hidden h-8 bg-surface-muted md:block" />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="flex min-h-15 items-center gap-3 px-4 md:min-h-11">
+            <Skeleton className="hidden h-4 w-16 md:block" />
+            <Skeleton className="size-7 shrink-0 rounded-full" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className={`h-4 ${i % 2 === 0 ? "w-1/3" : "w-1/4"}`} />
-              <Skeleton className="h-3.5 w-1/5" />
+              <Skeleton className="h-3.5 w-1/2 md:hidden" />
             </div>
             <Skeleton className="h-5 w-20" />
           </div>
