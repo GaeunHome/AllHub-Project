@@ -1,3 +1,4 @@
+import { holdingAllocation, type HoldingAllocation } from "../lib/allocation";
 import { latestOf, type DateKey } from "../lib/dates";
 import { profitPercentOf, type HoldingLike } from "../lib/holdings";
 import { bySortOrder, type AccountMonthFlow } from "../lib/ledger";
@@ -23,8 +24,8 @@ export type BrokerageView = InvestmentDetail & {
 /** 啟用中的證券帳戶合計 quoteDate 是最新的收盤日 沒有持股時是 null */
 export type InvestmentSummary = { value: number; cost: number; profit: number; profitPercent: number | null; priced: boolean; quoteDate: DateKey | null; accounts: number };
 
-/** 停用的證券帳戶在帳戶頁的已停用裡 這裡只說有幾個 */
-export type InvestmentsView = { summary: InvestmentSummary; brokerages: BrokerageView[]; pausedCount: number };
+/** 停用的證券帳戶在帳戶頁的已停用裡 這裡只說有幾個 allocation 沒有持股時是 null */
+export type InvestmentsView = { summary: InvestmentSummary; brokerages: BrokerageView[]; pausedCount: number; allocation: HoldingAllocation | null };
 
 export type InvestmentsSources = {
   accounts: (OverviewAccount & { label: string | null })[];
@@ -80,5 +81,7 @@ export function investmentsView(sources: InvestmentsSources): InvestmentsView {
     },
     brokerages,
     pausedCount: brokerageAccounts.filter((account) => !account.active).length,
+    // 跟持股表同一份市值 停用的證券帳戶不算 跟總市值一樣
+    allocation: holdingAllocation(brokerages.flatMap((brokerage) => brokerage.holdings)),
   };
 }

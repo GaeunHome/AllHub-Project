@@ -8,7 +8,7 @@ import type { Quote } from "../../lib/quotes";
 import { addHolding, buyHolding, deleteHolding, listHoldings, sellHolding, splitHolding, updateHolding, type BuyFields, type QuoteLookup, type SellFields } from "../holdings";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountDayFlows, accountMonthFlows, pendingSettlements, tradeDays } from "../flows";
+import { accountDayFlows, accountMonthFlows, pendingSettlements, tradeDays, tradeRecords } from "../flows";
 import { deleteTransaction, updateBalance, updateTransaction } from "../transactions";
 
 const getDb = setupTestDb();
@@ -448,6 +448,48 @@ describe("tradeDays（資產走勢上標出買賣的那天）", () => {
       { date: "2026-10-05", symbol: "006208", shares: 19 },
       { date: "2026-10-14", symbol: "006208", shares: -5 },
     ]);
+  });
+});
+
+describe("tradeRecords（投資頁每月回顧的買賣）", () => {
+  it("since 以後自己的買賣照成交日新的在前：買進的成本變化是扣款，賣出是負的移除成本（照均價）；一般轉帳與更早的不列", async () => {
+    const { bank, broker, etf } = await setup();
+
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-09-30" }), NOW);
+    await buyHolding(me, buy(etf.id, bank.id, { date: "2026-10-05" }), NOW);
+    await sellHolding(me, sell(etf.id, bank.id), NOW);
+    await getDb().insert(savingsTransactions).values({ userId: me, kind: "transfer", accountId: bank.id, counterAccountId: broker.id, amount: 100, date: "2026-10-07" });
+
+    // 9/30 與 10/5 各買 19 股 4,916 後是 50 股 12,832 賣 5 股移除 12,832 乘 5 除以 50 是 1,283
+    expect((await tradeRecords(me, "2026-10-01")).map(({ date, symbol, name, shares, amount, costChange }) => ({ date, symbol, name, shares, amount, costChange }))).toEqual([
+      { date: "2026-10-14", symbol: "006208", name: "富邦台50", shares: -5, amount: 1300, costChange: -1283 },
+      { date: "2026-10-05", symbol: "006208", name: "富邦台50", shares: 19, amount: 4916, costChange: 4916 },
+    ]);
+  });
+
+  it("持股刪掉後買賣紀錄留著_照樣列出（代號與名稱是 null），已實現損益才不會不見", async () => {
+    const { bank, etf } = await setup();
+    await buyHolding(me, buy(etf.id, bank.id), NOW);
+    await sellHolding(me, sell(etf.id, bank.id), NOW);
+
+    await deleteHolding(me, etf.id);
+
+    expect((await tradeRecords(me, "2026-10-01")).map((row) => [row.symbol, row.name, row.shares])).toEqual([
+      [null, null, -5],
+      [null, null, 19],
+    ]);
+  });
+
+  it("別人的買賣不會出現（IDOR）", async () => {
+    const { bank, etf } = await setup();
+    const theirBank = await insertAccount({ name: "別人的台銀", userId: other });
+    const theirBroker = await insertAccount({ name: "別人的證券", kind: "investment", userId: other });
+    const theirs = await insertHolding({ userId: other, accountId: theirBroker.id, symbol: "2330", name: "台積電" });
+    await buyHolding(me, buy(etf.id, bank.id), NOW);
+    await buyHolding(other, buy(theirs.id, theirBank.id, { date: "2026-10-06" }), NOW);
+
+    expect((await tradeRecords(me, "2026-10-01")).map((row) => row.symbol)).toEqual(["006208"]);
+    expect((await tradeRecords(other, "2026-10-01")).map((row) => row.symbol)).toEqual(["2330"]);
   });
 });
 

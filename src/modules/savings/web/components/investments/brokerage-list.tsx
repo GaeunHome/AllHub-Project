@@ -12,7 +12,7 @@ import { Illustration } from "../illustration";
 import { BrokerageCard } from "./brokerage-card";
 
 type BrokerageListProps = {
-  view: InvestmentsView;
+  view: Pick<InvestmentsView, "brokerages" | "pausedCount">;
   depositAccounts: AccountOption[];
   payFromAccounts: { id: number; name: string; active: boolean }[];
   today: DateKey;

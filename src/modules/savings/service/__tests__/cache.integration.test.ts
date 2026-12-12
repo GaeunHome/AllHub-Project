@@ -17,6 +17,7 @@ import {
   cachedQuotes,
   cachedRecurring,
   cachedRecurringRecords,
+  cachedTradeRecords,
 } from "../cached";
 
 let testDb: TestDb;
@@ -131,6 +132,13 @@ describe("理財的快取讀取：標上讀到的資料表、用 db 效期", () 
     expect(cacheLife).toHaveBeenCalledWith("db");
   });
 
+  it("cachedTradeRecords_投資頁每月回顧的買賣，代號與名稱是 join 的：savings:transactions 與 savings:holdings", async () => {
+    await addCardAndHolding();
+    expect((await cachedTradeRecords(me, "2026-10-01")).map((t) => [t.date, t.symbol, t.shares, t.amount, t.costChange])).toEqual([["2026-10-05", "006208", 19, 4916, 4916]]);
+    expect(tagged()).toEqual(["savings:holdings", "savings:transactions"]);
+    expect(cacheLife).toHaveBeenCalledWith("db");
+  });
+
   it("cachedCardFlows_只有信用卡、since 當天以後的每日流量（轉入算在信用卡上）：查詢時看帳戶是不是信用卡，所以也標 savings:accounts", async () => {
     await addCardAndHolding();
     expect(await cachedCardFlows(me, "2026-08-06")).toEqual([
@@ -219,5 +227,6 @@ describe("依使用者的快取：使用者 id 是參數，別人讀到的是自
     expect(await cachedCardFlows(other, "2026-01-01")).toEqual([]);
     expect(await cachedCardBills(other)).toEqual([]);
     expect(await cachedRecurringRecords(other, "2026-01-01")).toEqual([]);
+    expect(await cachedTradeRecords(other, "2026-01-01")).toEqual([]);
   });
 });
