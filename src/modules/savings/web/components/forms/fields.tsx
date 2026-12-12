@@ -175,28 +175,36 @@ export function NoteField({ defaultValue, placeholder = "例如：午餐、高�
 /** kind 與扣款帳戶給繳卡費的連動用 選單本身只看名稱與停用 */
 export type SelectableAccount = ChoiceAccount & { name: string; active?: boolean };
 
-type AccountSelectProps = { name: string; label: string; accounts: readonly SelectableAccount[] } & (
-  | { value: number | undefined; onChange: (id: number) => void }
-  | { defaultValue: number | undefined }
-);
+type AccountSelectProps = {
+  name: string;
+  label: string;
+  accounts: readonly SelectableAccount[];
+  /** 標籤與選單之間的控制項 例如記一筆先選銀行帳戶或信用卡 */
+  above?: ReactNode;
+} & ({ value: number | undefined; onChange: (id: number) => void } | { defaultValue: number | undefined });
 
 /**
  * 轉帳要即時避開同一個帳戶時給 onChange 改成受控
  * 停用的只在修改舊紀錄時出現 要標出來
  */
-export function AccountSelect({ name, label, accounts, ...state }: AccountSelectProps) {
+export function AccountSelect({ name, label, accounts, above, ...state }: AccountSelectProps) {
+  const id = useId();
   const controlled = "onChange" in state ? { value: state.value ?? "", onChange: (event: ChangeEvent<HTMLSelectElement>) => state.onChange(Number(event.target.value)) } : { defaultValue: state.defaultValue };
+  // 中間有按鈕時不能用 label 包住 它會對到第一顆按鈕 改用 htmlFor
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      <select name={name} required {...controlled} className="input">
+    <div className="field">
+      <label htmlFor={id} className="field-label">
+        {label}
+      </label>
+      {above}
+      <select id={id} name={name} required {...controlled} className="input">
         {accounts.map((account) => (
           <option key={account.id} value={account.id}>
             {pausedName(account.name, account.active)}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
 

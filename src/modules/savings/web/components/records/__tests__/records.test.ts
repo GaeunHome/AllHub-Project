@@ -1,6 +1,6 @@
 import { Fragment, createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fieldNames, markup as render, textOf } from "@/dev/test-helpers";
+import { fieldNames, markup as render, selectedOption, selectOf, textOf } from "@/dev/test-helpers";
 import type { RecordItem } from "../../../record-filter";
 
 // 視窗與選單關著時不算繪內容 換成直接算繪才看得到修改的表單與刪除鈕
@@ -101,6 +101,13 @@ describe("紀錄的一列", () => {
   it("修改舊紀錄：選項只多列它自己停用了的帳戶，其他停用的不列", () => {
     expect(row(record({ accountId: 9, accountName: "舊帳戶" }))).toContain("舊帳戶（已停用）");
     expect(row(LUNCH)).not.toContain("舊帳戶");
+  });
+
+  it("修改舊紀錄：記在證券帳戶的支出照樣選得到原本的帳戶；一般的支出不列證券帳戶（收支只有銀行帳戶與信用卡）", () => {
+    const options = (markup: string) => [...selectOf(markup, "accountId").matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+
+    expect(selectedOption(row(record({ accountId: 4, accountName: "臺銀證券" })), "accountId")).toBe("臺銀證券");
+    expect(options(row(LUNCH))).toEqual(["國泰", "郵局"]);
   });
 
   it("調整：不能修改（整列不是按鈕），選單裡說明可以刪除後再更新一次", () => {
