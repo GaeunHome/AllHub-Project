@@ -1,6 +1,7 @@
 import { Fragment, createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fieldNames, markup as render, selectedOption, selectOf, textOf } from "@/dev/test-helpers";
+import { stylesheetRules } from "@/dev/stylesheet";
+import { escapeRegExp, fieldNames, markup as render, selectedOption, selectOf, textOf } from "@/dev/test-helpers";
 import type { RecordItem } from "../../../record-filter";
 
 // 視窗與選單關著時不算繪內容 換成直接算繪才看得到修改的表單與刪除鈕
@@ -60,9 +61,14 @@ const TRANSFER = record({ kind: "transfer", counterAccountId: 2, counterAccountN
 const ADJUST = record({ kind: "adjust", accountId: 2, accountName: "郵局", categoryId: null, categoryName: null, amount: -350, date: "2026-10-03", note: null });
 const BUY = record({ id: 80, kind: "transfer", counterAccountId: 4, counterAccountName: "臺銀證券", categoryId: null, categoryName: null, amount: 1000, date: "2026-10-08", note: "買進 006208 8 股", shares: 8, holdingSymbol: "006208", recurring: true, recurringName: "006208 定期定額" });
 
-const row = (item: RecordItem) => render(createElement("ul", null, createElement(RecordRow, { record: item, accounts: ACCOUNTS, categories: CATEGORIES, today: TODAY })));
-/** 整列是打開修改視窗的按鈕 報讀器先念修改 */
+/** 表格裡的一列 dayRows 有給時是那一天的第一列 */
+const row = (item: RecordItem, dayRows?: number) => render(createElement("table", null, createElement("tbody", null, createElement(RecordRow, { record: item, accounts: ACCOUNTS, categories: CATEGORIES, today: TODAY, dayRows }))));
+/** 名稱那一格是打開修改視窗的按鈕 報讀器先念修改 */
 const rowButton = (markup: string) => markup.match(/<button[^>]*aria-haspopup="dialog"[^>]*>((?:(?!<\/button>)[\s\S])*)<\/button>/)?.[1];
+/** 一列照欄的順序每一格的字 最後一格是 ⋮ 不比 */
+const cellsOf = (markup: string) => [...markup.matchAll(/<(td|th)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2], { spaced: true }).trim()).slice(0, -1);
+/** 寫著這個金額的每一處的 class 寬螢幕是金額那一格 手機寫在名稱右邊 */
+const amountClasses = (markup: string, amount: string) => [...markup.matchAll(new RegExp(`<(?:td|span) class="([^"]*)">${escapeRegExp(amount)}</(?:td|span)>`, "g"))].map((m) => m[1]);
 const hiddenValue = (markup: string, name: string) => markup.match(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)"`))?.[1];
 /** 選單裡的刪除鈕 也就是 ActionButton 收到的 props */
 const deleteButton = () => vi.mocked(ActionButton).mock.calls.find(([props]) => String(props.className).includes("menu-item-danger"))![0];
@@ -75,20 +81,52 @@ beforeEach(() => {
 });
 
 describe("紀錄的一列", () => {
-  it("點一列就是修改：名稱、帳戶、備註、帶 - 的金額各自分開都在按鈕裡，報讀器先念「修改」", () => {
-    expect(textOf(rowButton(row(LUNCH)) ?? "", { spaced: true }).trim()).toBe("修改： 餐飲 國泰 午餐 -$120");
+  it("一列照欄各一格：分類（圖示加名稱）、名稱與備註、帳戶、帶 - 的金額；修改是名稱那一格的按鈕，報讀器先念「修改」", () => {
+    const markup = row(LUNCH);
+
+    expect(cellsOf(markup)).toEqual(["餐飲", "修改： 午餐 -$120 今天 餐飲 國泰", "國泰", "-$120"]);
+    expect(textOf(rowButton(markup) ?? "")).toBe("修改：午餐");
   });
 
-  it("收入帶 +；固定收支記的寫規則的名稱（跟名稱重複時寫固定收支），是一般文字不是標籤", () => {
+  it("手機一列兩行：第一行名稱與金額，第二行寫日期、分類與帳戶（站長要的：分類在第二行看得到），今天的寫「今天」", () => {
+    expect(cellsOf(row(SALARY))[1]).toBe("修改： 薪水 固定收支 +$43,000 10/5（一） 薪水 國泰");
+    expect(cellsOf(row(LUNCH))[1]).toBe("修改： 午餐 -$120 今天 餐飲 國泰");
+  });
+
+  it("收入帶 + 是紅的、支出帶 - 是綠的（紅漲綠跌，寬螢幕與手機都是）；轉帳不帶符號也不上色", () => {
+    const income = amountClasses(row(SALARY), "+$43,000");
+    const expense = amountClasses(row(LUNCH), "-$120");
+    const transfer = amountClasses(row(TRANSFER), "$2,500");
+
+    expect([income.length, expense.length, transfer.length]).toEqual([2, 2, 2]);
+    expect(income.every((names) => /\bfin-up\b/.test(names))).toBe(true);
+    expect(expense.every((names) => /\bfin-down\b/.test(names))).toBe(true);
+    expect(transfer.some((names) => /\bfin-(up|down)\b/.test(names))).toBe(false);
+  });
+
+  it("固定收支記的寫規則的名稱（跟名稱重複時寫固定收支），是一般文字不是標籤", () => {
     const markup = row(SALARY);
 
-    expect(textOf(rowButton(markup) ?? "", { spaced: true }).trim()).toBe("修改： 薪水 國泰 固定收支 +$43,000");
-    expect(textOf(rowButton(row({ ...SALARY, recurringName: "十月薪水" })) ?? "", { spaced: true }).trim()).toBe("修改： 薪水 國泰 十月薪水 +$43,000");
+    const [category, , account, amount] = cellsOf(markup);
+
+    expect([category, account, amount]).toEqual(["薪水", "國泰", "+$43,000"]);
+    expect(textOf(rowButton(markup) ?? "", { spaced: true }).trim()).toBe("修改： 薪水 固定收支");
+    expect(textOf(rowButton(row({ ...SALARY, note: "十月", recurringName: "主業薪水" })) ?? "", { spaced: true }).trim()).toBe("修改： 十月 主業薪水");
     expect(markup).not.toContain('class="chip');
   });
 
-  it("轉帳：名稱寫出從哪裡轉到哪裡（下面不再重複帳戶），金額不帶符號", () => {
-    expect(textOf(rowButton(row(TRANSFER)) ?? "")).toBe("修改：國泰 → 郵局發薪分配$2,500");
+  it("轉帳：帳戶欄寫兩個帳戶（國泰 → 郵局），名稱是備註，金額不帶符號", () => {
+    expect(cellsOf(row(TRANSFER))).toEqual(["轉帳", "修改： 發薪分配 $2,500 10/5（一） 轉帳 國泰 → 郵局", "國泰 → 郵局", "$2,500"]);
+  });
+
+  it("1280 寬時轉帳的帳戶被刪節號吃掉、看不出繳的是哪張卡（整合驗證時發生過）：帳戶欄不截斷，兩個帳戶各自一段，放不下時箭頭後的帳戶換到下一行", () => {
+    const cell = row(TRANSFER).match(/<td class="fin-records-account">([\s\S]*?)<\/td>/)?.[1] ?? "";
+    const truncating = stylesheetRules()
+      .filter((rule) => rule.selectors.some((selector) => selector.includes("fin-records-account")))
+      .filter((rule) => /\btruncate\b|text-overflow\s*:\s*ellipsis|white-space\s*:\s*nowrap/.test(rule.body));
+
+    expect([...cell.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(["國泰", "→ 郵局"]);
+    expect(truncating.map((rule) => rule.selectors.join(", "))).toEqual([]);
   });
 
   it("修改的視窗：帶入這筆紀錄、送到 updateTransactionAction", () => {
@@ -110,7 +148,7 @@ describe("紀錄的一列", () => {
     expect(options(row(LUNCH))).toEqual(["國泰", "郵局"]);
   });
 
-  it("調整：不能修改（整列不是按鈕），選單裡說明可以刪除後再更新一次", () => {
+  it("調整：不能修改（名稱不是按鈕），選單裡說明可以刪除後再更新一次", () => {
     const markup = row(ADJUST);
 
     expect(textOf(markup)).toContain("調整");
@@ -145,15 +183,16 @@ describe("紀錄的一列", () => {
 });
 
 describe("買賣持股的紀錄", () => {
-  it("一列寫「買進 006208 8 股」（代號跟投資頁一樣是代號的樣子）與從哪個帳戶到哪個帳戶、定期定額的名稱", () => {
+  it("一列：分類欄寫買進，名稱寫「買進 006208 8 股」（代號跟投資頁一樣是代號的樣子）與定期定額的名稱，帳戶欄寫從哪個帳戶到哪個帳戶", () => {
     vi.mocked(Ticker).mockClear();
+    const markup = row(BUY);
 
-    expect(textOf(rowButton(row(BUY)) ?? "")).toBe("修改：買進 006208 8 股國泰 → 臺銀證券006208 定期定額$1,000");
+    expect(cellsOf(markup)).toEqual(["買進", "修改： 買進 006208 8 股 006208 定期定額 $1,000 10/8（四） 買進 國泰 → 臺銀證券", "國泰 → 臺銀證券", "$1,000"]);
     expect(vi.mocked(Ticker).mock.calls.map(([props]) => props.symbol)).toEqual(["006208"]);
   });
 
-  it("每一列前面有圖示：收支用分類選的圖示，轉帳、調整、買賣各有固定的圖示（四種都不一樣）", () => {
-    const iconOf = (item: RecordItem) => (rowButton(row(item)) ?? row(item)).match(/\/icons\/ui\/([\w-]+)\.svg/)?.[1];
+  it("分類欄的圖示：收支用分類選的圖示，轉帳、調整、買賣各有固定的圖示（四種都不一樣）", () => {
+    const iconOf = (item: RecordItem) => row(item).match(/\/icons\/ui\/([\w-]+)\.svg/)?.[1];
     const icons = [TRANSFER, ADJUST, BUY].map(iconOf);
 
     expect(iconOf(LUNCH)).toBe("utensils");
@@ -243,17 +282,28 @@ describe("紀錄清單", () => {
     render(createElement(RecordList, { records, accounts: ACCOUNTS, categories: CATEGORIES, today: TODAY, monthSwitcher: MONTH_SWITCHER, monthLabel: "本月", ...links }));
   const selected = (markup: string, label: string) => markup.match(new RegExp(`<select aria-label="${label}"[^>]*>[\\s\\S]*?</select>`))?.[0].match(/<option[^>]*selected=""[^>]*>([^<]*)</)?.[1];
 
-  it("工具列是月份切換與篩選；依日期分組、新的在前，今天那一組標「今天」；日期是頁首（h1）下一層的 h2", () => {
+  it("工具列是月份切換與篩選；紀錄是一張表，表頭依序是日期、分類、名稱與備註、帳戶、金額（報讀器每一格都對得到欄名）", () => {
     const markup = list([LUNCH, BUY, SALARY, TRANSFER, ADJUST]);
-    const text = textOf(markup);
+    const headers = [...markup.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((m) => textOf(m[1]));
 
     expect(markup.indexOf('aria-label="切換月份"')).toBeLessThan(markup.indexOf('aria-label="篩選紀錄"'));
-    expect(text.indexOf("10 月 14 日（三）今天")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("10 月 14 日")).toBeLessThan(text.indexOf("10 月 8 日（四）"));
-    expect(text.indexOf("10 月 8 日")).toBeLessThan(text.indexOf("10 月 5 日（一）"));
-    expect(text.indexOf("10 月 5 日")).toBeLessThan(text.indexOf("10 月 3 日（六）"));
-    expect(markup).toMatch(/<section aria-labelledby="([^"]+)"><h2 id="\1"/);
-    expect(markup).not.toContain("<h3");
+    expect(markup).toMatch(/<table[^>]*><caption[^>]*>本月的紀錄<\/caption><thead>/);
+    expect(headers).toEqual(["日期", "分類", "名稱與備註", "帳戶", "金額", "選項"]);
+  });
+
+  it("一天一組、新的在前；同一天只在第一列寫日期（那一組的列標題，跨那天的每一列），今天那一組標「今天」", () => {
+    const markup = list([LUNCH, BUY, SALARY, TRANSFER, ADJUST]);
+    const days = [...markup.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/g)].map((m) => ({
+      rows: m[1].match(/<tr\b/g)?.length,
+      headers: [...m[1].matchAll(/<th scope="rowgroup" rowSpan="(\d+)"[^>]*>([\s\S]*?)<\/th>/gi)].map((h) => [textOf(h[2], { spaced: true }).trim(), Number(h[1])]),
+    }));
+
+    expect(days).toEqual([
+      { rows: 1, headers: [["10/14（三） 今天", 1]] },
+      { rows: 1, headers: [["10/8（四）", 1]] },
+      { rows: 2, headers: [["10/5（一）", 2]] },
+      { rows: 1, headers: [["10/3（六）", 1]] },
+    ]);
   });
 
   it("篩選：帳戶（停用的也列，標出來）、分類（依支出收入分組，還有未分類）、類型（含調整）", () => {

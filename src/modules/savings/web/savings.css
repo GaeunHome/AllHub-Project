@@ -343,3 +343,139 @@
 .fin-trade-mark[data-side="sell"] {
   background-color: var(--fin-down);
 }
+
+/* 紀錄頁的帳本表格 一列一筆 一天一個 tbody 日期只寫在那天的第一列 換一天的線深一點 */
+/* 手機只留圖示 名稱與 ⋮ 金額 日期 分類與帳戶寫在名稱那一格 md 以上照欄排 */
+.fin-records {
+  @apply w-full text-sm;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.fin-records :is(th, td) {
+  padding: 0.625rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+/* 手機的欄名只留給報讀器 表頭這一列不佔高度 */
+.fin-records thead th {
+  padding-block: 0;
+}
+.fin-records tbody tr + tr > * {
+  border-top: 1px solid var(--surface-sunken);
+}
+.fin-records tbody + tbody > tr:first-child > * {
+  border-top: 1px solid var(--line-strong);
+}
+.fin-record-editable {
+  cursor: pointer;
+}
+.fin-record-editable:hover > :not(.fin-records-date) {
+  background-color: var(--surface-muted);
+}
+.fin-records-date,
+.fin-records-account,
+.fin-records-amount {
+  display: none;
+}
+.fin-records-category {
+  width: 3.25rem;
+}
+.fin-records .fin-records-category {
+  padding-right: 0.5rem;
+  padding-left: 1rem;
+}
+.fin-records .fin-records-name {
+  padding-left: 0.25rem;
+}
+.fin-records .fin-records-amount {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 觸控裝置的 ⋮ 放大到 44px 欄寬要放得下 */
+.fin-records-menu {
+  width: 2.75rem;
+}
+.fin-records .fin-records-menu {
+  padding-right: 0;
+  padding-left: 0;
+  vertical-align: middle;
+}
+/* 寬螢幕的表頭捲動時停在導覽列下面 帳戶欄跟著名稱 多的寬度留在帳戶後面 */
+@media (width >= 48rem) {
+  .fin-records :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    vertical-align: middle;
+  }
+  .fin-records thead th {
+    @apply text-xs font-semibold;
+    position: sticky;
+    top: 3.5625rem;
+    z-index: 1;
+    padding-block: 0.5rem;
+    color: var(--ink-soft);
+    background-color: var(--surface-muted);
+    border-bottom: 1px solid var(--line);
+  }
+  .fin-records-date,
+  .fin-records-account,
+  .fin-records-amount {
+    display: table-cell;
+  }
+  .fin-records-date {
+    width: 7rem;
+  }
+  .fin-records .fin-records-date {
+    padding-left: 1rem;
+  }
+  /* 跨好幾列 對著第一列的字 滑過一列時不跟著變色 */
+  .fin-records tbody .fin-records-date {
+    @apply font-semibold;
+    padding-top: 0.75rem;
+    vertical-align: top;
+    background-color: var(--surface);
+  }
+  .fin-records-category {
+    width: 8.5rem;
+  }
+  .fin-records .fin-records-category {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+  }
+  .fin-records .fin-records-name {
+    padding-left: 0.75rem;
+  }
+  /* 轉帳的兩個帳戶放不下時換行 不截斷 才看得出繳的是哪張卡 */
+  .fin-records-account {
+    width: 9rem;
+  }
+  .fin-records-amount {
+    width: 7.5rem;
+  }
+  .fin-records .fin-records-amount {
+    padding-right: 0.75rem;
+  }
+  /* ⋮ 比圖示高 上下少留一點 每一列才跟樣稿一樣 44px */
+  .fin-records-menu {
+    width: 3rem;
+  }
+  .fin-records .fin-records-menu {
+    padding-block: 0.25rem;
+    padding-right: 0.5rem;
+  }
+}
+@media (pointer: coarse) and (width >= 48rem) {
+  .fin-records thead th {
+    top: 4.0625rem;
+  }
+}
+@media (width >= 64rem) {
+  .fin-records-name {
+    width: 30%;
+  }
+  .fin-records-account {
+    width: auto;
+  }
+}

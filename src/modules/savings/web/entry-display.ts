@@ -8,8 +8,6 @@ export const UNCATEGORIZED_LABEL = "未分類";
 
 type EntryNames = { kind: TransactionKind; accountName: string; counterAccountName: string | null; categoryName: string | null; note: string | null };
 
-const uncategorized = (entry: EntryNames) => (entry.kind === "income" || entry.kind === "expense") && entry.categoryName === null;
-
 /**
  * 收支沒有分類時用備註當名稱 一排未分類認不出是哪一筆
  * accountKind 是這筆紀錄的帳戶類型
@@ -19,16 +17,6 @@ export function entryTitle(entry: EntryNames, accountKind?: AccountKind): string
   // 信用卡的調整是未繳的增減 金額也照未繳的方向寫
   if (entry.kind === "adjust") return accountKind === "credit" ? "調整未繳" : TRANSACTION_KIND_LABELS.adjust;
   return entry.categoryName ?? entry.note ?? UNCATEGORIZED_LABEL;
-}
-
-/** 名稱下面的兩欄 帳戶一欄 備註一欄 沒有就是 null */
-type EntryDetails = { account: string | null; note: string | null };
-
-/** 轉帳的帳戶已經在名稱裡 備註當了名稱就改寫未分類 */
-export function entryDetails(entry: EntryNames): EntryDetails {
-  if (entry.kind === "transfer") return { account: null, note: entry.note || null };
-  if (uncategorized(entry) && entry.note) return { account: entry.accountName, note: UNCATEGORIZED_LABEL };
-  return { account: entry.accountName, note: entry.note || null };
 }
 
 /** 買賣持股的紀錄 shares 買進是正的 賣出是負的 持股刪掉後沒有代號 */
@@ -67,16 +55,38 @@ export function recordTitle(record: EntryNames & TradeNames, accountKind?: Accou
 
 type RecordNames = EntryNames & TradeNames & { recurring: boolean; recurringName: string | null };
 
+/** 帳戶欄的字 轉帳與買賣分成兩段 放不下時箭頭後的帳戶整段換到下一行 */
+export function accountParts(record: Pick<EntryNames, "kind" | "accountName" | "counterAccountName">): readonly [string] | readonly [string, string] {
+  return record.kind === "transfer" ? [record.accountName, `→ ${record.counterAccountName ?? "已刪除的帳戶"}`] : [record.accountName];
+}
+
+/** 紀錄頁表格的三欄 note 是名稱後面淡一點的字 金額另外算 */
+export type RecordCells = { category: string; name: string; note: string | null; account: string };
+
+/** 分類欄 收支寫分類 其他寫是哪一種紀錄 */
+function categoryCell(record: EntryNames & TradeNames, accountKind?: AccountKind): string {
+  if (isTrade(record)) return (record.shares ?? 0) > 0 ? "買進" : "賣出";
+  if (record.kind === "transfer") return TRANSACTION_KIND_LABELS.transfer;
+  if (record.kind === "adjust") return entryTitle(record, accountKind);
+  return record.categoryName ?? UNCATEGORIZED_LABEL;
+}
+
 /**
- * 紀錄頁名稱下面的兩欄 買賣的帳戶寫從哪裡到哪裡
- * 固定收支記的寫規則的名稱 跟名稱或備註重複 或規則沒有名稱時寫固定收支
+ * 名稱是自己寫的備註 沒有時用規則的名稱或分類 名稱那一格才不會空著
+ * 固定收支記的在後面寫規則的名稱 跟名稱或分類重複 或規則沒有名稱時寫固定收支
  */
-export function recordDetails(record: RecordNames): EntryDetails {
-  const details = isTrade(record) ? { account: `${record.accountName} → ${record.counterAccountName ?? "已刪除的帳戶"}`, note: record.note && !isDefaultTradeNote(record) ? record.note : null } : entryDetails(record);
-  if (!record.recurring) return details;
-  const name = record.recurringName;
-  const rule = name === null || name === record.note || name === recordTitle(record) ? "固定收支" : name;
-  return { ...details, note: details.note ? `${details.note}（${rule}）` : rule };
+export function recordCells(record: RecordNames, accountKind?: AccountKind): RecordCells {
+  const trade = isTrade(record);
+  const category = categoryCell(record, accountKind);
+  const account = accountParts(record).join(" ");
+  const ownNote = (trade ? !isDefaultTradeNote(record) && record.note : record.note) || null;
+  const name = trade ? tradeTitle(record) : (ownNote ?? (record.recurring ? record.recurringName : null) ?? category);
+  // 買賣的名稱是股數 自己寫的備註才放後面
+  const extra = trade ? ownNote : null;
+  if (!record.recurring) return { category, name, note: extra, account };
+  const rule = record.recurringName;
+  const label = rule === null || rule === name || rule === category ? "固定收支" : rule;
+  return { category, name, note: extra ? `${extra}（${label}）` : label, account };
 }
 
 /**

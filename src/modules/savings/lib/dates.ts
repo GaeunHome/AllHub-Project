@@ -54,6 +54,11 @@ export function formatSlashDate(date: DateKey): string {
   return `${month}/${day}`;
 }
 
+/** 紀錄頁表格的日期欄 月/日後面接星期幾 一欄放得下 */
+export function formatSlashDay(date: DateKey): string {
+  return `${formatSlashDate(date)}（${weekdayNameOfKey(date)}）`;
+}
+
 /** overdue 已經過了 today 是今天 upcoming 還沒到 */
 export type DueStatus = "overdue" | "today" | "upcoming";
 

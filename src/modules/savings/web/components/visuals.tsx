@@ -3,7 +3,7 @@ import { ACCOUNT_KIND_ICONS, ACCOUNT_KIND_LABELS, type AccountKind } from "../..
 
 // 各頁共用的小元件 一律中性色
 
-const TILE_SIZE = { sm: "size-8 [&>.icon]:size-4", md: "size-10 [&>.icon]:size-5" } as const;
+const TILE_SIZE = { xs: "size-7 [&>.icon]:size-3.5", sm: "size-8 [&>.icon]:size-4", md: "size-10 [&>.icon]:size-5" } as const;
 
 /** 灰底圓形的圖示 放在列的最前面 */
 export function IconTile({ name, size = "md", label }: { name: UiIconName; size?: keyof typeof TILE_SIZE; label?: string }) {

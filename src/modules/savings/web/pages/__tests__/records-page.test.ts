@@ -148,10 +148,10 @@ describe("理財的紀錄頁", () => {
     expect(markup).not.toMatch(/class="[^"]*\bfixed\b/);
   });
 
-  it("那個月的紀錄交給清單（名稱、帳戶、備註），篩選列出所有帳戶（停用的也在）", async () => {
+  it("那個月的紀錄交給表格（分類、名稱與備註、帳戶各一格），篩選列出所有帳戶（停用的也在）", async () => {
     const markup = await section();
 
-    expect(textOf(markup, { spaced: true })).toContain("國泰 午餐");
+    expect(textOf(markup, { spaced: true })).toMatch(/10\/1（四） 餐飲 修改： 午餐 -\$120 10\/1（四） 餐飲 國泰 國泰 -\$120/);
     expect(markup).toContain("舊帳戶（已停用）");
   });
 

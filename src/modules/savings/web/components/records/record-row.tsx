@@ -1,12 +1,15 @@
 "use client";
 
+import { useCallback, useRef, type MouseEvent } from "react";
 import { DeleteMenuItem } from "@/core/ui/delete-menu-item";
 import { Dialog, useDialog } from "@/core/ui/dialog";
+import { keepFocusInFrame } from "@/core/ui/focus-frame";
 import { MoreMenu } from "@/core/ui/more-menu";
-import { formatDay } from "../../../lib/dates";
+import { formatDay, formatSlashDay } from "../../../lib/dates";
+import type { TransactionKind } from "../../../lib/kinds";
 import { formatNumber } from "../../../lib/money";
 import { deleteTransactionAction, updateTransactionAction } from "../../actions-records";
-import { isTrade, recordDetails, recordIcon, recordTitle, signedAmount } from "../../entry-display";
+import { accountParts, isTrade, recordCells, recordIcon, recordTitle, signedAmount, type RecordCells } from "../../entry-display";
 import { choosableAccounts } from "../../form-math";
 import type { RecordItem } from "../../record-filter";
 import { BillRowForm } from "../forms/bill-row-form";
@@ -20,11 +23,15 @@ type RecordRowProps = {
   accounts: readonly AccountChoice[];
   categories: readonly CategoryOption[];
   today: string;
+  /** 那一天的第一列才有 那天有幾筆 日期只寫一次 跨過這幾列 */
+  dayRows?: number;
 };
 
-// 手機兩行 第二行左邊是備註 帳戶在右邊金額下面 寬螢幕排成一行 名稱與帳戶固定寬 每一列才對齊
-const ROW_GRID =
-  "grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 pr-2 pl-5 text-left sm:pl-6 lg:grid-cols-[auto_minmax(0,14rem)_minmax(0,10rem)_minmax(0,1fr)_auto]";
+// 收入照漲的紅 支出照跌的綠 站長要的
+const AMOUNT_TONE: Partial<Record<TransactionKind, string>> = { income: "fin-up", expense: "fin-down" };
+
+// 點在按鈕 選單與視窗裡的照它們自己的 其他地方點一列就是修改
+const OWN_CLICKS = "a, button, input, select, textarea, label, dialog, [popover]";
 
 /** 刪掉後會連動的事寫在確認裡 沒有連動才是無法復原 */
 function deleteConsequence(record: RecordItem, trade: boolean): string {
@@ -38,87 +45,151 @@ function deleteConsequence(record: RecordItem, trade: boolean): string {
 
 const NOT_EDITABLE = { adjust: "更新餘額的調整不能修改；記錯了可以刪除，再更新一次餘額。", bill: "帳單差額不能修改；要改請重填這一期的帳單。" };
 
-/** 點一列修改 刪除收在 ⋮ 調整只能刪除 */
-export function RecordRow({ record, accounts, categories, today }: RecordRowProps) {
+/**
+ * 帳本表格的一列 點一列或名稱修改 刪除收在 ⋮ 調整只能刪除
+ * 手機只留圖示 名稱與 ⋮ 金額寫在名稱右邊 日期 分類與帳戶寫在下面
+ */
+export function RecordRow({ record, accounts, categories, today, dayRows }: RecordRowProps) {
   const edit = useDialog();
+  const titleButton = useRef<HTMLButtonElement | null>(null);
+  // 名稱的按鈕要記下來給整列用 也照 triggerProps 不見時把焦點交給外框
+  const attachTitle = useCallback((node: HTMLButtonElement | null) => {
+    titleButton.current = node;
+    const release = keepFocusInFrame(node);
+    return () => {
+      titleButton.current = null;
+      release?.();
+    };
+  }, []);
   // 信用卡的調整照未繳的方向寫 要知道帳戶類型
   const accountKind = accounts.find((account) => account.id === record.accountId)?.kind;
   const title = recordTitle(record, accountKind);
   const amount = signedAmount(record.kind, record.amount, accountKind);
-  const { account, note } = recordDetails(record);
+  const cells = recordCells(record, accountKind);
   const trade = isTrade(record);
   // 調整只能刪除 不能修改
   const entryKind = record.kind === "adjust" ? null : record.kind;
   const editable = entryKind !== null;
-  const content = (
-    <>
-      <span className="col-start-1 row-span-2 row-start-1 lg:row-span-1">
-        <IconTile name={recordIcon(record)} size="sm" />
-      </span>
-      <span className="col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 font-medium text-ink">
-        {trade && record.holdingSymbol ? <TradeTitle shares={record.shares ?? 0} symbol={record.holdingSymbol} /> : <span className="truncate">{title}</span>}
-      </span>
-      {/* 兩個以前擠在同一行都被截斷 備註撐滿左邊 手機上最多兩行 帳戶名稱短 放在金額下面 */}
-      {account && <span className="col-start-3 row-start-2 max-w-36 self-start truncate text-right text-sm text-ink-soft lg:col-start-3 lg:row-start-1 lg:max-w-none lg:self-center lg:text-left">{account}</span>}
-      {note && <span className={`row-start-2 line-clamp-2 min-w-0 text-sm wrap-anywhere text-ink-soft lg:col-[4/5] lg:row-start-1 lg:line-clamp-1 ${account ? "col-[2/3]" : "col-[2/4]"}`}>{note}</span>}
-      <span className="col-start-3 row-start-1 text-right font-medium text-ink fin-num tabular-nums lg:col-start-5">{amount}</span>
-    </>
-  );
+  const name = <RecordName record={record} cells={cells} trade={trade} />;
+  const tone = AMOUNT_TONE[record.kind] ?? "text-ink";
+
+  // 先把焦點放到名稱的按鈕 視窗關掉後才回得來
+  const openFromRow = (event: MouseEvent<HTMLTableRowElement>) => {
+    if ((event.target as Element).closest(OWN_CLICKS)) return;
+    titleButton.current?.focus({ preventScroll: true });
+    titleButton.current?.click();
+  };
 
   return (
-    <li className={`flex flex-col ${editable ? "transition-colors hover:bg-surface-muted" : ""}`}>
-      <div className="flex items-center">
-        {editable ? (
-          <button {...edit.triggerProps} className={`${ROW_GRID} cursor-pointer focus-visible:-outline-offset-2`}>
-            <span className="sr-only">修改：</span>
-            {content}
-          </button>
-        ) : (
-          <div className={ROW_GRID}>{content}</div>
-        )}
-        <div className="shrink-0 pr-3 sm:pr-4">
-          <MoreMenu label={`「${title}」${amount} 的選項`}>
-            {!editable && <p className="px-3 py-1.5 text-sm text-ink">{record.cardBillId === null ? NOT_EDITABLE.adjust : NOT_EDITABLE.bill}</p>}
-            <DeleteMenuItem
-              action={deleteTransactionAction}
-              fields={{ id: record.id }}
-              confirmMessage={`確定刪除 ${formatDay(record.date)}的「${title} ${amount}」？${deleteConsequence(record, trade)}`}
-              label="刪除這筆紀錄"
-              deletedMessage={`已刪除：${title} ${amount}`}
-            />
-          </MoreMenu>
-        </div>
-      </div>
-      {entryKind && (
-        <Dialog {...edit.dialogProps} title={trade ? `修改「${title}」` : "修改紀錄"}>
-          {trade ? (
-            <TradeForm record={record} today={today} onDone={edit.done} onCancel={edit.close} />
-          ) : record.cardBillId !== null ? (
-            <BillRowForm record={record} categories={categories} onDone={edit.done} onCancel={edit.close} />
-          ) : (
-            <EntryForm
-              accounts={choosableAccounts(accounts, record.accountId, record.counterAccountId)}
-              categories={categories}
-              today={today}
-              action={updateTransactionAction}
-              entry={{ ...record, kind: entryKind }}
-              onDone={edit.done}
-              onCancel={edit.close}
-            />
-          )}
-        </Dialog>
+    <tr onClick={editable ? openFromRow : undefined} className={editable ? "fin-record-editable" : undefined}>
+      {dayRows !== undefined && (
+        <th scope="rowgroup" rowSpan={dayRows} className="fin-records-date">
+          <time dateTime={record.date} className="fin-num">
+            {formatSlashDay(record.date)}
+          </time>
+          {record.date === today && <span className="block text-xs font-medium">今天</span>}
+        </th>
       )}
-    </li>
+      <td className="fin-records-category">
+        <span className="flex min-w-0 items-center gap-2">
+          <IconTile name={recordIcon(record)} size="xs" />
+          <span className="hidden min-w-0 truncate md:block">{cells.category}</span>
+        </span>
+      </td>
+      <th scope="row" className="fin-records-name">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          {/* 手機沒有金額那一欄 寫在名稱右邊 下面那一行才放得下 */}
+          <span className="flex min-w-0 items-baseline gap-3">
+            <span className="min-w-0 flex-1">
+              {editable ? (
+                <button {...edit.triggerProps} ref={attachTitle} className="block w-full cursor-pointer text-left">
+                  <span className="sr-only">修改：</span>
+                  {name}
+                </button>
+              ) : (
+                name
+              )}
+            </span>
+            <span className={`shrink-0 font-semibold fin-num md:hidden ${tone}`}>{amount}</span>
+          </span>
+          {/* 手機沒有日期與帳戶那兩欄 寫在名稱下面 分類也要看得到 */}
+          <span className="flex flex-wrap gap-x-2.5 text-sm text-ink-soft md:hidden">
+            <span className="fin-num">{record.date === today ? "今天" : formatSlashDay(record.date)}</span>
+            <span>{cells.category}</span>
+            <span>
+              <AccountText record={record} />
+            </span>
+          </span>
+        </span>
+      </th>
+      <td className="fin-records-account">
+        <AccountText record={record} />
+      </td>
+      <td className={`fin-records-amount fin-num ${tone}`}>{amount}</td>
+      <td className="fin-records-menu">
+        <MoreMenu label={`「${title}」${amount} 的選項`}>
+          {!editable && <p className="px-3 py-1.5 text-sm text-ink">{record.cardBillId === null ? NOT_EDITABLE.adjust : NOT_EDITABLE.bill}</p>}
+          <DeleteMenuItem
+            action={deleteTransactionAction}
+            fields={{ id: record.id }}
+            confirmMessage={`確定刪除 ${formatDay(record.date)}的「${title} ${amount}」？${deleteConsequence(record, trade)}`}
+            label="刪除這筆紀錄"
+            deletedMessage={`已刪除：${title} ${amount}`}
+          />
+        </MoreMenu>
+        {entryKind && (
+          <Dialog {...edit.dialogProps} title={trade ? `修改「${title}」` : "修改紀錄"}>
+            {trade ? (
+              <TradeForm record={record} today={today} onDone={edit.done} onCancel={edit.close} />
+            ) : record.cardBillId !== null ? (
+              <BillRowForm record={record} categories={categories} onDone={edit.done} onCancel={edit.close} />
+            ) : (
+              <EntryForm
+                accounts={choosableAccounts(accounts, record.accountId, record.counterAccountId)}
+                categories={categories}
+                today={today}
+                action={updateTransactionAction}
+                entry={{ ...record, kind: entryKind }}
+                onDone={edit.done}
+                onCancel={edit.close}
+              />
+            )}
+          </Dialog>
+        )}
+      </td>
+    </tr>
   );
 }
 
-/** 買賣的名稱 代號用跟投資頁一樣的樣子 空白留給報讀器 畫面的間距交給 gap */
+/** 名稱後面接淡一點的備註 寬螢幕一行放不下就截斷 手機最多兩行 */
+function RecordName({ record, cells, trade }: { record: RecordItem; cells: RecordCells; trade: boolean }) {
+  return (
+    <span className="line-clamp-2 wrap-anywhere md:line-clamp-1">
+      <span className="font-medium text-ink">{trade && record.holdingSymbol ? <TradeTitle shares={record.shares ?? 0} symbol={record.holdingSymbol} /> : cells.name}</span>
+      {cells.note && <span className="ps-2.5 text-ink-soft">{cells.note}</span>}
+    </span>
+  );
+}
+
+/**
+ * 轉帳的兩個帳戶各自一段 先在兩段之間換行 不用刪節號吃掉帳戶名
+ * 一段比整格還寬時才在段裡換行
+ */
+function AccountText({ record }: { record: RecordItem }) {
+  const [from, to] = accountParts(record);
+  if (to === undefined) return from;
+  return (
+    <>
+      <span className="inline-block max-w-full wrap-anywhere">{from}</span> <span className="inline-block max-w-full wrap-anywhere">{to}</span>
+    </>
+  );
+}
+
+/** 買賣的名稱 代號用跟投資頁一樣的樣子 空白留給報讀器也隔開代號 */
 function TradeTitle({ shares, symbol }: { shares: number; symbol: string }) {
   return (
     <>
-      {shares > 0 ? "買進" : "賣出"}{" "}
-      <Ticker symbol={symbol} />{" "}
-      <span className="truncate">{formatNumber(Math.abs(shares))} 股</span>
+      {shares > 0 ? "買進" : "賣出"} <Ticker symbol={symbol} /> <span className="whitespace-nowrap">{formatNumber(Math.abs(shares))} 股</span>
     </>
   );
 }
