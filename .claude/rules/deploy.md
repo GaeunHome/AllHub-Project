@@ -37,7 +37,7 @@ paths:
   - `notifications:cleanup` 跟其他每天一次的排程錯開小時（`core/__tests__/cron.test.ts`），開拓力提醒與天氣警特報每個小時都有、不算。
   - `starrail:redeem` 每天一條（UTC 04:00＝台北 12:00；`modules/__tests__/cron.test.ts` 檢查只有一條）。
   - `weather:rain` 每天一條（UTC 22:00＝台北 06:00，只保證在那個小時內；`modules/__tests__/cron.test.ts` 檢查只有一條、在那個小時）。
-  - `savings:trend` 每天一條（UTC 16:45＝台北 00:45，`savings:recurring` 之後，記前一天的投資市值、清掉 60 天以前的）。
+  - `savings:trend` 每天一條（UTC 16:45＝台北 00:45，`savings:recurring` 之後，記前一天的投資市值、清掉 90 天以前的）。
   - `reminders:daily` 每天兩條（UTC 23:00＝台北 07:00、UTC 04:00＝台北 12:00：中午那一次補寄早上沒寄出去的，排程不只一條才會有下一次，不然寄不出去的提醒隔天就被刪掉）。
   - `weather:warnings` 同一個路徑每個 UTC 小時各一條（24 條，共 65 條，`modules/__tests__/cron.test.ts` 也檢查總數在 100 條內）。
   - 排程的 route 沒有設 `maxDuration`，靠 Vercel 的 Fluid compute 預設 300 秒（Hobby）：`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）都要它開著，關掉時預設只有 10 秒。

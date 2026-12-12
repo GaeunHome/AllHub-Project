@@ -189,6 +189,31 @@
   font-weight: 700;
   color: var(--ink);
 }
+/* 資產走勢 90 根在手機上太細 每根至少 6px 放不下時橫向滑 刻度留在左邊 */
+.fin-chart-scroll {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.fin-chart-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0.5rem;
+}
+.fin-chart-body > .fin-chart-plot,
+.fin-chart-body > .fin-chart-months {
+  grid-column: 1;
+}
+.fin-chart-body > .fin-chart-hits {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+/* 圖放進滑動區塊後第一列的高度由刻度撐 跟圖一樣高才對得齊 */
+.fin-chart:has(> .fin-chart-scroll) > .fin-chart-ticks {
+  height: 10rem;
+}
 /* 資產走勢一天一欄 日期比一欄寬 往兩邊伸出去才會對著那一根置中 */
 .fin-chart-day {
   display: block;

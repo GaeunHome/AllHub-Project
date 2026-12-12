@@ -31,12 +31,6 @@ import { QuickActions } from "./quick-actions";
 // 每一區各自讀資料與串流 慢或出錯只影響那一區
 // 都先 requireModule 再讀 重複的快取讀取會合併 不會多查資料庫
 
-/** 標題旁的年月 讀了登入才是動態的 不會被放進靜態的外框 */
-export async function TitleMonth() {
-  await requireModule("savings");
-  return <span className="text-sm font-semibold text-ink-soft">{formatMonth(taipeiMonthKey(new Date()))}</span>;
-}
-
 /** 報價列 第一格是總資產與比昨天 後面是存款 投資市值 損益與信用卡未繳 */
 export async function HeroSection() {
   const user = await requireModule("savings");
@@ -110,7 +104,7 @@ export async function QuickActionsSection() {
   );
 }
 
-/** 做完的打勾留著 沒有任何固定收支與信用卡時先請他去設定 */
+/** 做完的打勾留著 沒有任何固定收支與信用卡時先請他去設定 年月寫在標題旁 站長要的 */
 export async function ChecklistSection() {
   const user = await requireModule("savings");
   const view = await loadChecklist(user.id, new Date());
@@ -122,7 +116,7 @@ export async function ChecklistSection() {
     <section aria-labelledby="fin-checklist" className="card min-w-0 overflow-hidden p-0">
       <div className="px-4 pt-3.5 pb-3">
         <CardHeader id="fin-checklist" actions={view.configured && <ChecklistCount remaining={remaining} urgent={urgent} />}>
-          這個月要做的事
+          這個月要做的事 <span className="text-sm font-semibold whitespace-nowrap text-ink-soft">{formatMonth(dateToMonth(view.today))}</span>
         </CardHeader>
       </div>
       {!view.configured ? (
@@ -234,7 +228,7 @@ export async function TrendSection() {
 }
 
 /**
- * 使用者選的近 60 天每天記一筆 今天用總覽上面的總資產
+ * 使用者選的近 90 天每天記一筆 今天用總覽上面的總資產
  * 沒有啟用中的存款或投資帳戶時整張不出現
  */
 export async function AssetTrendSection() {

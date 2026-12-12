@@ -9,6 +9,10 @@ const POINTS = [point("2025-12", 43000, 21000), point("2026-01", 43000, 38000), 
 const render = () => markup(createElement(TrendChart, { points: POINTS, current: "2026-03" }));
 
 describe("每月收支", () => {
+  it("一年 12 根放得下：不用橫向滑", () => {
+    expect(render()).not.toContain("data-drag-scroll");
+  });
+
   it("只有收入與支出一張圖，不再切換到資產", () => {
     const markup = render();
 

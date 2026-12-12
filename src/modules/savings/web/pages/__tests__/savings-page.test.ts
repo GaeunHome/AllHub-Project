@@ -151,8 +151,12 @@ describe("理財的總覽頁", () => {
     expect(markup.indexOf("載入總資產…")).toBeLessThan(markup.indexOf("載入總覽…"));
   });
 
-  it("標題旁寫現在的年月（台北時間）", async () => {
-    expect(textOf(await render(sections.TitleMonth()))).toBe("2026 年 10 月");
+  // 站長要的 年月從標題列搬到這個月要做的事的標題旁
+  it("這個月要做的事的標題旁寫現在的年月（台北時間）", async () => {
+    const markup = await render(sections.ChecklistSection());
+    const heading = markup.match(/<h2[^>]*id="fin-checklist"[^>]*>(.*?)<\/h2>/)?.[1] ?? "";
+
+    expect(textOf(heading)).toBe("這個月要做的事 2026 年 10 月");
   });
 
   it("這個月要做的事處理完那一列的按鈕會不見：焦點交給一直都在的整頁外框（訊息改用提示視窗）", () => {

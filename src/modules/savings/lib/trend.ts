@@ -1,11 +1,11 @@
 import { addDays, earliestOf, type DateKey } from "./dates";
 import { accountBalances, accountStartDate, type AccountDayFlow, type AccountLike, type AccountMonthFlow } from "./ledger";
 
-// 資產走勢 使用者選的近 60 天每天記一筆 v1.5.0 以前是 30 天
+// 資產走勢 使用者選的近 90 天每天記一筆 v1.5.0 以前是 30 天 之後是 60 天
 // 存款照紀錄從今天往回扣 事後補記的也算得進去 投資有排程記下的市值就用市值 沒有的用帳上的成本
 
 /** 畫幾天 排程也只留這麼多天 */
-export const TREND_DAYS = 60;
+export const TREND_DAYS = 90;
 
 /** 排程記下的那天的投資市值 */
 export type AssetSnapshot = { day: DateKey; investment: number };

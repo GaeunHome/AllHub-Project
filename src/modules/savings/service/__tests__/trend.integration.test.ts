@@ -7,7 +7,7 @@ import { savingsAssetDays } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { listAssetDays, recordAssetDays } from "../trend";
 
-// 排程 savings:trend 使用者選的近 60 天每天記一筆 前一天的投資市值
+// 排程 savings:trend 使用者選的近 90 天每天記一筆 前一天的投資市值
 
 const getDb = setupTestDb();
 let me: string;
@@ -62,19 +62,19 @@ describe("recordAssetDays：每天記下前一天的投資市值", () => {
     ]);
   });
 
-  it("只留最近 60 天：11/10 的圖從 9/12 畫起，更早的每個人都清掉（停用的人與沒有證券帳戶的人也是），9/12 起留著", async () => {
+  it("只留最近 90 天：11/10 的圖從 8/13 畫起，更早的每個人都清掉（停用的人與沒有證券帳戶的人也是），8/13 起留著", async () => {
     await getDb().update(coreUsers).set({ disabledAt: new Date() }).where(eq(coreUsers.id, other));
     await getDb()
       .insert(savingsAssetDays)
       .values([
-        { userId: me, day: "2026-09-11", investment: 100 },
-        { userId: me, day: "2026-09-12", investment: 200 },
-        { userId: other, day: "2026-08-01", investment: 300 },
+        { userId: me, day: "2026-08-12", investment: 100 },
+        { userId: me, day: "2026-08-13", investment: 200 },
+        { userId: other, day: "2026-07-01", investment: 300 },
       ]);
 
     const summary = await recordAssetDays(runAt("2026-11-10"), quotesFetch().impl);
 
-    expect((await rows()).map((row) => [row.userId, row.day])).toEqual([[me, "2026-09-12"]]);
+    expect((await rows()).map((row) => [row.userId, row.day])).toEqual([[me, "2026-08-13"]]);
     expect(summary).toContain("清掉 2 筆");
   });
 

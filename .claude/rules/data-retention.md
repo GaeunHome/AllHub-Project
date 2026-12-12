@@ -16,7 +16,7 @@ paths:
 - `youtube_translations` 永久保留：影片被清掉、頻道沒人追蹤而被刪掉時都不刪（翻譯表跟影片表、頻道表沒有外鍵，清理也不碰它），花錢翻好的字幕重看不用再付費。
 - `youtube_saved_videos`（保留的影片）永久保留，直到使用者自己移除或刪除帳號：沒有清理排程，影片被清掉、頻道沒人追蹤時都不刪（跟影片表沒有外鍵）；只有清單滿了時先擠掉最舊的自動項目（見 `src/modules/youtube/CLAUDE.md`）。
 - 信用卡帳單 `savings_card_bills` 每張卡只留最新 5 張：`savings:recurring` 每天清掉更舊的（`pruneCardBills()`），填帳單時補的那一筆紀錄留著、`card_bill_id` 由外鍵改成 null。
-- 資產走勢每天的投資市值 `savings_asset_days` 只留圖上看得到的 60 天（使用者選的近 60 天，v1.5.0 以前是 30 天）：`savings:trend` 每天清掉更早的，不分使用者（停用的人也清，圖上本來就看不到）。
+- 資產走勢每天的投資市值 `savings_asset_days` 只留圖上看得到的 90 天（使用者選的近 90 天，v1.5.0 以前是 30 天、之後是 60 天，2026-12-12 改成 90 天）：`savings:trend` 每天清掉更早的，不分使用者（停用的人也清，圖上本來就看不到）。
 - 旅遊的旅程 `travel_trips` 回程 7 天後由 `travel:cleanup` 刪掉（使用者要的，`lib/rules.ts` 的 `RETENTION_DAYS`，照台北日期，第 7 天還在），項目、留言、清單與成員跟著外鍵刪；沒有成員的旅程也一起清掉。
 - 提醒與倒數 `reminders_items` 不重複的日期過了之後由 `reminders:daily` 刪掉（台北 7 點多，只刪擁有者沒停用的），重複的留到使用者自己刪；卡片在快取外面用今天的台北日期過濾，排程跑之前就不顯示。
 - 自動兌換試過的兌換碼 `starrail_redeem_codes` 只記答案不會變的（success、already、expired、invalid），留到移除那個帳號；手動輸入的兌換碼與結果都不存。

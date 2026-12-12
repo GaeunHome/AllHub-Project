@@ -22,7 +22,6 @@ import {
   HoldingsSection,
   MonthFlowSection,
   QuickActionsSection,
-  TitleMonth,
   TrendSection,
 } from "../components/overview/sections";
 import { SetupChecklist } from "../components/overview/setup-checklist";
@@ -38,11 +37,6 @@ export function SavingsPage({ info }: { info: ModuleInfo }) {
     <SavingsPageFrame
       info={info}
       current="overview"
-      eyebrow={
-        <StreamSection fallback={null}>
-          <TitleMonth />
-        </StreamSection>
-      }
       hero={
         <StreamSection fallback={<HeroSkeleton />}>
           <HeroSection />
