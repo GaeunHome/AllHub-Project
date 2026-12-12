@@ -1,24 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DeleteMenuItem } from "@/core/ui/delete-menu-item";
-import { Dialog, useDialog } from "@/core/ui/dialog";
-import { MoreMenu } from "@/core/ui/more-menu";
 import { StatusChip } from "@/core/ui/status-chip";
 import { formatTwd } from "../../../lib/money";
 import { monthlyAverage } from "../../../lib/recurring";
-import { deleteRecurringAction, setRecurringActiveAction } from "../../actions-recurring";
 import { overdueBadge, plannedAmount, recurringNextLines } from "../../format";
-import { choosableAccounts } from "../../form-math";
-import { SAVINGS_PATHS } from "../../paths";
 import type { RecurringFormOptions, RecurringGroup, RecurringRowView } from "../../recurring-view";
 import type { SalaryAccountOption } from "../forms/options";
-import { RecurringForm } from "../forms/recurring-form";
-import { SalaryForm } from "../forms/salary-dialog";
-import { ConfirmForm } from "../pending/confirm-form";
-import { ActiveSwitch, DialogMenuItem, SkipButton } from "../row-controls";
-import { useLinkedTrigger } from "../settings/open-from-link";
 import { IconTile, Ticker } from "../visuals";
+import { RecurringDueButtons, RecurringEditDialog, RecurringMenu, RecurringSettleDialog, RecurringSwitch, useRecurringRow } from "./recurring-row-controls";
 
 type RecurringTableRowProps = {
   row: RecurringRowView;
@@ -42,20 +32,12 @@ type RecurringTableRowProps = {
  * 到期的按鈕接在那一期的日期下面 不另外佔一欄 大部分的列不用處理
  */
 export function RecurringTableRow({ row, group, title, symbol = null, kindLabel, form, salaryAccounts, openFromLink, children }: RecurringTableRowProps) {
-  const edit = useDialog();
-  const settle = useDialog();
-  const editTrigger = useLinkedTrigger(edit, openFromLink, SAVINGS_PATHS.recurring);
-  const { due, draft } = row;
-  const settleLabel = due?.salary ? "入帳並分配" : "確認";
   // 薪水與定期定額的略過收在 ⋮ 訂閱與其他照規則只有舊資料會到期 兩個按鈕都在列上
-  const skipOnRow = group === "subscription" || group === "other";
-  // 報讀器與確認視窗用規則的名稱 定期定額沒取名時是代號加定期定額
-  const name = row.title;
+  const controls = useRecurringRow(row, { openFromLink, skipOnRow: group === "subscription" || group === "other" });
+  const { editTrigger, badge, fade } = controls;
+  const { due, draft } = row;
   const amountText = plannedAmount(row.kind, row.amount);
-  const badge = row.paused === "rule" ? "已停用" : row.paused === "account" ? "帳戶已停用" : null;
   const next = recurringNextLines(row, form.today);
-  // 停用的淡一點 開關與按鈕不跟著變淡 寬螢幕帳戶與週期的外層是 contents 所以淡化寫在每一格上
-  const fade = row.paused ? "opacity-60" : "";
 
   return (
     <li className="fin-rec-row card-row">
@@ -85,10 +67,7 @@ export function RecurringTableRow({ row, group, title, symbol = null, kindLabel,
                 </span>
               ))}
               {due.status === "overdue" && <StatusChip badge={overdueBadge(due.daysLeft)} />}
-              <button {...settle.triggerProps} aria-label={`${settleLabel}：${name}`} className="btn-primary btn-sm">
-                {settleLabel}
-              </button>
-              {skipOnRow && <SkipButton name={name} ruleId={row.id} period={due.period} />}
+              <RecurringDueButtons controls={controls} className="btn-primary btn-sm" />
             </div>
           ) : (
             next.map((line) => (
@@ -105,39 +84,14 @@ export function RecurringTableRow({ row, group, title, symbol = null, kindLabel,
         {draft.intervalMonths !== 1 && <span className="text-sm text-ink-soft fin-num tabular-nums">平均每月 {formatTwd(monthlyAverage([draft]))}</span>}
       </div>
       <span className="fin-rec-switch">
-        <ActiveSwitch action={setRecurringActiveAction} id={row.id} active={draft.active} name={name} pausedHint="停用後不會再記帳或提醒，已經記好的紀錄會留著" />
+        <RecurringSwitch controls={controls} />
       </span>
       <span className="fin-rec-more">
-        <MoreMenu label={`「${name}」的選項`}>
-          <DialogMenuItem trigger={edit.triggerProps} icon="pencil" label="修改" />
-          {due && !skipOnRow && <SkipButton name={name} ruleId={row.id} period={due.period} inMenu />}
-          <DeleteMenuItem
-            action={deleteRecurringAction}
-            fields={{ id: row.id }}
-            confirmMessage={`確定刪除「${name} ${amountText}」？已經記好的紀錄會留著。`}
-            label="刪除"
-            deletedMessage={`已刪除「${name}」`}
-          />
-        </MoreMenu>
+        <RecurringMenu controls={controls} amountText={amountText} />
       </span>
       {children && <div className="fin-rec-extra">{children}</div>}
-      <Dialog {...edit.dialogProps} title={`修改「${name}」`}>
-        <RecurringForm
-          rule={draft}
-          accounts={choosableAccounts(form.accounts, draft.accountId, draft.counterAccountId)}
-          categories={form.categories}
-          holdings={choosableAccounts(form.holdings, draft.holdingId)}
-          today={form.today}
-          onDone={edit.done}
-          onCancel={edit.close}
-        />
-      </Dialog>
-      {due && (
-        <Dialog {...settle.dialogProps} title={`${settleLabel}：${name}`} size={due.salary ? "lg" : "md"}>
-          {due.confirm && <ConfirmForm draft={due.confirm} today={form.today} onDone={settle.done} onCancel={settle.close} />}
-          {due.salary && <SalaryForm accounts={salaryAccounts} categories={form.categories} today={form.today} prefill={due.salary} onDone={settle.done} onCancel={settle.close} />}
-        </Dialog>
-      )}
+      <RecurringEditDialog controls={controls} form={form} />
+      <RecurringSettleDialog controls={controls} form={form} salaryAccounts={salaryAccounts} />
     </li>
   );
 }
