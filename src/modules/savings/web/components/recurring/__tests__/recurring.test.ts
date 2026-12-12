@@ -1,10 +1,12 @@
 import { Fragment, createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { menuOf, outsideMenus } from "@/dev/more-menu-stub";
-import { buttonsOf, markup as render, textOf } from "@/dev/test-helpers";
+import { buttonsOf, escapeRegExp, markup as render, textOf, withoutScripts } from "@/dev/test-helpers";
 import { accountRow, ruleRow } from "../../../../dev/fixtures";
 import type { AccountBalance } from "../../../../lib/ledger";
 import type { PendingRuleRow } from "../../../../lib/pending";
+import type { RecurringPreset } from "../../../paths";
+import type { RecurringFilter } from "../../../recurring-view";
 
 // 視窗與選單關著時不算繪內容 換成直接算繪才看得到表單與選單裡的按鈕
 vi.mock("@/core/ui/dialog", { spy: true });
@@ -23,8 +25,7 @@ const actions = { ...(await import("../../../actions")), ...(await import("../..
 const { useLinkedTrigger } = await import("../../settings/open-from-link");
 const { recurringPageView } = await import("../../../recurring-view");
 const { RegularBuyList } = await import("../regular-buy-list");
-const { OtherRecurringList } = await import("../other-recurring-list");
-const { SalarySection } = await import("../salary-section");
+const { RecurringTable } = await import("../recurring-table");
 
 // 今天是 2026-10-16 星期五
 const TODAY = "2026-10-16";
@@ -56,6 +57,9 @@ const REGULAR = rule(31, { kind: "transfer", accountId: 2, counterAccountId: 6, 
 const RENT = rule(32, { name: "房租" });
 const NETFLIX = rule(34, { name: "Netflix", mode: "auto", amount: 390, dayOfMonth: 12, lastPostedMonth: "2026-10-01" });
 const GYM = rule(35, { name: "健身房", active: false });
+const SPOTIFY = rule(36, { name: "Spotify", subscription: true, mode: "auto", amount: 149, dayOfMonth: 12, lastPostedMonth: "2026-10-01" });
+// 年繳 2027 年 1 月扣
+const ICLOUD = rule(37, { name: "iCloud", subscription: true, mode: "auto", amount: 1200, intervalMonths: 12, startMonth: "2027-01-01", dayOfMonth: 3 });
 
 const viewOf = (rules: PendingRuleRow[]) => recurringPageView({ accounts: ACCOUNTS, rules, categories: CATEGORIES, holdings: HOLDINGS, quotes: null, balances: BALANCES, today: TODAY });
 
@@ -125,155 +129,276 @@ describe("定期定額（投資頁與每月固定頁共用）", () => {
   });
 });
 
-describe("其他固定收支", () => {
-  const list = (rules = [RENT, NETFLIX, GYM], props: Record<string, unknown> = {}) => {
-    const view = viewOf(rules);
-    return render(createElement(OtherRecurringList, { items: view.others, form: view.form, ...props }));
+
+describe("每月固定的總表（站長選的一張表加篩選）", () => {
+  type TableProps = { initialFilter?: RecurringFilter; openAdd?: RecurringPreset | null; openEditId?: number | null };
+  const table = (rules: PendingRuleRow[], props: TableProps = {}, view = viewOf(rules)) => render(createElement(RecurringTable, { view, initialFilter: "all", openAdd: null, openEditId: null, ...props }));
+  /** 每一列點名稱修改的按鈕 照畫面上的順序 */
+  const rowNames = (markup: string) =>
+    buttonsOf(outsideMenus(markup))
+      .filter((text) => text.startsWith("修改："))
+      .map((text) => text.slice("修改：".length));
+  /** 最下面的每月合計 */
+  const footerOf = (markup: string) => textOf(withoutScripts(markup.slice(markup.lastIndexOf("每月合計"))), { spaced: true }).trim();
+  /** 這個字的按鈕打開哪一個視窗 回傳視窗的標題 */
+  const opensDialog = (markup: string, label: string) => {
+    const attributes = [...markup.matchAll(/<button([^>]*)>((?:(?!<\/button>)[\s\S])*)<\/button>/g)].find(([, , inner]) => textOf(inner).trim() === label)?.[1] ?? "";
+    const id = attributes.match(/aria-controls="([^"]*)"/)?.[1] ?? "";
+    return markup.match(new RegExp(`data-dialog="${escapeRegExp(id)}" data-title="([^"]*)"`))?.[1];
   };
+  const dialogOf = (markup: string, title: string) => markup.match(new RegExp(`data-title="${escapeRegExp(title)}">([\\s\\S]*?)</section>`))?.[1] ?? "";
+  const linkedEnabled = () => vi.mocked(useLinkedTrigger).mock.calls.map(([, enabled]) => enabled);
 
-  it("到期時「確認」「略過」直接在列上；略過先確認", () => {
-    const markup = list([RENT]);
-
-    expect(buttonsOf(outsideMenus(markup))).toEqual(expect.arrayContaining(["確認", "略過"]));
-    expect(vi.mocked(ActionButton).mock.calls.find(([props]) => props.fields.period === "2026-10")?.[0].confirmMessage).toBeTruthy();
+  beforeEach(() => {
+    // 視窗換成帶著 id 與標題的外框 看得出按鈕打開的是哪一個
+    vi.mocked(dialog.Dialog).mockImplementation(({ id, title, children }) => createElement("section", { "data-dialog": id, "data-title": typeof title === "string" ? title : "" }, children));
   });
 
-  it("⋮：修改、刪除（刪除先確認，已經記好的紀錄會留著）", () => {
-    const markup = list([NETFLIX]);
+  describe("篩選", () => {
+    it("全部：薪水、定期定額、訂閱、其他固定收支在同一張表，照這個順序；名稱下面寫是哪一種，名稱就是種類時不重複寫", () => {
+      const markup = table([RENT, SPOTIFY, REGULAR, SALARY]);
+      const text = textOf(markup, { spaced: true });
 
-    expect(menuItems(markup, "「Netflix」的選項")).toEqual(["修改", "刪除"]);
-    expect(confirms()).toContainEqual(expect.stringContaining("紀錄會留著"));
+      expect(rowNames(markup)).toEqual(["薪水", "006208富邦台灣50", "Spotify", "房租"]);
+      for (const [name, kind] of [
+        ["富邦台灣50", "定期定額"],
+        ["Spotify", "訂閱"],
+        ["房租", "其他"],
+      ])
+        expect(text).toContain(`${name} ${kind}`);
+      expect(text).toContain("薪水 入帳到生活費帳戶");
+      expect(text).not.toContain("薪水 薪水");
+    });
+
+    // 整合後看到的 選了訂閱時每一列下面都寫訂閱 重複
+    it("選了一種只剩那一種，那個分頁是按下去的；名稱下面不再寫種類", () => {
+      const markup = table([RENT, SPOTIFY, REGULAR, SALARY], { initialFilter: "subscription" });
+      const tabs = markup.match(/aria-label="篩選種類"[\s\S]*?<\/ul>/)?.[0] ?? "";
+
+      expect(rowNames(markup)).toEqual(["Spotify"]);
+      expect([...tabs.matchAll(/aria-pressed="true"[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(["訂閱"]);
+      expect(textOf(markup, { spaced: true })).toContain("Spotify 生活費帳戶 每月 12 日");
+    });
+
+    it("分頁寫每一種有幾條，停用的也算", () => {
+      const tabs = buttonsOf(table([RENT, GYM, SPOTIFY, ICLOUD, SALARY])).filter((text) => /^(全部|薪水|定期定額|訂閱|其他)\d+$/.test(text));
+
+      expect(tabs).toEqual(["全部5", "薪水1", "定期定額0", "訂閱2", "其他2"]);
+    });
+
+    // 樣稿的到期欄大部分是空的 到期的按鈕併進週期與下一期那一欄
+    it("表頭是名稱與種類、帳戶、週期與下一期、金額，沒有只放到期按鈕的一欄", () => {
+      const markup = table([RENT]);
+      const head = textOf(markup.slice(0, markup.indexOf("修改：")), { spaced: true });
+
+      expect(head).toMatch(/名稱與種類 帳戶 週期與下一期 金額\s*$/);
+    });
   });
 
-  // 站長要少一點灰色的小字 這一區都是到期自動記帳 寫在標題旁的 i 圓圈一次就好
-  it("每一列：名稱與排程、從哪個帳戶、金額與下一期；記帳方式只在標題旁的 i 圓圈寫一次；自動記帳的不用處理，列上沒有按鈕", () => {
-    const markup = list([NETFLIX]);
+  describe("最下面的每月合計", () => {
+    const rules = [SALARY, REGULAR, SPOTIFY, RENT, GYM];
 
-    const text = textOf(markup, { spaced: true });
+    it("全部：收入、支出、定期定額各一個，停用的不算", () => {
+      // 支出是房租 15000 加 Spotify 149 健身房停用
+      expect(footerOf(table(rules))).toBe("每月合計 收入 +$52,000 支出 $15,149 定期定額 $5,000");
+    });
 
-    expect(text).toContain("Netflix 每月 12 日 生活費帳戶 $390 下一期 11/12");
-    expect(textOf(markup.match(/<h2[\s\S]*?<\/h2>/)?.[0] ?? "")).toContain("到期那天自動記一筆");
-    expect(text).not.toContain("自動記帳");
-    expect(buttonsOf(outsideMenus(markup)).filter((text) => text === "確認" || text === "略過")).toEqual([]);
+    it("跟著篩選：選了訂閱只算訂閱，選了薪水只算收入", () => {
+      expect(footerOf(table(rules, { initialFilter: "subscription" }))).toBe("每月合計 支出 $149");
+      expect(footerOf(table(rules, { initialFilter: "salary" }))).toBe("每月合計 收入 +$52,000");
+    });
+
+    it("不是每月一次的寫平均每月，合計照平均算；半年內的下一期跨到明年也只寫月日", () => {
+      const markup = table([SPOTIFY, ICLOUD], { initialFilter: "subscription" });
+
+      expect(textOf(markup, { spaced: true })).toContain("下一期 1/3 $1,200 平均每月 $100");
+      expect(footerOf(markup)).toBe("每月合計 支出 $249");
+    });
   });
 
-  it("要處理的那一期寫在金額下面：到期日與還有幾天分兩行", () => {
-    expect(textOf(list([RENT]), { spaced: true })).toContain("$15,000 10/20 到期 還有 4 天");
+  describe("新增跟著篩選", () => {
+    it("全部：新增是選單，列出薪水、定期定額、訂閱、其他固定收支", () => {
+      const markup = table([RENT]);
+
+      expect(menuItems(markup, "新增固定收支")).toEqual(["薪水", "定期定額", "訂閱", "其他固定收支"]);
+      for (const label of ["新增薪水", "新增定期定額", "新增訂閱", "新增其他固定收支"]) expect(buttonsOf(outsideMenus(markup))).not.toContain(label);
+    });
+
+    it("選了訂閱：新增直接是新增訂閱，打開的是新增訂閱的視窗", () => {
+      const markup = table([RENT], { initialFilter: "subscription" });
+
+      expect(menuOf(markup, "新增固定收支")).toBe("");
+      expect(opensDialog(markup, "新增訂閱")).toBe("新增訂閱");
+      expect(dialogOf(markup, "新增訂閱")).toMatch(/<input[^>]*name="subscription"[^>]*checked/);
+    });
+
+    it("選了其他：新增的是支出、收入、轉帳（薪水與定期定額另外新增）", () => {
+      const markup = table([], { initialFilter: "other" });
+
+      expect(opensDialog(markup, "新增其他固定收支")).toBe("新增固定收支");
+      expect(textOf(dialogOf(markup, "新增固定收支").match(/<div role="group" aria-label="類型"[\s\S]*?<\/div>/)?.[0] ?? "")).toBe("支出收入轉帳");
+    });
+
+    it("選了定期定額但還沒有持股_沒有新增，說明先新增持股並連到投資頁；全部的選單也不列", () => {
+      const view = { ...viewOf([]), form: { ...viewOf([]).form, holdings: [] } };
+      const markup = table([], { initialFilter: "regular-buy" }, view);
+
+      expect(buttonsOf(outsideMenus(markup))).not.toContain("新增定期定額");
+      expect(textOf(markup)).toContain("先新增持股");
+      expect(markup).toMatch(/<a [^>]*href="\/savings\/investments"/);
+      expect(menuItems(table([], {}, view), "新增固定收支")).toEqual(["薪水", "訂閱", "其他固定收支"]);
+    });
+
+    it("網址的 add（總覽的開始設定連過來）_只打開那一種的新增", () => {
+      table([], { initialFilter: "other", openAdd: "other" });
+
+      // 順序是薪水 定期定額 訂閱 其他的新增
+      expect(linkedEnabled()).toEqual([false, false, false, true]);
+    });
+
+    it("新增的分類膠囊畫各分類選的圖示，跟記一筆一樣（發生過全部都是預設的圖示）", () => {
+      const chipIcon = (markup: string, id: number) => markup.match(new RegExp(`name="categoryId" value="${id}"[^>]*/><span[^>]*/icons/ui/([\\w-]+)\\.svg`))?.[1];
+
+      expect(chipIcon(dialogOf(table([], { initialFilter: "other" }), "新增固定收支"), 11)).toBe("house");
+    });
   });
 
-  it("排程遇假日的寫在括號裡，帳戶另外一行", () => {
-    const shifted = rule(38, { name: "管理費", holidayRule: "after" });
+  describe("每一列", () => {
+    it("由左到右：名稱與種類、從哪個帳戶、排程與下一期、金額；自動記帳只在 i 圓圈寫一次，列上沒有按鈕", () => {
+      const markup = table([NETFLIX]);
+      const text = textOf(markup, { spaced: true });
 
-    expect(textOf(list([shifted]), { spaced: true })).toContain("每月 20 日（遇假日延後） 生活費帳戶");
+      expect(text).toContain("Netflix 其他 生活費帳戶 每月 12 日 下一期 11/12 $390");
+      expect(text).toContain("自動記一筆");
+      expect(text).not.toContain("自動記帳");
+      expect(buttonsOf(outsideMenus(markup)).filter((label) => label === "確認" || label === "略過")).toEqual([]);
+    });
+
+    it("到期時按鈕接在那一期的日期後面（不另外一欄），「確認」「略過」在列上，略過先確認", () => {
+      const markup = table([RENT]);
+
+      expect(textOf(markup, { spaced: true })).toContain("每月 20 日 10/20 到期 還有 4 天 確認 略過 $15,000");
+      expect(vi.mocked(ActionButton).mock.calls.find(([props]) => props.fields.period === "2026-10")?.[0].confirmMessage).toBeTruthy();
+    });
+
+    it("排程遇假日的寫在括號裡，跟帳戶分開", () => {
+      const shifted = rule(38, { name: "管理費", holidayRule: "after" });
+
+      expect(textOf(table([shifted]), { spaced: true })).toContain("生活費帳戶 每月 20 日（遇假日延後）");
+    });
+
+    it("⋮：修改、刪除（刪除先確認，已經記好的紀錄會留著）", () => {
+      const markup = table([NETFLIX]);
+
+      expect(menuItems(markup, "「Netflix」的選項")).toEqual(["修改", "刪除"]);
+      expect(confirms()).toContainEqual(expect.stringContaining("紀錄會留著"));
+    });
+
+    // 站長要的 停用收在 ⋮ 裡找不到 改成列上一眼看得到的開關
+    it("啟用與停用是列上的開關，不在 ⋮ 裡：開著的按了送出停用", () => {
+      const markup = table([NETFLIX]);
+
+      expect(outsideMenus(markup)).toContain('aria-label="啟用「Netflix」"');
+      expect(switchOf("Netflix")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 34, active: "false" }, "aria-checked": true });
+    });
+
+    it("停用的標「已停用」，開關是關的，按了恢復", () => {
+      const markup = table([GYM]);
+
+      expect(markup).toMatch(/<span class="chip">已停用<\/span>/);
+      expect(switchOf("健身房")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 35, active: "true" }, "aria-checked": false });
+      expect(menuItems(markup, "「健身房」的選項")).toEqual(["修改", "刪除"]);
+    });
+
+    it("點名稱就是修改；從別頁的修改連過來（edit=id）只打開那一條", () => {
+      table([RENT, NETFLIX], { openEditId: 34 });
+
+      // 前四個是新增 後面照列的順序 房租 10/20 Netflix 11/12
+      expect(linkedEnabled()).toEqual([false, false, false, false, false, true]);
+    });
+
+    it("定期定額到期時「確認」在列上，略過在 ⋮", () => {
+      const markup = table([REGULAR]);
+
+      expect(buttonsOf(outsideMenus(markup))).toContain("確認");
+      expect(menuItems(markup, "「006208 定期定額」的選項")).toEqual(["修改", "略過這一期", "刪除"]);
+      expect(dialogActions()).toContain(actions.confirmOccurrenceAction);
+    });
   });
 
-  // 站長要的 停用收在 ⋮ 裡找不到 改成卡片上一眼看得到的開關
-  it("啟用與停用是卡片上的開關，不在 ⋮ 裡：開著的按了送出停用", () => {
-    const markup = list([NETFLIX]);
+  describe("薪水", () => {
+    it("每條薪水寫入帳到哪個帳戶、發薪日（遇假日提前）與預計金額", () => {
+      const text = textOf(table([SALARY]), { spaced: true });
 
-    expect(outsideMenus(markup)).toContain('aria-label="啟用「Netflix」"');
-    expect(switchOf("Netflix")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 34, active: "false" }, "aria-checked": true });
-  });
+      expect(text).toContain("入帳到生活費帳戶 每月 10 日（遇假日提前）");
+      expect(text).toContain("+$52,000");
+    });
 
-  it("停用的標「已停用」，開關是關的，按了恢復", () => {
-    const markup = list([GYM]);
+    it("到期時「入帳並分配」接在那一期的日期後面，略過在 ⋮；打開的是發薪分配，帶著那一期", () => {
+      const markup = table([SALARY]);
 
-    expect(markup).toMatch(/<span class="chip">已停用<\/span>/);
-    expect(switchOf("健身房")).toMatchObject({ action: actions.setRecurringActiveAction, fields: { id: 35, active: "true" }, "aria-checked": false });
-    expect(menuItems(markup, "「健身房」的選項")).toEqual(["修改", "刪除"]);
-  });
+      expect(textOf(markup, { spaced: true })).toContain("10/8 到期 逾期 8 天 入帳並分配 +$52,000");
+      expect(menuItems(markup, "「薪水」的選項")).toEqual(["修改", "略過這一期", "刪除"]);
+      expect(markup).toMatch(/<input type="hidden" name="ruleId" value="30"/);
+      expect(markup).toMatch(/<input type="hidden" name="period" value="2026-10"/);
+      expect(dialogActions()).toContain(actions.allocateSalaryAction);
+    });
 
-  it("點名稱就是修改；從別頁的修改連過來（edit=id）只打開那一條", () => {
-    list([RENT, NETFLIX], { openEditId: 34 });
+    it("入帳後怎麼分配：每個帳戶轉多少（有目標的分到目標為止），剩下的留在入帳帳戶", () => {
+      const text = textOf(table([SALARY]));
 
-    expect(vi.mocked(useLinkedTrigger).mock.calls.map(([, enabled]) => enabled)).toEqual([false, false, true]);
-  });
+      // 緊急預備金 A 有 8500 離目標 10000 差 1500 留下 52000 減 5000 減 1500 是 45500
+      expect(text).toContain("台銀$5,000");
+      expect(text).toMatch(/緊急預備金 A[^$]*\$1,500/);
+      expect(text).toContain("留在生活費帳戶$45,500");
+    });
 
-  it("新增是支出、收入、轉帳（薪水與定期定額在自己那一區）", () => {
-    const markup = list([]);
+    it("分配的說明跟帳戶分開：帳戶是標籤，說明與金額是值（使用者說圓點間隔很醜）", () => {
+      const markup = table([SALARY]);
+      const split = markup.slice(markup.indexOf("入帳後怎麼分配"), markup.lastIndexOf("每月合計"));
+      const facts = [...split.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map((m) => [textOf(m[1]), textOf(m[2], { spaced: true }).trim()]);
 
-    expect(textOf(markup.match(/<div role="group" aria-label="類型"[\s\S]*?<\/div>/)?.[0] ?? "")).toBe("支出收入轉帳");
-  });
+      expect(facts).toEqual([
+        ["台銀", "$5,000"],
+        ["緊急預備金 A", "離目標 $10,000 只差這些 $1,500"],
+        ["留在生活費帳戶", "$45,500"],
+      ]);
+    });
 
-  it("新增的分類膠囊畫各分類選的圖示，跟記一筆一樣（發生過全部都是預設的圖示）", () => {
-    const chipIcon = (markup: string, id: number) => markup.match(new RegExp(`name="categoryId" value="${id}"[^>]*/><span[^>]*/icons/ui/([\\w-]+)\\.svg`))?.[1];
+    // 樣稿把修改分配放在分配旁邊 一眼看得出改的是這一排
+    it("修改分配在薪水那一列下面，跟分配在一起；不在 ⋮ 裡", () => {
+      const markup = table([SALARY]);
 
-    expect(chipIcon(list([]), 11)).toBe("house");
-  });
-});
+      expect(buttonsOf(outsideMenus(markup)).filter((label) => label === "修改分配")).toHaveLength(1);
+      expect(markup.indexOf("留在生活費帳戶")).toBeLessThan(markup.indexOf("修改分配</button>"));
+      expect(menuItems(markup, "「薪水」的選項")).not.toContain("修改分配");
+    });
 
-describe("薪水", () => {
-  const section = (rules = [SALARY]) => {
-    const view = viewOf(rules);
-    return render(createElement(SalarySection, { items: view.salaries, form: view.form, salaryAccounts: view.salaryAccounts, allocationAccounts: view.allocationAccounts }));
-  };
+    it("修改分配：每個帳戶送 accountId、monthlyPlan:<id>、targetAmount:<id>，送到 updateAllocationAction；入帳帳戶不在裡面", () => {
+      const form = dialogOf(table([SALARY]), "修改分配");
+      const ids = [...form.matchAll(/<input type="hidden" name="accountId" value="(\d+)"/g)].map((m) => m[1]);
 
-  it("每條薪水寫發薪日（遇假日提前）、入帳到哪個帳戶與預計金額", () => {
-    const text = textOf(section(), { spaced: true });
+      expect(ids).toEqual(["2", "3"]);
+      expect(form).toMatch(/name="monthlyPlan:2"[^>]*value="5000"|value="5000"[^>]*name="monthlyPlan:2"/);
+      expect(form).toMatch(/name="targetAmount:3"[^>]*value="10000"|value="10000"[^>]*name="targetAmount:3"/);
+      expect(dialogActions()).toContain(actions.updateAllocationAction);
+    });
 
-    expect(text).toContain("每月 10 日（遇假日提前） 入帳到生活費帳戶");
-    expect(text).toContain("+$52,000");
-  });
+    it("只有信用卡（沒有能入帳的帳戶）_從開始設定的「設定薪水」連過來也不打開表單，入帳帳戶不會是空的選單", () => {
+      const view = recurringPageView({ accounts: [accountRow({ id: 5, name: "國泰卡", kind: "credit" })], rules: [], categories: CATEGORIES, holdings: [], quotes: null, balances: new Map(), today: TODAY });
+      const markup = table([], { initialFilter: "salary", openAdd: "salary" }, view);
 
-  it("到期時「入帳並分配」直接在列上；打開的是發薪分配，帶著那一期", () => {
-    const markup = section();
+      expect(linkedEnabled()).toEqual([false, false, false, false]);
+      expect(buttonsOf(outsideMenus(markup))).not.toContain("新增薪水");
+      expect(textOf(markup)).toContain("先新增銀行帳戶");
+    });
 
-    expect(buttonsOf(outsideMenus(markup))).toContain("入帳並分配");
-    expect(markup).toMatch(/<input type="hidden" name="ruleId" value="30"/);
-    expect(markup).toMatch(/<input type="hidden" name="period" value="2026-10"/);
-    expect(dialogActions()).toContain(actions.allocateSalaryAction);
-  });
+    it("還沒有薪水_說明，新增直接打開已經選好薪水的表單", () => {
+      const markup = table([], { initialFilter: "salary" });
 
-  it("入帳後怎麼分配：每個帳戶轉多少（有目標的分到目標為止），剩下的留在入帳帳戶", () => {
-    const text = textOf(section());
-
-    // 緊急預備金 A 有 8500 離目標 10000 差 1500 留下 52000 減 5000 減 1500 是 45500
-    expect(text).toContain("台銀$5,000");
-    expect(text).toMatch(/緊急預備金 A[^$]*\$1,500/);
-    expect(text).toContain("留在生活費帳戶$45,500");
-  });
-
-  it("分配的說明跟帳戶分開：帳戶是標籤，說明與金額是值（使用者說圓點間隔很醜）", () => {
-    const facts = [...section().matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map((m) => [textOf(m[1]), textOf(m[2], { spaced: true }).trim()]);
-
-    expect(facts).toEqual([
-      ["台銀", "$5,000"],
-      ["緊急預備金 A", "離目標 $10,000 只差這些 $1,500"],
-      ["留在生活費帳戶", "$45,500"],
-    ]);
-  });
-
-  it("修改分配在薪水這一區的標題列，不在每一列裡；分配寫在薪水那一列下面", () => {
-    const markup = section();
-    const row = markup.slice(markup.indexOf("<li"));
-
-    expect(buttonsOf(markup.slice(0, markup.indexOf("<li")))).toContain("修改分配");
-    expect(buttonsOf(row)).not.toContain("修改分配");
-    expect(textOf(row)).toContain("留在生活費帳戶$45,500");
-  });
-
-  it("修改分配：每個帳戶送 accountId、monthlyPlan:<id>、targetAmount:<id>，送到 updateAllocationAction；入帳帳戶不在裡面", () => {
-    const markup = section();
-    const ids = [...markup.matchAll(/<input type="hidden" name="accountId" value="(\d+)"/g)].map((m) => m[1]);
-
-    expect(ids).toEqual(["2", "3"]);
-    expect(markup).toMatch(/name="monthlyPlan:2"[^>]*value="5000"|value="5000"[^>]*name="monthlyPlan:2"/);
-    expect(markup).toMatch(/name="targetAmount:3"[^>]*value="10000"|value="10000"[^>]*name="targetAmount:3"/);
-    expect(dialogActions()).toContain(actions.updateAllocationAction);
-  });
-
-  it("只有信用卡（沒有能入帳的帳戶）_從開始設定的「設定薪水」連過來也不打開表單，入帳帳戶不會是空的選單", () => {
-    const view = recurringPageView({ accounts: [accountRow({ id: 5, name: "國泰卡", kind: "credit" })], rules: [], categories: CATEGORIES, holdings: [], quotes: null, balances: new Map(), today: TODAY });
-
-    render(createElement(SalarySection, { items: [], form: view.form, salaryAccounts: view.salaryAccounts, allocationAccounts: view.allocationAccounts, openAdd: true }));
-
-    expect(vi.mocked(useLinkedTrigger).mock.calls.map(([, enabled]) => enabled)).toEqual([false]);
-  });
-
-  it("還沒有薪水_說明並放「設定薪水」，打開的表單已經選好薪水", () => {
-    const markup = section([]);
-
-    expect(buttonsOf(markup)).toContain("設定薪水");
-    expect(markup).toMatch(/<input type="hidden" name="allocate" value="on"/);
+      expect(textOf(markup)).toContain("設定發薪日與入帳帳戶後");
+      expect(opensDialog(markup, "新增薪水")).toBe("設定薪水");
+      expect(dialogOf(markup, "設定薪水")).toMatch(/<input type="hidden" name="allocate" value="on"/);
+    });
   });
 });

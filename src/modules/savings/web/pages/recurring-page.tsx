@@ -10,11 +10,8 @@ import { quoteSymbols } from "../../lib/quotes";
 import { cachedAccountFlows, cachedAccounts, cachedCategories, cachedHoldings, cachedQuotes, cachedRecurring } from "../../service/cached";
 import { FiguresSkeleton } from "../components/dashboard/skeletons";
 import { SavingsPageFrame, StreamSection } from "../components/page-frame";
-import { OtherRecurringList } from "../components/recurring/other-recurring-list";
 import { RecurringFigureRow } from "../components/recurring/recurring-figures";
-import { RegularBuyList } from "../components/recurring/regular-buy-list";
-import { SalarySection } from "../components/recurring/salary-section";
-import { SubscriptionList } from "../components/recurring/subscription-list";
+import { RecurringTable } from "../components/recurring/recurring-table";
 import { SAVINGS_PATHS, type RecurringPreset } from "../paths";
 import { recurringPageView } from "../recurring-view";
 
@@ -26,7 +23,7 @@ function presetFrom(raw: string | string[] | undefined): RecurringPreset | null 
 }
 
 /**
- * 站長選的分區清單 最上面一排四格 下面薪水 定期定額 訂閱 其他固定收支各一張卡 一條一列
+ * 站長選的樣稿 B 最上面一排四格 下面全部固定收支放在同一張表 上面的分頁篩選
  * 網址的 edit 只認自己的固定收支 別人的或不存在的不打開
  */
 export async function RecurringSection({ searchParams }: { searchParams: SearchParams }) {
@@ -66,33 +63,8 @@ export async function RecurringSection({ searchParams }: { searchParams: SearchP
   return (
     <div className="page-stack">
       <RecurringFigureRow figures={view.figures} />
-      <SalarySection items={view.salaries} form={view.form} salaryAccounts={view.salaryAccounts} allocationAccounts={view.allocationAccounts} openAdd={add === "salary"} openEditId={openEditId} />
-      <RegularBuyList items={view.regularBuys} form={view.form} openAdd={add === "regular-buy"} openEditId={openEditId} />
-      <SubscriptionList items={view.subscriptions} monthly={view.subscriptionMonthly} form={view.form} openAdd={add === "subscription"} openEditId={openEditId} />
-      <OtherRecurringList items={view.others} form={view.form} openAdd={add === "other"} openEditId={openEditId} />
-    </div>
-  );
-}
-
-function SectionSkeleton({ rows }: { rows: number }) {
-  return (
-    <div className="card p-0">
-      <div className="card-row flex min-h-15 items-center justify-between gap-3 border-b border-line">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-9 w-20 rounded-lg" />
-      </div>
-      <div className="divide-y divide-line">
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="card-row flex min-h-16 items-center gap-3">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Skeleton className={`h-4 ${i % 2 === 0 ? "w-2/5" : "w-1/3"}`} />
-              <Skeleton className="h-3.5 w-1/4" />
-            </div>
-            <Skeleton className="h-5 w-20" />
-          </div>
-        ))}
-      </div>
+      {/* 從開始設定連過來時先篩好那一種 新增鈕才在畫面上 關掉視窗後焦點回得去 */}
+      <RecurringTable view={view} initialFilter={add ?? "all"} openAdd={add} openEditId={openEditId} />
     </div>
   );
 }
@@ -102,10 +74,24 @@ function RecurringSkeleton() {
   return (
     <LoadingState label="載入每月固定…" className="page-stack">
       <FiguresSkeleton label={null} />
-      <SectionSkeleton rows={1} />
-      <SectionSkeleton rows={1} />
-      <SectionSkeleton rows={3} />
-      <SectionSkeleton rows={3} />
+      <div className="card p-0">
+        <div className="card-row flex flex-wrap items-center justify-between gap-3 border-b border-line py-3">
+          <Skeleton className="h-11 w-80 max-w-full rounded-lg" />
+          <Skeleton className="h-9 w-20 rounded-lg" />
+        </div>
+        <div className="divide-y divide-line">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="card-row flex min-h-16 items-center gap-3">
+              <Skeleton className="hidden size-8 shrink-0 rounded-full sm:block" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className={`h-4 ${i % 2 === 0 ? "w-2/5" : "w-1/3"}`} />
+                <Skeleton className="h-3.5 w-1/4" />
+              </div>
+              <Skeleton className="h-5 w-20" />
+            </div>
+          ))}
+        </div>
+      </div>
     </LoadingState>
   );
 }

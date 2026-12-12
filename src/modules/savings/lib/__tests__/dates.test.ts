@@ -100,6 +100,19 @@ describe("weekdayOfDate 與 formatSlashDate", () => {
     expect(formatSlashDate("2026-10-20")).toBe("10/20");
     expect(formatSlashDate("2027-01-05")).toBe("1/5");
   });
+
+  // 下一期一定在 12 個月內 半年內的只寫月日不會搞混 12 月時每列都寫年份太吵
+  it("給了今天時：半年內的只寫月日，超過半年的才寫年份（12/12 看 1/5、3/18 不寫，看 2027/7/1 寫）", () => {
+    expect(formatSlashDate("2027-01-05", "2026-12-12")).toBe("1/5");
+    expect(formatSlashDate("2027-03-18", "2026-12-12")).toBe("3/18");
+    expect(formatSlashDate("2027-07-01", "2026-12-12")).toBe("2027/7/1");
+    expect(formatSlashDate("2026-12-20", "2026-12-12")).toBe("12/20");
+  });
+
+  it("給了今天時：過去的日期跟今天不同年寫出年份，同一年照舊", () => {
+    expect(formatSlashDate("2025-12-30", "2026-01-05")).toBe("2025/12/30");
+    expect(formatSlashDate("2026-01-05", "2026-12-12")).toBe("1/5");
+  });
 });
 
 describe("dueStatus 與 dueText（到期的狀態與寫法）", () => {

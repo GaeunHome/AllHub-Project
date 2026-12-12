@@ -9,6 +9,7 @@ import type { Quote } from "../lib/quotes";
 import { monthlyAverage, nextRunDate, recurringNames, recurringTitle, scheduleDay } from "../lib/recurring";
 import type { AccountChoice, CategoryOption, HoldingOption, RecurringDraft, SalaryAccountOption } from "./components/forms/options";
 import { categoryOptions, formExtras, salaryAccountOptions } from "./form-options";
+import type { RecurringPreset } from "./paths";
 import { pendingEntries, type ConfirmDraft, type SalaryPrefill } from "./pending-view";
 import { sortByNextDate } from "./settings-display";
 
@@ -66,14 +67,23 @@ export type RecurringFormOptions = { accounts: AccountChoice[]; categories: Cate
 /** 每月固定頁最上面一排 不是每月的照每月平均 停用的不算 */
 export type RecurringFigures = { income: number; expense: number; subscription: number; regularBuy: number };
 
-type RecurringPageView = {
+/** 總表的一種 跟新增時先選好的類型是同一組 */
+export type RecurringGroup = RecurringPreset;
+
+/** 總表上面的分頁 */
+export type RecurringFilter = "all" | RecurringGroup;
+
+/** 總表最下面的每月合計 跟最上面一排同一套算法 */
+export type MonthlyTotals = { income: number; expense: number; regularBuy: number };
+
+export type RecurringPageView = {
   figures: RecurringFigures;
   salaries: SalaryView[];
   regularBuys: RegularBuyView[];
   subscriptions: RecurringRowView[];
-  /** 訂閱平均每個月花多少 停用的不算 */
-  subscriptionMonthly: number;
   others: RecurringRowView[];
+  /** 每個分頁各自的每月合計 */
+  totals: Record<RecurringFilter, MonthlyTotals>;
   form: RecurringFormOptions;
   /** 入帳並分配的入帳與轉入帳戶 */
   salaryAccounts: SalaryAccountOption[];
@@ -134,7 +144,7 @@ function dueViews({ accounts, rules, categories, holdings, quotes, today }: Recu
   );
 }
 
-/** 薪水 定期定額與訂閱各有一區 其他的照下一期排在最後一區 */
+/** 薪水 定期定額 訂閱與其他各一種 每一種照下一期排 */
 export function recurringPageView(sources: RecurringSources): RecurringPageView {
   const { accounts, rules, categories, holdings, balances, today } = sources;
   const accountById = new Map(accounts.map((account) => [account.id, account]));
@@ -189,6 +199,8 @@ export function recurringPageView(sources: RecurringSources): RecurringPageView 
 
   const isSalary = (rule: PendingRuleRow) => rule.allocate && rule.kind === "income";
   const isRegular = (rule: PendingRuleRow) => rule.holdingId !== null;
+  // 資料庫的 check 讓這幾種不會重疊 薪水是收入 定期定額是轉帳 訂閱是支出
+  const groupOf = (rule: PendingRuleRow): RecurringGroup => (isSalary(rule) ? "salary" : isRegular(rule) ? "regular-buy" : rule.subscription ? "subscription" : "other");
 
   const salaries = ordered(rules.filter(isSalary)).map(({ rule, row }): SalaryView => {
     const plan = suggestAllocation(accounts, balances, rule.accountId, rule.amount, withHoldings);
@@ -208,25 +220,31 @@ export function recurringPageView(sources: RecurringSources): RecurringPageView 
     return { ...row, symbol: holding?.symbol ?? null, holdingName: holding?.name ?? null, fromName: names.accounts.get(rule.accountId) ?? "" };
   });
 
-  const subscriptions = ordered(rules.filter((rule) => rule.subscription));
-  // 跟訂閱的合計一樣 停用的規則與用到停用帳戶的都不算
+  // 停用的規則與用到停用帳戶的都不算 一般轉帳不是收入也不是支出
   const running = rules.filter((rule) => pausedOf(rule) === null);
-  const subscriptionMonthly = monthlyAverage(running.filter((rule) => rule.subscription));
+  const totalsOf = (list: PendingRuleRow[]): MonthlyTotals => ({
+    income: monthlyAverage(list.filter((rule) => rule.kind === "income")),
+    expense: monthlyAverage(list.filter((rule) => rule.kind === "expense")),
+    regularBuy: monthlyAverage(list.filter(isRegular)),
+  });
+  const totalsIn = (group: RecurringGroup) => totalsOf(running.filter((rule) => groupOf(rule) === group));
+  const totals: Record<RecurringFilter, MonthlyTotals> = {
+    all: totalsOf(running),
+    salary: totalsIn("salary"),
+    "regular-buy": totalsIn("regular-buy"),
+    subscription: totalsIn("subscription"),
+    other: totalsIn("other"),
+  };
 
   const active = accounts.filter((account) => account.active).sort(bySortOrder);
   const receivers = active.filter((account) => !withHoldings.has(account.id));
   return {
-    figures: {
-      income: monthlyAverage(running.filter((rule) => rule.kind === "income")),
-      expense: monthlyAverage(running.filter((rule) => rule.kind === "expense")),
-      subscription: subscriptionMonthly,
-      regularBuy: monthlyAverage(running.filter(isRegular)),
-    },
+    figures: { ...totals.all, subscription: totals.subscription.expense },
     salaries,
     regularBuys,
-    subscriptions: subscriptions.map(({ row }) => row),
-    subscriptionMonthly,
-    others: ordered(rules.filter((rule) => !isSalary(rule) && !isRegular(rule) && !rule.subscription)).map(({ row }) => row),
+    subscriptions: ordered(rules.filter((rule) => groupOf(rule) === "subscription")).map(({ row }) => row),
+    others: ordered(rules.filter((rule) => groupOf(rule) === "other")).map(({ row }) => row),
+    totals,
     form: recurringFormOptions(accounts, categories, holdings, today),
     salaryAccounts: salaryAccountOptions(accounts, balances, withHoldings),
     allocationAccounts: receivers

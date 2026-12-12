@@ -48,10 +48,17 @@ export function earliestOf<T extends string>(values: readonly (T | null | undefi
   return values.reduce<T | null>((earliest, value) => (typeof value === "string" && (earliest === null || value < earliest) ? value : earliest), null);
 }
 
-/** 到期與截止的短寫法 例如 10/20 */
-export function formatSlashDate(date: DateKey): string {
-  const [, month, day] = date.split("-").map(Number);
-  return `${month}/${day}`;
+/** 超過這麼多天以後的月日 看起來像是最近已經過去的那一天 */
+const HALF_YEAR_DAYS = 183;
+
+/**
+ * 到期與截止的短寫法 例如 10/20 給了今天時才會寫年份 例如 2027/7/1
+ * 半年內的只寫月日不會搞混 超過半年的未來與跟今天不同年的過去才寫
+ */
+export function formatSlashDate(date: DateKey, today?: DateKey): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const withYear = today !== undefined && (date > today ? daysBetweenKeys(today, date) > HALF_YEAR_DAYS : date.slice(0, 4) !== today.slice(0, 4));
+  return `${withYear ? `${year}/` : ""}${month}/${day}`;
 }
 
 /** 紀錄頁表格的日期欄 月/日後面接星期幾 一欄放得下 */
