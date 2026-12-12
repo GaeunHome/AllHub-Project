@@ -90,7 +90,7 @@ export function PlaceDetail({ name, subtitle, home, county, forecast, week, air,
         </h2>
         {subtitle && <span className="text-ink-soft">{subtitle}</span>}
         {home && (
-          <Link href={home.href} className="btn-secondary btn-sm wx-detail-home">
+          <Link href={home.href} scroll={false} className="btn-secondary btn-sm wx-detail-home">
             <Icon name="house" className="size-4" />
             回到{home.name}
           </Link>
