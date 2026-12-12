@@ -220,6 +220,11 @@
   margin-inline: -1.5rem;
   white-space: nowrap;
 }
+/* 最右邊是今天 往右伸出去的寬度在滑動的圖裡也能滑 一打開右邊會空一塊 所以只往左伸 */
+.fin-chart-months > li:last-child > .fin-chart-day {
+  margin-inline-end: 0;
+  text-align: end;
+}
 .fin-table {
   @apply mt-3 w-full;
   font-variant-numeric: tabular-nums;

@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { markup, textOf } from "@/dev/test-helpers";
 import { addDays } from "../../../../lib/dates";
 import type { AssetTrendPoint } from "../../../../lib/trend";
@@ -54,6 +55,13 @@ describe("資產走勢：使用者選的近 90 天每天一根疊起來的長條
     expect(scroller).not.toBe("");
     expect(page).toMatch(/min-width:calc\(90 \* 0\.375rem\)/);
     expect(page.slice(page.indexOf(scroller))).toContain('class="fin-bars"');
+  });
+
+  // 發生過的 日期往兩邊伸 1.5rem 最右邊今天那個多出來的寬度也能滑 一打開右邊空一塊 放得下的寬度也被迫滑
+  it("最右邊今天的日期只往左伸，不超出圖的右緣", () => {
+    const lastDay = stylesheetRules().filter(({ selectors }) => selectors.some((selector) => selector.includes(":last-child") && selector.includes(".fin-chart-day")));
+
+    expect(lastDay.map(({ body }) => declarationOf(body, "margin-inline-end"))).toContain("0");
   });
 
   it("沒有表格檢視（使用者要的：拿掉；每天的金額滑過或用鍵盤移到那天就看得到）", () => {
