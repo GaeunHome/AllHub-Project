@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { markup, textOf } from "@/dev/test-helpers";
 import { addDays } from "../../../../lib/dates";
 import type { AssetTrendPoint } from "../../../../lib/trend";
@@ -10,7 +11,7 @@ const point = (day: string, deposit: number, investment: number, atCost = false)
 const POINTS = [point("2026-08-31", 12_000, 0), point("2026-09-01", 8_000, 4_000, true), point("2026-09-02", 39_000, 5_200)];
 const render = (points = POINTS, today = "2026-09-02") => markup(createElement(AssetTrendChart, { points, today }));
 
-describe("資產走勢：使用者選的近 60 天每天一根疊起來的長條", () => {
+describe("資產走勢：使用者選的近 90 天每天一根疊起來的長條", () => {
   it("刻度從 0 到總資產最高的那天之上：44,200 用 2 萬一格到 6 萬，那根高 73.67%，兩段照存款與投資的金額分", () => {
     const chart = assetChart(POINTS);
 
@@ -37,12 +38,30 @@ describe("資產走勢：使用者選的近 60 天每天一根疊起來的長條
     ]);
   });
 
-  it("60 根時底下不是每天都寫日期：從今天往回每 14 天寫一個", () => {
-    const month = Array.from({ length: 60 }, (_, i) => point(addDays("2026-07-23", i), 1_000, 0));
+  it("90 根時底下不是每天都寫日期：從今天往回每 21 天寫一個，跟 60 根每 14 天一樣疏", () => {
+    const month = Array.from({ length: 90 }, (_, i) => point(addDays("2026-06-23", i), 1_000, 0));
     const page = render(month, "2026-09-20");
     const axis = page.match(/<ol class="fin-chart-months" aria-hidden="true"[^>]*>(.*?)<\/ol>/)![1];
 
-    expect(textOf(axis, { spaced: true }).trim().split(" ")).toEqual(["7/26", "8/9", "8/23", "9/6", "9/20"]);
+    expect(textOf(axis, { spaced: true }).trim().split(" ")).toEqual(["6/28", "7/19", "8/9", "8/30", "9/20"]);
+  });
+
+  // 站長選的 90 根在手機上每根只剩約 1px 圖改成可以橫向滑 每天至少 6px
+  it("90 根在手機上太細：長條、日期與連結放在可以橫向滑的區塊裡，每天至少 6px（站長選的）", () => {
+    const days = Array.from({ length: 90 }, (_, i) => point(addDays("2026-06-23", i), 1_000, 0));
+    const page = render(days, "2026-09-20");
+    const scroller = page.match(/<div[^>]*data-drag-scroll=""[^>]*>/)?.[0] ?? "";
+
+    expect(scroller).not.toBe("");
+    expect(page).toMatch(/min-width:calc\(90 \* 0\.375rem\)/);
+    expect(page.slice(page.indexOf(scroller))).toContain('class="fin-bars"');
+  });
+
+  // 發生過的 日期往兩邊伸 1.5rem 最右邊今天那個多出來的寬度也能滑 一打開右邊空一塊 放得下的寬度也被迫滑
+  it("最右邊今天的日期只往左伸，不超出圖的右緣", () => {
+    const lastDay = stylesheetRules().filter(({ selectors }) => selectors.some((selector) => selector.includes(":last-child") && selector.includes(".fin-chart-day")));
+
+    expect(lastDay.map(({ body }) => declarationOf(body, "margin-inline-end"))).toContain("0");
   });
 
   it("沒有表格檢視（使用者要的：拿掉；每天的金額滑過或用鍵盤移到那天就看得到）", () => {

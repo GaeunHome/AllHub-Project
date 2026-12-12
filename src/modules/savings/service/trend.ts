@@ -13,9 +13,9 @@ import { trendStart, TREND_DAYS, type AssetSnapshot } from "../lib/trend";
 import { accountMonthFlows } from "./flows";
 import { fetchQuotes } from "./quotes";
 
-// 資產走勢 使用者選的近 60 天每天記一筆 存款照紀錄回推 只存投資的市值
+// 資產走勢 使用者選的近 90 天每天記一筆 存款照紀錄回推 只存投資的市值
 
-/** 這個人記下的每一天 排程只留 60 天 舊的在前 */
+/** 這個人記下的每一天 排程只留 90 天 舊的在前 */
 export async function listAssetDays(userId: string): Promise<AssetSnapshot[]> {
   return db()
     .select({ day: savingsAssetDays.day, investment: savingsAssetDays.investment })
