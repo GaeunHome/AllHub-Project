@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FormState } from "@/core/ui/form-message";
 import { fieldNames, inputOf, inputsOf, markup as render, selectedOption, selectOf, textOf } from "@/dev/test-helpers";
 import { toasts } from "@/dev/toast-stub";
+import type { EntryDraft } from "../options";
 
 // 視窗關著時不算繪內容 換掉 Dialog 才看得到裡面 其他照原本的實作
 vi.mock("@/core/ui/dialog", { spy: true });
@@ -133,11 +134,13 @@ describe("記一筆（快速記帳）", () => {
     expect(selectedOption(markup, "counterAccountId")).toBe("郵局");
   });
 
-  it("只有一個帳戶時選轉帳_說明要兩個帳戶，送出鈕停用", () => {
-    const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts: [ACCOUNTS[0]], defaultKind: "transfer" }));
+  it("只有一個銀行帳戶時選轉帳_說明要兩個銀行帳戶（信用卡不算），送出鈕停用", () => {
+    for (const accounts of [[ACCOUNTS[0]], [ACCOUNTS[0], ACCOUNTS[2]]]) {
+      const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts, defaultKind: "transfer" }));
 
-    expect(textOf(markup)).toContain("要有兩個以上的帳戶才能轉帳");
-    expect(markup).toMatch(/<button disabled="" class="btn-primary">/);
+      expect(textOf(markup)).toContain("要有兩個以上的銀行帳戶才能轉帳");
+      expect(markup).toMatch(/<button disabled="" class="btn-primary">/);
+    }
   });
 
   it("記錄成功：關掉視窗，訊息用提示視窗，不留在總覽工具列或帳戶卡片那排按鈕裡", () => {
@@ -149,12 +152,14 @@ describe("記一筆（快速記帳）", () => {
     expect(markup).not.toMatch(/role="status"/);
   });
 
-  it("從信用卡的帳戶卡片打開、換成轉帳：繳卡費是存款轉到卡，卡是轉入；轉出是卡設定的扣款帳戶", () => {
+  // 站長要的 轉帳就是銀行就好 繳卡費用已繳 以前從卡換成轉帳會排成存款轉到卡
+  it("從信用卡的帳戶卡片打開、換成轉帳：兩邊都是銀行帳戶，卡不在選單裡", () => {
     const accounts = [...ACCOUNTS.slice(0, 2), { ...ACCOUNTS[2], payFromAccountId: 2 }];
     const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts, accountId: 3, defaultKind: "transfer" }));
 
-    expect(selectedOption(markup, "accountId")).toBe("郵局");
-    expect(selectedOption(markup, "counterAccountId")).toBe("國泰信用卡");
+    expect(selectOf(markup, "accountId")).not.toContain("國泰信用卡");
+    expect(selectOf(markup, "counterAccountId")).not.toContain("國泰信用卡");
+    expect([selectedOption(markup, "accountId"), selectedOption(markup, "counterAccountId")]).toEqual(["國泰", "郵局"]);
   });
 
   it("記住這次用的帳戶（下次預設帶入）：只在記錄成功後，失敗時不記", async () => {
@@ -209,6 +214,122 @@ describe("修改紀錄（紀錄頁的視窗）", () => {
     const markup = render(createElement(EntryForm, { ...OPTIONS, accounts, action: actions.updateTransactionAction, entry: { ...entry, accountId: 9 }, ...done }));
 
     expect(selectedOption(markup, "accountId")).toBe("舊帳戶（已停用）");
+  });
+});
+
+describe("記一筆的帳戶分兩層（站長選的做法一：收支先選銀行帳戶或信用卡，轉帳只有銀行帳戶，證券帳戶不列）", () => {
+  // 卡排在最前面 預設照樣是銀行帳戶
+  const MIXED = [
+    { id: 3, name: "國泰信用卡", kind: "credit" as const },
+    { id: 1, name: "國泰", kind: "deposit" as const },
+    { id: 4, name: "臺銀證券", kind: "investment" as const },
+    { id: 2, name: "郵局", kind: "deposit" as const },
+    { id: 5, name: "玉山卡", kind: "credit" as const },
+  ];
+  const MIXED_OPTIONS = { ...OPTIONS, accounts: MIXED };
+  const optionNames = (markup: string, name: string) => [...selectOf(markup, name).matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+  /** 帳戶上面的分段選擇 選到的標出來 */
+  const accountGroups = (markup: string) =>
+    [...(markup.match(/<div role="group" aria-label="帳戶類型"[^>]*>(.*?)<\/div>/)?.[1] ?? "").matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map(
+      (m) => `${textOf(m[2])}${m[1] === "true" ? "（選了）" : ""}`,
+    );
+
+  it("收支的帳戶上面是「銀行帳戶｜信用卡」，預設銀行帳戶，下拉只列銀行帳戶", () => {
+    const markup = render(createElement(QuickAddButton, MIXED_OPTIONS));
+
+    expect(accountGroups(markup)).toEqual(["銀行帳戶（選了）", "信用卡"]);
+    expect(optionNames(markup, "accountId")).toEqual(["國泰", "郵局"]);
+    expect(selectedOption(markup, "accountId")).toBe("國泰");
+  });
+
+  it("從信用卡打開（更多的信用卡、帳戶頁的「記一筆刷卡」）：在信用卡，下拉只列信用卡、選好那張", () => {
+    const markup = render(createElement(QuickAddButton, { ...MIXED_OPTIONS, accountId: 5, label: "記一筆刷卡" }));
+
+    expect(accountGroups(markup)).toEqual(["銀行帳戶", "信用卡（選了）"]);
+    expect(optionNames(markup, "accountId")).toEqual(["國泰信用卡", "玉山卡"]);
+    expect(selectedOption(markup, "accountId")).toBe("玉山卡");
+  });
+
+  it("從銀行帳戶的卡片打開：在銀行帳戶、選好那個帳戶", () => {
+    const markup = render(createElement(QuickAddButton, { ...MIXED_OPTIONS, accountId: 2 }));
+
+    expect(accountGroups(markup)).toEqual(["銀行帳戶（選了）", "信用卡"]);
+    expect(selectedOption(markup, "accountId")).toBe("郵局");
+  });
+
+  it("記住上次的帳戶：上次刷卡，下次預設在信用卡、選好那張；記住的是證券帳戶（以前記的）時改用第一個銀行帳戶", () => {
+    lastAccountPref.save(5);
+    const card = render(createElement(QuickAddButton, MIXED_OPTIONS));
+    expect(accountGroups(card)).toEqual(["銀行帳戶", "信用卡（選了）"]);
+    expect(selectedOption(card, "accountId")).toBe("玉山卡");
+
+    lastAccountPref.save(4);
+    expect(selectedOption(render(createElement(QuickAddButton, MIXED_OPTIONS)), "accountId")).toBe("國泰");
+  });
+
+  it("沒有信用卡：不畫分段選擇，只有銀行帳戶的下拉", () => {
+    const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts: MIXED.filter((account) => account.kind !== "credit") }));
+
+    expect(markup).not.toContain('aria-label="帳戶類型"');
+    expect(optionNames(markup, "accountId")).toEqual(["國泰", "郵局"]);
+  });
+
+  it("只有信用卡（沒有銀行帳戶）：不畫分段選擇，下拉列信用卡；不能轉帳", () => {
+    const accounts = MIXED.filter((account) => account.kind !== "deposit");
+    const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts }));
+
+    expect(markup).not.toContain('aria-label="帳戶類型"');
+    expect(optionNames(markup, "accountId")).toEqual(["國泰信用卡", "玉山卡"]);
+    expect(textOf(render(createElement(QuickAddButton, { ...OPTIONS, accounts, defaultKind: "transfer" })))).toContain("要有兩個以上的銀行帳戶才能轉帳");
+  });
+
+  it("只有證券帳戶：收支沒有帳戶可以選，說明要先新增銀行帳戶或信用卡，送出鈕停用", () => {
+    const markup = render(createElement(QuickAddButton, { ...OPTIONS, accounts: [MIXED[2]] }));
+
+    expect(selectOf(markup, "accountId")).toBe("");
+    expect(textOf(markup)).toContain("要有銀行帳戶或信用卡才能記收支");
+    expect(markup).toMatch(/<button disabled="" class="btn-primary">/);
+  });
+
+  it("轉帳：「從」「到」都只列銀行帳戶（入金證券戶用買進、繳卡費用已繳），沒有銀行帳戶｜信用卡的分段選擇", () => {
+    const markup = render(createElement(QuickAddButton, { ...MIXED_OPTIONS, defaultKind: "transfer" }));
+
+    expect(markup).not.toContain('aria-label="帳戶類型"');
+    expect(optionNames(markup, "accountId")).toEqual(["國泰", "郵局"]);
+    expect(optionNames(markup, "counterAccountId")).toEqual(["國泰", "郵局"]);
+  });
+
+  describe("修改舊紀錄：原本的帳戶照樣在選單裡並選好，不然改不了舊資料", () => {
+    const edit = (entry: Partial<EntryDraft>) =>
+      render(createElement(EntryForm, { ...MIXED_OPTIONS, action: actions.updateTransactionAction, entry: { id: 70, kind: "expense", accountId: 1, counterAccountId: null, categoryId: null, amount: 120, date: TODAY, note: null, ...entry }, ...done }));
+
+    it("記在證券帳戶的支出：跟銀行帳戶列在一起、選好；一般的紀錄照樣不列證券帳戶", () => {
+      const markup = edit({ accountId: 4 });
+
+      expect(accountGroups(markup)).toEqual(["銀行帳戶（選了）", "信用卡"]);
+      expect(optionNames(markup, "accountId")).toEqual(["國泰", "臺銀證券", "郵局"]);
+      expect(selectedOption(markup, "accountId")).toBe("臺銀證券");
+      expect(optionNames(edit({ accountId: 1 }), "accountId")).toEqual(["國泰", "郵局"]);
+    });
+
+    it("信用卡的收入（例如退款）：在信用卡、選好那張卡", () => {
+      const markup = edit({ kind: "income", accountId: 5 });
+
+      expect(accountGroups(markup)).toEqual(["銀行帳戶", "信用卡（選了）"]);
+      expect(selectedOption(markup, "accountId")).toBe("玉山卡");
+    });
+
+    it("以前用轉帳記的繳卡費（銀行到信用卡）、轉進證券帳戶、從卡轉出：兩邊原本的帳戶都在選單裡並選好", () => {
+      const payCard = edit({ kind: "transfer", accountId: 2, counterAccountId: 3 });
+      expect(optionNames(payCard, "counterAccountId")).toEqual(["國泰信用卡", "國泰", "郵局"]);
+      expect([selectedOption(payCard, "accountId"), selectedOption(payCard, "counterAccountId")]).toEqual(["郵局", "國泰信用卡"]);
+
+      const toBroker = edit({ kind: "transfer", accountId: 1, counterAccountId: 4 });
+      expect([selectedOption(toBroker, "accountId"), selectedOption(toBroker, "counterAccountId")]).toEqual(["國泰", "臺銀證券"]);
+
+      const fromCard = edit({ kind: "transfer", accountId: 3, counterAccountId: 1 });
+      expect([selectedOption(fromCard, "accountId"), selectedOption(fromCard, "counterAccountId")]).toEqual(["國泰信用卡", "國泰"]);
+    });
   });
 });
 

@@ -9,9 +9,41 @@ type ChoiceCategory = { id: number; kind: CategoryKind };
 /** cardPayment 是自動排成繳卡費的那張卡 自己改過轉出或轉入就清掉 */
 export type EntryChoice = { kind: EntryKind; accountId: number | undefined; counterId: number | undefined; categoryId: number | null; cardPayment: number | null };
 
-type EntryChoiceEvent = { type: "kind"; kind: EntryKind } | { type: "account"; id: number } | { type: "counter"; id: number } | { type: "category"; id: number | null };
+/** 記一筆的收支先選銀行帳戶或信用卡 固定收支不分 */
+export type AccountGroup = "deposit" | "credit";
+
+type EntryChoiceEvent =
+  | { type: "kind"; kind: EntryKind }
+  | { type: "account"; id: number }
+  | { type: "counter"; id: number }
+  | { type: "category"; id: number | null }
+  | { type: "group"; group: AccountGroup };
 
 export type ChoiceStart = { kind: EntryKind; accountId: number | undefined; counterAccountId: number | undefined; categoryId: number | null };
+
+/** 記一筆能選的帳戶 站長要的 收支只有銀行帳戶與信用卡 轉帳只有銀行帳戶 */
+export type EntryAccounts<T extends ChoiceAccount = ChoiceAccount> = Record<AccountGroup, T[]> & { transfer: T[] };
+
+/** keep 是修改時原本的帳戶 證券帳戶或信用卡也留著 不然改不了舊資料 */
+export function entryAccounts<T extends ChoiceAccount>(accounts: readonly T[], keep: readonly (number | null | undefined)[] = []): EntryAccounts<T> {
+  const kept = (account: T) => keep.includes(account.id);
+  return {
+    deposit: accounts.filter((account) => account.kind === "deposit" || (kept(account) && account.kind !== "credit")),
+    credit: accounts.filter((account) => account.kind === "credit"),
+    transfer: accounts.filter((account) => account.kind === "deposit" || kept(account)),
+  };
+}
+
+/** 修改時留著的證券帳戶跟銀行帳戶放在一起 */
+export function accountGroupOf(groups: Record<AccountGroup, readonly ChoiceAccount[]>, accountId: number | undefined): AccountGroup {
+  return groups.credit.some((account) => account.id === accountId) ? "credit" : "deposit";
+}
+
+/** 換一類時選那一類的第一個 本來就在那一類就不動 */
+function pickIn(choice: EntryChoice, options: readonly ChoiceAccount[]): EntryChoice {
+  if (options.length === 0 || options.some((account) => account.id === choice.accountId)) return choice;
+  return { ...choice, accountId: options[0].id, cardPayment: null };
+}
 
 /** 繳卡費優先從卡設定的扣款帳戶轉出 不在選項裡就用第一個存款帳戶 */
 function paymentSource(accounts: readonly ChoiceAccount[], card: ChoiceAccount): number | undefined {
@@ -53,19 +85,30 @@ function changeKind(choice: EntryChoice, kind: EntryKind, accounts: readonly Cho
   return next;
 }
 
-/** 轉出和轉入撞到同一個帳戶時兩邊對調 accounts 與 categories 是表單的選項 */
-export function entryChoiceReducer(accounts: readonly ChoiceAccount[], categories: readonly ChoiceCategory[]) {
+function reduceChoice(choice: EntryChoice, event: EntryChoiceEvent, accounts: readonly ChoiceAccount[], categories: readonly ChoiceCategory[], groups: Record<AccountGroup, readonly ChoiceAccount[]> | undefined): EntryChoice {
+  switch (event.type) {
+    case "kind":
+      return changeKind(choice, event.kind, accounts, categories);
+    case "account":
+      return { ...choice, accountId: event.id, counterId: event.id === choice.counterId ? choice.accountId : choice.counterId, cardPayment: null };
+    case "counter":
+      return { ...choice, accountId: event.id === choice.accountId ? choice.counterId : choice.accountId, counterId: event.id, cardPayment: null };
+    case "category":
+      return { ...choice, categoryId: event.id };
+    case "group":
+      return groups ? pickIn(choice, groups[event.group]) : choice;
+  }
+}
+
+/**
+ * 轉出和轉入撞到同一個帳戶時兩邊對調 accounts 是轉帳能選的帳戶 categories 是表單的選項
+ * groups 是記一筆收支的兩類 固定收支不給
+ */
+export function entryChoiceReducer(accounts: readonly ChoiceAccount[], categories: readonly ChoiceCategory[], groups?: Record<AccountGroup, readonly ChoiceAccount[]>) {
   return (choice: EntryChoice, event: EntryChoiceEvent): EntryChoice => {
-    switch (event.type) {
-      case "kind":
-        return changeKind(choice, event.kind, accounts, categories);
-      case "account":
-        return { ...choice, accountId: event.id, counterId: event.id === choice.counterId ? choice.accountId : choice.counterId, cardPayment: null };
-      case "counter":
-        return { ...choice, accountId: event.id === choice.accountId ? choice.counterId : choice.accountId, counterId: event.id, cardPayment: null };
-      case "category":
-        return { ...choice, categoryId: event.id };
-    }
+    const next = reduceChoice(choice, event, accounts, categories, groups);
+    // 只有信用卡時轉帳挑不到帳戶 換回收支要補回來
+    return groups && next.kind !== "transfer" ? pickIn(next, [...groups.deposit, ...groups.credit]) : next;
   };
 }
 

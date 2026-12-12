@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cannotTransfer, entryChoiceReducer, initialEntryChoice, transferOptions, type EntryChoice } from "../entry-choice";
+import { accountGroupOf, cannotTransfer, entryAccounts, entryChoiceReducer, initialEntryChoice, transferOptions, type EntryChoice } from "../entry-choice";
 
 const ACCOUNTS = [
   { id: 1, kind: "deposit" as const },
@@ -125,5 +125,64 @@ describe("有持股的投資帳戶不能一般轉帳（伺服器擋下，要用�
     const next = entryChoiceReducer([{ id: 1, kind: "deposit" as const }, { id: 4, kind: "investment" as const, withHoldings: true }], CATEGORIES)(choice({ accountId: 1, counterId: 4 }), { type: "kind", kind: "transfer" });
 
     expect(cannotTransfer(next)).toBe(true);
+  });
+});
+
+describe("記一筆的帳戶分兩層（站長選的做法一）：收支先選銀行帳戶或信用卡，轉帳只有銀行帳戶", () => {
+  const ids = (accounts: readonly { id: number }[]) => accounts.map((account) => account.id);
+  const lists = entryAccounts(ACCOUNTS);
+  const reduceEntry = entryChoiceReducer(lists.transfer, CATEGORIES, lists);
+
+  it("銀行帳戶只列存款、信用卡只列卡，證券帳戶都不列；轉帳的兩邊只有銀行帳戶", () => {
+    expect(ids(lists.deposit)).toEqual([1, 2]);
+    expect(ids(lists.credit)).toEqual([3, 5]);
+    expect(ids(lists.transfer)).toEqual([1, 2]);
+  });
+
+  it("修改舊紀錄：原本的證券帳戶與信用卡照樣列（證券帳戶跟銀行帳戶放在一起），不然改不了舊資料", () => {
+    const kept = entryAccounts(ACCOUNTS, [4, 3]);
+
+    expect(ids(kept.deposit)).toEqual([1, 2, 4]);
+    expect(ids(kept.credit)).toEqual([3, 5]);
+    expect(ids(kept.transfer)).toEqual([1, 2, 4, 3]);
+  });
+
+  it("帳戶在哪一類：信用卡是信用卡，其他（含修改時留著的證券帳戶）是銀行帳戶", () => {
+    const kept = entryAccounts(ACCOUNTS, [4]);
+
+    expect(accountGroupOf(kept, 3)).toBe("credit");
+    expect(accountGroupOf(kept, 1)).toBe("deposit");
+    expect(accountGroupOf(kept, 4)).toBe("deposit");
+  });
+
+  it("換到信用卡：帳戶換成第一張卡；換回銀行帳戶：第一個銀行帳戶", () => {
+    const card = reduceEntry(choice({ accountId: 2 }), { type: "group", group: "credit" });
+
+    expect(card).toMatchObject({ accountId: 3 });
+    expect(reduceEntry(card, { type: "group", group: "deposit" })).toMatchObject({ accountId: 1 });
+  });
+
+  it("選的帳戶已經在那一類：不動", () => {
+    expect(reduceEntry(choice({ accountId: 5 }), { type: "group", group: "credit" })).toMatchObject({ accountId: 5 });
+  });
+
+  it("刷卡換成轉帳：兩邊都是銀行帳戶，不再排成繳卡費（繳卡費用已繳）；換回支出是銀行帳戶", () => {
+    const transfer = reduceEntry(choice({ accountId: 3, counterId: 1 }), { type: "kind", kind: "transfer" });
+
+    expect(transfer).toMatchObject({ kind: "transfer", accountId: 1, counterId: 2 });
+    expect(reduceEntry(transfer, { type: "kind", kind: "expense" })).toMatchObject({ kind: "expense", accountId: 1 });
+  });
+
+  it("新的紀錄一開始是轉帳、帳戶是卡（例如記住的是卡）：兩邊換成銀行帳戶", () => {
+    expect(initialEntryChoice({ kind: "transfer", accountId: 3, counterAccountId: 1, categoryId: null }, lists.transfer, true)).toMatchObject({ accountId: 1, counterId: 2 });
+  });
+
+  it("只有信用卡：轉帳選不到帳戶（不能送出），換回支出時帳戶回到卡", () => {
+    const onlyCards = entryAccounts([ACCOUNTS[3]]);
+    const reducer = entryChoiceReducer(onlyCards.transfer, CATEGORIES, onlyCards);
+    const transfer = reducer(choice({ accountId: 3, counterId: undefined }), { type: "kind", kind: "transfer" });
+
+    expect(cannotTransfer(transfer)).toBe(true);
+    expect(reducer(transfer, { type: "kind", kind: "expense" })).toMatchObject({ kind: "expense", accountId: 3 });
   });
 });
