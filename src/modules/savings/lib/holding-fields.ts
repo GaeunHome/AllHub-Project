@@ -77,12 +77,30 @@ type SettleRule = { prepay?: boolean };
  */
 export function parseSettleDate(raw: string, trade: DateKey, { prepay = false }: SettleRule = {}): Parsed<DateKey> {
   if (raw.trim() === "") return ok(prepay ? prepayDateOf(trade) : settleDateOf(trade));
+  return dateAround(raw, trade, "交割日", prepay ? addDays(trade, -MAX_SETTLE_DAYS) : trade);
+}
+
+/** 定期定額多扣的交割日退回 沒填照 T+2 */
+export function parseRefundDate(raw: string, trade: DateKey): Parsed<DateKey> {
+  if (raw.trim() === "") return ok(settleDateOf(trade));
+  return dateAround(raw, trade, "退款日", trade);
+}
+
+/** 填的日子要在 earliest 與成交後 MAX_SETTLE_DAYS 天之間 錯誤訊息照欄位的名稱 */
+function dateAround(raw: string, trade: DateKey, label: "交割日" | "退款日", earliest: DateKey): Parsed<DateKey> {
   const date = parseDate(raw.trim());
-  if (date === null) return fail("交割日不正確");
-  if (!prepay && date < trade) return fail("交割日不能早於成交日");
-  if (date < addDays(trade, -MAX_SETTLE_DAYS)) return fail(`扣款日最早是成交前 ${MAX_SETTLE_DAYS} 天`);
-  if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`交割日最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
+  if (date === null) return fail(`${label}不正確`);
+  if (date < earliest) return fail(earliest === trade ? `${label}不能早於成交日` : `扣款日最早是成交前 ${MAX_SETTLE_DAYS} 天`);
+  if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`${label}最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
   return ok(date);
+}
+
+/**
+ * 定期定額確認來的買進 券商先扣款 扣款日可以早於成交日
+ * 規則刪掉後 recurring 是 false 看存的扣款日早於成交日 畫面與伺服器共用
+ */
+export function isPrepaidBuy(trade: { shares: number | null; recurring: boolean; settleDate: DateKey | null; date: DateKey }): boolean {
+  return (trade.shares ?? 0) > 0 && (trade.recurring || (trade.settleDate !== null && trade.settleDate < trade.date));
 }
 
 /** accountId 買進是扣款的帳戶 賣出是入帳的帳戶 amount 是實際扣款或入帳 含手續費 */

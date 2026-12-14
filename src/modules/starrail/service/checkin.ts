@@ -6,6 +6,7 @@ import { logError } from "@/core/errors";
 import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { fetchCheckinInfo, signIn } from "../lib/hoyolab";
+import { cookieFlagOf } from "../lib/responses";
 import { CHECKIN_PAGE } from "../lib/urls";
 import { starrailAccounts, starrailCheckinLogs, type StarrailAccount } from "../data/schema";
 import {
@@ -65,8 +66,8 @@ export async function checkin(account: StarrailAccount, changes?: AccountChanges
     // 原始回應可能帶有帳號資料 只記 retcode
     if (outcome.result === "failed") console.error("[starrail] 簽到失敗", account.uid, `retcode ${outcome.retcode}`);
     if (!outcome.cookieInvalid) await reportService("starrail:checkin", outcome.result === "failed" ? message : null);
-    // 連不上這類失敗看不出 cookie 好壞 不動標記 清掉的話換新又被拒時會再寄一次通知
-    if (outcome.result !== "failed" || outcome.cookieInvalid) await setCookieInvalid(account, outcome.cookieInvalid, changes);
+    const flag = cookieFlagOf({ ok: outcome.result !== "failed", cookieInvalid: outcome.cookieInvalid });
+    if (flag !== null) await setCookieInvalid(account, flag, changes);
   }
 
   await db().insert(starrailCheckinLogs).values({ accountId: account.id, result, message, totalSignDay });

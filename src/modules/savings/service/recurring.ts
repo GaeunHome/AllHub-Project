@@ -22,8 +22,10 @@ import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestm
 /** 表單的原始字串 交給 lib 解析 定期定額送 regular 或帶 holdingId 的 transfer */
 export type RecurringFields = Record<RecurringFieldName, string>;
 
-/** period 是 YYYY-MM amount 是實際的金額 shares 只有定期定額要 */
-/** cost settleDate refundDate 只有定期定額用 舊的視窗沒有成交金額與退款日 */
+/**
+ * period 是 YYYY-MM amount 是實際的金額 定期定額是先扣的那筆
+ * shares cost settleDate refundDate 只有定期定額用 舊的視窗沒有成交金額與退款日
+ */
 export type ConfirmFields = { ruleId: string; period: string; amount: string; cost?: string; date: string; settleDate?: string; refundDate?: string; note: string; shares: string };
 type SkipFields = { ruleId: string; period: string };
 

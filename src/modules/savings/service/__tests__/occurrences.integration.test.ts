@@ -391,6 +391,14 @@ describe("定期定額多扣的退款紀錄", () => {
     expect((await transactions()).find((row) => row.id === refund.id)).toMatchObject({ settleDate: "2026-10-08", note: "晚一天退" });
   });
 
+  it("改退款的備註時沒送退款日（舊的視窗或其他呼叫端）_留著自己改過的退款日，不重算成 T+2", async () => {
+    const { refund, refundFields } = await confirmedWithRefund();
+    await updateTransaction(me, refund.id, { ...refundFields, settleDate: "2026-10-09", note: "" }, NOW);
+
+    expect(await updateTransaction(me, refund.id, { ...refundFields, note: "券商晚退" }, NOW)).toMatchObject({ settleDate: "2026-10-09", note: "券商晚退" });
+    expect(await updateTransaction(me, refund.id, { ...refundFields, settleDate: "", note: "券商晚退" }, NOW)).toMatchObject({ settleDate: "2026-10-09" });
+  });
+
   it("改那筆買進的成交日_退款的日期跟著改，退款日還是預設的 T+2 時照新的成交日重算（10/05 改 10/06_10/08、再改 10/08_10/13）；扣款日沒送時照新成交日的前一個營業日", async () => {
     const { buy, refund, buyFields } = await confirmedWithRefund();
     const refundRow = async () => (await transactions()).find((row) => row.id === refund.id);

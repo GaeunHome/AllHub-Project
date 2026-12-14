@@ -55,7 +55,7 @@ async function activeOwners(): Promise<string[]> {
 
 /**
  * 同時寄好幾則時靠認領擋重複 同一個排程同一天只有一則認領得到
- * 不新增排程條數 Hobby 有上限 檢查出錯只記 log 不影響排程
+ * 檢查出錯只記 log 不影響排程
  */
 async function sendAlerts(collect: () => Promise<CronAlert[]>, now: Date): Promise<void> {
   try {
