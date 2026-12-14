@@ -196,3 +196,17 @@ describe("假的終局戰績：最深一層的大卡要有首領與增益（docs
     expect(endgame.floors[0].nodes.every((n) => n.buff?.name && n.buff.icon)).toBe(true);
   });
 });
+
+// 角色查詢是 HoYoLAB 各遊戲共用的介面 假伺服器照載入順序問 先回應的贏
+describe("假的角色查詢：只回星穹鐵道（hkrpg_global）的，其他遊戲交給各自的假服務", () => {
+  const roles = (query: string) => mockRequest(handle, `/account/binding/api/getUserGameRolesByCookie${query}`, { headers: { Cookie: "ltoken_v2=t; ltuid_v2=1" } });
+
+  it("hkrpg_global_回星穹鐵道的角色", async () => {
+    expect((await roles("?game_biz=hkrpg_global")).data).toMatchObject({ retcode: 0, data: { list: [{ game_biz: "hkrpg_global" }] } });
+  });
+
+  it("絕區零（nap_global）或沒帶 game_biz_不回應", async () => {
+    expect((await roles("?game_biz=nap_global")).handled).toBe(false);
+    expect((await roles("")).handled).toBe(false);
+  });
+});
