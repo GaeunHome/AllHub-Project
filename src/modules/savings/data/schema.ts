@@ -244,6 +244,8 @@ export const savingsTransactions = pgTable(
     cardBillId: integer("card_bill_id").references((): AnyPgColumn => savingsCardBills.id, { onDelete: "set null" }),
     // 買賣的交割日 兩邊帳戶到這天才算 null 是舊紀錄或不是買賣 照 date
     settleDate: date("settle_date", { mode: "string" }),
+    // 定期定額先扣的錢多扣了 交割日從證券帳戶退回 刪掉那一筆買進時一起刪
+    refundOfId: integer("refund_of_id").references((): AnyPgColumn => savingsTransactions.id, { onDelete: "cascade" }),
   },
   (t) => [
     index("savings_transactions_user_id_date_idx").on(t.userId, t.date),
@@ -253,6 +255,7 @@ export const savingsTransactions = pgTable(
     index("savings_transactions_recurring_id_idx").on(t.recurringId),
     index("savings_transactions_holding_id_idx").on(t.holdingId),
     index("savings_transactions_card_bill_id_idx").on(t.cardBillId),
+    index("savings_transactions_refund_of_id_idx").on(t.refundOfId),
     check("savings_transactions_kind", oneOf(t.kind, TRANSACTION_KINDS)),
     check("savings_transactions_amount", sql`case when ${t.kind} = 'adjust' then ${t.amount} <> 0 and ${t.amount} between -${MAX} and ${MAX} else ${t.amount} between 1 and ${MAX} end`),
     check("savings_transactions_counter", sql`(${t.kind} = 'transfer') = (${t.counterAccountId} is not null) and (${t.counterAccountId} is null or ${t.counterAccountId} <> ${t.accountId})`),
@@ -262,7 +265,9 @@ export const savingsTransactions = pgTable(
     check("savings_transactions_shares", sql`${t.shares} is null or (${t.kind} = 'transfer' and ${t.shares} <> 0)`),
     check("savings_transactions_cost_change", sql`${t.costChange} is null or ${t.costChange} between -${MAX} and ${MAX}`),
     check("savings_transactions_recurring_period_first_day", firstOfMonth(t.recurringPeriod)),
-    check("savings_transactions_settle_date", sql`${t.settleDate} is null or (${t.shares} is not null and ${t.settleDate} >= ${t.date})`),
+    // 定期定額先扣款 扣款日會早於成交日 範圍由表單檢查
+    check("savings_transactions_settle_date", sql`${t.settleDate} is null or ${t.shares} is not null or ${t.refundOfId} is not null`),
+    check("savings_transactions_refund_of", sql`${t.refundOfId} is null or (${t.kind} = 'transfer' and ${t.shares} is null and ${t.settleDate} is not null)`),
   ],
 ).enableRLS();
 

@@ -1,8 +1,8 @@
 import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
-import type { DateKey } from "./dates";
+import { addDays, parseDate, type DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
-import { parseSettleDate } from "./holding-fields";
+import { MAX_SETTLE_DAYS, parseSettleDate, settleDateOf } from "./holding-fields";
 import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
 import { recurringModeOf } from "./recurring";
@@ -68,7 +68,8 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
   if (!intervalMonths.ok) return intervalMonths;
   const startMonth = intervalMonths.value === 1 || fields.startMonth.trim() === "" ? null : parsePeriod(fields.startMonth);
   if (startMonth === null && intervalMonths.value !== 1 && fields.startMonth.trim() !== "") return fail("從哪個月開始不正確");
-  const holidayRule = fields.holidayRule.trim() === "" ? "none" : oneOf(HOLIDAY_RULES, fields.holidayRule);
+  // 台股休市不成交 券商一律順延到下一個營業日 不給選
+  const holidayRule = regular ? "after" : fields.holidayRule.trim() === "" ? "none" : oneOf(HOLIDAY_RULES, fields.holidayRule);
   if (!holidayRule) return fail("遇假日的處理方式不正確");
   const allocate = core.value.kind === "income" && checked(fields.allocate);
   return ok({
@@ -85,24 +86,53 @@ export function parseRecurringFields(fields: Fields<RecurringFieldName>): Parsed
   });
 }
 
-/** 確認待處理的一期 金額可以跟預計的不同 shares 只有定期定額要 */
-/** settleDate 只有定期定額用 走買進 */
-type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; settleDate: DateKey; note: string | null; shares: number | null };
+/** 定期定額先扣 amount 成交 cost 多扣的那一筆在 refund 的日子退回 settleDate 是扣款日 */
+export type ConfirmBuy = { shares: number; cost: number; settleDate: DateKey; refund: { amount: number; date: DateKey } | null };
 
-export function parseConfirmFields(fields: Fields<"ruleId" | "period" | "amount" | "date" | "settleDate" | "note" | "shares">, today: DateKey): Parsed<ConfirmInput> {
+/** 確認待處理的一期 金額可以跟預計的不同 buy 只有定期定額有 amount 是扣款 */
+type ConfirmInput = { ruleId: number; period: MonthKey; amount: number; date: DateKey; note: string | null; buy: ConfirmBuy | null };
+
+export type ConfirmFieldName = "ruleId" | "period" | "amount" | "cost" | "date" | "settleDate" | "refundDate" | "note" | "shares";
+
+export function parseConfirmFields(fields: Fields<ConfirmFieldName>, today: DateKey): Parsed<ConfirmInput> {
   const occurrence = parseOccurrenceFields(fields);
   if (!occurrence.ok) return occurrence;
   const amount = parseAmount(fields.amount);
   if (!amount.ok) return amount;
   const date = parseEntryDate(fields.date, today);
   if (!date.ok) return date;
-  const settleDate = parseSettleDate(fields.settleDate, date.value);
-  if (!settleDate.ok) return settleDate;
   const note = parseNote(fields.note);
   if (!note.ok) return note;
-  const shares = fields.shares.trim() === "" ? ok(null) : labelled("股數", parseShares(fields.shares));
+  const base = { ...occurrence.value, amount: amount.value, date: date.value, note: note.value };
+  if (fields.shares.trim() === "") return ok({ ...base, buy: null });
+  const buy = parseConfirmBuy(fields, amount.value, date.value);
+  return buy.ok ? ok({ ...base, buy: buy.value }) : buy;
+}
+
+/** 成交金額沒填當成跟扣款一樣 舊的視窗只送扣款 */
+function parseConfirmBuy(fields: Fields<"shares" | "cost" | "settleDate" | "refundDate">, amount: number, trade: DateKey): Parsed<ConfirmBuy> {
+  const shares = labelled("股數", parseShares(fields.shares));
   if (!shares.ok) return shares;
-  return ok({ ...occurrence.value, amount: amount.value, date: date.value, settleDate: settleDate.value, note: note.value, shares: shares.value });
+  const cost = fields.cost.trim() === "" ? ok(amount) : labelled("成交金額", parseAmount(fields.cost));
+  if (!cost.ok) return cost;
+  if (cost.value > amount) return fail("成交金額不能比扣款多：券商只用先扣的錢買");
+  const settleDate = parseSettleDate(fields.settleDate, trade, { prepay: true });
+  if (!settleDate.ok) return settleDate;
+  const refund = amount - cost.value;
+  if (refund === 0) return ok({ shares: shares.value, cost: cost.value, settleDate: settleDate.value, refund: null });
+  const refundDate = parseRefundDate(fields.refundDate, trade);
+  if (!refundDate.ok) return refundDate;
+  return ok({ shares: shares.value, cost: cost.value, settleDate: settleDate.value, refund: { amount: refund, date: refundDate.value } });
+}
+
+/** 多扣的交割日退回 沒填照 T+2 */
+export function parseRefundDate(raw: string, trade: DateKey): Parsed<DateKey> {
+  if (raw.trim() === "") return ok(settleDateOf(trade));
+  const date = parseDate(raw.trim());
+  if (date === null) return fail("退款日不正確");
+  if (date < trade) return fail("退款日不能早於成交日");
+  if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`退款日最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
+  return ok(date);
 }
 
 type OccurrenceInput = { ruleId: number; period: MonthKey };

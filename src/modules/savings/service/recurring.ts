@@ -23,8 +23,8 @@ import { checkEntryReferences, heldInvestmentIds, ownAccounts, rejectHeldInvestm
 export type RecurringFields = Record<RecurringFieldName, string>;
 
 /** period 是 YYYY-MM amount 是實際的金額 shares 只有定期定額要 */
-/** settleDate 只有定期定額用 沒帶照 T+2 */
-export type ConfirmFields = { ruleId: string; period: string; amount: string; date: string; settleDate?: string; note: string; shares: string };
+/** cost settleDate refundDate 只有定期定額用 舊的視窗沒有成交金額與退款日 */
+export type ConfirmFields = { ruleId: string; period: string; amount: string; cost?: string; date: string; settleDate?: string; refundDate?: string; note: string; shares: string };
 type SkipFields = { ruleId: string; period: string };
 
 const own = (userId: string, id: number) => and(eq(savingsRecurring.id, id), eq(savingsRecurring.userId, userId));
@@ -116,7 +116,7 @@ async function lockCategory(tx: Executor, id: number): Promise<void> {
  */
 export async function confirmOccurrence(userId: string, fields: ConfirmFields, now = new Date()): Promise<{ rule: SavingsRecurring; transaction: SavingsTransaction }> {
   const today = taipeiToday(now);
-  const input = valid(parseConfirmFields({ ...fields, settleDate: fields.settleDate ?? "" }, today));
+  const input = valid(parseConfirmFields({ ...fields, cost: fields.cost ?? "", settleDate: fields.settleDate ?? "", refundDate: fields.refundDate ?? "" }, today));
   const [parents] = await db().select(parentColumns).from(savingsRecurring).where(own(userId, input.ruleId));
   if (!parents) throw new SavingsUserError(NOT_FOUND.recurring);
 
@@ -137,14 +137,16 @@ export async function confirmOccurrence(userId: string, fields: ConfirmFields, n
     let transaction: SavingsTransaction;
     if (holding !== null) {
       if (holding.accountId !== rule.counterAccountId) throw new SavingsUserError(RULE_CHANGED);
-      if (input.shares === null) throw new SavingsUserError(SHARES_REQUIRED);
+      if (input.buy === null) throw new SavingsUserError(SHARES_REQUIRED);
       ({ transaction } = await recordBuy(tx, userId, {
         holding,
         cashAccountId: rule.accountId,
-        shares: input.shares,
+        shares: input.buy.shares,
         amount: input.amount,
+        cost: input.buy.cost,
         date: input.date,
-        settleDate: input.settleDate,
+        settleDate: input.buy.settleDate,
+        refund: input.buy.refund,
         note: input.note,
         recurring: { ruleId: rule.id, period: input.period },
       }));

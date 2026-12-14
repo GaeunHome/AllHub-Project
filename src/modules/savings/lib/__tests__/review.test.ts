@@ -122,4 +122,11 @@ describe("monthReviews：月初、月底、市值變化、淨買進與漲跌、�
     expect(review).toMatchObject({ realized: 500, sells: 1, netBuy: -1_500 });
     expect(review?.trades[0]).toMatchObject({ symbol: null, name: null, side: "sell" });
   });
+
+  it("定期定額先扣 5,000、成交 4,916（多的 84 交割日退回）_淨買進與明細的金額照成交的 4,916", () => {
+    const review = reviewOf("2026-12", { trades: [trade(10, "2026-12-07", "006208", 44, 5_000, 4_916)] });
+
+    expect(review).toMatchObject({ netBuy: 4_916 });
+    expect(review?.trades[0]).toMatchObject({ side: "buy", amount: 4_916 });
+  });
 });
