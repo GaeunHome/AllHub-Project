@@ -8,7 +8,7 @@ import type { CronTask } from "../module";
 import { notificationsTag } from "./cache-tags";
 import { cleanupNotifications } from "./service";
 
-/** 結束很久的公告與失效很久的邀請也在這裡清 Hobby 的排程有條數上限 不另外佔一條 */
+/** 結束很久的公告與失效很久的邀請也在這裡清 使用者要的 不另外登記排程 */
 async function cleanupOldRecords(): Promise<string> {
   return `${await cleanupNotifications()}，${await cleanupAnnouncements()}，${await cleanupInvites()}`;
 }

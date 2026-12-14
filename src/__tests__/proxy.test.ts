@@ -57,6 +57,7 @@ describe("proxy", () => {
     expect(needsLogin("/robots.txt")).toBe(false);
     expect(needsLogin("/login")).toBe(false);
     expect(needsLogin("/api/cron/twitch:sync")).toBe(false);
+    expect(needsLogin("/api/cron/hourly")).toBe(false);
     expect(needsLogin("/robots.txtx")).toBe(true);
     expect(needsLogin("/sw.js")).toBe(false);
     expect(needsLogin("/manifest.webmanifest")).toBe(false);

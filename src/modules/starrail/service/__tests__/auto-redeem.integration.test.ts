@@ -515,3 +515,38 @@ describe("哪些帳號會自動兌換", () => {
     expect(await tried()).toEqual([]);
   });
 });
+
+describe("同一次呼叫的時間上限：前面的開拓力用掉時間，自動兌換只剩下剩的", () => {
+  it("這次呼叫只剩 10 秒時，比自己的 30 秒早停下，剩下的明天再試", async () => {
+    source.fetchActiveCodes.mockResolvedValue(Array.from({ length: 10 }, (_, i) => code(`GIFTBATCH${i}`)));
+    await linkFor(me, [role()], "41");
+
+    const summary = await autoRedeemAll(clock, { deadline: 10_000 });
+
+    expect(sent.length).toBeGreaterThan(0);
+    expect(Math.max(...sent.map((s) => s.at))).toBeLessThanOrEqual(10_000);
+    expect(summary).toContain(`剩 ${10 - sent.length} 個明天再試`);
+  });
+
+  it("這次呼叫的時間已經用完：不讀兌換碼清單、不換新 cookie、不送兌換，明天再試", async () => {
+    await linkFor(me, [role()], "41");
+    clockMs = 5_000;
+
+    const summary = await autoRedeemAll(clock, { deadline: 4_000 });
+
+    expect(source.fetchActiveCodes).not.toHaveBeenCalled();
+    expect(hoyolab.redeemCode).not.toHaveBeenCalled();
+    expect(summary).toContain("明天再試");
+  });
+
+  it("這次呼叫的上限比自己的晚時，照舊是自己的 30 秒", async () => {
+    source.fetchActiveCodes.mockResolvedValue(Array.from({ length: 10 }, (_, i) => code(`GIFTBATCH${i}`)));
+    await linkFor(me, [role()], "41");
+
+    await autoRedeemAll(clock, { deadline: 3_600_000 });
+
+    expect(sent.length).toBeLessThan(10);
+    expect(Math.max(...sent.map((s) => s.at))).toBeLessThanOrEqual(30_000);
+    expect(Math.max(...sent.map((s) => s.at))).toBeGreaterThan(10_000);
+  });
+});

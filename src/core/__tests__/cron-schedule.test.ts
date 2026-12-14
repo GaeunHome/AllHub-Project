@@ -4,7 +4,7 @@ import { longestGapHours, overdueNote } from "../cron-schedule";
 
 const at = (iso: string) => new Date(iso);
 
-describe("longestGapHours：照 vercel.json 排的 UTC 小時算兩次之間最長隔多久", () => {
+describe("longestGapHours：照登記的 UTC 小時算兩次之間最長隔多久", () => {
   it("每天一條_24 小時", () => {
     expect(longestGapHours([16])).toBe(24);
   });
@@ -42,7 +42,7 @@ describe("overdueNote：超過平常的間隔加上寬限才算太久沒跑", ()
     expect(overdueNote(at("2026-11-02T16:10:00Z"), [16], at("2026-11-05T18:20:00Z"))).toBe("已經 3 天沒有執行，平常每天一次");
   });
 
-  it("只能手動跑的排程（vercel.json 沒排）多久沒跑都不算", () => {
+  it("只能手動跑的排程（沒有時段）多久沒跑都不算", () => {
     expect(overdueNote(at("2026-01-01T00:00:00Z"), [], at("2026-11-05T00:00:00Z"))).toBeNull();
   });
 });

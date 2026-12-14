@@ -1,3 +1,10 @@
+import type { CronContext } from "./module";
+
+/** 排程自己的時間上限跟這次呼叫的取早的 沒帶 context 時跟以前一樣只看自己的 */
+export function cronDeadline(budgetMs: number, context?: CronContext, now = Date.now()): number {
+  return Math.min(now + budgetMs, context?.deadline ?? Number.POSITIVE_INFINITY);
+}
+
 /**
  * 同一組依序處理 不同組同時處理 concurrency 組 過了 deadline 就不開始新的
  * 已送出的請求各自有逾時 回傳沒輪到的

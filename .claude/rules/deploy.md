@@ -9,6 +9,8 @@ paths:
   - ".github/**"
   - "drizzle.config.ts"
   - "src/**/cron.ts"
+  - "src/modules/*/info.ts"
+  - "src/app/api/cron/**"
   - "docs/deploy.md"
 ---
 
@@ -30,18 +32,13 @@ paths:
 - 不能回滾、只能往前修：有成員之後不能回到多人化以前的版本（v0.1.0）；v0.1.6 起也不能回到 v0.1.5（舊程式不認得「到期請我確認」，會把薪水、定期定額這類固定收支照原日自動記帳，也看不到持股與帳單）；v0.1.8 起也不能回到 v0.1.7（migration 刪掉了 v0.1.7 的查詢會明列的欄位與表，Instant Rollback 也不要按）；v0.2.2 起也不能回到 v0.2.0（刪掉了 `zh_captions`，回到 v0.2.1 可以）；v1.5.0 起不要回到 v1.3.x（刪掉了 `savings_dividend_notices`，v1.3.x 的除權息排程會失敗，回到 v1.4.0 可以）；v1.6.0 起打開 Supabase 的強制加密之後不要回到 v1.6.0 以前（舊程式連資料庫不加密，會被拒絕連線；要回去先關掉強制加密）。細節在 `docs/deploy.md` 的〈回滾與部署保護〉與〈之後的部署〉。
 - 第一次部署的順序（網頁操作）：Supabase 建專案 → Vercel 匯入並填環境變數 → GitHub Secrets 填 `MIGRATION_DATABASE_URL`、`CRON_SECRET`、`HUB_URL` → 重新部署 → 手動跑 db-migrate → `npm run account create`（依提示貼上 Session pooler 連線字串，第一個帳號是站長）→ 登入 → 在「管理」頁用邀請連結邀請其他人。帳號一定在 migration 之後建立。
 - 密鑰正本就是 Vercel 的環境變數與 GitHub Secrets（步驟見 `docs/secrets.md`）；Vercel 的環境變數改完要重新部署才生效。換 `ENCRYPTION_KEY`（都在 Vercel 網頁上）：舊值複製到 `ENCRYPTION_KEY_PREVIOUS` → 設新值 → 重新部署 → 等 reencrypt 排程回報 0 筆、沒有失敗 → 刪掉 `ENCRYPTION_KEY_PREVIOUS` 再重新部署。
-- 排程：都寫在 `vercel.json`（UTC；Hobby 每條一天最多一次、只保證在那個小時內執行，每個專案最多 100 條）。
-  - `starrail:stamina` 同一個路徑每個 UTC 小時各一條（24 條），大約每小時跑一次；GitHub Actions 的定時排程常漏跑（實際一天只跑 4–5 次、間隔 3–8 小時），不要用，`.github/workflows/cron.yml` 只給手動執行。
-  - `audit:cleanup` 每天一條（UTC 20:50＝台北 04:50，刪掉超過 7 天的操作紀錄）。
-  - `travel:cleanup` 每天一條（UTC 19:10＝台北 03:10）。
-  - `notifications:cleanup` 跟其他每天一次的排程錯開小時（`core/__tests__/cron.test.ts`），開拓力提醒與天氣警特報每個小時都有、不算。
-  - `starrail:redeem` 每天一條（UTC 04:00＝台北 12:00；`modules/__tests__/cron.test.ts` 檢查只有一條）。
-  - `weather:rain` 每天一條（UTC 22:00＝台北 06:00，只保證在那個小時內；`modules/__tests__/cron.test.ts` 檢查只有一條、在那個小時）。
-  - `savings:trend` 每天一條（UTC 16:45＝台北 00:45，`savings:recurring` 之後，記前一天的投資市值、清掉 90 天以前的）。
-  - `reminders:daily` 每天兩條（UTC 23:00＝台北 07:00、UTC 04:00＝台北 12:00：中午那一次補寄早上沒寄出去的，排程不只一條才會有下一次，不然寄不出去的提醒隔天就被刪掉）。
-  - `weather:warnings` 同一個路徑每個 UTC 小時各一條（24 條，共 65 條，`modules/__tests__/cron.test.ts` 也檢查總數在 100 條內）。
-  - 排程的 route 沒有設 `maxDuration`，靠 Vercel 的 Fluid compute 預設 300 秒（Hobby）：`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）、`weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒）都要它開著，關掉時預設只有 10 秒。
-  - 新增排程要登記到 `src/modules/cron.ts`、`vercel.json` 與 `docs/architecture.md` 的排程表（`modules/__tests__/cron.test.ts` 檢查登記的排程跟 `vercel.json` 的路徑一一對應，只能手動跑的列在它的 `MANUAL_ONLY`），模組 `info.ts` 的 `crons` 寫上中文名稱與 `vercel.json` 排的 UTC 小時（`hours`，同一個測試檢查一樣；系統狀態與通知站長照它算多久沒跑算太久，見 `docs/architecture.md` 的〈排程〉）。改 `vercel.json` 的時段時 `hours` 一起改。排程一律寫成每天固定的時間（`分 時 * * *`），每週或每月的要先改 `core/cron-schedule.ts` 的算法。
+- 排程（站長要的：每個時間點只呼叫同一支，不會碰到 Vercel 每個專案 100 條的上限）：Hobby 每條一天最多一次、只保證在那個小時內執行，所以 `vercel.json` 固定 24 條，每個 UTC 小時整點一條（`0 H * * *`），都呼叫 `/api/cron/hourly`（`modules/__tests__/cron.test.ts` 檢查條數、路徑與小時）。排程再多都不改 `vercel.json`。
+  - 每個排程在哪幾個 UTC 小時跑只寫在模組 `info.ts` 的 `crons`（`hours`，每小時的用 `EVERY_HOUR`；core 自己的在 `core/cron.ts` 的 `CORE_PLANS`），`core/cron.ts` 的 `runDueCrons()` 照現在的 UTC 小時挑出來跑，系統狀態與通知站長也照它算多久沒跑算太久；不另外維護第二份時段。分鐘沒有意義，文件寫台北的「大約幾點」。
+  - 同一個模組的排程照 `crons` 的順序一個接一個跑（`savings:recurring` 要在 `savings:trend` 前面），不同模組與 core 的同時跑；一個丟錯不影響其他，每個排程各自記一列結果、失敗各自通知站長。太久沒跑在每次呼叫開始時跟排程同時檢查一次（`alertStaleCrons()`），被 300 秒上限砍掉時也檢查得到。
+  - 新增排程：登記到 `src/modules/cron.ts`（用 `expiringTask()`），`info.ts` 的 `crons` 寫中文名稱與 UTC 小時（只能手動跑的寫空陣列並列進 `modules/__tests__/cron.test.ts` 的 `MANUAL_ONLY`；登記了卻沒寫時段的測試會失敗），再更新 `docs/architecture.md` 的排程表與「每個小時跑哪些」。排程一律是每天固定的小時，每週或每月的要先改 `core/cron-schedule.ts` 的算法。
+  - 300 秒：route 沒有設 `maxDuration`，靠 Vercel 的 Fluid compute 預設 300 秒（Hobby，關掉時只有 10 秒），同一個小時的排程共用；一次呼叫最久是最慢的模組（同一個模組的加起來）。每次呼叫開始時算一個共用的 deadline（開始後 220 秒：最慢一個 HoYoLAB 帳號約 60 秒加 20 秒給資料庫逾時與寫結果，還在 300 秒內），經 `CronTask` 的 `context` 交給每個排程（手動跑一個也一樣）。會等外部服務的排程要有自己的時間上限，用 `core/concurrency.ts` 的 `cronDeadline(自己的上限, context)` 取早的（星穹鐵道的簽到、開拓力、自動兌換，YouTube 的續訂與清理 Shorts），同一個模組前面的用掉多少後面的就少多少，過了只是不開始新的；新增或換小時前照 `docs/architecture.md` 的〈Vercel Cron〉估算。目前最久的是 UTC 16 點（`starrail:checkin` 加 `starrail:stamina`）與 UTC 4 點（`starrail:stamina` 加 `starrail:redeem`），約 280 秒加寫結果的幾秒。
+  - 目前的時段：`starrail:stamina`、`weather:warnings` 每小時；`savings:recurring`→`savings:trend` 與 `starrail:checkin` UTC 16 點（台北 0 點，台北已經是新的一天）；`twitch:cleanup`、`youtube:cleanup`、`starrail:cleanup` 18 點；`starrail:reencrypt`、`youtube:reencrypt`、`travel:cleanup` 19 點；`twitch:sync`、`youtube:renew`、`audit:cleanup` 20 點；`notifications:cleanup` 21 點（跟其他每天一次的錯開，`modules/__tests__/cron.test.ts` 檢查）；`weather:rain` 22 點（台北 6 點，只有這個小時）；`reminders:daily` 23 點與 4 點（台北 7 點與 12 點：中午那一次補寄早上沒寄出去的，不然寄不出去的提醒隔天就被刪掉）；`starrail:redeem` 4 點（每天只有一個時段）。
+  - GitHub Actions 的定時排程常漏跑（實際一天只跑 4–5 次、間隔 3–8 小時），不要用；`.github/workflows/cron.yml` 只給手動執行一個排程（`/api/cron/<排程>`）。
 - 分支與 PR（使用者要的，v1.3.0 之後開源協作；給貢獻者看的在 `.github/CONTRIBUTING.md`）：main 受保護，站長自己的改動也開分支走 PR，不直接推。
   - 站長在 repo 裡開的分支用白名單前綴：`feat/` `fix/` `hotfix/` `refactor/` `docs/` `chore/` `release/`，後面接小寫 kebab-case；外部貢獻者在自己的 fork 開分支。PR 標題的 `test`、`perf`、`ci` 類型沒有對應的分支前綴（站長的決定，不加進白名單），這三種改動開 `chore/` 分支。
   - 合併只用 squash，PR 標題就是 main 上的 commit：`<type>(<scope>): <繁體中文簡述>`（`pr-title.yml` 檢查，標題經 `env` 傳進去避免指令注入）。要通過的檢查：`test (1)`、`test (2)`、`test (3)`、`check`、`pr-title`、`version-guard`。站長自己的 PR 用 `gh pr merge --auto --squash`。

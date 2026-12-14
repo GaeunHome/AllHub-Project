@@ -294,6 +294,32 @@ describe("cleanupVideos：每人只看最新 20 支，不在任何人最新 20 �
         expect(await leftIds()).toEqual([]);
       });
 
+      it("同一次呼叫的時間上限比自己的 60 秒早：過了就不再讀新的頻道，略過的明天再試；下面的刪除照常", async () => {
+        const channels = manyChannels(8);
+        await followAll(channels);
+        api.fetchChannelFeed.mockImplementation(async () => {
+          vi.setSystemTime(Date.now() + 7_000);
+          return { title: null, entries: [] };
+        });
+
+        const summary = await cleanupVideos(NOW, { deadline: Date.now() + 10_000 });
+
+        expect(api.fetchChannelFeed.mock.calls.length).toBeLessThan(8);
+        expect(summary).toContain(`略過 ${8 - api.fetchChannelFeed.mock.calls.length} 個頻道的 Shorts 檢查（超過時間，明天再試）`);
+      });
+
+      it("同一次呼叫的上限比自己的晚時，照舊是自己的 60 秒", async () => {
+        const channels = manyChannels(8);
+        await followAll(channels);
+        api.fetchChannelFeed.mockImplementation(async () => {
+          vi.setSystemTime(Date.now() + 7_000);
+          return { title: null, entries: [] };
+        });
+
+        expect(await cleanupVideos(NOW, { deadline: Date.now() + 3_600_000 })).toBe("刪除 0 支不在任何人最新 20 支裡的影片");
+        expect(api.fetchChannelFeed).toHaveBeenCalledTimes(8);
+      });
+
       it("60 秒內讀完_不略過", async () => {
         const channels = manyChannels(8);
         await followAll(channels);

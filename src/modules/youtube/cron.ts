@@ -8,6 +8,6 @@ import { cleanupVideos } from "./service/cleanup";
 
 export const youtubeCron: Record<string, CronTask> = {
   renew: expiringTask(renewSubscriptions, youtubeTags.channels),
-  cleanup: expiringTask(() => cleanupVideos(), youtubeTags.videos),
+  cleanup: expiringTask((context) => cleanupVideos(new Date(), context), youtubeTags.videos),
   reencrypt: expiringTask(reencryptApiKeys, youtubeTags.settings),
 };

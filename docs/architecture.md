@@ -18,9 +18,9 @@ src/
 │  └─ env.ts、cron.ts、cache.ts、crypto.ts、notify.ts…
 ├─ modules/
 │  ├─ index.ts       模組清單（導覽列、首頁的模組入口）
-│  ├─ cron.ts        排程清單
+│  ├─ cron.ts        排程清單（時段寫在各模組的 info.ts）
 │  └─ <id>/          twitch、youtube、starrail、savings、travel、transit、weather、reminders、korean
-│     ├─ info.ts     名稱、網址、圖示
+│     ├─ info.ts     名稱、網址、圖示、排程的時段
 │     ├─ cron.ts     排程（選填）
 │     ├─ web/        頁面（含首頁卡片 pages/home-card.tsx）、元件、Server Actions、API handler、樣式（*.css）
 │     ├─ service/    商業流程與資料庫讀寫
@@ -42,7 +42,7 @@ src/
 - **Server Action 先確認登入與權限**：`"use server"` 檔的每個 export，第一個敘述是 `await requireSession()`、`await requireOwner()` 或模組的 `await requireModule("<模組 id>")`（id 要跟資料夾一樣）；不用登入的只有登入、註冊、重設密碼、登出。模組的 web 層一律用 `requireModule`，頁面與首頁卡片也是；回應登入者的 Route Handler 要有 `canUseModule()`。
 - **`src/app` 只做轉接**：
   - 頁面只 render 模組 `web/pages/` 或 core 的頁面元件。
-  - route handler 只轉接，例如 `export { GET } from …`；排程的 `api/cron/[task]` 例外，把模組的排程清單交給 core 的 `runCron()`（core 不能 import 模組清單）。
+  - route handler 只轉接，例如 `export { GET } from …`；排程的 `api/cron/hourly` 與 `api/cron/[task]` 例外，把模組的排程與模組清單交給 core 的 `runDueCrons()`、`runCron()`（core 不能 import 模組清單）。
   - 測試檢查的是 `src/app` 只透過模組的 `info`、`cron`、`web/pages`、`web/routes` 使用模組；core 只用頁面元件、route handler、排程、robots、外觀與登入檢查（測試裡的允許清單）。
 - **首頁卡片**：每個模組的首頁卡片放在自己的 `web/pages/home-card.tsx`，由 `src/app/(main)/page.tsx` 組合後交給 core 的 `HomePage` 排版（core 不 import 模組）；每張卡片都要組合到首頁。要放進最上面「今天要注意」的事放在 `web/pages/home-notices.tsx`（回傳 `NoticeItem`，沒有事就是空的），一樣由那個頁面組合，傳給 `notices`。只有首頁卡片、沒有自己頁面的模組（例如提醒與倒數）在 `info.ts` 設 `homeOnly: true`，導覽列與首頁的模組入口就不列出它，卡片標題列也不放連結。
 - **資料表的位置**：只能定義在 `core/db/schema.ts`（表名以 `core_` 開頭）或模組的 `data/schema.ts`（表名以 `<id>_` 開頭）；每張表都加 `.enableRLS()`（見〈安全〉的資料庫的 RLS）。
@@ -115,40 +115,57 @@ src/
 
 ## 排程
 
-所有排程都是 `GET /api/cron/<排程>`，要帶 `Authorization: Bearer <CRON_SECRET>`。
+Vercel Cron 每個 UTC 小時呼叫一次 `GET /api/cron/hourly`，由它跑這個小時該跑的排程；手動跑一個用 `GET /api/cron/<排程>`。兩個都要帶 `Authorization: Bearer <CRON_SECRET>`。
 
-| 排程 | 做什麼 | 時間（台北） | 由誰呼叫 |
+| 排程 | 做什麼 | 時間（台北，大約） | 由誰呼叫 |
 |---|---|---|---|
-| `starrail:checkin` | 每日簽到（同一個 HoYoLAB 帳號只簽一次；不同的 HoYoLAB 帳號同時 3 個，開始 3 分鐘後不開始新的，沒輪到的當天沒簽，摘要寫出剩幾個，系統狀態頁標成要注意） | 每天 00:10 | Vercel Cron |
-| `starrail:stamina` | 查每個帳號的便箋：開拓力兩小時內會達到門檻就提醒（每 6 分鐘回 1 點，兩小時 20 點）；提醒開著的帳號，每日實訓（晚上 9 點後）、每週內容（週日傍晚 6 點後）沒做完時提醒，傍晚 6 點後再查活動日曆，終局挑戰剩 1～2 天還沒拿滿時提醒（時間照遊戲伺服器當地）；不同的 HoYoLAB 帳號同時查 3 個，開始 3 分鐘後不開始新的，沒輪到的下一輪再查（摘要寫出剩幾個，系統狀態頁標成要注意） | 大約每小時一次 | Vercel Cron（每個小時一條） |
-| `savings:recurring` | 補記到今天為止該自動記的固定收支（排程漏跑的期別會補上，最多 12 期；停用的使用者、停用的帳戶與固定收支略過）；寄到期通知（要確認的固定收支，也就是薪水與定期定額，到期當天、信用卡結帳隔天還沒填帳單、帳單截止前 3 天還沒繳清）；每張信用卡只留最新 5 張帳單 | 每天 00:30 | Vercel Cron |
-| `savings:trend` | 資產走勢：記下前一天的投資市值，清掉 90 天以前的（持股照收盤價，同一天重跑覆蓋那一列；有一檔讀不到收盤價的人當天略過；停用的使用者略過；收盤價讀不到時系統狀態的「收盤價」亮紅燈） | 每天 00:45 | Vercel Cron |
-| `twitch:cleanup` | 刪除超過 14 天的開台紀錄 | 每天 02:00 | Vercel Cron |
-| `youtube:cleanup` | 對照每個有人追蹤的頻道的 RSS 刪掉 Shorts，RSS 裡沒有、還在清單上的再逐支確認（每次最多 50 支；同時 4 個請求、合計最多 60 秒，超過的隔天再試），再刪除不在任何人最新 20 支裡、發布超過 48 小時的影片（翻譯不刪） | 每天 02:20 | Vercel Cron |
-| `starrail:cleanup` | 刪除超過 14 天的簽到紀錄 | 每天 02:40 | Vercel Cron |
-| `starrail:reencrypt` | 每個人的 HoYoLAB cookie 改用目前的金鑰加密 | 每天 03:00 | Vercel Cron |
-| `youtube:reencrypt` | 每個人的 AI API Key 改用目前的金鑰加密 | 每天 03:30 | Vercel Cron |
-| `twitch:sync` | 檢查並補建 EventSub 訂閱；刪掉沒有人追蹤的主播與它的訂閱 | 每天 04:00 | Vercel Cron |
-| `youtube:renew` | 續訂快到期的 WebSub 訂閱；取消並刪掉沒有人追蹤的頻道 | 每天 04:30 | Vercel Cron |
-| `notifications:cleanup` | 刪除超過 14 天的網站通知、結束超過 30 天的公告，與到期或撤銷超過 30 天的邀請（不另外佔一條排程） | 每天 05:00 | Vercel Cron |
-| `audit:cleanup` | 刪除超過 7 天的操作紀錄 | 每天 04:50 | Vercel Cron |
-| `travel:cleanup` | 刪除回程超過 7 天的旅程與沒有成員的旅程 | 每天 03:10 | Vercel Cron |
-| `weather:rain` | 開著下雨通知的人，選的縣市今天白天或今晚的降雨機率 50% 以上時提醒帶傘（全台的預報一次讀；每人每天最多一則，重送不會重寄；停用的使用者略過；沒設定氣象署的授權碼時不做） | 每天 06:00 | Vercel Cron |
-| `reminders:daily` | 寄今天到期與提前那天的提醒（同一天重跑不重複），再刪掉日期過了的項目；中午那一次補寄早上沒寄出去的，也涵蓋早上才新增的；停用的使用者不寄也不刪 | 每天 07:00、12:00 | Vercel Cron |
-| `starrail:redeem` | 替打開自動兌換的帳號，兌換社群兌換碼清單上還沒試過的碼（清單最多 50 個；每次約 30 秒、同一個 HoYoLAB 帳號每 6 秒一個，剩下的隔天再試；成功時通知） | 每天 12:00 | Vercel Cron |
-| `weather:warnings` | 開著警特報通知的人，選的縣市有天氣特報或警報時通知（全台一次讀；同一縣市同一種特報每人每天最多一則，一天從台北 6 點算起；結束時間已過的不寄；停用的使用者略過） | 大約每小時 | Vercel Cron |
+| `starrail:checkin` | 每日簽到（同一個 HoYoLAB 帳號只簽一次；不同的 HoYoLAB 帳號同時 3 個，開始 3 分鐘後不開始新的，沒輪到的當天沒簽，摘要寫出剩幾個，系統狀態頁標成要注意） | 每天 0 點（開拓力之前） | Vercel Cron |
+| `starrail:stamina` | 查每個帳號的便箋：開拓力兩小時內會達到門檻就提醒（每 6 分鐘回 1 點，兩小時 20 點）；提醒開著的帳號，每日實訓（晚上 9 點後）、每週內容（週日傍晚 6 點後）沒做完時提醒，傍晚 6 點後再查活動日曆，終局挑戰剩 1～2 天還沒拿滿時提醒（時間照遊戲伺服器當地）；不同的 HoYoLAB 帳號同時查 3 個，開始 3 分鐘後不開始新的，沒輪到的下一輪再查（摘要寫出剩幾個，系統狀態頁標成要注意） | 每小時 | Vercel Cron |
+| `savings:recurring` | 補記到今天為止該自動記的固定收支（排程漏跑的期別會補上，最多 12 期；停用的使用者、停用的帳戶與固定收支略過）；寄到期通知（要確認的固定收支，也就是薪水與定期定額，到期當天、信用卡結帳隔天還沒填帳單、帳單截止前 3 天還沒繳清）；每張信用卡只留最新 5 張帳單 | 每天 0 點 | Vercel Cron |
+| `savings:trend` | 資產走勢：記下前一天的投資市值，清掉 90 天以前的（持股照收盤價，同一天重跑覆蓋那一列；有一檔讀不到收盤價的人當天略過；停用的使用者略過；收盤價讀不到時系統狀態的「收盤價」亮紅燈） | 每天 0 點（固定收支之後） | Vercel Cron |
+| `twitch:cleanup` | 刪除超過 14 天的開台紀錄 | 每天 2 點 | Vercel Cron |
+| `youtube:cleanup` | 對照每個有人追蹤的頻道的 RSS 刪掉 Shorts，RSS 裡沒有、還在清單上的再逐支確認（每次最多 50 支；同時 4 個請求、合計最多 60 秒，超過的隔天再試），再刪除不在任何人最新 20 支裡、發布超過 48 小時的影片（翻譯不刪） | 每天 2 點 | Vercel Cron |
+| `starrail:cleanup` | 刪除超過 14 天的簽到紀錄 | 每天 2 點（開拓力之後） | Vercel Cron |
+| `starrail:reencrypt` | 每個人的 HoYoLAB cookie 改用目前的金鑰加密 | 每天 3 點（開拓力之後） | Vercel Cron |
+| `youtube:reencrypt` | 每個人的 AI API Key 改用目前的金鑰加密 | 每天 3 點 | Vercel Cron |
+| `twitch:sync` | 檢查並補建 EventSub 訂閱；刪掉沒有人追蹤的主播與它的訂閱 | 每天 4 點 | Vercel Cron |
+| `youtube:renew` | 續訂快到期的 WebSub 訂閱；取消並刪掉沒有人追蹤的頻道 | 每天 4 點 | Vercel Cron |
+| `notifications:cleanup` | 刪除超過 14 天的網站通知、結束超過 30 天的公告，與到期或撤銷超過 30 天的邀請（不另外登記排程） | 每天 5 點 | Vercel Cron |
+| `audit:cleanup` | 刪除超過 7 天的操作紀錄 | 每天 4 點 | Vercel Cron |
+| `travel:cleanup` | 刪除回程超過 7 天的旅程與沒有成員的旅程 | 每天 3 點 | Vercel Cron |
+| `weather:rain` | 開著下雨通知的人，選的縣市今天白天或今晚的降雨機率 50% 以上時提醒帶傘（全台的預報一次讀；每人每天最多一則，重送不會重寄；停用的使用者略過；沒設定氣象署的授權碼時不做） | 每天 6 點 | Vercel Cron |
+| `reminders:daily` | 寄今天到期與提前那天的提醒（同一天重跑不重複），再刪掉日期過了的項目；中午那一次補寄早上沒寄出去的，也涵蓋早上才新增的；停用的使用者不寄也不刪 | 每天 7 點、12 點 | Vercel Cron |
+| `starrail:redeem` | 替打開自動兌換的帳號，兌換社群兌換碼清單上還沒試過的碼（清單最多 50 個；每次約 30 秒、同一個 HoYoLAB 帳號每 6 秒一個，剩下的隔天再試；成功時通知） | 每天 12 點（開拓力之後） | Vercel Cron |
+| `weather:warnings` | 開著警特報通知的人，選的縣市有天氣特報或警報時通知（全台一次讀；同一縣市同一種特報每人每天最多一則，一天從台北 6 點算起；結束時間已過的不寄；停用的使用者略過） | 每小時 | Vercel Cron |
 
 **Vercel Cron**
 
-- `vercel.json` 裡的時間是 UTC，也就是台北時間減 8 小時。
-- 每次跑完 `runCron()` 把結果寫進 `core_cron_status`，蓋掉上一次，站長在 `/admin/status` 看；摘要不能寫憑證、原始錯誤與成員的資料。
-- Hobby 方案每個排程一天最多跑一次，而且只保證在設定的那個小時內執行；每個專案最多 100 個排程。
-- `src/modules/__tests__/cron.test.ts` 檢查登記的排程（模組的與 core 的 `notifications:cleanup`、`audit:cleanup`）跟 `vercel.json` 的路徑一一對應；只能手動跑的排程另外列在它的 `MANUAL_ONLY`。
-- 同一個路徑可以登記好幾個時間：`starrail:stamina`、`weather:warnings` 每個 UTC 小時各一條（各 24 條），所以大約每小時跑一次。每條都可能在那個小時裡的任何時候觸發，相鄰兩次可能只隔幾分鐘，也可能隔將近兩小時。
-- 排程的 route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒）。最久的是 `starrail:checkin`、`starrail:stamina`（開始 180 秒後不開始新的帳號，已經開始的最慢再約 60 秒，合計約 4 分鐘）、`youtube:cleanup`（外部請求最多 60 秒）、`starrail:redeem`（約 45 秒）與 `weather:rain`、`weather:warnings`（讀全台資料最多等 15 秒），所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。
-- Vercel 偶爾會漏送或重送同一次排程（[官方說明](https://vercel.com/docs/cron-jobs/manage-cron-jobs#cron-job-delivery-and-idempotency)）：排程都可以重跑，自動記帳與提醒會先認領，同一件事不會做兩次。
-- **太久沒跑**：每個排程在模組 `info.ts` 的 `crons`（core 自己的在 `core/cron.ts`）寫上 `vercel.json` 排在哪幾個 UTC 小時（`hours`，只能手動跑的是空的；`src/modules/__tests__/cron.test.ts` 檢查兩邊一樣）。`core/cron-schedule.ts` 的 `overdueNote()` 照它算出兩次之間最長隔多久（每小時的 1 小時、每天的 24 小時、`reminders:daily` 是 19 小時），超過這個間隔再加 2 小時（Hobby 只保證在那個小時內，前後兩次最多差將近一小時，再多留一小時）就算太久沒跑：每天的是 26 小時、每小時的是 3 小時（只漏一次不算）。系統狀態頁把它標成黃色的「太久沒跑」，寫出多久沒跑與平常多久一次；上次是失敗或部分失敗的維持紅色，一樣寫出多久沒跑。還沒有紀錄的不算（不知道從什麼時候開始）。
-- **通知站長**：`runCron()` 跑完一個排程後呼叫 `core/cron-alerts.ts` 的 `alertCronProblems()`：這個排程丟錯就寄「排程失敗」，再檢查其他排程有沒有太久沒跑（剛跑完的自己不算）。被 300 秒上限中斷的排程連 `finish` 都不會執行、紀錄寫不進去，只能靠別的排程發現；`starrail:stamina` 與 `weather:warnings` 每個小時都會跑，所以最晚大約一小時內就會檢查到，不用多佔一條排程（Hobby 有條數上限）。收件人是所有沒停用的站長，通知歸在「系統狀態」（模組 id `system`）、連到 `/admin/status`；同一個排程一天（台北日期）最多一則，失敗與太久沒跑共用同一個認領（`core/claim.ts` 的 `sendOnce()`，scope `system:cron`），一直沒好時隔天會再提醒。部分失敗不寄，只在系統狀態頁標紅色。檢查出錯只記 log，不影響排程的回應。
+- Hobby 方案每一條排程一天最多跑一次，而且只保證在設定的那個小時內執行（例如 `0 16 * * *` 是 UTC 16:00 到 16:59 之間）；每個專案最多 100 條。所以 `vercel.json` 固定只有 24 條：每個 UTC 小時整點一條，都呼叫 `/api/cron/hourly`，排程再多也不會變（`src/modules/__tests__/cron.test.ts` 檢查）。
+- 每個排程在哪幾個 UTC 小時跑寫在模組 `info.ts` 的 `crons`（`hours`，每小時的用 `EVERY_HOUR`；core 自己的在 `core/cron.ts`），只有這一份。表格裡的台北時間是 UTC 加 8 小時，「0 點」就是台北 0 點到 0 點 59 分之間的某個時候。
+- `/api/cron/hourly`（`core/cron.ts` 的 `runDueCrons()`）照現在的 UTC 小時挑出 `hours` 有這個小時的排程：同一個模組的照 `info.ts` 的順序一個接一個跑（例如 UTC 16 點先 `savings:recurring` 再 `savings:trend`、先 `starrail:checkin` 再 `starrail:stamina`），不同模組與 core 的同時跑；一個排程失敗或丟錯不影響其他排程，回應是每個排程的摘要 `{"results":{…}}`。
+- 每個排程跑完各自把結果寫進 `core_cron_status`（一個排程一列，蓋掉上一次），站長在 `/admin/status` 看；摘要不能寫憑證、原始錯誤與成員的資料。
+- 每個小時跑哪些（UTC，括號是台北）：
+
+  | UTC | 排程 |
+  |---|---|
+  | 每個小時 | `starrail:stamina`、`weather:warnings` |
+  | 4（12 點） | 再加 `starrail:redeem`（開拓力之後）、`reminders:daily` |
+  | 16（0 點） | 再加 `starrail:checkin`（開拓力之前）、`savings:recurring` → `savings:trend` |
+  | 18（2 點） | 再加 `starrail:cleanup`（開拓力之後）、`twitch:cleanup`、`youtube:cleanup` |
+  | 19（3 點） | 再加 `starrail:reencrypt`（開拓力之後）、`youtube:reencrypt`、`travel:cleanup` |
+  | 20（4 點） | 再加 `twitch:sync`、`youtube:renew`、`audit:cleanup` |
+  | 21（5 點） | 再加 `notifications:cleanup` |
+  | 22（6 點） | 再加 `weather:rain`（警特報之前） |
+  | 23（7 點） | 再加 `reminders:daily` |
+
+- 時間上限：route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒），同一個小時的排程共用這 300 秒，所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。
+  - 每次呼叫一開始算出一個共用的 deadline（開始後 220 秒，`core/cron.ts` 的 `INVOCATION_BUDGET_MS`），交給每個排程（`CronTask` 的 `context`，手動跑一個也一樣）。220 秒的由來：過了 deadline 只是不開始新的，已經送出的最慢一個 HoYoLAB 帳號約 60 秒（便箋、換新、重讀與活動日曆各等 15 秒），再留 20 秒給資料庫逾時、寫結果與通知，合計在 300 秒內。
+  - 有自己時間上限的排程用 `core/concurrency.ts` 的 `cronDeadline(自己的上限, context)`，取自己的與這次呼叫的比較早的那個：`starrail:checkin`、`starrail:stamina`（各自 180 秒）、`starrail:redeem`（兌換 30 秒；開始時這次呼叫的時間已經用完就連清單都不讀）、`youtube:renew`（120 秒）、`youtube:cleanup`（Shorts 60 秒）。排在同一個模組前面的排程用掉多少，後面的就少多少，時間到了只是不開始新的帳號、頻道或兌換碼，沒輪到的照舊留給下一輪或明天，摘要寫出剩幾個。自己的上限都比 220 秒短，所以單獨跑、或排在第一個時跟以前一樣。
+  - 照程式裡的上限估算最壞的情況：最久的是 UTC 16 點（台北 0 點）的星穹鐵道先簽到再查開拓力，與 UTC 4 點（台北 12 點）的開拓力加自動兌換：220 秒後都不開始新的，加上最後一個帳號約 60 秒，約 280 秒，再加幾秒寫結果與通知，在 300 秒內。代價是簽到用掉大部分時間時，那個小時的開拓力只查得到一部分帳號（系統狀態頁標成要注意，下一個小時照常查）。自動兌換開始時還沒到 deadline 的話，讀清單（最多 5 秒）與換新 cookie（每個 HoYoLAB 帳號最多 15 秒）不算在內，帳號多時可能再多幾十秒。其他：`youtube:renew` 約 2 分 15 秒、`youtube:cleanup` 約 1 分多、`weather:rain`、`weather:warnings` 讀全台資料各最多等 15 秒、`twitch:sync` 沒有時間上限（每個主播最多等 15 秒，主播不多），其他只動資料庫，幾秒內。
+  - 被 300 秒上限砍掉時，還沒跑完的排程連結果都記不下來，同一次呼叫裡已經跑完的照樣有紀錄；沒記下來的由之後每個小時開始時的檢查發現它太久沒跑（見下面的通知站長）。
+- Vercel 偶爾會漏送或重送同一次排程（[官方說明](https://vercel.com/docs/cron-jobs/manage-cron-jobs#cron-job-delivery-and-idempotency)）：排程都可以重跑，自動記帳與提醒會先認領，同一件事不會做兩次。漏送時那個小時的排程都沒跑，每小時的下一個小時照常，每天的要等隔天或手動補跑。
+- **太久沒跑**：`core/cron-schedule.ts` 的 `overdueNote()` 照 `info.ts` 的 `hours` 算出兩次之間最長隔多久（每小時的 1 小時、每天的 24 小時、`reminders:daily` 是 19 小時），超過這個間隔再加 2 小時（Hobby 只保證在那個小時內，前後兩次最多差將近一小時，再多留一小時）就算太久沒跑：每天的是 26 小時、每小時的是 3 小時（只漏一次不算）。系統狀態頁把它標成黃色的「太久沒跑」，寫出多久沒跑與平常多久一次；上次是失敗或部分失敗的維持紅色，一樣寫出多久沒跑。還沒有紀錄的不算（不知道從什麼時候開始）；只能手動跑的（`hours` 是空的）不算。
+- **通知站長**（`core/cron-alerts.ts`）：`/api/cron/hourly` 一開始就跟排程同時呼叫 `alertStaleCrons()`，檢查所有排程有沒有太久沒跑，一次呼叫只檢查一次；每個排程跑完丟錯時呼叫 `alertCronFailure()` 寄「排程失敗」。檢查放在開始而不是最後，是因為被 300 秒上限砍掉時最後的程式不會執行；每個小時都會檢查一次，被砍掉的排程超過上面的寬限就會通知（每小時的 3 小時、每天的 26 小時）。手動跑一個排程（`runCron()`）時，跑完呼叫 `alertCronProblems()`：丟錯就寄失敗，再檢查其他排程（剛跑完的自己不算）。收件人是所有沒停用的站長，通知歸在「系統狀態」（模組 id `system`）、連到 `/admin/status`；同一個排程一天（台北日期）最多一則，失敗與太久沒跑共用同一個認領（`core/claim.ts` 的 `sendOnce()`，scope `system:cron`），同時寄也只有一則認領得到；一直沒好時隔天會再提醒。部分失敗不寄，只在系統狀態頁標紅色。檢查出錯只記 log，不影響排程的回應。
 
 **GitHub Actions**
 
@@ -160,9 +177,9 @@ src/
 
 **手動執行**
 
-- 指令：`curl -H "Authorization: Bearer $CRON_SECRET" https://<網址>/api/cron/<排程>`，一次跑一個排程。
+- 指令：`curl -H "Authorization: Bearer $CRON_SECRET" https://<網址>/api/cron/<排程>`，一次跑一個排程，時段不用對（`hours` 只決定 `/api/cron/hourly` 什麼時候跑它）。
 - 回應格式是 `{"results":{…}}`。失敗時只寫「失敗（詳見伺服器 log）」。
-- 密鑰錯誤回 401；排程名稱錯誤回 404，並列出所有排程。只認登記過的排程名稱，`constructor`、`toString` 這類名稱也回 404。
+- 密鑰錯誤回 401；排程名稱錯誤回 404，並列出所有排程。只認登記過的排程名稱，`constructor`、`toString` 這類名稱也回 404。`/api/cron/hourly` 也可以手動呼叫，跑的是現在這個 UTC 小時該跑的全部。
 - `weather:rain` 要補跑請在台北 6 點以後：每人每天只寄一則（照台北的日期），6 點前跑看的是還沒過完的今晚（前一天 18 點開始）與今天白天，寄了之後 6 點的排程就不會再寄。
 
 ## 資料保留
@@ -288,10 +305,11 @@ src/
 4. **圖示與顏色**：`info.ts` 的 `icon` 是 `public/` 底下的單色 SVG（用 CSS mask 上色），畫面上用的通用圖示放 `public/icons/ui/`、名稱加進 `core/ui/icon.tsx` 的 `UI_ICON_NAMES`。品牌色從 `ModuleAccent`（`core/module.ts`）挑；要新的顏色時兩邊一起加，`globals.css` 的 `--accent-*` 淺色與深色各一組。模組專用的樣式放在模組的 `web/*.css`（主題頁的 `theme.css`、`page-background.css`，元件的 `<名稱>.css`），在 `src/app/globals.css` 照位置用 `@import` 引入，class 的前綴登記在 `src/__tests__/architecture.test.ts` 的 `MODULE_CSS_PREFIXES`；整頁主題的 class 只放在 `PageTheme` 上（見 `.claude/rules/ui.md` 的畫面風格與樣式檔）。
 5. **排程**（有的話）：
    - 在 `src/modules/cron.ts` 登記，用 `expiringTask()` 包起來。
-   - 加進 `vercel.json`（`src/modules/__tests__/cron.test.ts` 檢查兩邊一一對應）。Hobby 每條一天最多跑一次，要更頻繁就用同一個路徑多登記幾條（像 `starrail:stamina` 每個 UTC 小時一條）；不要用 GitHub Actions 的定時排程，它常常略過。
-   - `info.ts` 的 `crons` 加一筆中文名稱與 `vercel.json` 排的 UTC 小時（`hours`，每小時的用 `EVERY_HOUR`，只能手動跑的寫空陣列），系統狀態頁與站長的通知照它算多久沒跑算太久（同一個測試檢查跟 `vercel.json` 一樣；排程只能寫成每天固定時間，每週或每月的要先改 `core/cron-schedule.ts` 的算法）。
+   - `info.ts` 的 `crons` 加一筆中文名稱與在哪幾個 UTC 小時跑（`hours`，每小時的用 `EVERY_HOUR`，只能手動跑的寫空陣列並列進 `src/modules/__tests__/cron.test.ts` 的 `MANUAL_ONLY`）。`/api/cron/hourly` 照它挑排程，系統狀態頁與站長的通知也照它算多久沒跑算太久；`vercel.json` 不用改（固定每個 UTC 小時一條）。同一個模組的排程照 `crons` 的順序一個接一個跑，有先後關係的照順序寫。排程只能寫成每天固定的小時，每週或每月的要先改 `core/cron-schedule.ts` 的算法。
+   - 跟其他排程共用那個小時的 300 秒：會等外部服務的排程要有自己的時間上限，用 `core/concurrency.ts` 的 `cronDeadline(自己的上限, context)` 跟這次呼叫的 deadline 取早的，再交給 `eachBefore()` 這類，過了就不開始新的（見上面〈Vercel Cron〉的時間上限）。排程的函式第一個參數不是 `context` 時（例如 `now = new Date()`），在 `cron.ts` 包一層 `(context) => …` 再交給 `expiringTask()`，型別檢查會擋下直接傳的。
+   - 不要用 GitHub Actions 的定時排程，它常常略過。
    - `src/modules/__tests__/cron.cache.integration.test.ts` 的 `EXPECTED` 加一列（這個排程讓哪些 tag 失效）。
-   - 更新上方的排程表。
+   - 更新上方的排程表與每個小時跑哪些。
 6. **環境變數**（有的話）：加在 `src/core/env.ts`，並依同樣順序加進 `.env.example`；`src/dev/test-env.ts` 加這組的測試值與 `stub…Env()`，並放進跨模組測試用的 `stubAllEnv()`（`env.test.ts` 檢查）；取得方式寫進 [密鑰](secrets.md)。
 7. **首頁卡片**（選填）：在 `web/pages/home-card.tsx` 用 `core/ui/home-card.tsx` 的 `HomeCard` 包住卡片內容（標題列先出現，內容有自己的 Suspense 骨架與錯誤邊界），內容先 `requireModule("<模組 id>")` 再讀自己的 `service/cached.ts`；再到 `src/app/(main)/page.tsx` 把它放進 `top`（最上面，寬螢幕 3:2）、`wide`（一張一列，彼此不並排）、`half`（平常一張一列，2xl 以上跟 `compact` 那組各佔半列）或 `compact`（兩張並排）。卡片外框是 `@container`，內容的欄數用容器查詢（`@md:`、`@4xl:`）依卡片寬度決定。`HomeCard` 的 `variant="plain"` 拿掉卡片外框（影片這類本來就有圖的內容），`variant="bare"` 連標題列都由內容自己畫（天氣），`art` 是標題列的背景圖。
 8. **讀寫資料與通知**：
@@ -309,7 +327,7 @@ src/
 刪資料表要分兩版（先擴充再收斂：部署時舊程式還在跑，見 [部署 › 之後的部署](deploy.md#之後的部署)）。
 
 1. **這一版：拿掉程式**
-   - 入口：`src/modules/index.ts`、`src/modules/cron.ts`、`src/app` 的頁面與 API、首頁的卡片（`src/app/(main)/page.tsx`）、`vercel.json` 的排程、`src/proxy.ts` 的 matcher 與 `src/__tests__/proxy.test.ts`。
+   - 入口：`src/modules/index.ts`、`src/modules/cron.ts`、`src/app` 的頁面與 API、首頁的卡片（`src/app/(main)/page.tsx`）、`src/proxy.ts` 的 matcher 與 `src/__tests__/proxy.test.ts`。
    - 刪掉 `src/modules/<id>/`，拿掉 `src/modules/__tests__/cron.cache.integration.test.ts` 的 `EXPECTED` 與 `src/__tests__/account-disable.integration.test.ts` 裡它的那一段。
    - 環境變數：`src/core/env.ts`、`.env.example`、`src/dev/test-env.ts`（含 `stubAllEnv()`），Vercel 上的值也刪掉。
    - 資料表：表的定義已經跟著 `data/schema.ts` 刪了，`npm run db:generate` 產生的 migration 手動去掉 DROP，這一版只是程式不再讀寫。`src/__tests__/account-deletion.integration.test.ts` 的 `seedEverything` 留著這張表的那幾筆（表與外鍵都還在）。

@@ -1,9 +1,10 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { sendOrRelease } from "@/core/claim";
-import { eachGroupBefore } from "@/core/concurrency";
+import { cronDeadline, eachGroupBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
+import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { fetchDailyNote } from "../lib/hoyolab";
 import { endgameCheckDue } from "../lib/reminders";
@@ -46,10 +47,10 @@ export async function getDailyNote(account: StarrailAccount, changes?: AccountCh
  * 每小時一次 開拓力快滿 每日實訓 每週內容與終局挑戰的提醒都在這裡
  * 時間不夠時沒輪到的帳號留給下一輪
  */
-export async function checkStaminaAll(now = new Date()): Promise<string> {
+export async function checkStaminaAll(now = new Date(), context?: CronContext): Promise<string> {
   const accounts = await listAccounts();
   if (accounts.length === 0) return "沒有連結的帳號";
-  const deadline = Date.now() + CRON_BUDGET_MS;
+  const deadline = cronDeadline(CRON_BUDGET_MS, context);
   let failed = 0;
 
   const left = await trackingAccountChanges((changes) =>

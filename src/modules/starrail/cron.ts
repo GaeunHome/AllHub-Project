@@ -10,9 +10,9 @@ import { checkStaminaAll } from "./service/stamina";
 // 帳號的 tag 標著所有 HoYoLAB 的快取 只在帳號那一列真的改了時由 service 讓它失效
 export const starrailCron: Record<string, CronTask> = {
   checkin: expiringTask(checkinAll, starrailTags.checkins),
-  stamina: expiringTask(checkStaminaAll),
-  cleanup: expiringTask(cleanupCheckinLogs, starrailTags.checkins),
+  stamina: expiringTask((context) => checkStaminaAll(new Date(), context)),
+  cleanup: expiringTask(() => cleanupCheckinLogs(), starrailTags.checkins),
   reencrypt: expiringTask(reencryptCookies),
   // 試過的兌換碼只有排程自己讀 不用讓快取失效
-  redeem: expiringTask(autoRedeemAll),
+  redeem: expiringTask((context) => autoRedeemAll(undefined, context)),
 };

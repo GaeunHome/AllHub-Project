@@ -1,11 +1,12 @@
 import "server-only";
 import { and, count, eq, getTableColumns, inArray } from "drizzle-orm";
 import { expireTags } from "@/core/cache";
-import { eachBefore } from "@/core/concurrency";
+import { cronDeadline, eachBefore } from "@/core/concurrency";
 import { takeCooldown } from "@/core/cooldown";
 import { db, type Executor } from "@/core/db";
 import { youtubeEnv } from "@/core/env";
 import { logError } from "@/core/errors";
+import type { CronContext } from "@/core/module";
 import { notify } from "@/core/notify";
 import { reportService } from "@/core/status";
 import { DAY_MS } from "@/core/time";
@@ -289,7 +290,7 @@ async function confirmedShort(videoId: string): Promise<boolean> {
  * 租約快到期 hub 還沒確認或失敗的頻道重新訂閱
  * 沒人追蹤的頻道取消訂閱並刪掉 例如最後一位追蹤者刪了帳號
  */
-export async function renewSubscriptions(): Promise<string> {
+export async function renewSubscriptions(context?: CronContext): Promise<string> {
   const channels = await db()
     .select({ channel: youtubeChannels, followers: count(youtubeFollows.userId) })
     .from(youtubeChannels)
@@ -300,7 +301,7 @@ export async function renewSubscriptions(): Promise<string> {
   const due = followed.filter((c) => c.subscriptionStatus !== "subscribed" || !c.leaseExpiresAt || c.leaseExpiresAt.getTime() - Date.now() < RENEW_BEFORE_MS);
 
   let failed = 0;
-  const skipped = await eachBefore(Date.now() + RENEW_BUDGET_MS, due, 1, async (channel) => {
+  const skipped = await eachBefore(cronDeadline(RENEW_BUDGET_MS, context), due, 1, async (channel) => {
     const updated = await subscribe(channel);
     if (isSubscriptionFailure(updated.subscriptionStatus)) failed++;
   });

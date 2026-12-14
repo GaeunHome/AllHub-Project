@@ -27,13 +27,18 @@ type CheckInput = {
   now: Date;
 };
 
-const labelOf = (plans: CheckInput["plans"], task: string) => (Object.hasOwn(plans, task) ? plans[task].label : task);
+type Plans = CheckInput["plans"];
+
+const labelOf = (plans: Plans, task: string) => (Object.hasOwn(plans, task) ? plans[task].label : task);
+
+const failureAlerts = ({ task, failure, plans }: CheckInput): CronAlert[] =>
+  failure === null ? [] : [{ task, kind: "cron-failed", title: `${labelOf(plans, task)} 排程失敗`, body: `${failure}，詳情在伺服器 log` }];
 
 /** 剛跑完的排程自己不算 它的紀錄寫不進去時看起來也會像很久沒跑 */
-async function overdueAlerts({ task, plans, now }: CheckInput): Promise<CronAlert[]> {
+async function overdueAlerts(plans: Plans, now: Date, justRan: string | null): Promise<CronAlert[]> {
   const rows = await listCronStatus();
   return rows.flatMap((row) => {
-    if (row.task === task || !Object.hasOwn(plans, row.task)) return [];
+    if (row.task === justRan || !Object.hasOwn(plans, row.task)) return [];
     const note = overdueNote(row.lastRunAt, plans[row.task].hours, now);
     return note ? [{ task: row.task, kind: "cron-stale" as const, title: `${plans[row.task].label} 太久沒跑了`, body: note }] : [];
   });
@@ -49,14 +54,12 @@ async function activeOwners(): Promise<string[]> {
 }
 
 /**
- * runCron 每跑完一個排程呼叫一次 自己丟錯就寄失敗 順便看其他排程有沒有太久沒跑
+ * 同時寄好幾則時靠認領擋重複 同一個排程同一天只有一則認領得到
  * 不新增排程條數 Hobby 有上限 檢查出錯只記 log 不影響排程
  */
-export async function alertCronProblems(input: CheckInput): Promise<void> {
+async function sendAlerts(collect: () => Promise<CronAlert[]>, now: Date): Promise<void> {
   try {
-    const { task, failure, now } = input;
-    const failed: CronAlert[] = failure === null ? [] : [{ task, kind: "cron-failed", title: `${labelOf(input.plans, task)} 排程失敗`, body: `${failure}，詳情在伺服器 log` }];
-    const alerts = [...failed, ...(await overdueAlerts(input))];
+    const alerts = await collect();
     if (alerts.length === 0) return;
     const recipients = await activeOwners();
     if (recipients.length === 0) return;
@@ -72,4 +75,19 @@ export async function alertCronProblems(input: CheckInput): Promise<void> {
   } catch (error) {
     logError("cron", "檢查排程狀態失敗", error);
   }
+}
+
+/** 手動跑一個排程時 runCron 跑完呼叫 自己丟錯就寄失敗 順便看其他排程有沒有太久沒跑 */
+export function alertCronProblems(input: CheckInput): Promise<void> {
+  return sendAlerts(async () => [...failureAlerts(input), ...(await overdueAlerts(input.plans, input.now, input.task))], input.now);
+}
+
+/** 每小時那一支的排程跑完只寄自己的失敗 太久沒跑在開始時一起檢查過了 */
+export function alertCronFailure(input: CheckInput & { failure: string }): Promise<void> {
+  return sendAlerts(async () => failureAlerts(input), input.now);
+}
+
+/** 每小時那一支開始時跟排程同時檢查 排程被 300 秒上限砍掉也照樣檢查得到 */
+export function alertStaleCrons({ plans, now }: Pick<CheckInput, "plans" | "now">): Promise<void> {
+  return sendAlerts(() => overdueAlerts(plans, now, null), now);
 }
