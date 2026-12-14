@@ -17,8 +17,9 @@ export async function DailyNotePanel({ account }: { account: StarrailAccountView
   const user = await requireModule("starrail");
   const result = await cachedDailyNote(user.id, account.id);
   // 有 stoken 的登入過期先換新 不動失效標記 換新也失敗時 service 才標
+  // 連不上這類失敗看不出 cookie 好壞也不動 清掉的話換新又被拒時會再寄一次通知
   if (!result.ok && result.loginExpired) refreshLoginAfter(user.id, account.id, result);
-  else syncCookieFlagAfter(user.id, account, result.cookieInvalid);
+  else if (result.ok || result.cookieInvalid) syncCookieFlagAfter(user.id, account, result.cookieInvalid);
   return (
     <section className="stack">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

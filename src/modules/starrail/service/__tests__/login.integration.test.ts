@@ -32,6 +32,7 @@ const FIELDS = { account: "me@example.com", password: PASSWORD, deviceId: "abcde
 const VERIFY = JSON.stringify({ risk_ticket: "rt-1", verify_str: JSON.stringify({ ticket: "ticket-1", verify_type: "email" }) });
 const LOGGED_IN = loginCookie({ aid: "42", mid: "mid_x", stoken: "v2_stoken", ltoken: "v2_old_lt", cookieToken: "v2_old_ct" });
 const EXPIRED = { ok: false, retcode: -100, message: "cookie 已失效", cookieInvalid: true };
+const OFFLINE = { ok: false, retcode: null, message: "連不上 HoYoLAB（逾時或網路錯誤），請稍後再試", cookieInvalid: false };
 const storedCookies = async () => (await getDb().select().from(starrailAccounts)).map((row) => decryptSecret(row.cookieEncrypted));
 const accountRow = async (uid = "900000001") => (await getDb().select().from(starrailAccounts).where(eq(starrailAccounts.uid, uid)))[0];
 
@@ -218,6 +219,19 @@ describe("排程讀到登入過期：用 stoken 自動換新", () => {
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ recipients: [me], module: "starrail", kind: "login_expired", url: "/starrail" }));
   });
 
+  it("換新被拒之後有一輪連不上 HoYoLAB：失效標記留著，下一輪換新又被拒也不再寄", async () => {
+    await linkAccount(me, LOGGED_IN);
+    hoyolab.fetchDailyNote.mockResolvedValueOnce(EXPIRED).mockResolvedValueOnce(OFFLINE).mockResolvedValue(EXPIRED);
+    hoyolab.tokensFromStoken.mockResolvedValue({ ok: false, retcode: -100, message: "HoYoLAB 的登入已失效（代碼 -100），請重新登入" });
+
+    await getDailyNote(await accountRow());
+    await getDailyNote(await accountRow());
+    expect((await accountRow()).cookieInvalid).toBe(true);
+    await getDailyNote(await accountRow());
+
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it("換新時連不上 HoYoLAB（暫時的）：不當成登入失效，不寄通知，下一輪再試", async () => {
     await linkAccount(me, LOGGED_IN);
     hoyolab.fetchDailyNote.mockResolvedValue(EXPIRED);
@@ -263,6 +277,21 @@ describe("簽到讀到登入過期：換新後接著簽", () => {
     expect((await accountRow()).cookieInvalid).toBe(true);
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "login_expired" }));
+  });
+
+  it("換新被拒、簽到時又連不上：失效標記留著，隔天再簽換新又被拒也不再寄", async () => {
+    captureErrorLog();
+    await linkAccount(me, LOGGED_IN);
+    hoyolab.fetchCheckinInfo.mockResolvedValue(EXPIRED);
+    hoyolab.signIn.mockResolvedValueOnce({ result: "failed", message: "連不上 HoYoLAB（逾時或網路錯誤），請稍後再試", cookieInvalid: false, retcode: null });
+    hoyolab.signIn.mockResolvedValue({ result: "failed", message: "cookie 已失效", cookieInvalid: true, retcode: -100 });
+    hoyolab.tokensFromStoken.mockResolvedValue({ ok: false, retcode: -100, message: "失效" });
+
+    await checkin(await accountRow());
+    expect((await accountRow()).cookieInvalid).toBe(true);
+    await checkin(await accountRow());
+
+    expect(notify).toHaveBeenCalledOnce();
   });
 });
 
