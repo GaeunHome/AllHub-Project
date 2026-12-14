@@ -150,9 +150,15 @@
 }
 
 /* 代理人 一格 4 比 5 左邊與下緣是等級色的 L 形框 */
+/* 手機上一列三格 寬螢幕照常見 App 的 112px */
 .zzz-agents {
   @apply grid gap-3;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+}
+@media (min-width: 48rem) {
+  .zzz-agents {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  }
 }
 .zzz-agent {
   --zzz-rank: var(--line-strong);
