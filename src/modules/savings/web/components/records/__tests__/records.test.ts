@@ -215,10 +215,17 @@ describe("買賣持股的紀錄", () => {
     expect(vi.mocked(dialog.useDialogForm).mock.calls.map(([action]) => action)).toEqual([actions.updateTransactionAction]);
   });
 
-  it("自己買的（不是定期定額）舊紀錄沒有交割日_照 T+2 帶出來（10/09 國慶補假_10/13）；買進的扣款日最早可以選成交前 14 天", () => {
+  it("自己買的（不是定期定額）舊紀錄沒有交割日_照 T+2 帶出來（10/09 國慶補假_10/13），扣款日不能早於成交日；定期定額的最早可以選成交前 14 天", () => {
     const markup = row({ ...BUY, recurring: false, recurringName: null });
 
     expect(markup).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-13"/);
+    expect(markup.match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-10-08"');
+    expect(row(BUY).match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-09-24"');
+  });
+
+  it("規則刪掉後的定期定額買進（存的扣款日早於成交日）_照樣可以選早於成交日", () => {
+    const markup = row({ ...BUY, recurring: false, recurringName: null, settleDate: "2026-10-07" });
+
     expect(markup.match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-09-24"');
   });
 

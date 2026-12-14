@@ -391,15 +391,34 @@ describe("定期定額多扣的退款紀錄", () => {
     expect((await transactions()).find((row) => row.id === refund.id)).toMatchObject({ settleDate: "2026-10-08", note: "晚一天退" });
   });
 
-  it("改那筆買進的成交日_退款的日期跟著改；退款日早於新的成交日時改成新成交日後第 2 個營業日（10/08_10/13）；扣款日沒送時照新成交日的前一個營業日", async () => {
+  it("改那筆買進的成交日_退款的日期跟著改，退款日還是預設的 T+2 時照新的成交日重算（10/05 改 10/06_10/08、再改 10/08_10/13）；扣款日沒送時照新成交日的前一個營業日", async () => {
     const { buy, refund, buyFields } = await confirmedWithRefund();
     const refundRow = async () => (await transactions()).find((row) => row.id === refund.id);
 
     await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-06", settleDate: "2026-10-05", note: "" }, NOW);
-    expect(await refundRow()).toMatchObject({ date: "2026-10-06", settleDate: "2026-10-07" });
+    expect(await refundRow()).toMatchObject({ date: "2026-10-06", settleDate: "2026-10-08" });
 
     expect(await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-08", settleDate: "", note: "" }, NOW)).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-07" });
     expect(await refundRow()).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-13" });
+  });
+
+  it("自己改過的退款日_改成交日時留著；早於新的成交日時才照新的成交日重算", async () => {
+    const { buy, refund, refundFields, buyFields } = await confirmedWithRefund();
+    const refundRow = async () => (await transactions()).find((row) => row.id === refund.id);
+    await updateTransaction(me, refund.id, { ...refundFields, settleDate: "2026-10-09", note: "" }, NOW);
+
+    await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-06", settleDate: "2026-10-05", note: "" }, NOW);
+    expect(await refundRow()).toMatchObject({ settleDate: "2026-10-09" });
+
+    await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-12", settleDate: "2026-10-08", note: "" }, NOW);
+    expect(await refundRow()).toMatchObject({ date: "2026-10-12", settleDate: "2026-10-14" });
+  });
+
+  it("規則刪掉後的定期定額買進（扣款日早於成交日）_照樣能改備註與扣款日", async () => {
+    const { buy, buyFields } = await confirmedWithRefund();
+    await getDb().delete(savingsRecurring);
+
+    expect(await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-05", settleDate: "2026-10-01", note: "10 月" }, NOW)).toMatchObject({ settleDate: "2026-10-01", note: "10 月", recurringId: null });
   });
 
   it("別人改不到我的買進，我的退款也不動", async () => {

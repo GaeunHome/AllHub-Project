@@ -163,8 +163,8 @@ export function TradeDateFields({ side, defaultDate, defaultSettle = null, prepa
           value={settle}
           required
           onChange={(event) => setChosen(event.target.value)}
-          // 買進的券商可能先扣款 賣出照舊不早於成交日
-          min={valid ? (buy ? addDays(date, -MAX_SETTLE_DAYS) : date) : undefined}
+          // 定期定額的券商先扣款 其他照舊不早於成交日
+          min={valid ? (prepay ? addDays(date, -MAX_SETTLE_DAYS) : date) : undefined}
           max={valid ? addDays(date, MAX_SETTLE_DAYS) : undefined}
           className="input"
         />

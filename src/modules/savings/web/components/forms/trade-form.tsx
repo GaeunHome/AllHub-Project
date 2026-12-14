@@ -17,6 +17,11 @@ type TradeFormProps = {
   onCancel: () => void;
 };
 
+/** 定期定額的買進 規則刪掉後看存的扣款日早於成交日 跟伺服器同一個條件 */
+function isPrepaid(record: TradeRecord): boolean {
+  return (record.shares ?? 0) > 0 && (record.recurring === true || (record.settleDate !== null && record.settleDate < record.date));
+}
+
 /**
  * 買賣紀錄只能改日期 交割日與備註 金額與股數跟持股連在一起 要改請刪除後重記
  * 其他欄位原樣送回 伺服器確認沒有改動
@@ -32,7 +37,7 @@ export function TradeForm({ record, today, onDone, onCancel }: TradeFormProps) {
       <input type="hidden" name="counterAccountId" value={record.counterAccountId ?? ""} />
       <input type="hidden" name="categoryId" value="" />
       <input type="hidden" name="amount" value={record.amount} />
-      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} prepay={record.recurring === true && (record.shares ?? 0) > 0} today={today} autoFocus />
+      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} prepay={isPrepaid(record)} today={today} autoFocus />
       <NoteField defaultValue={record.note} />
       <p className="flex items-center gap-1 text-sm font-medium text-ink">
         金額與股數不能在這裡改

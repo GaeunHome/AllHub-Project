@@ -146,10 +146,9 @@ async function lockTrade(executor: Executor, userId: string, input: TradeInput):
   return { holding, cash, investment };
 }
 
-/** 確認定期定額時帶上是哪一條固定收支的哪一期 */
 /**
  * amount 是扣款 cost 是成交的成本 沒給就是 amount
- * 定期定額先扣的錢多扣了 refund 是交割日從證券帳戶退回的那一筆
+ * 定期定額帶上是哪一條固定收支的哪一期 多扣的 refund 交割日從證券帳戶退回
  */
 type BuyRecord = {
   holding: SavingsHolding;

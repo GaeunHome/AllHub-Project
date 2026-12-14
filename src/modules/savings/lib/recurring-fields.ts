@@ -2,7 +2,7 @@ import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
 import { addDays, parseDate, type DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
-import { MAX_SETTLE_DAYS, parseSettleDate, prepayDateOf, settleDateOf } from "./holding-fields";
+import { MAX_SETTLE_DAYS, parseSettleDate, settleDateOf } from "./holding-fields";
 import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
 import { recurringModeOf } from "./recurring";
@@ -116,7 +116,7 @@ function parseConfirmBuy(fields: Fields<"shares" | "cost" | "settleDate" | "refu
   const cost = fields.cost.trim() === "" ? ok(amount) : labelled("成交金額", parseAmount(fields.cost));
   if (!cost.ok) return cost;
   if (cost.value > amount) return fail("成交金額不能比扣款多：券商只用先扣的錢買");
-  const settleDate = parseSettleDate(fields.settleDate, trade, { side: "buy", fallback: prepayDateOf });
+  const settleDate = parseSettleDate(fields.settleDate, trade, { prepay: true });
   if (!settleDate.ok) return settleDate;
   const refund = amount - cost.value;
   if (refund === 0) return ok({ shares: shares.value, cost: cost.value, settleDate: settleDate.value, refund: null });
