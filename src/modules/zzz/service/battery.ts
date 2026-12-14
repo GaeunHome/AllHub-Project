@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { sendOrRelease } from "@/core/claim";
-import { eachGroupBefore } from "@/core/concurrency";
+import { cronDeadline, eachGroupBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
+import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { batteryAlertAction, batteryFullAt, batteryFullText, batteryThreshold } from "../lib/battery";
 import { fetchNote } from "../lib/hoyolab";
@@ -39,10 +40,10 @@ export async function getNote(account: ZzzAccount, changes?: AccountChanges): Pr
 }
 
 /** 每兩小時一次 時間不夠時沒輪到的帳號留給下一輪 */
-export async function checkBatteryAll(now = new Date()): Promise<string> {
+export async function checkBatteryAll(now = new Date(), context?: CronContext): Promise<string> {
   const accounts = await listAccounts();
   if (accounts.length === 0) return "沒有連結的帳號";
-  const deadline = Date.now() + CRON_BUDGET_MS;
+  const deadline = cronDeadline(CRON_BUDGET_MS, context);
   let failed = 0;
 
   const left = await trackingAccountChanges((changes) =>

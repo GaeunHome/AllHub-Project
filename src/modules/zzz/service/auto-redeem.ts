@@ -1,7 +1,9 @@
 import "server-only";
 import { and, inArray } from "drizzle-orm";
+import { cronDeadline } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
+import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { DAY_MS, taipeiDateKey } from "@/core/time";
 import { fetchActiveCodes, type PublicCode } from "../lib/codes";
@@ -38,9 +40,11 @@ const nameOf = (account: ZzzAccount) => `${account.nickname ?? account.uid}（${
  * 冷卻是每個 HoYoLAB 帳號各算
  * 不同帳號輪流送 一個人的等待時間裡先送別人的
  */
-export async function autoRedeemAll(clock: RedeemClock = realClock): Promise<string> {
+export async function autoRedeemAll(clock: RedeemClock = realClock, context?: CronContext): Promise<string> {
   const accounts = (await listAccounts()).filter((account) => account.autoRedeem && !account.cookieInvalid);
   if (accounts.length === 0) return "沒有打開自動兌換的帳號";
+  // 同一次呼叫前面的排程用完了時間 讀清單與換新 cookie 也可能各等十幾秒
+  if (context && clock.now() > context.deadline) return "超過時間，今天沒有兌換，明天再試";
   const codes = await fetchActiveCodes();
   await reportService("zzz:codes", codes === null ? "讀不到兌換碼清單" : null);
   if (codes === null) return "讀不到兌換碼清單，明天再試";
@@ -51,7 +55,7 @@ export async function autoRedeemAll(clock: RedeemClock = realClock): Promise<str
     const pending = queues.reduce((sum, queue) => sum + queue.codes.length, 0);
     if (pending === 0) return `${accounts.length} 個帳號都沒有新的兌換碼${skipped ? `（${skipped} 個帳號的 cookie 不能兌換）` : ""}`;
 
-    const run = await redeemQueues(queues, clock);
+    const run = await redeemQueues(queues, clock, context);
     for (const account of run.cookieRejected) await noticeCookieRejected(account, new Date(clock.now()));
     return [
       `${accounts.length} 個帳號`,
@@ -108,8 +112,8 @@ async function buildQueues(accounts: ZzzAccount[], codes: PublicCode[], changes:
  * 輪到冷卻最早結束的帳號 超過時間剩下的明天再試
  * 要求驗證時整批停下 cookie 被拒 太頻繁或連不上只停那個帳號
  */
-async function redeemQueues(queues: Queue[], clock: RedeemClock) {
-  const deadline = clock.now() + REDEEM_BUDGET_MS;
+async function redeemQueues(queues: Queue[], clock: RedeemClock, context?: CronContext) {
+  const deadline = cronDeadline(REDEEM_BUDGET_MS, context, clock.now());
   const readyAt = new Map<string, number>();
   const groups = groupQueues(queues);
   const cookieRejected: ZzzAccount[] = [];
