@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
-import { eachBefore } from "@/core/concurrency";
+import { cronDeadline, eachBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
+import type { CronContext } from "@/core/module";
 import { HOUR_MS } from "@/core/time";
 import { checkIsShort, fetchChannelFeed } from "../lib/api";
 import { youtubeFollows, youtubeVideos } from "../data/schema";
@@ -39,13 +40,13 @@ const removableShort = (now: Date) => or(isNull(youtubeVideos.notifiedAt), publi
  * 不在任何人清單裡又發布超過兩天的影片刪掉
  * 翻譯是花錢翻好的 永久保留 不跟著影片刪
  */
-export async function cleanupVideos(now = new Date()): Promise<string> {
+export async function cleanupVideos(now = new Date(), context?: CronContext): Promise<string> {
   // 確認是 Shorts 但這次先留著的影片還在資料表裡
   // 不排除的話會佔掉一般影片的名次
   const keptShorts = new Set<string>();
   // 先刪 Shorts 再排名次 一般影片才不會被擠出清單
   // 這一步出錯或超過時間都不能擋住後面的刪除
-  const shorts = await removeStoredShorts(now, keptShorts).catch((error: unknown) => {
+  const shorts = await removeStoredShorts(now, keptShorts, context).catch((error: unknown) => {
     logError("youtube", "清理 Shorts 失敗", error);
     return null;
   });
@@ -68,8 +69,8 @@ export async function cleanupVideos(now = new Date()): Promise<string> {
  * 每個有人追蹤的頻道讀一次 RSS 刪掉存進來的 Shorts
  * RSS 只有最新十幾支 還在清單上的再逐支確認
  */
-async function removeStoredShorts(now: Date, kept: Set<string>): Promise<{ removed: number; skipped: number; unconfirmed: number }> {
-  const deadline = Date.now() + SHORTS_SWEEP_BUDGET_MS;
+async function removeStoredShorts(now: Date, kept: Set<string>, context?: CronContext): Promise<{ removed: number; skipped: number; unconfirmed: number }> {
+  const deadline = cronDeadline(SHORTS_SWEEP_BUDGET_MS, context);
   const followed = await db().selectDistinct({ channelId: youtubeFollows.channelId }).from(youtubeFollows);
   // RSS 裡出現過的影片從連結就看得出是不是 Shorts 不必再逐支確認
   const known = new Set<string>();

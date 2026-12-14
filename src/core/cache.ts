@@ -25,9 +25,9 @@ export function expireTags(...tags: CacheTag[]): void {
 
 /** 排程失敗前可能已寫入一部分 所以成功或失敗都讓 tag 失效 */
 export function expiringTask(task: CronTask, ...tags: CacheTag[]): CronTask {
-  return async () => {
+  return async (context) => {
     try {
-      return await task();
+      return await task(context);
     } finally {
       expireTags(...tags);
     }

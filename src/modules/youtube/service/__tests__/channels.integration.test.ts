@@ -424,6 +424,38 @@ describe("renewSubscriptions", () => {
     expect(summary).toContain("刪除 1 個沒有人追蹤的頻道");
   });
 
+  it("同一次呼叫的時間上限比自己的 120 秒早：過了就不開始新的頻道，沒輪到的明天再續", async () => {
+    await getDb().insert(youtubeChannels).values([
+      { channelId: "UC" + "1".repeat(22), title: "A", subscriptionStatus: "pending" },
+      { channelId: "UC" + "2".repeat(22), title: "B", subscriptionStatus: "pending" },
+    ]);
+    for (const n of "12") await follow(me, "UC" + n.repeat(22));
+    api.hubRequest.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 30_000);
+    });
+
+    const summary = await renewSubscriptions({ deadline: Date.now() + 10_000 });
+
+    expect(api.hubRequest.mock.calls).toEqual([["subscribe", "UC" + "1".repeat(22)]]);
+    expect(summary).toContain("1 個超過時間，明天再試");
+  });
+
+  it("同一次呼叫的上限比自己的晚時，照舊是自己的 120 秒", async () => {
+    await getDb().insert(youtubeChannels).values([
+      { channelId: "UC" + "1".repeat(22), title: "A", subscriptionStatus: "pending" },
+      { channelId: "UC" + "2".repeat(22), title: "B", subscriptionStatus: "pending" },
+    ]);
+    for (const n of "12") await follow(me, "UC" + n.repeat(22));
+    api.hubRequest.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 30_000);
+    });
+
+    const summary = await renewSubscriptions({ deadline: Date.now() + 3_600_000 });
+
+    expect(api.hubRequest).toHaveBeenCalledTimes(2);
+    expect(summary).not.toContain("超過時間");
+  });
+
   it("沒有人追蹤的頻道（例如最後一位追蹤者刪除了帳號）_不再續訂，取消訂閱並刪除", async () => {
     await insertChannel({ subscriptionStatus: "subscribed", leaseExpiresAt: new Date(NOW.getTime() + 24 * 3600_000) });
 

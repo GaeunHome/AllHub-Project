@@ -158,9 +158,10 @@ Vercel Cron 每個 UTC 小時呼叫一次 `GET /api/cron/hourly`，由它跑這�
   | 22（6 點） | 再加 `weather:rain`（警特報之前） |
   | 23（7 點） | 再加 `reminders:daily` |
 
-- 時間上限：route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒），同一個小時的排程共用這 300 秒，所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。一次呼叫最久是最慢的那個模組（同一個模組的加起來）。照程式裡的上限估算最壞的情況：
-  - `starrail:checkin`、`starrail:stamina` 各自開始 180 秒後不開始新的帳號，已經開始的最慢再約 60 秒，各約 4 分鐘；`starrail:redeem` 約 1 分鐘（清單 5 秒、兌換 30 秒、每個請求最多 10 秒）；`youtube:renew` 約 2 分 15 秒（120 秒後不開始新的頻道）；`youtube:cleanup` 約 1 分多（外部請求合計最多 60 秒）；`weather:rain`、`weather:warnings` 讀全台資料各最多等 15 秒；其他只動資料庫，幾秒內。
-  - 最久的是 UTC 16 點（台北 0 點）：星穹鐵道先簽到再查開拓力，兩個都碰到上限時約 8 分鐘，超過 300 秒；其次是 UTC 4 點（台北 12 點）的開拓力加自動兌換，約 5 分鐘、剛好碰到上限。要帳號很多、HoYoLAB 又很慢才會碰到：每個請求都等到逾時（一個帳號約 60 秒）時，HoYoLAB 帳號超過 9 個才會用滿 180 秒；只有 3 個以內時一輪約 1 分鐘，簽到加開拓力約 2 分鐘。其他小時最多約 4 分鐘（開拓力自己，跟以前一樣）。
+- 時間上限：route 沒有設 `maxDuration`，用的是 Fluid compute 的預設（Hobby 300 秒），同一個小時的排程共用這 300 秒，所以 Fluid compute 要開著（新專案預設開啟，見 [部署](deploy.md#2-vercel匯入-repo填環境變數)）。
+  - 每次呼叫一開始算出一個共用的 deadline（開始後 220 秒，`core/cron.ts` 的 `INVOCATION_BUDGET_MS`），交給每個排程（`CronTask` 的 `context`，手動跑一個也一樣）。220 秒的由來：過了 deadline 只是不開始新的，已經送出的最慢一個 HoYoLAB 帳號約 60 秒（便箋、換新、重讀與活動日曆各等 15 秒），再留 20 秒給資料庫逾時、寫結果與通知，合計在 300 秒內。
+  - 有自己時間上限的排程用 `core/concurrency.ts` 的 `cronDeadline(自己的上限, context)`，取自己的與這次呼叫的比較早的那個：`starrail:checkin`、`starrail:stamina`（各自 180 秒）、`starrail:redeem`（兌換 30 秒；開始時這次呼叫的時間已經用完就連清單都不讀）、`youtube:renew`（120 秒）、`youtube:cleanup`（Shorts 60 秒）。排在同一個模組前面的排程用掉多少，後面的就少多少，時間到了只是不開始新的帳號、頻道或兌換碼，沒輪到的照舊留給下一輪或明天，摘要寫出剩幾個。自己的上限都比 220 秒短，所以單獨跑、或排在第一個時跟以前一樣。
+  - 照程式裡的上限估算最壞的情況：最久的是 UTC 16 點（台北 0 點）的星穹鐵道先簽到再查開拓力，與 UTC 4 點（台北 12 點）的開拓力加自動兌換：220 秒後都不開始新的，加上最後一個帳號約 60 秒，約 280 秒，再加幾秒寫結果與通知，在 300 秒內。代價是簽到用掉大部分時間時，那個小時的開拓力只查得到一部分帳號（系統狀態頁標成要注意，下一個小時照常查）。自動兌換開始時還沒到 deadline 的話，讀清單（最多 5 秒）與換新 cookie（每個 HoYoLAB 帳號最多 15 秒）不算在內，帳號多時可能再多幾十秒。其他：`youtube:renew` 約 2 分 15 秒、`youtube:cleanup` 約 1 分多、`weather:rain`、`weather:warnings` 讀全台資料各最多等 15 秒、`twitch:sync` 沒有時間上限（每個主播最多等 15 秒，主播不多），其他只動資料庫，幾秒內。
   - 被 300 秒上限砍掉時，還沒跑完的排程連結果都記不下來，同一次呼叫裡已經跑完的照樣有紀錄；沒記下來的由之後每個小時開始時的檢查發現它太久沒跑（見下面的通知站長）。
 - Vercel 偶爾會漏送或重送同一次排程（[官方說明](https://vercel.com/docs/cron-jobs/manage-cron-jobs#cron-job-delivery-and-idempotency)）：排程都可以重跑，自動記帳與提醒會先認領，同一件事不會做兩次。漏送時那個小時的排程都沒跑，每小時的下一個小時照常，每天的要等隔天或手動補跑。
 - **太久沒跑**：`core/cron-schedule.ts` 的 `overdueNote()` 照 `info.ts` 的 `hours` 算出兩次之間最長隔多久（每小時的 1 小時、每天的 24 小時、`reminders:daily` 是 19 小時），超過這個間隔再加 2 小時（Hobby 只保證在那個小時內，前後兩次最多差將近一小時，再多留一小時）就算太久沒跑：每天的是 26 小時、每小時的是 3 小時（只漏一次不算）。系統狀態頁把它標成黃色的「太久沒跑」，寫出多久沒跑與平常多久一次；上次是失敗或部分失敗的維持紅色，一樣寫出多久沒跑。還沒有紀錄的不算（不知道從什麼時候開始）；只能手動跑的（`hours` 是空的）不算。
@@ -305,7 +306,7 @@ Vercel Cron 每個 UTC 小時呼叫一次 `GET /api/cron/hourly`，由它跑這�
 5. **排程**（有的話）：
    - 在 `src/modules/cron.ts` 登記，用 `expiringTask()` 包起來。
    - `info.ts` 的 `crons` 加一筆中文名稱與在哪幾個 UTC 小時跑（`hours`，每小時的用 `EVERY_HOUR`，只能手動跑的寫空陣列並列進 `src/modules/__tests__/cron.test.ts` 的 `MANUAL_ONLY`）。`/api/cron/hourly` 照它挑排程，系統狀態頁與站長的通知也照它算多久沒跑算太久；`vercel.json` 不用改（固定每個 UTC 小時一條）。同一個模組的排程照 `crons` 的順序一個接一個跑，有先後關係的照順序寫。排程只能寫成每天固定的小時，每週或每月的要先改 `core/cron-schedule.ts` 的算法。
-   - 跟其他排程共用那個小時的 300 秒：會等外部服務的排程要有自己的時間上限（例如 `core/concurrency.ts` 的 `eachBefore()`），並看一下上面〈Vercel Cron〉的時間上限，同一個模組加起來不要超過。
+   - 跟其他排程共用那個小時的 300 秒：會等外部服務的排程要有自己的時間上限，用 `core/concurrency.ts` 的 `cronDeadline(自己的上限, context)` 跟這次呼叫的 deadline 取早的，再交給 `eachBefore()` 這類，過了就不開始新的（見上面〈Vercel Cron〉的時間上限）。排程的函式第一個參數不是 `context` 時（例如 `now = new Date()`），在 `cron.ts` 包一層 `(context) => …` 再交給 `expiringTask()`，型別檢查會擋下直接傳的。
    - 不要用 GitHub Actions 的定時排程，它常常略過。
    - `src/modules/__tests__/cron.cache.integration.test.ts` 的 `EXPECTED` 加一列（這個排程讓哪些 tag 失效）。
    - 更新上方的排程表與每個小時跑哪些。

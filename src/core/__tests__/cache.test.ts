@@ -46,6 +46,14 @@ describe("expiringTask（排程登記用）", () => {
     expect(revalidateTag).toHaveBeenCalledWith("twitch:streamers", { expire: 0 });
   });
 
+  it("排程收到的時間上限原樣交給包住的排程", async () => {
+    const work = vi.fn(async () => "ok");
+
+    await expiringTask(work, "twitch:events")({ deadline: 1_800_000_000_000 });
+
+    expect(work).toHaveBeenCalledWith({ deadline: 1_800_000_000_000 });
+  });
+
   it("包起來之前不執行：登記排程時不能就先跑一次", () => {
     const work = vi.fn(async () => "ok");
 

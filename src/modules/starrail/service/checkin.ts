@@ -1,8 +1,9 @@
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
-import { eachGroupBefore } from "@/core/concurrency";
+import { cronDeadline, eachGroupBefore } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
+import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { fetchCheckinInfo, signIn } from "../lib/hoyolab";
 import { CHECKIN_PAGE } from "../lib/urls";
@@ -80,10 +81,10 @@ export async function checkinAccount(userId: string, id: number): Promise<Checki
 }
 
 /** 時間不夠時沒輪到的 HoYoLAB 帳號留給下一輪 */
-export async function checkinAll(): Promise<string> {
+export async function checkinAll(context?: CronContext): Promise<string> {
   const accounts = await listAccounts();
   if (accounts.length === 0) return "沒有連結的帳號";
-  const deadline = Date.now() + CRON_BUDGET_MS;
+  const deadline = cronDeadline(CRON_BUDGET_MS, context);
   const groups = byHoyolabAccount(accounts);
 
   const seen = new Map<string, CheckinResult>();

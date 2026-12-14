@@ -164,3 +164,64 @@ describe("簽到排程（starrail:checkin）：不同的 HoYoLAB 帳號同時簽
     expect(bodies.split("\n")).toHaveLength(signed);
   });
 });
+
+describe("同一次呼叫的時間上限：前面的排程用掉時間，後面的只剩下剩的", () => {
+  const signedIn = { result: "success", message: "簽到成功", cookieInvalid: false, retcode: 0 };
+  /** 每個請求要 20 秒 8 個帳號合計 160 秒 自己的 180 秒內都輪得到 */
+  const slowly = <T>(answer: T) => async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.setSystemTime(Date.now() + 20_000);
+    return answer;
+  };
+
+  it("開拓力：這次呼叫只剩 10 秒時，過了就不開始新的帳號（比自己的 180 秒早），摘要寫出剩幾個", async () => {
+    await linkMany(8);
+    hoyolab.fetchDailyNote.mockImplementation(slowly(ok(dailyNote())));
+
+    const summary = await checkStaminaAll(NOON, { deadline: Date.now() + 10_000 });
+
+    const checked = hoyolab.fetchDailyNote.mock.calls.length;
+    expect(checked).toBeLessThan(8);
+    expect(summary).toContain(`剩 ${8 - checked} 個`);
+    expect(statusOf("starrail:stamina", summary)).toBe("warning");
+  });
+
+  it("開拓力：這次呼叫的時間已經用完，一個帳號都不問，全部留給下一輪", async () => {
+    await linkMany(3);
+
+    const summary = await checkStaminaAll(NOON, { deadline: Date.now() - 1 });
+
+    expect(hoyolab.fetchDailyNote).not.toHaveBeenCalled();
+    expect(summary).toContain("剩 3 個");
+  });
+
+  it("開拓力：這次呼叫的上限比自己的晚時，照舊是自己的 180 秒；沒帶上限時跟以前一樣", async () => {
+    await linkMany(8);
+    hoyolab.fetchDailyNote.mockImplementation(slowly(ok(dailyNote())));
+
+    expect(await checkStaminaAll(NOON, { deadline: Date.now() + 3_600_000 })).toBe("查詢 8 個帳號");
+    vi.setSystemTime(NOON);
+    expect(await checkStaminaAll(NOON)).toBe("查詢 8 個帳號");
+  });
+
+  it("簽到：這次呼叫只剩 10 秒時，過了就不開始新的 HoYoLAB 帳號，摘要寫出剩幾個", async () => {
+    await linkMany(8);
+    hoyolab.fetchCheckinInfo.mockImplementation(slowly(ok({ isSigned: false, totalSignDay: 3 })));
+    hoyolab.signIn.mockResolvedValue(signedIn);
+
+    const summary = await checkinAll({ deadline: Date.now() + 10_000 });
+
+    const signed = hoyolab.signIn.mock.calls.length;
+    expect(signed).toBeLessThan(8);
+    expect(summary).toContain(`剩 ${8 - signed} 個`);
+    expect(statusOf("starrail:checkin", summary)).toBe("warning");
+  });
+
+  it("簽到：這次呼叫的上限比自己的晚時，照舊是自己的 180 秒", async () => {
+    await linkMany(8);
+    hoyolab.fetchCheckinInfo.mockImplementation(slowly(ok({ isSigned: false, totalSignDay: 3 })));
+    hoyolab.signIn.mockResolvedValue(signedIn);
+
+    expect(await checkinAll({ deadline: Date.now() + 3_600_000 })).toBe("處理 8 個 HoYoLAB 帳號");
+  });
+});

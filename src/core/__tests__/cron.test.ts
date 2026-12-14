@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCoreEnv } from "@/dev/test-env";
 import { captureErrorLog, loggedText, mocksOf } from "@/dev/test-helpers";
 import { EVERY_HOUR, type ModuleInfo } from "../module";
@@ -357,5 +357,66 @@ describe("runDueCrons：Vercel Cron 每個 UTC 小時呼叫一次，跑這個小
     const responses = [await runDueCrons(new Request("https://hub.test/api/cron/hourly"), hourlyTasks, MODULES, AT_16), await runDueCrons(authed(), hourlyTasks, MODULES, AT_16)];
 
     for (const response of responses) expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("同一次呼叫的時間上限：Vercel 300 秒會砍掉整支，排程共用一個 deadline", () => {
+  // 過了 deadline 只是不開始新的 已經送出的最慢一個 HoYoLAB 帳號約 60 秒 還要留時間寫結果與通知
+  const LONGEST_IN_FLIGHT_MS = 60_000;
+  const VERCEL_LIMIT_MS = 300_000;
+  const START = new Date("2026-12-14T16:00:30Z");
+  const MODULES = [
+    {
+      crons: [
+        { id: "demo:first", label: "先跑", hours: [16] },
+        { id: "demo:second", label: "後跑", hours: [16] },
+      ],
+    },
+    { crons: [{ id: "other:hourly", label: "每小時", hours: EVERY_HOUR }] },
+  ] satisfies Pick<ModuleInfo, "crons">[];
+  const contextTasks = { "demo:first": vi.fn(), "demo:second": vi.fn(), "other:hourly": vi.fn() };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(START);
+    for (const task of Object.values(contextTasks)) task.mockReset().mockResolvedValue("完成");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("每個排程收到同一個 deadline：從開始算，留得下已經送出的請求與寫結果，還在 300 秒內", async () => {
+    await runDueCrons(authed(), contextTasks, MODULES);
+
+    const deadlines = Object.values(contextTasks).map((task) => task.mock.calls[0][0].deadline as number);
+    expect(new Set(deadlines).size).toBe(1);
+    expect(deadlines[0]).toBeGreaterThan(START.getTime());
+    expect(deadlines[0] + LONGEST_IN_FLIGHT_MS).toBeLessThan(START.getTime() + VERCEL_LIMIT_MS);
+  });
+
+  it("同一個模組前面的排程用掉的時間，後面的就少了：後面的開始時剩下的，是前面那個開始時剩下的減掉它用掉的", async () => {
+    const remaining: Record<string, number> = {};
+    contextTasks["demo:first"].mockImplementation(async ({ deadline }: { deadline: number }) => {
+      remaining.first = deadline - Date.now();
+      vi.setSystemTime(Date.now() + 150_000);
+      return "用掉 150 秒";
+    });
+    contextTasks["demo:second"].mockImplementation(async ({ deadline }: { deadline: number }) => {
+      remaining.second = deadline - Date.now();
+      return "完成";
+    });
+
+    await runDueCrons(authed(), contextTasks, MODULES);
+
+    expect(remaining.second).toBe(remaining.first - 150_000);
+  });
+
+  it("手動跑一個排程也帶同樣的時間上限", async () => {
+    await runCron(authed(), "demo:first", contextTasks, MODULES);
+
+    const [context] = contextTasks["demo:first"].mock.calls[0];
+    expect(context.deadline).toBeGreaterThan(START.getTime());
+    expect(context.deadline + LONGEST_IN_FLIGHT_MS).toBeLessThan(START.getTime() + VERCEL_LIMIT_MS);
   });
 });

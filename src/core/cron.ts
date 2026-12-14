@@ -6,7 +6,7 @@ import type { CronPlan } from "./cron-schedule";
 import { safeEqual } from "./crypto";
 import { coreEnv } from "./env";
 import { errorKind, logError } from "./errors";
-import type { CronTask, ModuleInfo } from "./module";
+import type { CronContext, CronTask, ModuleInfo } from "./module";
 import { notificationsCron } from "./notifications/cron";
 import { recordCronRun } from "./status";
 
@@ -27,6 +27,14 @@ export function cronPlans(modules: readonly Pick<ModuleInfo, "crons">[]): Record
   return { ...Object.fromEntries(fromModules), ...CORE_PLANS };
 }
 
+/**
+ * Vercel 300 秒會砍掉整支 過了這個時間各排程不開始新的
+ * 已經送出的最慢一個 HoYoLAB 帳號約 60 秒 再留 20 秒給資料庫逾時與寫結果
+ */
+const INVOCATION_BUDGET_MS = 220_000;
+
+const invocationContext = (): CronContext => ({ deadline: Date.now() + INVOCATION_BUDGET_MS });
+
 type Modules = readonly Pick<ModuleInfo, "crons">[];
 type Run = { ok: boolean; summary: string; shown: string };
 
@@ -36,11 +44,11 @@ const authorized = (request: Request) => safeEqual(request.headers.get("authoriz
 const unauthorized = () => jsonResponse({ error: "unauthorized" }, 401);
 
 /** 每個排程各自記一列結果 丟錯也照樣記 */
-async function runTask(task: string, work: CronTask): Promise<Run> {
+async function runTask(task: string, work: CronTask, context: CronContext): Promise<Run> {
   const startedAt = new Date();
   let run: Run;
   try {
-    const summary = await work();
+    const summary = await work(context);
     run = { ok: true, summary, shown: summary };
   } catch (error) {
     // 錯誤訊息可能夾帶憑證 回應只放摘要 log 也只記錯誤種類
@@ -78,7 +86,7 @@ export async function runCron(request: Request, task: string, moduleTasks: Recor
     return jsonResponse({ error: `未知的排程：${task}`, tasks: Object.keys(cronTasks) }, 404);
   }
 
-  const run = await runTask(task, cronTasks[task]);
+  const run = await runTask(task, cronTasks[task], invocationContext());
   // 被 300 秒上限砍掉的排程連紀錄都寫不進去 只能靠其他排程跑完時發現它太久沒跑
   await alertCronProblems({ task, failure: run.ok ? null : run.summary, plans: cronPlans(modules), now: new Date() });
   return jsonResponse({ results: { [task]: run.shown } });
@@ -93,12 +101,13 @@ export async function runDueCrons(request: Request, moduleTasks: Record<string, 
 
   // 讀過 header 才取時間 建置時才不會被當成可以預先算好的回應
   const at = now ?? new Date();
+  const context = invocationContext();
   const cronTasks: Record<string, CronTask> = { ...moduleTasks, ...CORE_TASKS };
   const plans = cronPlans(modules);
   const results: Record<string, string> = {};
   const runGroup = async (group: string[]) => {
     for (const task of group) {
-      const run = await runTask(task, cronTasks[task]);
+      const run = await runTask(task, cronTasks[task], context);
       results[task] = run.shown;
       if (!run.ok) await alertCronFailure({ task, failure: run.summary, plans, now: new Date() });
     }
