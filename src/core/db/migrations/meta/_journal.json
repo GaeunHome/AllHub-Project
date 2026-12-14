@@ -15,6 +15,13 @@
       "when": 1797256330363,
       "tag": "0001_savings_regular_prepay",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797265823004,
+      "tag": "0002_zzz",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,9 @@ import { youtubeInfo } from "@/modules/youtube/info";
 import { weatherInfo } from "@/modules/weather/info";
 import { WeatherHomeCard } from "@/modules/weather/web/pages/home-card";
 import { YoutubeHomeCard } from "@/modules/youtube/web/pages/home-card";
+import { zzzInfo } from "@/modules/zzz/info";
+import { ZzzHomeCard } from "@/modules/zzz/web/pages/home-card";
+import { ZzzNotices } from "@/modules/zzz/web/pages/home-notices";
 
 export default function Page() {
   return (
@@ -28,6 +31,7 @@ export default function Page() {
         { id: savingsInfo.id, card: <SavingsNotices /> },
         { id: remindersInfo.id, card: <RemindersNotices /> },
         { id: starrailInfo.id, card: <StarrailNotices /> },
+        { id: zzzInfo.id, card: <ZzzNotices /> },
       ]}
       top={[
         { id: weatherInfo.id, card: <WeatherHomeCard info={weatherInfo} /> },
@@ -42,6 +46,7 @@ export default function Page() {
         { id: savingsInfo.id, card: <SavingsHomeCard info={savingsInfo} /> },
         { id: travelInfo.id, card: <TravelHomeCard info={travelInfo} />, shown: travelCardShown },
         { id: koreanInfo.id, card: <KoreanHomeCard info={koreanInfo} /> },
+        { id: zzzInfo.id, card: <ZzzHomeCard info={zzzInfo} /> },
       ]}
     />
   );

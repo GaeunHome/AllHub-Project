@@ -68,7 +68,7 @@ describe("會換整頁樣式的 :has()（globals.css 與它引入的模組樣式
     expect(rootHas).toContain(`:root:has(.theme-youtube:not([${ACTIVITY_HIDDEN}]))`);
   });
 
-  describe("Twitch、星穹鐵道：整頁的深色底，導覽列維持全站的樣子", () => {
+  describe("Twitch、星穹鐵道、絕區零：整頁的深色底，導覽列維持全站的樣子", () => {
     // 先拿掉註解 規則前面的註解才不會算進選擇器
     const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(",").map((s) => s.trim()), body: m[2] }));
     const declarations = (match: (selector: string) => boolean) =>
@@ -86,6 +86,7 @@ describe("會換整頁樣式的 :has()（globals.css 與它引入的模組樣式
     for (const [theme, base] of [
       ["theme-twitch", "#0e0e10"],
       ["theme-starrail", "#090d26"],
+      ["theme-zzz", "#1d1f1c"],
     ]) {
       it(`${theme}：頁面顯示時 body 換成這一頁的底色（導覽列以下鋪滿全寬、整個高度），一樣排除 Activity 藏起來的頁面`, () => {
         expect(declarations((s) => s === `${shown(theme)} body`)).toMatch(new RegExp(`background-color:\\s*${base}`));
@@ -128,7 +129,7 @@ describe("會換整頁樣式的 :has()（globals.css 與它引入的模組樣式
             .map(([name, ...value]) => [name.trim(), value.join(":").trim()]),
         );
       const darkRoot = variables(/:root\s*\{\s*@variant dark\s*\{([^{}]*)\}\s*\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""))?.[1] ?? "");
-      const fixedDark = rules.filter((rule) => rule.selectors.includes(".theme-twitch") && rule.selectors.includes(".theme-starrail"));
+      const fixedDark = rules.filter((rule) => rule.selectors.includes(".theme-twitch") && rule.selectors.includes(".theme-starrail") && rule.selectors.includes(".theme-zzz"));
       const iconColors = Object.fromEntries(Object.entries(darkRoot).filter(([name]) => /^--accent-|-dot$/.test(name)));
 
       expect(Object.keys(iconColors).length).toBeGreaterThan(0);

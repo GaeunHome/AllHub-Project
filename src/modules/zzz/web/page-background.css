@@ -1,0 +1,10 @@
+/* 排除 Activity 藏起來的頁面 深色底才不會漏到別頁 */
+/* html 給底色 body 的斜紋才不會被當成畫布背景 */
+:root:has(.theme-zzz:not([data-activity-hidden])) {
+  background-color: #1d1f1c;
+}
+/* 很淡的斜紋 像遊戲介面的底 靜態的 不用每一格重畫 */
+:root:has(.theme-zzz:not([data-activity-hidden])) body {
+  background-color: #1d1f1c;
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 14px);
+}

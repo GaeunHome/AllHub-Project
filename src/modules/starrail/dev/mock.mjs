@@ -533,6 +533,8 @@ export function handle({ req, url, body, json, text, image }) {
   }
   if (url.pathname === "/v4/gt4.js") return text(200, FAKE_GEETEST, "application/javascript");
   if (url.pathname === "/account/binding/api/getUserGameRolesByCookie") {
+    // 各遊戲共用這個介面 絕區零的交給它自己的假服務
+    if (url.searchParams.get("game_biz") !== "hkrpg_global") return false;
     if (isExpired) return json(200, expired);
     const main = { game_biz: "hkrpg_global", region: "prod_official_cht", game_uid: mainUidOf(cookie), nickname: "開拓者", level: 70, region_name: "TW, HK, MO" };
     const small = { game_biz: "hkrpg_global", region: "prod_official_asia", game_uid: SMALL_UID, nickname: "小號", level: 4, region_name: "Asia" };
