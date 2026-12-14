@@ -19,11 +19,24 @@ export function entryTitle(entry: EntryNames, accountKind?: AccountKind): string
   return entry.categoryName ?? entry.note ?? UNCATEGORIZED_LABEL;
 }
 
-/** 買賣持股的紀錄 shares 買進是正的 賣出是負的 持股刪掉後沒有代號 */
-type TradeNames = { shares: number | null; holdingSymbol: string | null };
+/**
+ * 買賣持股的紀錄 shares 買進是正的 賣出是負的 持股刪掉後沒有代號
+ * refundOfId 是定期定額多扣的退款連到的那筆買進
+ */
+type TradeNames = { shares: number | null; holdingSymbol: string | null; refundOfId?: number | null };
 
 export function isTrade(record: TradeNames & { kind: TransactionKind }): boolean {
   return record.kind === "transfer" && record.shares !== null && record.shares !== 0;
+}
+
+export function isRefund(record: Pick<TradeNames, "refundOfId">): boolean {
+  return record.refundOfId !== undefined && record.refundOfId !== null;
+}
+
+export const REFUND_TITLE = "定期定額退款";
+
+function refundTitle({ holdingSymbol }: TradeNames): string {
+  return holdingSymbol ? `${REFUND_TITLE} ${holdingSymbol}` : REFUND_TITLE;
 }
 
 function tradeTitle({ shares, holdingSymbol }: TradeNames): string {
@@ -50,6 +63,7 @@ export function recordIcon(record: TradeNames & { kind: TransactionKind; categor
 
 /** 紀錄頁一列的名稱 買賣持股寫買進幾股 */
 export function recordTitle(record: EntryNames & TradeNames, accountKind?: AccountKind): string {
+  if (isRefund(record)) return refundTitle(record);
   return isTrade(record) ? tradeTitle(record) : entryTitle(record, accountKind);
 }
 
@@ -66,6 +80,7 @@ export type RecordCells = { category: string; name: string; note: string | null;
 /** 分類欄 收支寫分類 其他寫是哪一種紀錄 */
 function categoryCell(record: EntryNames & TradeNames, accountKind?: AccountKind): string {
   if (isTrade(record)) return (record.shares ?? 0) > 0 ? "買進" : "賣出";
+  if (isRefund(record)) return "退款";
   if (record.kind === "transfer") return TRANSACTION_KIND_LABELS.transfer;
   if (record.kind === "adjust") return entryTitle(record, accountKind);
   return record.categoryName ?? UNCATEGORIZED_LABEL;
@@ -79,6 +94,8 @@ export function recordCells(record: RecordNames, accountKind?: AccountKind): Rec
   const trade = isTrade(record);
   const category = categoryCell(record, accountKind);
   const account = accountParts(record).join(" ");
+  // 退款的名稱固定 自己寫的備註放後面
+  if (isRefund(record)) return { category, name: refundTitle(record), note: record.note || null, account };
   const ownNote = (trade ? !isDefaultTradeNote(record) && record.note : record.note) || null;
   const name = trade ? tradeTitle(record) : (ownNote ?? (record.recurring ? record.recurringName : null) ?? category);
   // 買賣的名稱是股數 自己寫的備註才放後面

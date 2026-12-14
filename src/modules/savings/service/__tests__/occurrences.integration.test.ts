@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { insertTestUsers, logQueries, setupTestDb } from "@/dev/test-db";
-import { savingsRecurring, savingsTransactions } from "../../data/schema";
+import { savingsAccounts, savingsRecurring, savingsTransactions } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
 import { userError } from "../../dev/fixtures";
 import { confirmOccurrence, skipOccurrence, type ConfirmFields } from "../recurring";
 import { accountBalances } from "../../lib/ledger";
 import { listAccounts } from "../accounts";
-import { accountMonthFlows } from "../flows";
-import { allocateSalary, deleteTransaction, type SalaryFields } from "../transactions";
+import { accountMonthFlows, pendingSettlements } from "../flows";
+import { allocateSalary, deleteTransaction, updateTransaction, type SalaryFields } from "../transactions";
 
 // 待處理的確認與略過 照順序處理 每個人只能動自己的
 
@@ -140,10 +140,54 @@ describe("confirmOccurrence（確認待處理的一期）", () => {
       return { bank, broker, etf, rule };
     }
 
-    it("交割日沒填_成交後第 2 個營業日（10/05 週一_10/07）", async () => {
+    it("扣款日沒填_成交日的前一個營業日（10/05 週一_10/02 週五：站長的券商先扣款）", async () => {
       const { rule } = await regularBuy();
 
-      expect((await confirmOccurrence(me, confirmFields(rule.id, { amount: "4,916", shares: "19", date: "2026-10-05" }), NOW)).transaction.settleDate).toBe("2026-10-07");
+      expect((await confirmOccurrence(me, confirmFields(rule.id, { amount: "4,916", shares: "19", date: "2026-10-05" }), NOW)).transaction.settleDate).toBe("2026-10-02");
+    });
+
+    it("先扣約定的 5,000、成交 4,916_記兩筆：買進記扣款 5,000（10/02 扣），多扣的 84 從證券帳戶退回台銀（成交後第 2 個營業日 10/07，連到那筆買進）；持股成本只加成交的 4,916", async () => {
+      const { bank, broker, etf, rule } = await regularBuy();
+
+      const { transaction } = await confirmOccurrence(me, confirmFields(rule.id, { amount: "5,000", cost: "4,916", shares: "19", date: "2026-10-05" }), NOW);
+
+      expect(transaction).toMatchObject({ accountId: bank.id, counterAccountId: broker.id, amount: 5000, costChange: 4916, shares: 19, date: "2026-10-05", settleDate: "2026-10-02", refundOfId: null });
+      const refunds = (await transactions()).filter((row) => row.refundOfId !== null);
+      expect(refunds).toEqual([
+        expect.objectContaining({ kind: "transfer", accountId: broker.id, counterAccountId: bank.id, amount: 84, date: "2026-10-05", settleDate: "2026-10-07", holdingId: etf.id, shares: null, costChange: null, refundOfId: transaction.id, recurringId: null, recurringPeriod: null }),
+      ]);
+      expect(await holdingOf(etf.id)).toMatchObject({ shares: 120, cost: 27_670 });
+      expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
+    });
+
+    it("台銀起始 50,000：10/02 扣款後是 45,000，10/07 退回 84 後是 45,084；10/06 時還沒退的列在 pendingSettlements（入帳 +84）", async () => {
+      const { bank, rule } = await regularBuy();
+      await getDb().update(savingsAccounts).set({ openingBalance: 50_000 }).where(eq(savingsAccounts.id, bank.id));
+      await confirmOccurrence(me, confirmFields(rule.id, { amount: "5,000", cost: "4,916", shares: "19", date: "2026-10-05" }), NOW);
+      const balanceOn = async (day: string) => accountBalances(await listAccounts(me), await accountMonthFlows(me, day)).get(bank.id)?.balance;
+
+      expect(await balanceOn("2026-10-01")).toBe(50_000);
+      expect(await balanceOn("2026-10-02")).toBe(45_000);
+      expect(await balanceOn("2026-10-06")).toBe(45_000);
+      expect(await balanceOn("2026-10-07")).toBe(45_084);
+      expect(await pendingSettlements(me, "2026-10-06")).toEqual([{ accountId: bank.id, date: "2026-10-07", amount: 84 }]);
+      expect(await pendingSettlements(me, "2026-10-07")).toEqual([]);
+    });
+
+    it("成交金額跟扣款一樣（或舊的視窗沒送成交金額）_只有一筆，沒有退款", async () => {
+      const { rule } = await regularBuy();
+
+      await confirmOccurrence(me, confirmFields(rule.id, { amount: "5,000", cost: "5,000", shares: "19", date: "2026-10-05" }), NOW);
+
+      expect(await transactions()).toHaveLength(1);
+    });
+
+    it("成交金額比扣款多_擋下，什麼都沒寫", async () => {
+      const { etf, rule } = await regularBuy();
+
+      expect(await userError(confirmOccurrence(me, confirmFields(rule.id, { amount: "5,000", cost: "5,001", shares: "19", date: "2026-10-05" }), NOW))).toContain("成交金額不能比扣款多");
+      expect(await transactions()).toEqual([]);
+      expect(await holdingOf(etf.id)).toMatchObject({ shares: 101, cost: 22_754 });
     });
 
     it("券商在成交當天就扣款_交割日照填的（10/05）", async () => {
@@ -295,6 +339,93 @@ describe("刪除確認來的紀錄：游標退回去，待處理會再出現", (
 
     expect(await holdingOf(etf.id)).toMatchObject({ shares: 101, cost: 22_754 });
     expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-09-01");
+  });
+
+  it("有退款的定期定額：刪掉那筆買進_退款一起刪、持股扣回成交的 4,916、游標退回；只刪退款_買進與游標都不動", async () => {
+    const bank = await insertAccount({ name: "台銀" });
+    const broker = await insertAccount({ name: "臺銀證券", kind: "investment" });
+    const etf = await insertHolding({ accountId: broker.id, shares: 101, cost: 22_754 });
+    const rule = await insertRule({ kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, amount: 5000, dayOfMonth: 5, lastPostedMonth: "2026-09-01" });
+    const fields = confirmFields(rule.id, { amount: "5,000", cost: "4,916", shares: "19", date: "2026-10-05" });
+
+    const first = await confirmOccurrence(me, fields, NOW);
+    const refund = (await transactions()).find((row) => row.refundOfId === first.transaction.id);
+    await deleteTransaction(me, refund?.id ?? 0);
+    expect(await transactions()).toEqual([expect.objectContaining({ id: first.transaction.id })]);
+    expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-10-01");
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 120, cost: 27_670 });
+
+    await deleteTransaction(me, first.transaction.id);
+    expect(await holdingOf(etf.id)).toMatchObject({ shares: 101, cost: 22_754 });
+    expect((await ruleOf(rule.id)).lastPostedMonth).toBe("2026-09-01");
+
+    const second = await confirmOccurrence(me, fields, NOW);
+    await deleteTransaction(me, second.transaction.id);
+    expect(await transactions()).toEqual([]);
+  });
+});
+
+describe("定期定額多扣的退款紀錄", () => {
+  async function confirmedWithRefund() {
+    const bank = await insertAccount({ name: "台銀" });
+    const broker = await insertAccount({ name: "臺銀證券", kind: "investment" });
+    const etf = await insertHolding({ accountId: broker.id, shares: 101, cost: 22_754 });
+    const rule = await insertRule({ kind: "transfer", accountId: bank.id, counterAccountId: broker.id, holdingId: etf.id, amount: 5000, dayOfMonth: 5, lastPostedMonth: "2026-09-01" });
+    const { transaction: buy } = await confirmOccurrence(me, confirmFields(rule.id, { amount: "5,000", cost: "4,916", shares: "19", date: "2026-10-05" }), NOW);
+    const refund = (await transactions()).find((row) => row.refundOfId === buy.id);
+    if (!refund) throw new Error("沒有退款");
+    const refundFields = { kind: "transfer", accountId: String(broker.id), counterAccountId: String(bank.id), categoryId: "", amount: "84", date: "2026-10-05" };
+    const buyFields = { kind: "transfer", accountId: String(bank.id), counterAccountId: String(broker.id), categoryId: "", amount: "5,000" };
+    return { bank, broker, buy, refund, refundFields, buyFields };
+  }
+
+  it("退款只能改退款日與備註；退款日不能早於成交日；改金額或帳戶_擋下；別人的當作找不到", async () => {
+    const { bank, refund, refundFields } = await confirmedWithRefund();
+
+    expect(await updateTransaction(me, refund.id, { ...refundFields, settleDate: "2026-10-08", note: "晚一天退" }, NOW)).toMatchObject({ amount: 84, date: "2026-10-05", settleDate: "2026-10-08", note: "晚一天退" });
+    expect(await userError(updateTransaction(me, refund.id, { ...refundFields, settleDate: "2026-10-02", note: "" }, NOW))).toBe("退款日不能早於成交日");
+    const blocked = "退款只能改退款日和備註，要改金額請刪掉那筆買進重新確認";
+    expect(await userError(updateTransaction(me, refund.id, { ...refundFields, amount: "90", settleDate: "2026-10-08", note: "" }, NOW))).toBe(blocked);
+    expect(await userError(updateTransaction(me, refund.id, { ...refundFields, accountId: String(bank.id), counterAccountId: "", kind: "income", settleDate: "2026-10-08", note: "" }, NOW))).toBe(blocked);
+    expect(await userError(updateTransaction(other, refund.id, { ...refundFields, settleDate: "2026-10-09", note: "" }, NOW))).toBe("找不到這筆紀錄，可能已經刪除了");
+    expect((await transactions()).find((row) => row.id === refund.id)).toMatchObject({ settleDate: "2026-10-08", note: "晚一天退" });
+  });
+
+  it("改那筆買進的成交日_退款的日期跟著改，退款日還是預設的 T+2 時照新的成交日重算（10/05 改 10/06_10/08、再改 10/08_10/13）；扣款日沒送時照新成交日的前一個營業日", async () => {
+    const { buy, refund, buyFields } = await confirmedWithRefund();
+    const refundRow = async () => (await transactions()).find((row) => row.id === refund.id);
+
+    await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-06", settleDate: "2026-10-05", note: "" }, NOW);
+    expect(await refundRow()).toMatchObject({ date: "2026-10-06", settleDate: "2026-10-08" });
+
+    expect(await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-08", settleDate: "", note: "" }, NOW)).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-07" });
+    expect(await refundRow()).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-13" });
+  });
+
+  it("自己改過的退款日_改成交日時留著；早於新的成交日時才照新的成交日重算", async () => {
+    const { buy, refund, refundFields, buyFields } = await confirmedWithRefund();
+    const refundRow = async () => (await transactions()).find((row) => row.id === refund.id);
+    await updateTransaction(me, refund.id, { ...refundFields, settleDate: "2026-10-09", note: "" }, NOW);
+
+    await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-06", settleDate: "2026-10-05", note: "" }, NOW);
+    expect(await refundRow()).toMatchObject({ settleDate: "2026-10-09" });
+
+    await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-12", settleDate: "2026-10-08", note: "" }, NOW);
+    expect(await refundRow()).toMatchObject({ date: "2026-10-12", settleDate: "2026-10-14" });
+  });
+
+  it("規則刪掉後的定期定額買進（扣款日早於成交日）_照樣能改備註與扣款日", async () => {
+    const { buy, buyFields } = await confirmedWithRefund();
+    await getDb().delete(savingsRecurring);
+
+    expect(await updateTransaction(me, buy.id, { ...buyFields, date: "2026-10-05", settleDate: "2026-10-01", note: "10 月" }, NOW)).toMatchObject({ settleDate: "2026-10-01", note: "10 月", recurringId: null });
+  });
+
+  it("別人改不到我的買進，我的退款也不動", async () => {
+    const { buy, refund, buyFields } = await confirmedWithRefund();
+
+    expect(await userError(updateTransaction(other, buy.id, { ...buyFields, date: "2026-10-08", settleDate: "", note: "" }, NOW))).toBe("找不到這筆紀錄，可能已經刪除了");
+    expect((await transactions()).find((row) => row.id === refund.id)).toMatchObject({ date: "2026-10-05", settleDate: "2026-10-07" });
   });
 });
 
