@@ -5,22 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796311742385,
+      "when": 1796995553876,
       "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796995553876,
-      "tag": "0001_savings_settle_date",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
       "when": 1797256330363,
-      "tag": "0002_savings_regular_prepay",
+      "tag": "0001_savings_regular_prepay",
       "breakpoints": true
     }
   ]

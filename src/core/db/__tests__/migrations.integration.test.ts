@@ -12,8 +12,8 @@ import { openEmptyDb } from "@/dev/test-db";
 
 const MIGRATIONS = "src/core/db/migrations";
 const BASELINE = "0000_baseline";
-// 正式資料庫最後套用的 migration 的時間戳記
-const LAST_APPLIED_BEFORE_BASELINE = 1796311742385;
+// 併進基準檔的最後一個 migration 的時間戳記 正式資料庫與上一個 major 的最後一版都套用過
+const LAST_APPLIED_BEFORE_BASELINE = 1796995553876;
 const cleanups: Array<() => Promise<void> | void> = [];
 
 afterEach(async () => {
@@ -84,6 +84,32 @@ describe("基準檔（之前的 migration 合併成一個）", { timeout: 30_000
     expect(rows.at(-1)).toEqual({ name: "last_seen_at" });
     expect(await one(`select "last_seen_at" from "core_users" where "id" = $1`, [USERS.boss])).toEqual({ last_seen_at: null });
   });
+
+  it("買賣的交割日 settle_date（v2.5.0 在正式資料庫加的）基準檔也建好了：排在最後、可以是空的，check 跟 v2.5.0 一樣只有買賣能有、不早於成交日", async () => {
+    // 之後的 migration 會換掉這條 check 所以只套基準檔
+    const [baseline] = readMigrationFiles({ migrationsFolder: MIGRATIONS });
+    for (const statement of baseline.sql) await client.exec(statement);
+    const { boss } = USERS;
+    await insertUser(boss, "boss");
+    const deposit = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '台銀', 'deposit') returning "id"`, [boss]);
+    const broker = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '證券', 'investment') returning "id"`, [boss]);
+    const etf = await one<{ id: number }>(`insert into "savings_holdings" ("user_id", "account_id", "symbol", "name", "shares", "cost") values ($1, $2, '006208', '富邦台50', 10, 1200) returning "id"`, [boss, broker.id]);
+    const insertBuy = (settle: string) =>
+      client.query(
+        `insert into "savings_transactions" ("user_id", "kind", "account_id", "counter_account_id", "amount", "date", "settle_date", "holding_id", "shares", "cost_change") values ($1, 'transfer', $2, $3, 3000, '2026-12-14', $4, $5, 47, 2985)`,
+        [boss, deposit.id, broker.id, settle, etf.id],
+      );
+
+    const { rows } = await client.query<{ name: string }>(`select attname as name from pg_attribute where attrelid = 'savings_transactions'::regclass and attnum > 0 and not attisdropped order by attnum`);
+    expect(rows.at(-1)).toEqual({ name: "settle_date" });
+    expect(await one(`insert into "savings_transactions" ("user_id", "kind", "account_id", "amount", "date") values ($1, 'expense', $2, 100, '2026-12-14') returning "settle_date"`, [boss, deposit.id])).toEqual({ settle_date: null });
+    await insertBuy("2026-12-16");
+    await insertBuy("2026-12-14");
+    await expect(insertBuy("2026-12-11")).rejects.toThrow(/savings_transactions_settle_date/);
+    await expect(client.query(`insert into "savings_transactions" ("user_id", "kind", "account_id", "amount", "date", "settle_date") values ($1, 'expense', $2, 100, '2026-12-14', '2026-12-16')`, [boss, deposit.id])).rejects.toThrow(
+      /savings_transactions_settle_date/,
+    );
+  });
 });
 
 // Data API 用 anon 與 authenticated 讀寫 public 的表
@@ -138,7 +164,7 @@ const statementsOf = (tag: string) =>
 // 使用者同意直接收斂的照 migration 逐條列在這裡
 const ALLOWED_CONVERGENCE: Record<string, string[]> = {
   // 站長同意的 定期定額先扣款 扣款日早於成交日 交割日的檢查換成較寬的 同一個 migration 裡加回來
-  "0002_savings_regular_prepay": [`ALTER TABLE "savings_transactions" DROP CONSTRAINT "savings_transactions_settle_date";`],
+  "0001_savings_regular_prepay": [`ALTER TABLE "savings_transactions" DROP CONSTRAINT "savings_transactions_settle_date";`],
 };
 
 describe("基準檔之後的 migration 都只擴充（明列的收斂例外除外）", () => {
@@ -245,12 +271,13 @@ describe("模組內資料之間的外鍵與唯一限制", { timeout: 30_000 }, (
 });
 
 // 站長的券商 定期定額在成交日的前一個營業日先扣約定的金額 多的交割日退回
-describe("0002_savings_regular_prepay：定期定額先扣款、多扣的退回，遇假日一律順延", { timeout: 30_000 }, () => {
-  const TAG = "0002_savings_regular_prepay";
+describe("0001_savings_regular_prepay：定期定額先扣款、多扣的退回，遇假日一律順延", { timeout: 30_000 }, () => {
+  const TAG = "0001_savings_regular_prepay";
   const sqlOf = (tag: string) => readMigrationFiles({ migrationsFolder: MIGRATIONS })[journal().entries.findIndex((entry) => entry.tag === tag)].sql;
 
+  // 上一版 v2.6.0 的交割日已經在基準檔裡
   async function previousVersion() {
-    for (const tag of [BASELINE, "0001_savings_settle_date"]) for (const statement of sqlOf(tag)) await client.exec(statement);
+    for (const statement of sqlOf(BASELINE)) await client.exec(statement);
     const { boss } = USERS;
     await insertUser(boss, "boss", "owner");
     const deposit = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '台銀', 'deposit') returning "id"`, [boss]);
