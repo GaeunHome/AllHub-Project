@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../db";
 import { coreAuditLogs, coreModuleDenials, coreUsers, type UserRole } from "../db/schema";
-import { userAvatar, userLastSeen } from "../db/users";
 import { UserError } from "../form";
 import { createResetToken } from "../auth/password-reset";
 import { removeOtherSubscriptions } from "../push/service";
@@ -23,7 +22,7 @@ export class AdminUserError extends UserError {
 
 export async function listUsers(): Promise<ManagedUser[]> {
   return db()
-    .select({ id: coreUsers.id, username: coreUsers.username, nickname: coreUsers.nickname, avatar: userAvatar, role: coreUsers.role, createdAt: coreUsers.createdAt, disabledAt: coreUsers.disabledAt })
+    .select({ id: coreUsers.id, username: coreUsers.username, nickname: coreUsers.nickname, avatar: coreUsers.avatar, role: coreUsers.role, createdAt: coreUsers.createdAt, disabledAt: coreUsers.disabledAt })
     .from(coreUsers)
     .orderBy(asc(coreUsers.createdAt), asc(coreUsers.username));
 }
@@ -130,8 +129,8 @@ export async function listLockedUsers(now = new Date()): Promise<LockedUser[]> {
 
 /** 每次直接讀 使用者清單的快取不會因為有人上線而失效 還沒有紀錄的不列 */
 export async function listLastSeen(): Promise<Map<string, Date>> {
-  const rows = await db().select({ id: coreUsers.id, lastSeenAt: userLastSeen }).from(coreUsers);
-  return new Map(rows.flatMap(({ id, lastSeenAt }) => (lastSeenAt ? [[id, new Date(lastSeenAt)] as const] : [])));
+  const rows = await db().select({ id: coreUsers.id, lastSeenAt: coreUsers.lastSeenAt }).from(coreUsers);
+  return new Map(rows.flatMap(({ id, lastSeenAt }) => (lastSeenAt ? [[id, lastSeenAt] as const] : [])));
 }
 
 /** 只清掉失敗次數與鎖定期限 不改密碼與停用狀態 回 false 代表帳號已經不在 */
