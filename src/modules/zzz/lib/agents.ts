@@ -103,10 +103,35 @@ const SKILLS: [number, string][] = [
   [5, "核心技"],
 ];
 
-/** 說明文字的顏色標籤只是遊戲裡的樣式 拿掉 */
+const STYLE_TAG = /^\/?[a-z]+(?:=[^<>]*)?$/i;
+
+/**
+ * 說明文字的顏色標籤 <color=#2BAD00> 只是遊戲裡的樣式 逐字掃過拿掉
+ * 用 regex 替換時疊在一起的標籤會漏 CodeQL 也會當成沒清乾淨
+ */
+export function withoutStyleTags(content: string): string {
+  let result = "";
+  let index = 0;
+  for (let open = content.indexOf("<"); open >= 0; open = content.indexOf("<", index)) {
+    const close = content.indexOf(">", open);
+    if (close < 0) break;
+    const inner = content.indexOf("<", open + 1);
+    // 中間又有 < 時前一個不是標籤的開頭 從裡面那個重新看
+    if (inner >= 0 && inner < close) {
+      result += content.slice(index, inner);
+      index = inner;
+      continue;
+    }
+    result += content.slice(index, open);
+    if (!STYLE_TAG.test(content.slice(open + 1, close))) result += content.slice(open, close + 1);
+    index = close + 1;
+  }
+  return result + content.slice(index);
+}
+
 const plain = (value: unknown): string | null => {
   const content = text(value);
-  return content === null ? null : content.replace(/<\/?[a-z]+(?:=[^>]*)?>/gi, "").trim() || null;
+  return content === null ? null : withoutStyleTags(content).trim() || null;
 };
 
 function statOf(value: unknown, field: "final" | "base"): Stat | null {

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { filterAgents, parseAgentDetail, parseAgents, sortAgents, type AgentSummary } from "../agents";
+import { filterAgents, parseAgentDetail, parseAgents, sortAgents, withoutStyleTags, type AgentSummary } from "../agents";
 import { elementOf, professionOf, statIconOf } from "../game-icons";
 
 // 欄位依 genshin.py 的 ZZZPartialAgent 與 ZZZFullAgent 還沒用真實帳號驗證
@@ -188,6 +188,22 @@ const DETAIL_JSON = {
     },
   ],
 };
+
+describe("withoutStyleTags：說明文字的顏色標籤（逐字掃，不用 regex 替換）", () => {
+  it("拿掉 <color=…> 與 </color>，文字照留", () => {
+    expect(withoutStyleTags("冰屬性傷害提高<color=#2BAD00>25%</color>。")).toBe("冰屬性傷害提高25%。");
+  });
+
+  it("不是標籤的 < 與 > 照留（例如數值比較）", () => {
+    expect(withoutStyleTags("生命值<50% 時，攻擊力 >10%")).toBe("生命值<50% 時，攻擊力 >10%");
+    expect(withoutStyleTags("未完的 <color=#fff")).toBe("未完的 <color=#fff");
+  });
+
+  it("疊在一起的標籤_裡面那個也拿掉，剩下的只是字", () => {
+    expect(withoutStyleTags("<<color=#fff>b>")).toBe("<b>");
+    expect(withoutStyleTags("<color=#fff><color=#000>X</color></color>")).toBe("X");
+  });
+});
 
 describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
   it("讀出立繪、底色、技能（照遊戲的順序）、音擎、屬性、驅動光碟與套裝效果；說明文字拿掉顏色標籤", () => {
