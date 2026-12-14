@@ -1,6 +1,6 @@
 {
-  "id": "2e740236-63c5-4637-9b33-edb19579f1cc",
-  "prevId": "0a8fa732-9246-4df3-8ee5-744b3755b2e9",
+  "id": "9c830721-ab8a-49d5-8e76-69e87896afc3",
+  "prevId": "5f45de29-0de6-40c3-97a1-c5d4995130f3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2598,6 +2598,12 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "refund_of_id": {
+          "name": "refund_of_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2711,6 +2717,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "savings_transactions_refund_of_id_idx": {
+          "name": "savings_transactions_refund_of_id_idx",
+          "columns": [
+            {
+              "expression": "refund_of_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2804,6 +2825,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "savings_transactions_refund_of_id_savings_transactions_id_fk": {
+          "name": "savings_transactions_refund_of_id_savings_transactions_id_fk",
+          "tableFrom": "savings_transactions",
+          "tableTo": "savings_transactions",
+          "columnsFrom": [
+            "refund_of_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2844,7 +2878,11 @@
         },
         "savings_transactions_settle_date": {
           "name": "savings_transactions_settle_date",
-          "value": "\"savings_transactions\".\"settle_date\" is null or (\"savings_transactions\".\"shares\" is not null and \"savings_transactions\".\"settle_date\" >= \"savings_transactions\".\"date\")"
+          "value": "\"savings_transactions\".\"settle_date\" is null or \"savings_transactions\".\"shares\" is not null or \"savings_transactions\".\"refund_of_id\" is not null"
+        },
+        "savings_transactions_refund_of": {
+          "name": "savings_transactions_refund_of",
+          "value": "\"savings_transactions\".\"refund_of_id\" is null or (\"savings_transactions\".\"kind\" = 'transfer' and \"savings_transactions\".\"shares\" is null and \"savings_transactions\".\"settle_date\" is not null)"
         }
       },
       "isRLSEnabled": true
