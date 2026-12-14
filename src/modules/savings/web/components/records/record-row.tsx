@@ -9,12 +9,13 @@ import { formatDay, formatSlashDay } from "../../../lib/dates";
 import type { TransactionKind } from "../../../lib/kinds";
 import { formatNumber } from "../../../lib/money";
 import { deleteTransactionAction, updateTransactionAction } from "../../actions-records";
-import { accountParts, isTrade, recordCells, recordIcon, recordTitle, signedAmount, type RecordCells } from "../../entry-display";
+import { REFUND_TITLE, accountParts, isRefund, isTrade, recordCells, recordIcon, recordTitle, signedAmount, type RecordCells } from "../../entry-display";
 import { choosableAccounts } from "../../form-math";
 import type { RecordItem } from "../../record-filter";
 import { BillRowForm } from "../forms/bill-row-form";
 import { EntryForm } from "../forms/entry-form";
 import type { AccountChoice, CategoryOption } from "../forms/options";
+import { RefundForm } from "../forms/refund-form";
 import { TradeForm } from "../forms/trade-form";
 import { IconTile, Ticker } from "../visuals";
 
@@ -36,7 +37,7 @@ const OWN_CLICKS = "a, button, input, select, textarea, label, dialog, [popover]
 /** 刪掉後會連動的事寫在確認裡 沒有連動才是無法復原 */
 function deleteConsequence(record: RecordItem, trade: boolean): string {
   const parts = [
-    trade && "持股的股數和成本會跟著還原",
+    trade && (record.refunded ? "持股的股數和成本會跟著還原，多扣的退款會一起刪除" : "持股的股數和成本會跟著還原"),
     record.backToPending && "這一期會回到總覽的「這個月要做的事」",
     record.cardBillId !== null && "這張帳單會一起撤銷，總覽會再請你填這一期的帳單",
   ].filter(Boolean);
@@ -67,10 +68,11 @@ export function RecordRow({ record, accounts, categories, today, dayRows }: Reco
   const amount = signedAmount(record.kind, record.amount, accountKind);
   const cells = recordCells(record, accountKind);
   const trade = isTrade(record);
+  const refund = isRefund(record);
   // 調整只能刪除 不能修改
   const entryKind = record.kind === "adjust" ? null : record.kind;
   const editable = entryKind !== null;
-  const name = <RecordName record={record} cells={cells} trade={trade} />;
+  const name = <RecordName record={record} cells={cells} />;
   const tone = AMOUNT_TONE[record.kind] ?? "text-ink";
 
   // 先把焦點放到名稱的按鈕 視窗關掉後才回得來
@@ -138,9 +140,11 @@ export function RecordRow({ record, accounts, categories, today, dayRows }: Reco
           />
         </MoreMenu>
         {entryKind && (
-          <Dialog {...edit.dialogProps} title={trade ? `修改「${title}」` : "修改紀錄"}>
+          <Dialog {...edit.dialogProps} title={trade || refund ? `修改「${title}」` : "修改紀錄"}>
             {trade ? (
               <TradeForm record={record} today={today} onDone={edit.done} onCancel={edit.close} />
+            ) : refund ? (
+              <RefundForm record={record} onDone={edit.done} onCancel={edit.close} />
             ) : record.cardBillId !== null ? (
               <BillRowForm record={record} categories={categories} onDone={edit.done} onCancel={edit.close} />
             ) : (
@@ -162,10 +166,10 @@ export function RecordRow({ record, accounts, categories, today, dayRows }: Reco
 }
 
 /** 名稱後面接淡一點的備註 寬螢幕一行放不下就截斷 手機最多兩行 */
-function RecordName({ record, cells, trade }: { record: RecordItem; cells: RecordCells; trade: boolean }) {
+function RecordName({ record, cells }: { record: RecordItem; cells: RecordCells }) {
   return (
     <span className="line-clamp-2 wrap-anywhere md:line-clamp-1">
-      <span className="font-medium text-ink">{trade && record.holdingSymbol ? <TradeTitle shares={record.shares ?? 0} symbol={record.holdingSymbol} /> : cells.name}</span>
+      <span className="font-medium text-ink">{record.holdingSymbol ? <HoldingTitle record={record} symbol={record.holdingSymbol} fallback={cells.name} /> : cells.name}</span>
       {cells.note && <span className="ps-2.5 text-ink-soft">{cells.note}</span>}
     </span>
   );
@@ -185,11 +189,21 @@ function AccountText({ record }: { record: RecordItem }) {
   );
 }
 
-/** 買賣的名稱 代號用跟投資頁一樣的樣子 空白留給報讀器也隔開代號 */
-function TradeTitle({ shares, symbol }: { shares: number; symbol: string }) {
+/** 買賣與退款的名稱 代號用跟投資頁一樣的樣子 空白留給報讀器也隔開代號 */
+function HoldingTitle({ record, symbol, fallback }: { record: RecordItem; symbol: string; fallback: string }) {
+  const ticker = <Ticker symbol={symbol} />;
+  if (isRefund(record)) {
+    return (
+      <>
+        {REFUND_TITLE} {ticker}
+      </>
+    );
+  }
+  if (!isTrade(record)) return fallback;
+  const shares = record.shares ?? 0;
   return (
     <>
-      {shares > 0 ? "買進" : "賣出"} <Ticker symbol={symbol} /> <span className="whitespace-nowrap">{formatNumber(Math.abs(shares))} 股</span>
+      {shares > 0 ? "買進" : "賣出"} {ticker} <span className="whitespace-nowrap">{formatNumber(Math.abs(shares))} 股</span>
     </>
   );
 }

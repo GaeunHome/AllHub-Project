@@ -31,6 +31,9 @@ export const formatShares = (shares: number) => `${formatNumber(shares)} 股`;
 /** 股價存成整數的分 例如 $258.70 */
 export const priceText = (closeCents: number) => `$${formatPrice(closeCents)}`;
 
+/** 成交價欄位的值 不加千分位 改了才讀得回分 */
+export const priceFieldText = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+
 /** 總成本除以股數 寫法跟收盤價一樣才好比 賣光的沒有均價 */
 export function averagePriceText({ shares, cost }: { shares: number; cost: number }): string | null {
   return shares > 0 ? priceText(Math.round((cost * 100) / shares)) : null;

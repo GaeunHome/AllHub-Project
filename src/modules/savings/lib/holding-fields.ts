@@ -64,12 +64,23 @@ export function settleDateOf(trade: DateKey): DateKey {
   return addBusinessDays(trade, SETTLE_BUSINESS_DAYS);
 }
 
-/** 沒填照 T+2 可以是未來 颱風停市或券商先扣款時可以改 */
-export function parseSettleDate(raw: string, trade: DateKey): Parsed<DateKey> {
-  if (raw.trim() === "") return ok(settleDateOf(trade));
+/** 定期定額在成交日的前一個營業日先扣約定的金額 多的交割日退回 */
+export function prepayDateOf(trade: DateKey): DateKey {
+  return addBusinessDays(trade, -1);
+}
+
+type SettleRule = { prepay?: boolean };
+
+/**
+ * 沒填照 T+2 可以是未來 颱風停市時可以改
+ * prepay 是定期定額 券商先扣款 預設成交日的前一個營業日 可以早於成交日
+ */
+export function parseSettleDate(raw: string, trade: DateKey, { prepay = false }: SettleRule = {}): Parsed<DateKey> {
+  if (raw.trim() === "") return ok(prepay ? prepayDateOf(trade) : settleDateOf(trade));
   const date = parseDate(raw.trim());
   if (date === null) return fail("交割日不正確");
-  if (date < trade) return fail("交割日不能早於成交日");
+  if (!prepay && date < trade) return fail("交割日不能早於成交日");
+  if (date < addDays(trade, -MAX_SETTLE_DAYS)) return fail(`扣款日最早是成交前 ${MAX_SETTLE_DAYS} 天`);
   if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`交割日最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
   return ok(date);
 }

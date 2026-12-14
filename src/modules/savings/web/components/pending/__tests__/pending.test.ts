@@ -40,19 +40,32 @@ beforeEach(() => {
 describe("確認固定收支", () => {
   const confirm = (draft: ConfirmDraft) => render(createElement(ConfirmForm, { draft, today: TODAY, onDone: vi.fn(), onCancel: vi.fn() }));
 
-  it("定期定額：股數與扣款先填好估算的值，送出規則、那一期、股數、金額、日期與備註", () => {
+  it("定期定額：成交價先填收盤價，股數與成交金額照它估；扣款先填約定的金額；扣款日是成交日的前一個營業日，多扣的 $100 成交後第 2 個營業日退回", () => {
     const markup = confirm(CONFIRM);
 
-    expect([valueOf(markup, "ruleId"), valueOf(markup, "period"), valueOf(markup, "shares"), valueOf(markup, "amount"), valueOf(markup, "date")]).toEqual(["3", "2026-10", "46", "4900", TODAY]);
+    expect([valueOf(markup, "ruleId"), valueOf(markup, "period"), valueOf(markup, "price"), valueOf(markup, "shares"), valueOf(markup, "cost"), valueOf(markup, "amount")]).toEqual(["3", "2026-10", "106.50", "46", "4900", "5000"]);
+    expect([valueOf(markup, "date"), valueOf(markup, "settleDate"), valueOf(markup, "refundDate")]).toEqual([TODAY, "2026-10-14", "2026-10-19"]);
+    expect(textOf(markup)).toContain("多扣的 $100");
     expect(inputOf(markup, "note")).toContain("placeholder=\"留空會寫「買進 006208 N 股」\"");
   });
 
-  it("定期定額讀不到股價：股數與扣款留空，寫出要照券商 App 填", () => {
-    const markup = confirm({ ...CONFIRM, regularBuy: { ...CONFIRM.regularBuy!, closeCents: null, quoteDate: null, estimate: null } });
+  it("成交價的說明寫是哪一天的收盤價，券商 App 不一樣時改它", () => {
+    expect(textOf(confirm(CONFIRM))).toContain("10/14 收盤");
+  });
 
-    expect(valueOf(markup, "shares")).toBeUndefined();
-    expect(valueOf(markup, "amount")).toBeUndefined();
-    expect(markup).toContain("股價暫時無法讀取");
+  it("估出來的成交金額跟扣款一樣_沒有退款日，也不寫多扣", () => {
+    const html = confirm({ ...CONFIRM, amount: 4900 });
+
+    expect(inputOf(html, "refundDate")).toBe("");
+    expect(textOf(html)).not.toContain("多扣");
+  });
+
+  it("定期定額讀不到股價：成交價、股數與成交金額留空，扣款照約定的金額，寫出要照券商 App 填", () => {
+    const html = confirm({ ...CONFIRM, regularBuy: { ...CONFIRM.regularBuy!, closeCents: null, quoteDate: null, estimate: null } });
+
+    expect([valueOf(html, "price"), valueOf(html, "shares"), valueOf(html, "cost")]).toEqual(["", "", ""]);
+    expect(valueOf(html, "amount")).toBe("5000");
+    expect(html).toContain("股價暫時無法讀取");
   });
 
   it("記到哪裡分開寫：帳戶與分類各一列", () => {

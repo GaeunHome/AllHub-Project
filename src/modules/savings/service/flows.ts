@@ -85,17 +85,17 @@ export async function accountMonthFlows(userId: string, today: DateKey): Promise
   return monthFlows(db(), userId, today);
 }
 
-/** 存款那一邊 買進是轉出的帳戶 賣出是轉入的帳戶 */
+/** 存款那一邊 買進是轉出的帳戶 賣出與定期定額的退款是轉入的帳戶 */
 export type PendingSettlement = { accountId: number; date: DateKey; amount: number };
 
-/** 還沒交割的買賣 同一個帳戶同一天加起來 扣款是負的 入帳是正的 */
+/** 還沒交割的買賣與退款 同一個帳戶同一天加起來 扣款是負的 入帳是正的 */
 export async function pendingSettlements(userId: string, today: DateKey): Promise<PendingSettlement[]> {
   const cashAccount = sql<number>`case when ${t.shares} > 0 then ${t.accountId} else ${t.counterAccountId} end`;
   const signed = sql<number>`sum(case when ${t.shares} > 0 then -${t.amount} else ${t.amount} end)`.mapWith(Number);
   const rows = await db()
     .select({ accountId: cashAccount, date: sql<string>`${t.settleDate}`, amount: signed })
     .from(t)
-    .where(and(eq(t.userId, userId), isNotNull(t.shares), gt(t.settleDate, today)))
+    .where(and(eq(t.userId, userId), isNotNull(t.settleDate), gt(t.settleDate, today)))
     .groupBy(cashAccount, t.settleDate)
     .orderBy(asc(t.settleDate), asc(cashAccount));
   return rows.map((row) => ({ ...row, accountId: Number(row.accountId) }));

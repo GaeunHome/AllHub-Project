@@ -84,10 +84,12 @@ export function RecurringForm(props: RecurringFormProps) {
   // 新增的從今天起算 之前的日期不補 用伺服器給的台北今天才跟伺服器算的一樣
   const createdAt = rule ? new Date(rule.createdAt) : taipeiInstant(today);
   const startMonth = form.intervalMonths === 1 ? null : monthToDate(form.startMonth);
+  // 台股休市不成交 定期定額一律順延 伺服器也照這樣存
+  const holidayRule = isRegular ? "after" : form.holidayRule;
   const next =
     rule && !rule.active
       ? "已停用：恢復後才會記帳"
-      : nextRunText({ dayOfMonth: form.day, intervalMonths: form.intervalMonths, startMonth, holidayRule: form.holidayRule, lastPostedMonth: rule?.lastPostedMonth ?? null, createdAt, mode }, today, !rule);
+      : nextRunText({ dayOfMonth: form.day, intervalMonths: form.intervalMonths, startMonth, holidayRule, lastPostedMonth: rule?.lastPostedMonth ?? null, createdAt, mode }, today, !rule);
 
   return (
     <form {...formProps} className="stack">
@@ -117,7 +119,7 @@ export function RecurringForm(props: RecurringFormProps) {
         </>
       )}
       {isRegular && holding && <input type="hidden" name="counterAccountId" value={holding.accountId} />}
-      <ScheduleFields form={form} dispatch={dispatch} today={today} savedStartMonth={rule?.startMonth ? dateToMonth(rule.startMonth) : null} next={next} />
+      <ScheduleFields form={form} dispatch={dispatch} today={today} savedStartMonth={rule?.startMonth ? dateToMonth(rule.startMonth) : null} next={next} fixedHoliday={isRegular} />
       {/* 以前記在其他固定收支的 Netflix 打勾就搬到訂閱 */}
       {form.type === "expense" && <CheckboxField name="subscription" label="這是訂閱，續訂前 3 天提醒我" defaultChecked={rule ? rule.subscription : preset === "subscription"} />}
       {!pending && <FormFeedback state={{ error: state.error }} />}
@@ -179,10 +181,12 @@ type ScheduleFieldsProps = {
   savedStartMonth: string | null;
   /** 下一次是哪天 改日期或遇假日時馬上念出來 */
   next: string;
+  /** 定期定額 遇假日一律順延 不給選 */
+  fixedHoliday: boolean;
 };
 
 /** 多久一次 從哪個月開始 日期與遇假日 */
-function ScheduleFields({ form, dispatch, today, savedStartMonth, next }: ScheduleFieldsProps) {
+function ScheduleFields({ form, dispatch, today, savedStartMonth, next, fixedHoliday }: ScheduleFieldsProps) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -209,17 +213,22 @@ function ScheduleFields({ form, dispatch, today, savedStartMonth, next }: Schedu
           </label>
         )}
         <DayOfMonthSelect name="dayOfMonth" label="日期" value={form.day} onValueChange={(day) => dispatch({ type: "day", value: day })} />
-        <label className="field">
-          <span className="field-label">遇假日</span>
-          <select name="holidayRule" value={form.holidayRule} onChange={(event) => dispatch({ type: "holidayRule", value: parseHolidayRule(event.target.value) })} className="input">
-            {HOLIDAY_RULES.map((value) => (
-              <option key={value} value={value}>
-                {HOLIDAY_RULE_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+        {fixedHoliday ? (
+          <input type="hidden" name="holidayRule" value="after" />
+        ) : (
+          <label className="field">
+            <span className="field-label">遇假日</span>
+            <select name="holidayRule" value={form.holidayRule} onChange={(event) => dispatch({ type: "holidayRule", value: parseHolidayRule(event.target.value) })} className="input">
+              {HOLIDAY_RULES.map((value) => (
+                <option key={value} value={value}>
+                  {HOLIDAY_RULE_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
+      {fixedHoliday && <p className="text-ink">遇假日順延到下一個營業日，前一個營業日扣款</p>}
       {/* 改日期或遇假日時馬上念出新的日子 */}
       <p aria-live="polite" className="text-ink">
         {next}
