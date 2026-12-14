@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
 import type { ModuleInfo } from "@/core/module";
 import { HomeCard } from "@/core/ui/home-card";
+import { cookieFlagOf } from "../../lib/responses";
 import type { StarrailAccountView } from "../../service/accounts";
 import { cachedAccounts, cachedDailyNote } from "../../service/cached";
 import { AccountNoteRow, AccountNoteSkeleton, NoLinkedAccount, NotesSkeleton } from "../components/home-note";
@@ -39,8 +40,8 @@ export async function StarrailNotes() {
 export async function AccountNote({ account }: { account: StarrailAccountView }) {
   const user = await requireModule("starrail");
   const result = await cachedDailyNote(user.id, account.id);
-  // 同星穹鐵道頁 連不上這類失敗看不出 cookie 好壞 不動失效標記
+  // 同星穹鐵道頁
   if (!result.ok && result.loginExpired) refreshLoginAfter(user.id, account.id, result);
-  else if (result.ok || result.cookieInvalid) syncCookieFlagAfter(user.id, account, result.cookieInvalid);
+  else syncCookieFlagAfter(user.id, account, cookieFlagOf(result));
   return <AccountNoteRow account={account} result={result} now={new Date()} />;
 }

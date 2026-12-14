@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ICU_VARIANTS, simulateIcu } from "@/dev/icu-simulation";
-import {
-  expeditionStates,
-  formatRemaining,
-  formatTaipeiTime,
-  interpretResponse,
-  interpretSign,
-  parseCheckinInfo,
-  parseDailyNote,
-  parseExpeditions,
-  parseGameRoles,
-  parseProfile,
-  staminaFullAt,
-} from "../responses";
+import { cookieFlagOf, expeditionStates, formatRemaining, formatTaipeiTime, interpretResponse, interpretSign, parseCheckinInfo, parseDailyNote, parseExpeditions, parseGameRoles, parseProfile, staminaFullAt } from "../responses";
 
 describe("interpretResponse：HoYoLAB 的回應", () => {
   it("retcode 是 0_回傳 data", () => {
@@ -290,5 +278,13 @@ describe("parseProfile：戰績首頁只取遊戲頭像（genshin.py 的 in_game
     ["data 不是物件", null],
   ])("%s_給 null 並記下欄位路徑", (_name, data) => {
     expect(parseProfile(data)).toEqual({ avatar: null, missing: ["cur_head_icon_url"] });
+  });
+});
+
+describe("cookieFlagOf（讀完之後 cookie 失效標記要改成什麼）", () => {
+  it("讀得到_清掉；讀到失效_標上；連不上、太頻繁這類看不出 cookie 好壞的失敗_不動（不然換新被拒時會再寄一次通知）", () => {
+    expect(cookieFlagOf({ ok: true })).toBe(false);
+    expect(cookieFlagOf({ ok: false, cookieInvalid: true })).toBe(true);
+    expect(cookieFlagOf({ ok: false, cookieInvalid: false })).toBeNull();
   });
 });

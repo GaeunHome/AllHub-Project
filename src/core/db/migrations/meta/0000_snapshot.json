@@ -1,5 +1,5 @@
 {
-  "id": "0a8fa732-9246-4df3-8ee5-744b3755b2e9",
+  "id": "5f45de29-0de6-40c3-97a1-c5d4995130f3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2592,6 +2592,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "settle_date": {
+          "name": "settle_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2835,6 +2841,10 @@
         "savings_transactions_recurring_period_first_day": {
           "name": "savings_transactions_recurring_period_first_day",
           "value": "\"savings_transactions\".\"recurring_period\" is null or extract(day from \"savings_transactions\".\"recurring_period\") = 1"
+        },
+        "savings_transactions_settle_date": {
+          "name": "savings_transactions_settle_date",
+          "value": "\"savings_transactions\".\"settle_date\" is null or (\"savings_transactions\".\"shares\" is not null and \"savings_transactions\".\"settle_date\" >= \"savings_transactions\".\"date\")"
         }
       },
       "isRLSEnabled": true

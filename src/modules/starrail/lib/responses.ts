@@ -7,6 +7,15 @@ import { ALREADY_SIGNED, DAILY_LIMIT, DATA_NOT_PUBLIC, GEETEST, NOT_LOGGED_IN, T
 
 export type HoyolabResult<T> = { ok: true; data: T } | { ok: false; retcode: number | null; message: string; cookieInvalid: boolean };
 
+/**
+ * 讀完之後 cookie 失效標記要改成什麼 null 是不動
+ * 連不上這類失敗看不出 cookie 好壞 清掉的話換新又被拒時會再寄一次通知
+ */
+export function cookieFlagOf(result: { ok: boolean; cookieInvalid?: boolean }): boolean | null {
+  if (result.ok) return false;
+  return result.cookieInvalid === true ? true : null;
+}
+
 const COOKIE_INVALID_CODES = new Set(NOT_LOGGED_IN);
 
 /** 常見的錯誤代碼給中文說明 不顯示 HoYoLAB 的英文原文 */

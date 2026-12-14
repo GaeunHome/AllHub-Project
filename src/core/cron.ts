@@ -38,6 +38,9 @@ const invocationContext = (): CronContext => ({ deadline: Date.now() + INVOCATIO
 type Modules = readonly Pick<ModuleInfo, "crons">[];
 type Run = { ok: boolean; summary: string; shown: string };
 
+// 手動跑一個與每小時那一支用同一份清單
+const allTasks = (moduleTasks: Record<string, CronTask>): Record<string, CronTask> => ({ ...moduleTasks, ...CORE_TASKS });
+
 /** 叫 CRON_SECRET 是因為 Vercel Cron 會自動帶上它 */
 const authorized = (request: Request) => safeEqual(request.headers.get("authorization") ?? "", `Bearer ${coreEnv().CRON_SECRET}`);
 
@@ -76,10 +79,10 @@ function dueGroups(plans: Record<string, CronPlan>, tasks: Record<string, CronTa
  * core 不能依賴模組 模組的排程由 src/app 傳進來
  * 手動跑一個排程用 cron.yml 會呼叫這裡
  */
-export async function runCron(request: Request, task: string, moduleTasks: Record<string, CronTask>, modules: Modules = []): Promise<Response> {
+export async function runCron(request: Request, task: string, moduleTasks: Record<string, CronTask>, modules: Modules): Promise<Response> {
   if (!authorized(request)) return unauthorized();
 
-  const cronTasks: Record<string, CronTask> = { ...moduleTasks, ...CORE_TASKS };
+  const cronTasks = allTasks(moduleTasks);
   // 名稱來自網址 只認自己登記的
   // constructor 這類名稱直接查會拿到 Object 原型上的函式
   if (!Object.hasOwn(cronTasks, task)) {
@@ -102,7 +105,7 @@ export async function runDueCrons(request: Request, moduleTasks: Record<string, 
   // 讀過 header 才取時間 建置時才不會被當成可以預先算好的回應
   const at = now ?? new Date();
   const context = invocationContext();
-  const cronTasks: Record<string, CronTask> = { ...moduleTasks, ...CORE_TASKS };
+  const cronTasks = allTasks(moduleTasks);
   const plans = cronPlans(modules);
   const results: Record<string, string> = {};
   const runGroup = async (group: string[]) => {

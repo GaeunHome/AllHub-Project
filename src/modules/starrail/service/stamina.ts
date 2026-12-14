@@ -8,7 +8,7 @@ import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { fetchDailyNote } from "../lib/hoyolab";
 import { endgameCheckDue } from "../lib/reminders";
-import { formatTaipeiTime, staminaFullAt, type DailyNote, type HoyolabResult } from "../lib/responses";
+import { cookieFlagOf, formatTaipeiTime, staminaFullAt, type DailyNote, type HoyolabResult } from "../lib/responses";
 import { alertThreshold, staminaAlertAction } from "../lib/stamina";
 import { STARRAIL_HREF } from "../lib/urls";
 import { starrailAccounts, type StarrailAccount } from "../data/schema";
@@ -38,8 +38,10 @@ export async function getDailyNote(account: StarrailAccount, changes?: AccountCh
   if (cookie === null) return { ok: false, retcode: null, message: UNDECRYPTABLE, cookieInvalid: true };
   const { result, expired } = await readWithRefresh(account, cookie, (fresh) => fetchDailyNote(fresh, account.uid, account.region), changes);
   if (expired) await markLoginExpired(account, changes);
-  // 連不上這類失敗看不出 cookie 好壞 不動標記 清掉的話換新又被拒時會再寄一次通知
-  else if (result.ok || result.cookieInvalid) await setCookieInvalid(account, !result.ok, changes);
+  else {
+    const flag = cookieFlagOf(result);
+    if (flag !== null) await setCookieInvalid(account, flag, changes);
+  }
   return result;
 }
 

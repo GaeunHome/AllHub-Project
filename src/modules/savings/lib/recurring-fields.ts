@@ -1,8 +1,8 @@
 import { parseSerialId } from "@/core/ids";
 import { fail, ok, type Parsed } from "@/core/parsed";
-import { addDays, parseDate, type DateKey } from "./dates";
+import type { DateKey } from "./dates";
 import { parseEntryCore, type EntryCore } from "./entry-fields";
-import { MAX_SETTLE_DAYS, parseSettleDate, settleDateOf } from "./holding-fields";
+import { parseRefundDate, parseSettleDate } from "./holding-fields";
 import { HOLIDAY_RULES, INTERVAL_MONTHS, type HolidayRule, type IntervalMonths, type RecurringMode } from "./kinds";
 import { monthToDate, type MonthKey } from "./month";
 import { recurringModeOf } from "./recurring";
@@ -123,16 +123,6 @@ function parseConfirmBuy(fields: Fields<"shares" | "cost" | "settleDate" | "refu
   const refundDate = parseRefundDate(fields.refundDate, trade);
   if (!refundDate.ok) return refundDate;
   return ok({ shares: shares.value, cost: cost.value, settleDate: settleDate.value, refund: { amount: refund, date: refundDate.value } });
-}
-
-/** 多扣的交割日退回 沒填照 T+2 */
-export function parseRefundDate(raw: string, trade: DateKey): Parsed<DateKey> {
-  if (raw.trim() === "") return ok(settleDateOf(trade));
-  const date = parseDate(raw.trim());
-  if (date === null) return fail("退款日不正確");
-  if (date < trade) return fail("退款日不能早於成交日");
-  if (date > addDays(trade, MAX_SETTLE_DAYS)) return fail(`退款日最晚是成交後 ${MAX_SETTLE_DAYS} 天`);
-  return ok(date);
 }
 
 type OccurrenceInput = { ruleId: number; period: MonthKey };

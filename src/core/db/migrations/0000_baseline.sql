@@ -351,6 +351,7 @@ CREATE TABLE "savings_transactions" (
 	"cost_change" integer,
 	"recurring_period" date,
 	"card_bill_id" integer,
+	"settle_date" date,
 	CONSTRAINT "savings_transactions_kind" CHECK ("savings_transactions"."kind" in ('expense', 'income', 'transfer', 'adjust')),
 	CONSTRAINT "savings_transactions_amount" CHECK (case when "savings_transactions"."kind" = 'adjust' then "savings_transactions"."amount" <> 0 and "savings_transactions"."amount" between -100000000 and 100000000 else "savings_transactions"."amount" between 1 and 100000000 end),
 	CONSTRAINT "savings_transactions_counter" CHECK (("savings_transactions"."kind" = 'transfer') = ("savings_transactions"."counter_account_id" is not null) and ("savings_transactions"."counter_account_id" is null or "savings_transactions"."counter_account_id" <> "savings_transactions"."account_id")),
@@ -358,7 +359,8 @@ CREATE TABLE "savings_transactions" (
 	CONSTRAINT "savings_transactions_date" CHECK ("savings_transactions"."date" >= '2000-01-01'),
 	CONSTRAINT "savings_transactions_shares" CHECK ("savings_transactions"."shares" is null or ("savings_transactions"."kind" = 'transfer' and "savings_transactions"."shares" <> 0)),
 	CONSTRAINT "savings_transactions_cost_change" CHECK ("savings_transactions"."cost_change" is null or "savings_transactions"."cost_change" between -100000000 and 100000000),
-	CONSTRAINT "savings_transactions_recurring_period_first_day" CHECK ("savings_transactions"."recurring_period" is null or extract(day from "savings_transactions"."recurring_period") = 1)
+	CONSTRAINT "savings_transactions_recurring_period_first_day" CHECK ("savings_transactions"."recurring_period" is null or extract(day from "savings_transactions"."recurring_period") = 1),
+	CONSTRAINT "savings_transactions_settle_date" CHECK ("savings_transactions"."settle_date" is null or ("savings_transactions"."shares" is not null and "savings_transactions"."settle_date" >= "savings_transactions"."date"))
 );
 --> statement-breakpoint
 ALTER TABLE "savings_transactions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
