@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 import { useDialogForm } from "@/core/ui/dialog";
 import { Fact, FactList } from "@/core/ui/fact-list";
 import { FormButtons } from "@/core/ui/form-buttons";
@@ -23,6 +23,9 @@ type SharesFieldProps = {
   name?: string;
   label?: string;
   defaultValue?: number | null;
+  /** 要跟著別的欄位估算時改成受控 例如定期定額照成交價估股數 */
+  value?: string;
+  onValueChange?: (text: string) => void;
   autoFocus?: boolean;
   hint?: string;
   /** 說明寫在欄位外面時給它的 id 報讀器一樣會念 */
@@ -30,8 +33,9 @@ type SharesFieldProps = {
 };
 
 /** 台股最小單位是 1 股 只收整數 用文字欄位 手機一樣跳數字鍵盤 */
-export function SharesField({ name = "shares", label = "股數", defaultValue, autoFocus = false, hint, describedBy }: SharesFieldProps) {
+export function SharesField({ name = "shares", label = "股數", defaultValue, value, onValueChange, autoFocus = false, hint, describedBy }: SharesFieldProps) {
   const id = useId();
+  const controlled = value !== undefined ? { value, onChange: (event: ChangeEvent<HTMLInputElement>) => onValueChange?.(event.target.value) } : { defaultValue: defaultValue ?? undefined };
   return (
     <div className="field">
       <label htmlFor={id} className="field-label">
@@ -43,7 +47,7 @@ export function SharesField({ name = "shares", label = "股數", defaultValue, a
         inputMode="numeric"
         autoComplete="off"
         required
-        defaultValue={defaultValue ?? undefined}
+        {...controlled}
         data-autofocus={autoFocus || undefined}
         aria-describedby={hint ? `${id}-hint` : describedBy}
         className="input text-right font-semibold fin-num tabular-nums"

@@ -69,8 +69,11 @@ function lastRecord(snapshots: readonly AssetSnapshot[], from: DateKey, through:
   return snapshot ? { day: snapshot.day, value: snapshot.investment } : null;
 }
 
+// 定期定額先扣約定的金額 多的交割日退回 買進花掉的是成本那一欄
+const spentOrReceived = (record: TradeRecord) => (record.shares > 0 ? record.costChange : record.amount);
+
 function reviewTrade(record: TradeRecord): ReviewTrade {
-  const base = { id: record.id, date: record.date, symbol: record.symbol, name: record.name, shares: Math.abs(record.shares), amount: record.amount };
+  const base = { id: record.id, date: record.date, symbol: record.symbol, name: record.name, shares: Math.abs(record.shares), amount: spentOrReceived(record) };
   if (record.shares > 0) return { ...base, side: "buy", cost: null, realized: null };
   const cost = -record.costChange;
   return { ...base, side: "sell", cost, realized: record.amount - cost };
@@ -83,7 +86,7 @@ function monthReview(month: MonthKey, current: boolean, snapshots: readonly Asse
   // 記錄那天的買賣已經在市值裡 從隔天算到月底那一筆的那天 才跟市值變化是同一段
   const from = addDays(start?.day ?? lastDateOf(previous), 1);
   const through = current ? today : (end?.day ?? lastDateOf(month));
-  const netBuy = trades.filter((trade) => trade.date >= from && trade.date <= through).reduce((sum, trade) => sum + (trade.shares > 0 ? trade.amount : -trade.amount), 0);
+  const netBuy = trades.filter((trade) => trade.date >= from && trade.date <= through).reduce((sum, trade) => sum + (trade.shares > 0 ? 1 : -1) * spentOrReceived(trade), 0);
   const change = start && end ? end.value - start.value : null;
   const listed = trades
     .filter((trade) => dateToMonth(trade.date) === month)

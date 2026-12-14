@@ -54,11 +54,12 @@ export function isBusinessDay(date: DateKey): boolean {
   return !WEEKDAY_HOLIDAYS.has(date);
 }
 
-/** date 之後第 count 個工作日 date 本身不算 */
+/** date 之後第 count 個工作日 負的往前數 date 本身不算 */
 export function addBusinessDays(date: DateKey, count: number): DateKey {
+  const step = count < 0 ? -1 : 1;
   let day = date;
-  for (let left = count; left > 0; ) {
-    day = addDays(day, 1);
+  for (let left = Math.abs(count); left > 0; ) {
+    day = addDays(day, step);
     if (isBusinessDay(day)) left -= 1;
   }
   return day;
