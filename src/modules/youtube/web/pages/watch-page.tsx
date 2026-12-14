@@ -23,11 +23,15 @@ export async function WatchLoader({ params, info }: { params: Promise<{ videoId:
   const videoId = parseVideoId((await params).videoId);
   if (!videoId) notFound();
 
-  const translation = await cachedTranslation(videoId);
-  // 已經翻完的影片用不到金鑰 不必提示
-  const apiKeyMissing = translation?.status === "done" ? null : await cachedMissingApiKeyMessage(user.id);
-  const title = translation?.title ?? (await cachedFollowedVideo(user.id, videoId))?.title ?? videoId;
-  const canLookup = !(await deniedModules(user)).has(WORD_LOOKUP_MODULE);
+  // 翻譯與模組權限互不相關 一起讀 金鑰與追蹤的影片要看翻譯才知道讀不讀 下一輪再一起讀
+  const [translation, denied] = await Promise.all([cachedTranslation(videoId), deniedModules(user)]);
+  const [apiKeyMissing, followed] = await Promise.all([
+    // 已經翻完的影片用不到金鑰 不必提示
+    translation?.status === "done" ? null : cachedMissingApiKeyMessage(user.id),
+    translation?.title == null ? cachedFollowedVideo(user.id, videoId) : null,
+  ]);
+  const title = translation?.title ?? followed?.title ?? videoId;
+  const canLookup = !denied.has(WORD_LOOKUP_MODULE);
 
   return (
     <WatchClient
