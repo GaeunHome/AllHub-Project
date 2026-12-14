@@ -32,6 +32,13 @@ describe("syncCookieFlagAfter：HoYoLAB 回應的 cookie 狀態寫回帳號的�
     expect(after).not.toHaveBeenCalled();
   });
 
+  it("null（讀的結果看不出 cookie 好壞，例如連不上）_不排工作，已經標成失效的也不清掉", () => {
+    syncCookieFlagAfter(TEST_SESSION.id, account(true), null);
+    syncCookieFlagAfter(TEST_SESSION.id, account(false), null);
+
+    expect(after).not.toHaveBeenCalled();
+  });
+
   it("不一樣_回應送出後才寫回（快取函式裡不能寫入），帶登入者與這個帳號的 id", async () => {
     syncCookieFlagAfter(TEST_SESSION.id, account(false), true);
 

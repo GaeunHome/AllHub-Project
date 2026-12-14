@@ -116,7 +116,6 @@ export async function fetchAgentDetail(cookie: string, uid: string, region: stri
   return interpretWith(await recordGet(cookie, "avatar/info", query), (data) => parseAgentDetail(data, agentId));
 }
 
-
 const checkinHeaders = (cookie: string) => headers(cookie, { "x-rpc-signgame": "zzz" });
 
 export async function fetchCheckinInfo(cookie: string): Promise<HoyolabResult<CheckinInfo>> {

@@ -9,6 +9,7 @@ import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { checkinAction } from "../actions";
 import { batteryFullAt, batteryFullText, percentOf } from "../../lib/battery";
+import { cookieFlagOf } from "../../lib/responses";
 import { serverLabel } from "../../lib/roles";
 import { accountHref, ZZZ_HREF } from "../../lib/urls";
 import type { ZzzAccountView } from "../../service/accounts";
@@ -61,7 +62,7 @@ export async function AccountRow({ account }: { account: ZzzAccountView }) {
   const user = await requireModule("zzz");
   const [note, checkin] = await Promise.all([cachedNote(user.id, account.id), cachedCheckin(user.id, account.id)]);
   if (!note.ok && note.loginExpired) refreshLoginAfter(user.id, account.id, note);
-  else syncCookieFlagAfter(user.id, account, note.cookieInvalid);
+  else syncCookieFlagAfter(user.id, account, cookieFlagOf(note));
   const now = new Date();
 
   return (

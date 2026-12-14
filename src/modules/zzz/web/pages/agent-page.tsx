@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
+import { parseSerialId } from "@/core/ids";
 import type { ModuleInfo, SearchParams } from "@/core/module";
 import { BackLink } from "@/core/ui/back-link";
 import { EmptyState } from "@/core/ui/empty-state";
@@ -11,7 +12,6 @@ import { PageTheme } from "@/core/ui/page-theme";
 import { accountHref, ZZZ_HREF } from "../../lib/urls";
 import { cachedAccounts, cachedAgent } from "../../service/cached";
 import { pickAccount } from "../account-tabs";
-import { parseAgentId } from "../agent-id";
 import { AgentDetailView } from "../components/agent-detail";
 import { refreshLoginAfter } from "../cookie-flag";
 
@@ -34,7 +34,7 @@ export function ZzzAgentPage({ info, params, searchParams }: { info: ModuleInfo;
  */
 export async function AgentArea({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const user = await requireModule("zzz");
-  const agentId = parseAgentId((await params).agentId);
+  const agentId = parseSerialId((await params).agentId);
   if (agentId === null) notFound();
   const accounts = await cachedAccounts(user.id);
   const account = pickAccount(accounts, (await searchParams).account);

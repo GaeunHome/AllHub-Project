@@ -10,5 +10,5 @@ export function accountNotice(account: Pick<ZzzAccountView, "nickname" | "batter
   if (!result.ok) return result.cookieInvalid ? { tone: "danger", title: "HoYoLAB cookie 已失效", detail: name } : null;
   const { battery, batteryMax } = result.note;
   if (!batteryAtThreshold(result.note, account.batteryAlertThreshold)) return null;
-  return { tone: "warning", title: "電量快滿了", detail: `${name} ${battery}/${batteryMax}` };
+  return { tone: "warning", title: "電量快滿了", detail: `${name} ${battery}/${batteryMax ?? "—"}` };
 }

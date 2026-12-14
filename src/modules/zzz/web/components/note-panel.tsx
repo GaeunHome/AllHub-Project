@@ -2,7 +2,7 @@ import { requireModule } from "@/core/auth";
 import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { batteryFullAt, batteryFullText, percentOf } from "../../lib/battery";
-import type { ZzzNote } from "../../lib/responses";
+import { cookieFlagOf, type ZzzNote } from "../../lib/responses";
 import type { ZzzAccountView } from "../../service/accounts";
 import { cachedNote } from "../../service/cached";
 import { refreshLoginAfter, syncCookieFlagAfter } from "../cookie-flag";
@@ -17,7 +17,7 @@ export async function NotePanel({ account }: { account: ZzzAccountView }) {
   const user = await requireModule("zzz");
   const result = await cachedNote(user.id, account.id);
   if (!result.ok && result.loginExpired) refreshLoginAfter(user.id, account.id, result);
-  else syncCookieFlagAfter(user.id, account, result.cookieInvalid);
+  else syncCookieFlagAfter(user.id, account, cookieFlagOf(result));
 
   return (
     <section aria-labelledby="zzz-note-title" className="zzz-panel">

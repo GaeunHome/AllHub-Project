@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interpretResponse, parseGameRoles, parseIndex } from "../responses";
+import { cookieFlagOf, interpretResponse, parseGameRoles, parseIndex } from "../responses";
 
 describe("interpretResponse：HoYoLAB 的回應", () => {
   it("retcode 是 0_回傳 data", () => {
@@ -79,5 +79,13 @@ describe("parseIndex：戰績首頁（遊戲頭像與基本統計）", () => {
 
   it("data 不是物件_每個欄位都是 null", () => {
     expect(parseIndex(null)).toMatchObject({ avatar: null, activeDays: null, agents: null, missing: expect.arrayContaining(["cur_head_icon_url", "stats.active_days"]) });
+  });
+});
+
+describe("cookieFlagOf：讀完之後 cookie 失效標記要改成什麼", () => {
+  it("讀得到_清掉；讀到失效_標上；連不上、太頻繁這類看不出 cookie 好壞的失敗_不動（不然換新被拒時會再寄一次通知）", () => {
+    expect(cookieFlagOf({ ok: true })).toBe(false);
+    expect(cookieFlagOf({ ok: false, cookieInvalid: true })).toBe(true);
+    expect(cookieFlagOf({ ok: false, cookieInvalid: false })).toBeNull();
   });
 });

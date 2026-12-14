@@ -26,8 +26,16 @@ describe("parseNote：即時便箋", () => {
       bounty: { done: 2, total: 4, refreshSeconds: 172_800 },
       weekly: { points: 800, max: 1300, refreshSeconds: 259_200 },
       survey: { points: 3000, max: 8000 },
+      unknown: [],
       missing: [],
     });
+  });
+
+  it("認不得的刮刮樂與錄影帶店狀態_給 null 並記下欄位與值（只有值，給 log 用）", () => {
+    const note = parseNote({ ...NOTE_JSON, card_sign: "CardSignMaybe", vhs_sale: { sale_state: "SaleStateNew" } });
+
+    expect(note).toMatchObject({ scratchCard: null, videoStore: null, missing: [] });
+    expect(note.unknown).toEqual(["card_sign CardSignMaybe", "vhs_sale.sale_state SaleStateNew"]);
   });
 
   it.each([

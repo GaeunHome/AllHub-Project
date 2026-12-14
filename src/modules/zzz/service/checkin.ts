@@ -5,6 +5,7 @@ import { logError } from "@/core/errors";
 import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { fetchCheckinInfo, signIn } from "../lib/hoyolab";
+import { cookieFlagOf } from "../lib/responses";
 import { CHECKIN_PAGE } from "../lib/urls";
 import { zzzAccounts, type ZzzAccount } from "../data/schema";
 import {
@@ -43,7 +44,8 @@ export async function checkin(account: ZzzAccount, changes?: AccountChanges): Pr
   // 原始回應可能帶有帳號資料 只記 retcode
   if (outcome.result === "failed") console.error("[zzz] 簽到失敗", account.uid, `retcode ${outcome.retcode}`);
   if (!outcome.cookieInvalid) await reportService("zzz:checkin", outcome.result === "failed" ? outcome.message : null);
-  await setCookieInvalid(account, outcome.cookieInvalid, changes);
+  const flag = cookieFlagOf({ ok: outcome.result !== "failed", cookieInvalid: outcome.cookieInvalid });
+  if (flag !== null) await setCookieInvalid(account, flag, changes);
   if (outcome.result === "failed") return { ok: false, error: outcome.message };
   return { ok: true, message: outcome.message, already: outcome.result === "already" };
 }

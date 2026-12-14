@@ -35,6 +35,3 @@ export function StatIcon({ icon }: { icon: string | null }) {
   if (!icon) return null;
   return <Icon src={icon as `/${string}.svg`} className="size-4 shrink-0" />;
 }
-
-/** 讀不到的數字一律寫一條線 */
-export const orDash = (value: number | string | null | undefined) => (value === null || value === undefined ? "—" : String(value));

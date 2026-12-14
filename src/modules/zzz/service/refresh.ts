@@ -81,7 +81,7 @@ export async function readWithRefresh<T>(
 
 /**
  * 頁面讀到登入過期時在回應後換新 快取函式裡不能寫
- * 別人的帳號 id 當作不存在 已經標失效的不再換 等使用者重新登入
+ * 別人的帳號 id 當作不存在 已經標失效的不再換 等排程讀到時再試
  */
 export async function refreshOwnCookie(userId: string, accountId: number): Promise<"refreshed" | "expired" | "skipped"> {
   const [account] = await db().select().from(zzzAccounts).where(ownAccount(userId, accountId));

@@ -80,6 +80,17 @@ describe("zzz:battery：電量快滿的提醒", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it("讀不到電量上限、帳號設了門檻_照樣提醒，上限寫「—」不寫 null", async () => {
+    await insertAccount(me, "1700000001", COOKIE, { batteryAlertThreshold: 150 });
+    hoyolab.fetchNote.mockResolvedValue(ok(zzzNote({ battery: 200, batteryMax: null })));
+
+    await checkBatteryAll(NOW);
+
+    const body = String(notify.mock.calls[0][0].body);
+    expect(body).toContain("電量 200/—（門檻 150）");
+    expect(body).not.toContain("null");
+  });
+
   it("寄不出去_退回這一輪的認領，下一次排程再寄", async () => {
     const account = await insertAccount(me, "1700000001");
     notify.mockRejectedValueOnce(new Error("db down"));

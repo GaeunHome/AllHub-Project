@@ -6,6 +6,15 @@ import { ALREADY_SIGNED, DAILY_LIMIT, DATA_NOT_PUBLIC, GEETEST, NOT_LOGGED_IN, T
 
 export type HoyolabResult<T> = { ok: true; data: T } | { ok: false; retcode: number | null; message: string; cookieInvalid: boolean };
 
+/**
+ * 讀完之後 cookie 失效標記要改成什麼 null 是不動
+ * 連不上這類失敗看不出 cookie 好壞 清掉的話換新又被拒時會再寄一次通知
+ */
+export function cookieFlagOf(result: { ok: boolean; cookieInvalid?: boolean }): boolean | null {
+  if (result.ok) return false;
+  return result.cookieInvalid === true ? true : null;
+}
+
 const COOKIE_INVALID_CODES = new Set(NOT_LOGGED_IN);
 
 /** 常見的錯誤代碼給中文說明 不顯示 HoYoLAB 的英文原文 */
@@ -113,6 +122,8 @@ export type ZzzNote = {
   bounty: { done: number | null; total: number | null; refreshSeconds: number | null } | null;
   weekly: { points: number | null; max: number | null; refreshSeconds: number | null } | null;
   survey: { points: number | null; max: number | null } | null;
+  /** 認不得的狀態 欄位路徑加值 只給 log 用 */
+  unknown: string[];
   missing: string[];
 };
 
@@ -121,6 +132,14 @@ const VIDEO_STORE: Record<string, ZzzNote["videoStore"]> = { SaleStateNo: "waiti
 
 export function parseNote(data: unknown): ZzzNote {
   const missing = createMissing();
+  const unknown: string[] = [];
+  // 用 Object.hasOwn 比對 toString 這類名稱才不會對到原型上的東西
+  const known = <T>(table: Record<string, T>, value: string | null, path: string): T | null => {
+    if (value === null) return null;
+    if (Object.hasOwn(table, value)) return table[value];
+    unknown.push(`${path} ${value}`);
+    return null;
+  };
   const root = asRecord(data);
   const energy = asRecord(root?.energy);
   const progress = asRecord(energy?.progress);
@@ -136,11 +155,12 @@ export function parseNote(data: unknown): ZzzNote {
     batteryRecoverSeconds: missing.need(numberOf(energy?.restore), "energy.restore"),
     engagement: missing.need(numberOf(vitality?.current), "vitality.current"),
     engagementMax: missing.need(numberOf(vitality?.max), "vitality.max"),
-    scratchCard: cardSign === null ? null : (SCRATCH[cardSign] ?? null),
-    videoStore: saleState === null ? null : (VIDEO_STORE[saleState] ?? null),
+    scratchCard: known(SCRATCH, cardSign, "card_sign"),
+    videoStore: known(VIDEO_STORE, saleState, "vhs_sale.sale_state"),
     bounty: bounty && { done: numberOf(bounty.num), total: numberOf(bounty.total), refreshSeconds: numberOf(bounty.refresh_time) },
     weekly: weekly && { points: numberOf(weekly.cur_point), max: numberOf(weekly.max_point), refreshSeconds: numberOf(weekly.refresh_time) },
     survey: survey && { points: numberOf(survey.num), max: numberOf(survey.total) },
+    unknown,
     missing: missing.sorted(),
   };
 }

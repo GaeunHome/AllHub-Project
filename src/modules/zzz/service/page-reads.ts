@@ -26,6 +26,11 @@ export function failure(result: Extract<HoyolabResult<unknown>, { ok: false }>, 
 
 type Index = Omit<ZzzIndex, "missing">;
 
+/** 認不得的屬性 職業或便箋的狀態只記值 */
+function logUnknown(what: string, accountId: number, unknown: string[] | undefined): void {
+  if (unknown?.length) console.warn(`[zzz] ${what}有認不得的值`, accountId, unknown.join(", "));
+}
+
 /** 讀得到時帶查詢的時間 */
 type Fetched<T> = ({ ok: true; fetchedAt: Date } & T) | PageFailure;
 
@@ -48,8 +53,7 @@ async function readRecord<T extends { missing: string[]; unknown?: string[] }>(
     return failure(result, target.cookie);
   }
   logMissing("zzz", what, result.data.missing, accountId);
-  // 認不得的屬性或職業只記編號
-  if (result.data.unknown?.length) console.warn(`[zzz] ${what}有認不得的編號`, accountId, result.data.unknown.join(", "));
+  logUnknown(what, accountId, result.data.unknown);
   return { ok: true, data: result.data, fetchedAt };
 }
 
@@ -80,6 +84,7 @@ export async function noteFor(userId: string, accountId: number): Promise<NoteFe
     return { ...failed, cookieInvalid: !failed.loginExpired && result.cookieInvalid };
   }
   logMissing("zzz", "即時便箋", result.data.missing, accountId);
+  logUnknown("即時便箋", accountId, result.data.unknown);
   return { ok: true, note: result.data, fetchedAt, cookieInvalid: false };
 }
 

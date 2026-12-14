@@ -1,9 +1,9 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { listAccountViews, type ZzzAccountView } from "./accounts";
+import { recentRedeems, type TriedCode } from "./auto-redeem";
 import { zzzTags } from "./cache-tags";
 import { agentFor, agentsFor, checkinFor, indexFor, noteFor, rewardsFor, type AgentFetch, type AgentsFetch, type CheckinFetch, type IndexFetch, type NoteFetch, type RewardsFetch } from "./page-reads";
-import { recentRedeems } from "./redeem";
 
 // 只給頁面用 寫入流程與排程要讀最新資料 直接用 service 的其他檔
 // userId 是登入者也是快取 key 別人的帳號 id 當作不存在 cookie 在函式裡才解密 不進 key 也不進回傳值
@@ -72,7 +72,7 @@ export async function cachedAgent(userId: string, accountId: number, agentId: nu
 }
 
 /** 自動兌換試過的碼 排程寫入後讓它失效 */
-export async function cachedRedeemHistory(userId: string, accountId: number): Promise<Awaited<ReturnType<typeof recentRedeems>>> {
+export async function cachedRedeemHistory(userId: string, accountId: number): Promise<TriedCode[]> {
   "use cache: remote";
   cacheLife("db");
   // 要 join 帳號表才知道是不是自己的 移除帳號時跟著重查

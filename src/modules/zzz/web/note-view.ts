@@ -37,5 +37,4 @@ export function noteItems(note: ZzzNote): NoteItem[] {
   return items;
 }
 
-/** 倒數放在 value 與 state 之間 欄位順序跟畫面一樣 */
-const withDetail = (item: NoteItem, detail: string | undefined): NoteItem => (detail ? { label: item.label, value: item.value, detail, state: item.state } : item);
+const withDetail = (item: NoteItem, detail: string | undefined): NoteItem => (detail ? { ...item, detail } : item);

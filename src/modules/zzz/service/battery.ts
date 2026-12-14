@@ -7,7 +7,7 @@ import type { CronContext } from "@/core/module";
 import { reportService } from "@/core/status";
 import { batteryAlertAction, batteryFullAt, batteryFullText, batteryThreshold } from "../lib/battery";
 import { fetchNote } from "../lib/hoyolab";
-import type { HoyolabResult, ZzzNote } from "../lib/responses";
+import { cookieFlagOf, type HoyolabResult, type ZzzNote } from "../lib/responses";
 import { accountHref } from "../lib/urls";
 import { zzzAccounts, type ZzzAccount } from "../data/schema";
 import {
@@ -35,7 +35,10 @@ export async function getNote(account: ZzzAccount, changes?: AccountChanges): Pr
   if (cookie === null) return { ok: false, retcode: null, message: UNDECRYPTABLE, cookieInvalid: true };
   const { result, expired } = await readWithRefresh(account, cookie, (fresh) => fetchNote(fresh, account.uid, account.region), changes);
   if (expired) await markLoginExpired(account, changes);
-  else await setCookieInvalid(account, !result.ok && result.cookieInvalid, changes);
+  else {
+    const flag = cookieFlagOf(result);
+    if (flag !== null) await setCookieInvalid(account, flag, changes);
+  }
   return result;
 }
 
@@ -93,7 +96,7 @@ async function alertBattery(account: ZzzAccount, note: ZzzNote, now: Date): Prom
       notifyOwner(account.userId, {
         kind: "battery",
         title: `${account.nickname ?? account.uid} 的電量快滿了`,
-        body: [`電量 ${note.battery}/${note.batteryMax}（門檻 ${batteryThreshold(note, account.batteryAlertThreshold)}）`, fullText].filter(Boolean).join("\n"),
+        body: [`電量 ${note.battery}/${note.batteryMax ?? "—"}（門檻 ${batteryThreshold(note, account.batteryAlertThreshold)}）`, fullText].filter(Boolean).join("\n"),
         url: accountHref(account.id),
       }),
     () =>

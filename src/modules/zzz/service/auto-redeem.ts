@@ -1,5 +1,5 @@
 import "server-only";
-import { and, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { cronDeadline } from "@/core/concurrency";
 import { db } from "@/core/db";
 import { logError } from "@/core/errors";
@@ -12,7 +12,7 @@ import { redeemCode } from "../lib/hoyolab";
 import { redeemCookieProblem, redeemVerdict } from "../lib/redeem";
 import { serverLabel } from "../lib/roles";
 import { accountHref, ZZZ_HREF } from "../lib/urls";
-import { zzzRedeemCodes, type ZzzAccount } from "../data/schema";
+import { zzzAccounts, zzzRedeemCodes, type ZzzAccount } from "../data/schema";
 import { cookieOf, hoyolabAccountKey, listAccounts, trackingAccountChanges, type AccountChanges } from "./accounts";
 import { notifiedOwnerSince, notifyOnce, notifyOwner } from "./notices";
 import { markLoginExpired, refreshCookie, type Refreshed } from "./refresh";
@@ -35,6 +35,20 @@ type Redeemed = { account: ZzzAccount; code: PublicCode };
 type Group = { userId: string; ltuid: string; queues: Queue[]; redeemed: Redeemed[] };
 
 const nameOf = (account: ZzzAccount) => `${account.nickname ?? account.uid}（${serverLabel(account.region)}）`;
+
+/** 兌換碼那一塊列出的 自動兌換試過的一個碼 */
+export type TriedCode = { code: string; result: string; createdAt: Date };
+
+/** 自動兌換試過的碼 新的在前 只列自己的帳號 */
+export async function recentRedeems(userId: string, accountId: number, limit = 6): Promise<TriedCode[]> {
+  return db()
+    .select({ code: zzzRedeemCodes.code, result: zzzRedeemCodes.result, createdAt: zzzRedeemCodes.createdAt })
+    .from(zzzRedeemCodes)
+    .innerJoin(zzzAccounts, eq(zzzRedeemCodes.accountId, zzzAccounts.id))
+    .where(and(eq(zzzAccounts.id, accountId), eq(zzzAccounts.userId, userId)))
+    .orderBy(desc(zzzRedeemCodes.createdAt), desc(zzzRedeemCodes.id))
+    .limit(limit);
+}
 
 /**
  * 冷卻是每個 HoYoLAB 帳號各算

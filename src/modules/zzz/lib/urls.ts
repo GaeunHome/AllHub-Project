@@ -8,14 +8,14 @@ export const accountHref = (accountId: number) => `${ZZZ_HREF}?account=${account
 /** 代理人詳情 帳號也放在網址參數 */
 export const agentHref = (accountId: number, agentId: number) => `${ZZZ_HREF}/agents/${agentId}?account=${accountId}`;
 
-/** 簽到的通知連到 HoYoLAB 的簽到頁 */
-export const CHECKIN_PAGE = "https://act.hoyolab.com/bbs/event/signin/zzz/e202406031448091.html?act_id=e202406031448091";
-
 // 簽到與兌換照社群整理的 還沒用真實帳號驗證
 
 /** 每日簽到的活動 簽到要帶 x-rpc-signgame: zzz */
 export const CHECKIN_ACT_ID = "e202406031448091";
 export const CHECKIN_BASE = "https://sg-public-api.hoyolab.com/event/luna/zzz/os";
+
+/** 簽到的通知連到 HoYoLAB 的簽到頁 */
+export const CHECKIN_PAGE = `https://act.hoyolab.com/bbs/event/signin/zzz/${CHECKIN_ACT_ID}.html?act_id=${CHECKIN_ACT_ID}`;
 
 /** 兌換碼 game_biz 是 nap_global Origin 是官方兌換頁 */
 export const REDEEM_URL = "https://public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk";

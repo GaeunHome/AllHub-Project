@@ -18,8 +18,8 @@ stubCoreEnv();
 const { fetchActiveCodes } = mocksOf(await import("../../lib/codes"), "fetchActiveCodes");
 const { notify } = mocksOf(await import("@/core/notify"), "notify");
 const { reportService } = mocksOf(await import("@/core/status"), "reportService");
-const { recentRedeems, redeemCodeFor } = await import("../redeem");
-const { autoRedeemAll } = await import("../auto-redeem");
+const { redeemCodeFor } = await import("../redeem");
+const { autoRedeemAll, recentRedeems } = await import("../auto-redeem");
 const accounts = await import("../accounts");
 
 const getDb = setupTestDb();

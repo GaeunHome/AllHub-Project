@@ -43,6 +43,7 @@ export const zzzNote = (overrides: Partial<ZzzNote> = {}): ZzzNote => ({
   bounty: { done: 2, total: 4, refreshSeconds: 172_800 },
   weekly: { points: 800, max: 1300, refreshSeconds: 259_200 },
   survey: { points: 3000, max: 8000 },
+  unknown: [],
   missing: [],
   ...overrides,
 });

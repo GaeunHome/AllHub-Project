@@ -94,8 +94,8 @@ describe("我的代理人", () => {
 describe("代理人詳情頁（/zzz/agents/[agentId]）", () => {
   const area = (agentId: string, account?: string) => AgentArea({ params: Promise.resolve({ agentId }), searchParams: Promise.resolve(account ? { account } : {}) });
 
-  it("代理人 id 不是正整數_404，不向 HoYoLAB 查", async () => {
-    await expect(area("1191abc")).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
+  it.each(["1191abc", "0", "-1", "1.5", "1e3", "abc", "", "99999999999"])("代理人 id %j 不是 integer 範圍的正整數_404，不向 HoYoLAB 查", async (agentId) => {
+    await expect(area(agentId)).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
     expect(cached.cachedAgent).not.toHaveBeenCalled();
   });
 

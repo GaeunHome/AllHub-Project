@@ -29,7 +29,7 @@ export async function AccountProfile({ account }: { account: ZzzAccountView }) {
           <Avatar src={result.ok ? externalAssetUrl(result.index.avatar) : null} name={name} size="xl" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
-          <h2 className="max-w-full truncate text-2xl font-black tracking-wide text-ink sm:text-3xl">{account.nickname ?? "（未知暱稱）"}</h2>
+          <h2 className="max-w-full truncate text-2xl font-black tracking-wide text-ink sm:text-3xl">{name}</h2>
           <div className="flex flex-wrap items-center gap-1.5">
             {account.level !== null && <span className="zzz-lv">Lv.{account.level}</span>}
             <span className="chip chip-accent">{serverLabel(account.region)}</span>

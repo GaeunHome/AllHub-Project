@@ -1,10 +1,7 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
-import { db } from "@/core/db";
 import { withAccountIds } from "../lib/cookie";
 import { redeemCode } from "../lib/hoyolab";
 import { normalizeRedeemCode, redeemCookieProblem } from "../lib/redeem";
-import { zzzAccounts, zzzRedeemCodes } from "../data/schema";
 import { pageAccount, type Outcome } from "./accounts";
 
 /**
@@ -24,15 +21,4 @@ export async function redeemCodeFor(userId: string, accountId: number, input: st
   if (outcome.ok) return { ok: true, message: outcome.message };
   console.error("[zzz] 兌換失敗", accountId, `retcode ${outcome.retcode}`);
   return { ok: false, error: outcome.message };
-}
-
-/** 自動兌換試過的碼 新的在前 只列自己的帳號 */
-export async function recentRedeems(userId: string, accountId: number, limit = 6): Promise<{ code: string; result: string; createdAt: Date }[]> {
-  return db()
-    .select({ code: zzzRedeemCodes.code, result: zzzRedeemCodes.result, createdAt: zzzRedeemCodes.createdAt })
-    .from(zzzRedeemCodes)
-    .innerJoin(zzzAccounts, eq(zzzRedeemCodes.accountId, zzzAccounts.id))
-    .where(and(eq(zzzAccounts.id, accountId), eq(zzzAccounts.userId, userId)))
-    .orderBy(desc(zzzRedeemCodes.createdAt), desc(zzzRedeemCodes.id))
-    .limit(limit);
 }

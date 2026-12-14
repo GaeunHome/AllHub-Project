@@ -2,7 +2,7 @@ import { cacheLife } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { insertTestUsers, setupTestDb } from "@/dev/test-db";
 import { stubCoreEnv } from "@/dev/test-env";
-import { resetNextCache, tagged } from "@/dev/test-helpers";
+import { captureWarnLog, loggedText, resetNextCache, tagged } from "@/dev/test-helpers";
 import { zzzAccounts } from "../../data/schema";
 import { COOKIE, hoyolab, ok, ROLE, zzzIndex, zzzNote } from "../../dev/fixtures";
 
@@ -86,6 +86,16 @@ describe("其他向 HoYoLAB 讀的資料：只放快取，參數是使用者與�
     expect(JSON.stringify(result)).not.toContain("v2_secret_token");
     expect(tagged()).toEqual(["zzz:accounts"]);
     expect(cacheLife).toHaveBeenCalledWith("external");
+  });
+
+  it("即時便箋有認不得的刮刮樂或錄影帶店狀態_記一行 log，只有欄位與值，不記 cookie", async () => {
+    const log = captureWarnLog();
+    hoyolab.fetchNote.mockResolvedValue(ok(zzzNote({ scratchCard: null, unknown: ["card_sign CardSignMaybe"] })));
+
+    await cachedNote(me, (await account()).id);
+
+    expect(loggedText(log)).toContain("card_sign CardSignMaybe");
+    expect(loggedText(log)).not.toContain("v2_secret_token");
   });
 
   it("簽到狀態：效期 external，另外標 zzz:checkin（簽到後讓它失效）；這個月的獎勵：效期 hoyolab", async () => {
