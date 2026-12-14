@@ -33,11 +33,12 @@ const GRAMMAR_CARDS = "g:%";
 const ownWords = (userId: string) => and(eq(koreanCards.userId, userId), notLike(koreanCards.cardId, GRAMMAR_CARDS));
 
 export async function readSummary(userId: string): Promise<StudySummary> {
-  const [groups, days, [settings], [{ learned }]] = await Promise.all([
+  const [groups, days, [settings]] = await Promise.all([
+    // 到期張數與學過幾張讀同一批卡 合成一句少一次資料庫來回
     db()
-      .select({ day: taipeiDayOf, count: count() })
+      .select({ day: taipeiDayOf, due: sql<number>`count(*) filter (where ${eq(koreanCards.known, false)})`.mapWith(Number), cards: count() })
       .from(koreanCards)
-      .where(and(ownWords(userId), eq(koreanCards.known, false)))
+      .where(ownWords(userId))
       .groupBy(taipeiDayOf),
     db()
       .select({ day: koreanDays.day, reviews: koreanDays.reviews, newCards: koreanDays.newCards, lessons: koreanDays.lessons })
@@ -49,12 +50,11 @@ export async function readSummary(userId: string): Promise<StudySummary> {
       .select({ dailyNew: koreanSettings.dailyNew, days: koreanSettings.streakDays, best: koreanSettings.bestStreak, last: koreanSettings.lastStudyOn })
       .from(koreanSettings)
       .where(eq(koreanSettings.userId, userId)),
-    db().select({ learned: count() }).from(koreanCards).where(ownWords(userId)),
   ]);
   return {
-    dueByDay: Object.fromEntries(groups.map((group) => [group.day, group.count])),
+    dueByDay: Object.fromEntries(groups.filter((group) => group.due > 0).map((group) => [group.day, group.due])),
     days,
-    learned,
+    learned: groups.reduce((total, group) => total + group.cards, 0),
     dailyNew: (settings?.dailyNew ?? DEFAULT_DAILY_NEW) as DailyNew,
     streak: settings ? { days: settings.days, best: settings.best, last: settings.last } : { days: 0, best: 0, last: null },
   };
