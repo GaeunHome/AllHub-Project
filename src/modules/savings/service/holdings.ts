@@ -147,7 +147,22 @@ async function lockTrade(executor: Executor, userId: string, input: TradeInput):
 }
 
 /** 確認定期定額時帶上是哪一條固定收支的哪一期 */
-type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: number; amount: number; date: DateKey; settleDate: DateKey; note: string | null; recurring?: { ruleId: number; period: MonthKey } };
+/**
+ * amount 是扣款 cost 是成交的成本 沒給就是 amount
+ * 定期定額先扣的錢多扣了 refund 是交割日從證券帳戶退回的那一筆
+ */
+type BuyRecord = {
+  holding: SavingsHolding;
+  cashAccountId: number;
+  shares: number;
+  amount: number;
+  cost?: number;
+  date: DateKey;
+  settleDate: DateKey;
+  refund?: { amount: number; date: DateKey } | null;
+  note: string | null;
+  recurring?: { ruleId: number; period: MonthKey };
+};
 
 /**
  * 呼叫端已經照順序鎖好帳戶與持股
@@ -156,7 +171,8 @@ type BuyRecord = { holding: SavingsHolding; cashAccountId: number; shares: numbe
 export async function recordBuy(executor: Executor, userId: string, buy: BuyRecord): Promise<TradeResult> {
   const shares = buy.holding.shares + buy.shares;
   if (shares > MAX_SHARES) throw new SavingsUserError("持股不能超過 10 億股");
-  const cost = buy.holding.cost + buy.amount;
+  const spent = buy.cost ?? buy.amount;
+  const cost = buy.holding.cost + spent;
   if (cost > MAX_AMOUNT) throw new SavingsUserError(HOLDING_COST_TOO_LARGE);
   const [transaction] = await executor
     .insert(savingsTransactions)
@@ -171,11 +187,25 @@ export async function recordBuy(executor: Executor, userId: string, buy: BuyReco
       note: buy.note ?? tradeNote("buy", buy.holding.symbol, buy.shares),
       holdingId: buy.holding.id,
       shares: buy.shares,
-      costChange: buy.amount,
+      costChange: spent,
       recurringId: buy.recurring?.ruleId ?? null,
       recurringPeriod: buy.recurring ? monthToDate(buy.recurring.period) : null,
     })
     .returning();
+  if (buy.refund) {
+    // 不帶固定收支的期別 只刪退款時游標才不會退回
+    await executor.insert(savingsTransactions).values({
+      userId,
+      kind: "transfer",
+      accountId: buy.holding.accountId,
+      counterAccountId: buy.cashAccountId,
+      amount: buy.refund.amount,
+      date: buy.date,
+      settleDate: buy.refund.date,
+      holdingId: buy.holding.id,
+      refundOfId: transaction.id,
+    });
+  }
   const [holding] = await executor.update(savingsHoldings).set({ shares, cost }).where(eq(savingsHoldings.id, buy.holding.id)).returning();
   return { holding, transaction };
 }

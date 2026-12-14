@@ -418,7 +418,7 @@ describe("交割日（台股 T+2：持股成交當天就加減，存款到交割
     expect((await updateBalance(me, { accountId: String(bank.id), actual: "50,000" }, NOW)).delta).toBe(0);
   });
 
-  it("修改買賣紀錄的日期_交割日跟著重算（10/07 改成 10/08_10/13）；有填交割日照填的；只改備註_交割日不變", async () => {
+  it("修改買賣紀錄的日期_交割日跟著重算（10/07 改成 10/08_10/13）；有填交割日照填的（買進可以早於成交日，券商先扣款）；只改備註_交割日不變", async () => {
     const { bank, broker, etf } = await funded();
     const { transaction } = await buyHolding(me, buy(etf.id, bank.id), NOW);
     const same = { kind: "transfer", accountId: String(bank.id), counterAccountId: String(broker.id), categoryId: "", amount: "4,916" };
@@ -427,7 +427,8 @@ describe("交割日（台股 T+2：持股成交當天就加減，存款到交割
     expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "", note: "" }, NOW)).toMatchObject({ date: "2026-10-08", settleDate: "2026-10-13" });
     expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-14", note: "" }, NOW)).toMatchObject({ settleDate: "2026-10-14" });
     expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "", note: "颱風停市" }, NOW)).toMatchObject({ settleDate: "2026-10-14", note: "颱風停市" });
-    expect(await userError(updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-07", note: "" }, NOW))).toBe("交割日不能早於成交日");
+    expect(await updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-10-07", note: "" }, NOW)).toMatchObject({ settleDate: "2026-10-07" });
+    expect(await userError(updateTransaction(me, transaction.id, { ...same, date: "2026-10-08", settleDate: "2026-09-23", note: "" }, NOW))).toBe("扣款日最早是成交前 14 天");
   });
 });
 

@@ -703,14 +703,16 @@ describe("固定收支表單", () => {
       expect(optionsOf(selectOf(render(createElement(RecurringForm, { ...FORM, preset: "salary" })), "accountId"))).toEqual(["國泰", "郵局"]);
     });
 
-    it("定期定額：不用選類型；扣款帳戶與哪一檔；遇假日延後（扣款日遇假日順延到下一個交易日）", () => {
+    it("定期定額：不用選類型；扣款帳戶與哪一檔；遇假日一律順延到下一個營業日，不給選（台股休市不成交）", () => {
       const markup = render(createElement(RecurringForm, { ...FORM, preset: "regular-buy" }));
 
       expect(typeOptions(markup)).toEqual([]);
       expect(hidden(markup, "kind")).toBe("transfer");
       expect(selectOf(markup, "holdingId")).not.toBe("");
       expect(selectedOption(markup, "holdingId")).toBe("006208 富邦台灣50");
-      expect(selectedOption(markup, "holidayRule")).toBe("延後到下一個工作日");
+      expect(selectOf(markup, "holidayRule")).toBe("");
+      expect(hidden(markup, "holidayRule")).toBe("after");
+      expect(textOf(markup)).toContain("遇假日順延到下一個營業日");
     });
 
     it("其他：支出、收入、轉帳（薪水與定期定額在自己那一區），收入沒有「這是薪水」", () => {

@@ -7,7 +7,8 @@ import { FormFeedback } from "@/core/ui/form-message";
 import { updateTransactionAction } from "../../actions-records";
 import { NoteField, TradeDateFields } from "./fields";
 
-type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; settleDate: string | null; shares: number | null; note: string | null };
+/** recurring 是定期定額確認來的 */
+type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; settleDate: string | null; shares: number | null; note: string | null; recurring?: boolean };
 
 type TradeFormProps = {
   record: TradeRecord;
@@ -31,7 +32,7 @@ export function TradeForm({ record, today, onDone, onCancel }: TradeFormProps) {
       <input type="hidden" name="counterAccountId" value={record.counterAccountId ?? ""} />
       <input type="hidden" name="categoryId" value="" />
       <input type="hidden" name="amount" value={record.amount} />
-      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} today={today} autoFocus />
+      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} prepay={record.recurring === true && (record.shares ?? 0) > 0} today={today} autoFocus />
       <NoteField defaultValue={record.note} />
       <p className="flex items-center gap-1 text-sm font-medium text-ink">
         金額與股數不能在這裡改

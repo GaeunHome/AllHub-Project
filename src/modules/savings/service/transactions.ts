@@ -1,11 +1,12 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { isSerialId, parseSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
 import { taipeiToday, type DateKey } from "../lib/dates";
-import { parseSettleDate } from "../lib/holding-fields";
+import { parseSettleDate, prepayDateOf, settleDateOf } from "../lib/holding-fields";
+import { parseRefundDate } from "../lib/recurring-fields";
 import type { TransactionKind } from "../lib/kinds";
 import { accountBalances, accountIdsOf, balanceAdjustment } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
@@ -29,6 +30,7 @@ import {
   SALARY_INTO_CREDIT,
   SALARY_TO_CREDIT,
   SavingsUserError,
+  REFUND_NOT_EDITABLE,
   TRADE_NOT_EDITABLE,
 } from "./errors";
 import { monthFlows } from "./flows";
@@ -87,12 +89,15 @@ export async function updateTransaction(userId: string, id: number, fields: Tran
           settleDate: savingsTransactions.settleDate,
           shares: savingsTransactions.shares,
           cardBillId: savingsTransactions.cardBillId,
+          recurringId: savingsTransactions.recurringId,
+          refundOfId: savingsTransactions.refundOfId,
         })
         .from(savingsTransactions)
         .where(own(userId, id))
     : [];
   if (!existing) throw new SavingsUserError(NOT_FOUND.transaction);
   if (existing.cardBillId !== null) return updateBillRow(userId, id, existing, fields, now);
+  if (existing.refundOfId !== null) return updateRefund(userId, id, existing, fields);
   // 調整是用當時的實際餘額算出的差額 改金額就對不上了
   if (existing.kind === "adjust") throw new SavingsUserError(ADJUST_NOT_EDITABLE);
   if (existing.shares !== null) return updateTrade(userId, id, existing, fields, now);
@@ -103,29 +108,55 @@ export async function updateTransaction(userId: string, id: number, fields: Tran
   return transaction;
 }
 
-type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number; date: DateKey; settleDate: DateKey | null };
+type TradeShape = { kind: TransactionKind; accountId: number; counterAccountId: number | null; amount: number; date: DateKey; settleDate: DateKey | null; shares: number | null; recurringId: number | null };
 
-/**
- * 金額 股數 帳戶跟持股的成本綁在一起 改了就對不上 只能改日期與備註
- * 表單送來的其他欄位跟原本一樣或沒送都可以
- */
-async function updateTrade(userId: string, id: number, existing: TradeShape, fields: TransactionFields, now: Date): Promise<SavingsTransaction> {
+/** 表單送來的帳戶 金額與類型 跟原本一樣或沒送都可以 */
+function changesLockedFields(existing: Pick<TradeShape, "kind" | "accountId" | "counterAccountId" | "amount">, fields: TransactionFields): boolean {
   const differs = (raw: string, value: number | string | null, parse: (raw: string) => number | string | null) => raw.trim() !== "" && parse(raw) !== value;
-  if (
+  return (
     differs(fields.kind, existing.kind, (raw) => raw.trim()) ||
     differs(fields.accountId, existing.accountId, parseSerialId) ||
     differs(fields.counterAccountId, existing.counterAccountId, parseSerialId) ||
     differs(fields.amount, existing.amount, (raw) => amountFromText(raw))
-  ) {
-    throw new SavingsUserError(TRADE_NOT_EDITABLE);
-  }
+  );
+}
+
+/**
+ * 金額 股數 帳戶跟持股的成本綁在一起 改了就對不上 只能改日期與備註
+ * 退款的日期跟著買進的成交日
+ */
+async function updateTrade(userId: string, id: number, existing: TradeShape, fields: TransactionFields, now: Date): Promise<SavingsTransaction> {
+  if (changesLockedFields(existing, fields)) throw new SavingsUserError(TRADE_NOT_EDITABLE);
   const date = valid(parseEntryDate(fields.date, taipeiToday(now)));
   const settleRaw = fields.settleDate ?? "";
+  const side = (existing.shares ?? 0) > 0 ? "buy" : "sell";
+  // 定期定額是確認來的買進 券商在成交日的前一個營業日先扣款
+  const fallback = side === "buy" && existing.recurringId !== null ? prepayDateOf : settleDateOf;
   // 只改備註時留著原本的交割日 改了日期才照新的日期重算
-  const settleDate = settleRaw.trim() === "" && date === existing.date ? existing.settleDate : valid(parseSettleDate(settleRaw, date));
+  const settleDate = settleRaw.trim() === "" && date === existing.date ? existing.settleDate : valid(parseSettleDate(settleRaw, date, { side, fallback }));
   const note = valid(parseNote(fields.note));
   // 停用的帳戶也可以改 日期比開始記帳的那天早時只是不算進餘額
-  const [transaction] = await db().update(savingsTransactions).set({ date, settleDate, note }).where(own(userId, id)).returning();
+  return db().transaction(async (tx) => {
+    const [transaction] = await tx.update(savingsTransactions).set({ date, settleDate, note }).where(own(userId, id)).returning();
+    if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
+    if (date !== existing.date) {
+      const refund = and(eq(savingsTransactions.userId, userId), eq(savingsTransactions.refundOfId, id));
+      // 退款日早於新的成交日時照新的成交日重算
+      await tx
+        .update(savingsTransactions)
+        .set({ date, settleDate: sql`case when ${savingsTransactions.settleDate} < ${date} then ${settleDateOf(date)} else ${savingsTransactions.settleDate} end` })
+        .where(refund);
+    }
+    return transaction;
+  });
+}
+
+/** 定期定額多扣的退款 金額照成交金額算 只能改退款日與備註 */
+async function updateRefund(userId: string, id: number, existing: Pick<TradeShape, "kind" | "accountId" | "counterAccountId" | "amount" | "date">, fields: TransactionFields): Promise<SavingsTransaction> {
+  if (changesLockedFields(existing, fields)) throw new SavingsUserError(REFUND_NOT_EDITABLE);
+  const settleDate = valid(parseRefundDate(fields.settleDate ?? "", existing.date));
+  const note = valid(parseNote(fields.note));
+  const [transaction] = await db().update(savingsTransactions).set({ settleDate, note }).where(own(userId, id)).returning();
   if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
   return transaction;
 }
