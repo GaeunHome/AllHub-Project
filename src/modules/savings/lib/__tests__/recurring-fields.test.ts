@@ -82,6 +82,13 @@ describe("parseRecurringFields（固定收支）", () => {
     expect(parseRecurringFields(rule({ kind: "regular", holdingId: "abc" }))).toEqual({ ok: false, error: NOT_FOUND.holding });
   });
 
+  it("定期定額遇假日一律順延到下一個營業日（台股休市不成交）：表單送來照原日、提前也存成順延", () => {
+    for (const holidayRule of ["", "none", "before", "after"]) {
+      expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21", holidayRule }))).toMatchObject({ ok: true, value: { holidayRule: "after" } });
+    }
+    expect(parseRecurringFields(rule({ kind: "transfer", counterAccountId: "2", holidayRule: "before" }))).toMatchObject({ ok: true, value: { holidayRule: "before" } });
+  });
+
   it("定期定額要確認股數、薪水要確認實際金額_一律到期請我確認；其他的（收入、轉帳、訂閱）一律自動記帳", () => {
     expect(parseRecurringFields(rule({ kind: "regular", holdingId: "21" }))).toMatchObject({ ok: true, value: { mode: "confirm" } });
     expect(parseRecurringFields(rule({ kind: "income", allocate: "on" }))).toMatchObject({ ok: true, value: { allocate: true, mode: "confirm" } });
@@ -115,21 +122,40 @@ describe("parseRecurringFields（固定收支）", () => {
 });
 
 describe("parseConfirmFields 與 parseOccurrenceFields（確認或略過待處理的一期）", () => {
-  const confirm = (fields: Partial<Record<"ruleId" | "period" | "amount" | "date" | "settleDate" | "note" | "shares", string>> = {}) => ({
+  const confirm = (fields: Partial<Record<"ruleId" | "period" | "amount" | "cost" | "date" | "settleDate" | "refundDate" | "note" | "shares", string>> = {}) => ({
     ruleId: "30",
     period: "2026-10",
     amount: "4,916",
+    cost: "",
     date: TODAY,
     settleDate: "",
+    refundDate: "",
     note: "",
     shares: "",
     ...fields,
   });
 
-  it("金額可以跟預計的不同；股數選填（只有定期定額要）；交割日沒填是成交後第 2 個營業日（10/14 週三_10/16 週五）", () => {
-    expect(parseConfirmFields(confirm(), TODAY)).toEqual({ ok: true, value: { ruleId: 30, period: "2026-10", amount: 4916, date: TODAY, settleDate: "2026-10-16", note: null, shares: null } });
-    expect(parseConfirmFields(confirm({ shares: "19" }), TODAY)).toMatchObject({ ok: true, value: { shares: 19 } });
-    expect(parseConfirmFields(confirm({ shares: "19", settleDate: TODAY }), TODAY)).toMatchObject({ ok: true, value: { settleDate: TODAY } });
+  it("金額可以跟預計的不同；股數選填（只有定期定額要）；沒有股數時沒有扣款日與退款", () => {
+    expect(parseConfirmFields(confirm(), TODAY)).toEqual({ ok: true, value: { ruleId: 30, period: "2026-10", amount: 4916, date: TODAY, note: null, buy: null } });
+    expect(parseConfirmFields(confirm({ shares: "19" }), TODAY)).toMatchObject({ ok: true, value: { buy: { shares: 19 } } });
+  });
+
+  it("定期定額（有股數）：扣款日沒填是成交日的前一個營業日（10/14 週三_10/13）；可以照券商改", () => {
+    expect(parseConfirmFields(confirm({ shares: "19" }), TODAY)).toMatchObject({ ok: true, value: { buy: { settleDate: "2026-10-13" } } });
+    expect(parseConfirmFields(confirm({ shares: "19", settleDate: "2026-10-16" }), TODAY)).toMatchObject({ ok: true, value: { buy: { settleDate: "2026-10-16" } } });
+  });
+
+  it("定期定額先扣 5,000、成交 4,916_多扣的 84 退回，退款日沒填是成交後第 2 個營業日（10/16 週五）", () => {
+    expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000", cost: "4,916" }), TODAY)).toEqual({
+      ok: true,
+      value: { ruleId: 30, period: "2026-10", amount: 5000, date: TODAY, note: null, buy: { shares: 19, cost: 4916, settleDate: "2026-10-13", refund: { amount: 84, date: "2026-10-16" } } },
+    });
+    expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000", cost: "4,916", refundDate: "2026-10-19" }), TODAY)).toMatchObject({ ok: true, value: { buy: { refund: { amount: 84, date: "2026-10-19" } } } });
+  });
+
+  it("成交金額沒填或跟扣款一樣_沒有退款（舊的視窗只送扣款）", () => {
+    expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000" }), TODAY)).toMatchObject({ ok: true, value: { buy: { cost: 5000, refund: null } } });
+    expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000", cost: "5,000" }), TODAY)).toMatchObject({ ok: true, value: { buy: { cost: 5000, refund: null } } });
   });
 
   it.each([
@@ -138,7 +164,11 @@ describe("parseConfirmFields 與 parseOccurrenceFields（確認或略過待處�
     [{ amount: "" }, "金額"],
     [{ date: "2026-10-20" }, "未來"],
     [{ shares: "0" }, "股數"],
-    [{ settleDate: "2026-10-13" }, "交割日"],
+    [{ shares: "19", settleDate: "2026-09-29" }, "扣款日最早是成交前 14 天"],
+    [{ shares: "19", cost: "0" }, "成交金額"],
+    [{ shares: "19", cost: "4,917" }, "成交金額不能比扣款多"],
+    [{ shares: "19", amount: "5,000", cost: "4,916", refundDate: "2026-10-13" }, "退款日不能早於成交日"],
+    [{ shares: "19", amount: "5,000", cost: "4,916", refundDate: "2026-10-29" }, "退款日最晚是成交後 14 天"],
   ])("%j_錯誤提到「%s」", (fields, keyword) => {
     expect(parseConfirmFields(confirm(fields), TODAY)).toEqual({ ok: false, error: expect.stringContaining(keyword) });
   });

@@ -25,7 +25,8 @@ export type RecordItem = Pick<
   | "shares"
   | "holdingSymbol"
   | "cardBillId"
-> & { backToPending: boolean; categoryIcon: string | null };
+  | "refundOfId"
+> & { backToPending: boolean; categoryIcon: string | null; refunded: boolean };
 
 /** 下拉選單的值 空字串是不篩選 category 也可以是 UNCATEGORIZED_KEY */
 export type RecordFilters = { account: string; category: string; kind: string };
