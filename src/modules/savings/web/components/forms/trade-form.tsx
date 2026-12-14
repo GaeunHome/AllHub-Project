@@ -7,7 +7,8 @@ import { FormFeedback } from "@/core/ui/form-message";
 import { updateTransactionAction } from "../../actions-records";
 import { NoteField, TradeDateFields } from "./fields";
 
-type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; settleDate: string | null; shares: number | null; note: string | null };
+/** recurring 是定期定額確認來的 */
+type TradeRecord = { id: number; accountId: number; counterAccountId: number | null; amount: number; date: string; settleDate: string | null; shares: number | null; note: string | null; recurring?: boolean };
 
 type TradeFormProps = {
   record: TradeRecord;
@@ -15,6 +16,11 @@ type TradeFormProps = {
   onDone: (message: string | undefined) => void;
   onCancel: () => void;
 };
+
+/** 定期定額的買進 規則刪掉後看存的扣款日早於成交日 跟伺服器同一個條件 */
+function isPrepaid(record: TradeRecord): boolean {
+  return (record.shares ?? 0) > 0 && (record.recurring === true || (record.settleDate !== null && record.settleDate < record.date));
+}
 
 /**
  * 買賣紀錄只能改日期 交割日與備註 金額與股數跟持股連在一起 要改請刪除後重記
@@ -31,7 +37,7 @@ export function TradeForm({ record, today, onDone, onCancel }: TradeFormProps) {
       <input type="hidden" name="counterAccountId" value={record.counterAccountId ?? ""} />
       <input type="hidden" name="categoryId" value="" />
       <input type="hidden" name="amount" value={record.amount} />
-      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} today={today} autoFocus />
+      <TradeDateFields side={(record.shares ?? 0) < 0 ? "sell" : "buy"} defaultDate={record.date} defaultSettle={record.settleDate} prepay={isPrepaid(record)} today={today} autoFocus />
       <NoteField defaultValue={record.note} />
       <p className="flex items-center gap-1 text-sm font-medium text-ink">
         金額與股數不能在這裡改

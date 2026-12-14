@@ -51,6 +51,8 @@ const record = (fields: Partial<RecordItem>): RecordItem => ({
   shares: null,
   holdingSymbol: null,
   cardBillId: null,
+  refundOfId: null,
+  refunded: false,
   backToPending: false,
   categoryIcon: "utensils",
   ...fields,
@@ -208,9 +210,23 @@ describe("買賣持股的紀錄", () => {
     expect(markup).not.toMatch(/<select[^>]*name=/);
     expect([hiddenValue(markup, "id"), hiddenValue(markup, "kind"), hiddenValue(markup, "accountId"), hiddenValue(markup, "counterAccountId"), hiddenValue(markup, "amount")]).toEqual(["80", "transfer", "1", "4", "1000"]);
     expect(markup).toMatch(/<input type="date"[^>]*name="date" value="2026-10-08"/);
-    // 舊紀錄沒有交割日 照 T+2 帶出來 10/09 國慶補假
-    expect(markup).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-13"/);
+    // 定期定額的舊紀錄沒有扣款日 照成交日的前一個營業日帶出來
+    expect(markup).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-07"/);
     expect(vi.mocked(dialog.useDialogForm).mock.calls.map(([action]) => action)).toEqual([actions.updateTransactionAction]);
+  });
+
+  it("自己買的（不是定期定額）舊紀錄沒有交割日_照 T+2 帶出來（10/09 國慶補假_10/13），扣款日不能早於成交日；定期定額的最早可以選成交前 14 天", () => {
+    const markup = row({ ...BUY, recurring: false, recurringName: null });
+
+    expect(markup).toMatch(/<input[^>]*type="date"[^>]*name="settleDate" value="2026-10-13"/);
+    expect(markup.match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-10-08"');
+    expect(row(BUY).match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-09-24"');
+  });
+
+  it("規則刪掉後的定期定額買進（存的扣款日早於成交日）_照樣可以選早於成交日", () => {
+    const markup = row({ ...BUY, recurring: false, recurringName: null, settleDate: "2026-10-07" });
+
+    expect(markup.match(/<input[^>]*name="settleDate"[^>]*>/)?.[0]).toContain('min="2026-09-24"');
   });
 
   it("存過的交割日（照券商改成 10/14）_修改時帶出存的", () => {
@@ -228,6 +244,38 @@ describe("買賣持股的紀錄", () => {
     row(BUY);
 
     expect(deleteButton().confirmMessage).toBe("確定刪除 10 月 8 日（四）的「買進 006208 8 股 $1,000」？持股的股數和成本會跟著還原。");
+  });
+
+  it("有退款的定期定額_刪除的確認也說退款會一起刪", () => {
+    row({ ...BUY, refunded: true });
+
+    expect(deleteButton().confirmMessage).toBe("確定刪除 10 月 8 日（四）的「買進 006208 8 股 $1,000」？持股的股數和成本會跟著還原，多扣的退款會一起刪除。");
+  });
+});
+
+describe("定期定額多扣的退款", () => {
+  const REFUND = record({ id: 81, kind: "transfer", accountId: 4, accountName: "臺銀證券", counterAccountId: 1, counterAccountName: "國泰", categoryId: null, categoryName: null, amount: 84, date: "2026-10-08", settleDate: "2026-10-13", note: null, holdingSymbol: "006208", refundOfId: 80 });
+
+  it("一列：分類欄寫退款，名稱寫「定期定額退款 006208」（代號跟投資頁一樣），帳戶欄寫從證券帳戶退回哪個帳戶", () => {
+    vi.mocked(Ticker).mockClear();
+    const cells = cellsOf(row(REFUND));
+
+    expect([cells[0], cells[2], cells[3]]).toEqual(["退款", "臺銀證券 → 國泰", "$84"]);
+    expect(cells[1]).toContain("定期定額退款 006208");
+    expect(vi.mocked(Ticker).mock.calls.map(([props]) => props.symbol)).toEqual(["006208"]);
+  });
+
+  it("修改的視窗只有退款日與備註：退款日帶出存的、不能早於成交日、最晚成交後 14 天；金額、帳戶、類型與日期原樣送回", () => {
+    const markup = row(REFUND);
+    const refundDate = markup.match(/<input[^>]*name="settleDate"[^>]*>/)?.[0] ?? "";
+
+    expect(fieldNames(markup)).toEqual(["accountId", "amount", "categoryId", "counterAccountId", "date", "id", "kind", "note", "settleDate"]);
+    expect(markup).not.toMatch(/<input(?![^>]*type="hidden")[^>]*name="(amount|accountId|counterAccountId|kind|date)"/);
+    expect([hiddenValue(markup, "id"), hiddenValue(markup, "accountId"), hiddenValue(markup, "counterAccountId"), hiddenValue(markup, "amount"), hiddenValue(markup, "date")]).toEqual(["81", "4", "1", "84", "2026-10-08"]);
+    expect(refundDate).toContain('value="2026-10-13"');
+    expect(refundDate).toContain('min="2026-10-08"');
+    expect(refundDate).toContain('max="2026-10-22"');
+    expect(markup).toContain("退款日");
   });
 });
 

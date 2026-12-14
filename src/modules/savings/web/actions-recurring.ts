@@ -31,7 +31,7 @@ const RECURRING_FIELDS = [
   "allocate",
   "subscription",
 ] as const;
-const CONFIRM_FIELDS = ["ruleId", "period", "amount", "date", "settleDate", "note", "shares"] as const;
+const CONFIRM_FIELDS = ["ruleId", "period", "amount", "cost", "date", "settleDate", "refundDate", "note", "shares"] as const;
 const SKIP_FIELDS = ["ruleId", "period"] as const;
 
 type RuleShape = Parameters<typeof recurringTitle>[0] & Parameters<typeof scheduleText>[0] & { amount: number };
@@ -83,7 +83,8 @@ export async function confirmOccurrenceAction(_prev: FormState, formData: FormDa
     updateTags(...(transaction.holdingId === null ? [savingsTags.transactions, savingsTags.recurring] : [savingsTags.transactions, savingsTags.recurring, savingsTags.holdings]));
     if (transaction.holdingId !== null) {
       const symbol = names.maps.holdingSymbols.get(transaction.holdingId);
-      return `已記下買進${symbol ? ` ${symbol}` : ""} ${formatNumber(transaction.shares ?? 0)} 股 ${formatTwd(transaction.amount)}`;
+      // 多扣的會退回 寫成交的金額
+      return `已記下買進${symbol ? ` ${symbol}` : ""} ${formatNumber(transaction.shares ?? 0)} 股 ${formatTwd(transaction.costChange ?? transaction.amount)}`;
     }
     const title = `已記下「${recurringTitle(rule, names.maps)}」`;
     if (transaction.kind === "transfer") return `${title}${names.account(transaction.accountId)} → ${names.account(transaction.counterAccountId)} ${formatTwd(transaction.amount)}`;

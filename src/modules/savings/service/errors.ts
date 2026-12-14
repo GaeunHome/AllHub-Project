@@ -17,6 +17,7 @@ export const INACTIVE_ACCOUNT = "這個帳戶已停用，請先恢復";
 export const CATEGORY_KIND_MISMATCH = "分類跟收支類型不符";
 export const ADJUST_NOT_EDITABLE = "更新餘額的調整不能修改，可以刪除後再更新一次餘額";
 export const TRADE_NOT_EDITABLE = "買賣紀錄只能改日期和備註，要改金額或股數請刪除後重記";
+export const REFUND_NOT_EDITABLE = "退款只能改退款日和備註，要改金額請刪掉那筆買進重新確認";
 export const PAY_FROM_NOT_DEPOSIT = "扣款帳戶要選存款帳戶";
 export const SALARY_INTO_CREDIT = "薪水要入帳到存款或投資帳戶";
 export const SALARY_TO_CREDIT = "發薪分配不能轉到信用卡";

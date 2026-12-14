@@ -124,3 +124,17 @@ describe("signedAmount：紀錄頁的金額", () => {
     expect(signedAmount("expense", 120, "credit")).toBe("-$120");
   });
 });
+
+describe("定期定額多扣的退款", () => {
+  const refund = { ...names, kind: "transfer" as const, accountName: "臺銀證券", counterAccountName: "台銀", shares: null, holdingSymbol: "006208", refundOfId: 80, recurring: false, recurringName: null };
+
+  it("名稱寫「定期定額退款 006208」，分類欄寫退款，帳戶欄寫從證券帳戶退回哪個帳戶；自己寫的備註接在名稱後面", () => {
+    expect(recordTitle(refund)).toBe("定期定額退款 006208");
+    expect(recordCells(refund)).toEqual({ category: "退款", name: "定期定額退款 006208", note: null, account: "臺銀證券 → 台銀" });
+    expect(recordCells({ ...refund, note: "晚一天退" })).toMatchObject({ name: "定期定額退款 006208", note: "晚一天退" });
+  });
+
+  it("持股已經刪掉（沒有代號）_寫「定期定額退款」", () => {
+    expect(recordTitle({ ...refund, holdingSymbol: null })).toBe("定期定額退款");
+  });
+});
