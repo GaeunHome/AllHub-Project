@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { valueOrThrow } from "@/core/parsed";
-import type { Executor } from "@/core/db";
+import { db, type Executor } from "@/core/db";
 import { coreUsers } from "@/core/db/schema";
 import { travelExpensePayers, travelExpenses, travelExpenseShares, travelMembers, travelSettlements } from "../data/schema";
 import { EXPENSE_LIMIT, balancesOf, minimalTransfers, parseExpense, parsePayers, parseRepayment, parseShares, type ExpenseCategory, type Payment, type Share, type SplitMode, type Transfer } from "../lib/expenses";
@@ -63,20 +63,39 @@ const ledgerPeople = ({ expenses, settlements }: TripMoney): string[] => [
   ...settlements.flatMap(({ fromUser, toUser }) => [fromUser, toUser]),
 ];
 
-/** 一個一個查 這段也會跑在交易裡 */
+/** 查詢要 await 才送出 交易與頁面共用同一組 */
+function moneyQueries(executor: Executor, tripId: number) {
+  return [
+    executor.select().from(travelExpenses).where(eq(travelExpenses.tripId, tripId)).orderBy(asc(travelExpenses.id)),
+    executor
+      .select({ expenseId: travelExpenseShares.expenseId, userId: travelExpenseShares.userId, weight: travelExpenseShares.weight })
+      .from(travelExpenseShares)
+      .innerJoin(travelExpenses, eq(travelExpenseShares.expenseId, travelExpenses.id))
+      .where(eq(travelExpenses.tripId, tripId)),
+    executor
+      .select({ expenseId: travelExpensePayers.expenseId, userId: travelExpensePayers.userId, amountCents: travelExpensePayers.amountCents })
+      .from(travelExpensePayers)
+      .innerJoin(travelExpenses, eq(travelExpensePayers.expenseId, travelExpenses.id))
+      .where(eq(travelExpenses.tripId, tripId)),
+    executor.select({ id: travelSettlements.id, fromUser: travelSettlements.fromUser, toUser: travelSettlements.toUser, amountTwd: travelSettlements.amountTwd }).from(travelSettlements).where(eq(travelSettlements.tripId, tripId)).orderBy(asc(travelSettlements.id)),
+  ] as const;
+}
+
+type Results<T extends readonly unknown[]> = { [K in keyof T]: Awaited<T[K]> };
+type MoneyRows = Results<ReturnType<typeof moneyQueries>>;
+
+/** 交易只有一條連線 一個一個查 */
 export async function readMoney(executor: Executor, tripId: number): Promise<TripMoney> {
-  const rows = await executor.select().from(travelExpenses).where(eq(travelExpenses.tripId, tripId)).orderBy(asc(travelExpenses.id));
-  const shares = await executor
-    .select({ expenseId: travelExpenseShares.expenseId, userId: travelExpenseShares.userId, weight: travelExpenseShares.weight })
-    .from(travelExpenseShares)
-    .innerJoin(travelExpenses, eq(travelExpenseShares.expenseId, travelExpenses.id))
-    .where(eq(travelExpenses.tripId, tripId));
-  const payers = await executor
-    .select({ expenseId: travelExpensePayers.expenseId, userId: travelExpensePayers.userId, amountCents: travelExpensePayers.amountCents })
-    .from(travelExpensePayers)
-    .innerJoin(travelExpenses, eq(travelExpensePayers.expenseId, travelExpenses.id))
-    .where(eq(travelExpenses.tripId, tripId));
-  const settlements = await executor.select({ id: travelSettlements.id, fromUser: travelSettlements.fromUser, toUser: travelSettlements.toUser, amountTwd: travelSettlements.amountTwd }).from(travelSettlements).where(eq(travelSettlements.tripId, tripId)).orderBy(asc(travelSettlements.id));
+  const [rows, shares, payers, settlements] = moneyQueries(executor, tripId);
+  return moneyOf([await rows, await shares, await payers, await settlements]);
+}
+
+/** 不在交易裡 四句同時送出 頁面少等三個來回 */
+export async function readMoneyAtOnce(tripId: number): Promise<TripMoney> {
+  return moneyOf(await Promise.all(moneyQueries(db(), tripId)));
+}
+
+function moneyOf([rows, shares, payers, settlements]: MoneyRows): TripMoney {
   const expenses = rows.map(({ id, title, paidBy, amountCents, currency, rateMicros, spentOn, category, split }): TripExpense => {
     const paid = payers.filter((payer) => payer.expenseId === id).map(({ userId, amountCents }) => ({ userId, amountCents }));
     return {

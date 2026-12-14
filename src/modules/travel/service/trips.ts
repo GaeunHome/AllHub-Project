@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, isNotNull, lt, sql } from "drizzle-orm";
 import { valueOrThrow } from "@/core/parsed";
 import { coreUsers } from "@/core/db/schema";
 import { db } from "@/core/db";
@@ -7,9 +7,9 @@ import { lockUserRow } from "@/core/db/users";
 import { addDaysToKey, taipeiDateKey } from "@/core/time";
 import { travelChecks, travelComments, travelItems, travelMembers, travelTrips } from "../data/schema";
 import { MEMBER_LIMIT, RETENTION_DAYS, TRIP_LIMIT, parseTrip } from "../lib/rules";
-import { assertManager, displayName, inMemberTrip, isMemberOf, managerOf, personColumns } from "./access";
+import { JOIN_ORDER, assertManager, displayName, inMemberTrip, isMemberOf, personColumns } from "./access";
 import { TravelUserError, TripNotFoundError } from "./errors";
-import { formerPeople, readMoney, type TripMoney } from "./expenses";
+import { formerPeople, readMoneyAtOnce, type TripMoney } from "./expenses";
 import { isJoinToken, joinPath } from "./join-link";
 
 // userId 一律是登入者 網址與表單送來的 id 只決定操作哪一趟
@@ -28,20 +28,12 @@ const SUMMARY_COLUMNS = { id: travelTrips.id, title: travelTrips.title, destinat
 const parsed = (input: TripInput) => valueOrThrow(parseTrip(input), TravelUserError);
 
 export async function listTrips(userId: string): Promise<TripSummary[]> {
-  const trips = await db().select(SUMMARY_COLUMNS).from(travelTrips).where(isMemberOf(userId)).orderBy(asc(travelTrips.startDate), asc(travelTrips.id));
-  if (trips.length === 0) return [];
-  const counts = await db()
-    .select({ tripId: travelMembers.tripId, members: count() })
-    .from(travelMembers)
-    .where(
-      inArray(
-        travelMembers.tripId,
-        trips.map((trip) => trip.id),
-      ),
-    )
-    .groupBy(travelMembers.tripId);
-  const members = new Map(counts.map((row) => [row.tripId, row.members]));
-  return trips.map((trip) => ({ ...trip, memberCount: members.get(trip.id) ?? 1 }));
+  const memberCount = sql<number>`(select count(*) from ${travelMembers} where ${travelMembers.tripId} = ${travelTrips.id})`.mapWith(Number);
+  return db()
+    .select({ ...SUMMARY_COLUMNS, memberCount })
+    .from(travelTrips)
+    .where(isMemberOf(userId))
+    .orderBy(asc(travelTrips.startDate), asc(travelTrips.id));
 }
 
 /** 不是成員回 null 頁面當作不存在 連結只給建立的人 其他人看不到 */
@@ -51,8 +43,8 @@ export async function tripDetail(userId: string, tripId: number): Promise<TripDe
     .from(travelTrips)
     .where(and(eq(travelTrips.id, tripId), isMemberOf(userId)));
   if (!trip) return null;
-  const [members, items, comments, checks, managerId, money] = await Promise.all([
-    db().select(personColumns).from(travelMembers).innerJoin(coreUsers, eq(travelMembers.userId, coreUsers.id)).where(eq(travelMembers.tripId, tripId)).orderBy(asc(travelMembers.joinedAt), asc(travelMembers.userId)),
+  const [members, items, comments, checks, money] = await Promise.all([
+    db().select(personColumns).from(travelMembers).innerJoin(coreUsers, eq(travelMembers.userId, coreUsers.id)).where(eq(travelMembers.tripId, tripId)).orderBy(...JOIN_ORDER),
     db()
       .select({
         id: travelItems.id,
@@ -81,9 +73,11 @@ export async function tripDetail(userId: string, tripId: number): Promise<TripDe
       .where(eq(travelItems.tripId, tripId))
       .orderBy(asc(travelComments.createdAt), asc(travelComments.id)),
     db().select({ id: travelChecks.id, title: travelChecks.title, done: travelChecks.done }).from(travelChecks).where(eq(travelChecks.tripId, tripId)).orderBy(asc(travelChecks.id)),
-    managerOf(db(), tripId),
-    readMoney(db(), tripId),
+    readMoneyAtOnce(tripId),
   ]);
+  // 成員跟 managerOf 同樣照 JOIN_ORDER 排 user_id 有外鍵又不看停用 inner join 不會少人
+  // 所以第一位就是管理的人 不用另外查
+  const managerId = members[0]?.id ?? null;
   const former = await formerPeople(db(), money, new Set(members.map(({ id }) => id)));
   const canShare = managerId === userId && trip.joinOpen;
   return {

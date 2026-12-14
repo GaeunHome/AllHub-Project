@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, type Executor } from "@/core/db";
 import { coreUsers } from "@/core/db/schema";
-import { userAvatar } from "@/core/db/users";
 import { travelMembers, travelTrips } from "../data/schema";
 import { TravelUserError, TripNotFoundError } from "./errors";
 
@@ -11,7 +10,7 @@ type Trip = typeof travelTrips.$inferSelect;
 /** 暱稱優先 service 不 import 登入 所以寫在 SQL 裡 */
 export const displayName = sql<string>`coalesce(${coreUsers.nickname}, ${coreUsers.username})`;
 
-export const personColumns = { id: coreUsers.id, username: coreUsers.username, name: displayName, avatar: userAvatar };
+export const personColumns = { id: coreUsers.id, username: coreUsers.username, name: displayName, avatar: coreUsers.avatar };
 
 /** 旅程的每個讀寫都用這個條件 不是成員就查不到 */
 export const isMemberOf = (userId: string) => sql`exists (select 1 from ${travelMembers} where ${travelMembers.tripId} = ${travelTrips.id} and ${travelMembers.userId} = ${userId})`;
@@ -32,9 +31,12 @@ export async function inMemberTrip<T>(userId: string, tripId: number, work: (tx:
   });
 }
 
+/** 成員清單也照這個排 第一位就是 managerOf 回的人 */
+export const JOIN_ORDER = [asc(travelMembers.joinedAt), asc(travelMembers.userId)];
+
 /** 最早加入的人管理成員與連結 建立的人離開後自動交給下一位 */
 export async function managerOf(executor: Executor, tripId: number): Promise<string | null> {
-  const [row] = await executor.select({ userId: travelMembers.userId }).from(travelMembers).where(eq(travelMembers.tripId, tripId)).orderBy(asc(travelMembers.joinedAt), asc(travelMembers.userId)).limit(1);
+  const [row] = await executor.select({ userId: travelMembers.userId }).from(travelMembers).where(eq(travelMembers.tripId, tripId)).orderBy(...JOIN_ORDER).limit(1);
   return row?.userId ?? null;
 }
 
