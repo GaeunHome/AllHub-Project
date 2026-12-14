@@ -119,6 +119,7 @@ export const UI_ICON_NAMES = [
   "upload",
   "users",
   "utensils",
+  "videotape",
   "volume-2",
   "volume-x",
   "wallet",

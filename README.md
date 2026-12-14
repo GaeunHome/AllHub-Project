@@ -28,6 +28,7 @@ AllHub 是個人製作、非商業的整合網站，把平常會用到的小工�
   - 查看：即時便箋、活動日曆、角色與遺器、開拓月曆、終局戰績與躍遷紀錄。
   - 自動：每日簽到、兌換社群整理的新兌換碼。
   - 提醒：開拓力快滿，以及每日、每週與終局挑戰。
+- **絕區零**（非官方介面）：連結自己的 HoYoLAB 帳號（跟星穹鐵道分開，可以是不同的帳號），看遊戲頭像與戰績。
 - **理財**：管理帳戶、收支、信用卡帳單、持股與每月固定收支，總覽看得到每月收支與資產走勢，第一次用有「開始設定」清單帶著做。
   - 總覽有總資產、要先處理的事與「這個月要做的事」，常用動作直接放在帳戶和持股上。
   - 固定收支可以設間隔、遇假日提前或延後，到期自動記一筆；薪水與定期定額到期按一下確認，薪水入帳後照設定分配到各帳戶，訂閱看得到平均每月多少錢。
@@ -161,7 +162,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 - 自動兌換的兌換碼清單：社群整理的 [hoyo-codes](https://github.com/seriaati/hoyo-codes)。
 - 遺器評分的角色權重與算法：[hsr-optimizer](https://github.com/fribbels/hsr-optimizer)（MIT，授權全文在 `src/modules/starrail/lib/relic-weights.LICENSE.md`）。
 
-**商標**：YouTube、Twitch、HoYoLAB、《崩壞：星穹鐵道》、Claude、OpenAI、Gemini 是各自公司的商標，本專案與這些公司沒有關係。
+**商標**：YouTube、Twitch、HoYoLAB、《崩壞：星穹鐵道》、《絕區零》、Claude、OpenAI、Gemini 是各自公司的商標，本專案與這些公司沒有關係。
 
 **非官方做法**：HoYoLAB 的資料讀取、簽到與兌換，YouTube 的字幕讀取、頻道頭像與 Shorts 判斷都不是官方 API，可能失效或違反服務條款，請只用在自己的帳號（見 [模組設定與使用](docs/modules.md)）。
 
