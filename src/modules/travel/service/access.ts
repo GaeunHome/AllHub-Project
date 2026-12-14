@@ -31,9 +31,12 @@ export async function inMemberTrip<T>(userId: string, tripId: number, work: (tx:
   });
 }
 
+/** 成員清單也照這個排 第一位就是 managerOf 回的人 */
+export const JOIN_ORDER = [asc(travelMembers.joinedAt), asc(travelMembers.userId)];
+
 /** 最早加入的人管理成員與連結 建立的人離開後自動交給下一位 */
 export async function managerOf(executor: Executor, tripId: number): Promise<string | null> {
-  const [row] = await executor.select({ userId: travelMembers.userId }).from(travelMembers).where(eq(travelMembers.tripId, tripId)).orderBy(asc(travelMembers.joinedAt), asc(travelMembers.userId)).limit(1);
+  const [row] = await executor.select({ userId: travelMembers.userId }).from(travelMembers).where(eq(travelMembers.tripId, tripId)).orderBy(...JOIN_ORDER).limit(1);
   return row?.userId ?? null;
 }
 
