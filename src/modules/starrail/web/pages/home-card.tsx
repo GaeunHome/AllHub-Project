@@ -39,7 +39,8 @@ export async function StarrailNotes() {
 export async function AccountNote({ account }: { account: StarrailAccountView }) {
   const user = await requireModule("starrail");
   const result = await cachedDailyNote(user.id, account.id);
+  // 同星穹鐵道頁 連不上這類失敗看不出 cookie 好壞 不動失效標記
   if (!result.ok && result.loginExpired) refreshLoginAfter(user.id, account.id, result);
-  else syncCookieFlagAfter(user.id, account, result.cookieInvalid);
+  else if (result.ok || result.cookieInvalid) syncCookieFlagAfter(user.id, account, result.cookieInvalid);
   return <AccountNoteRow account={account} result={result} now={new Date()} />;
 }

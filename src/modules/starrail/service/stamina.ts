@@ -38,7 +38,8 @@ export async function getDailyNote(account: StarrailAccount, changes?: AccountCh
   if (cookie === null) return { ok: false, retcode: null, message: UNDECRYPTABLE, cookieInvalid: true };
   const { result, expired } = await readWithRefresh(account, cookie, (fresh) => fetchDailyNote(fresh, account.uid, account.region), changes);
   if (expired) await markLoginExpired(account, changes);
-  else await setCookieInvalid(account, !result.ok && result.cookieInvalid, changes);
+  // 連不上這類失敗看不出 cookie 好壞 不動標記 清掉的話換新又被拒時會再寄一次通知
+  else if (result.ok || result.cookieInvalid) await setCookieInvalid(account, !result.ok, changes);
   return result;
 }
 

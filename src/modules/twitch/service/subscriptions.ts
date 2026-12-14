@@ -63,15 +63,16 @@ export async function ensureSubscriptions(streamer: TwitchStreamer, existing: Ma
     }
   }
 
-  const [updated] = await db()
-    .update(twitchStreamers)
-    .set({
-      onlineSubscriptionId: ids["stream.online"],
-      offlineSubscriptionId: ids["stream.offline"],
-      subscriptionStatus: [...new Set(statuses)].join("；"),
-    })
-    .where(eq(twitchStreamers.id, streamer.id))
-    .returning();
+  const fields = {
+    onlineSubscriptionId: ids["stream.online"],
+    offlineSubscriptionId: ids["stream.offline"],
+    subscriptionStatus: [...new Set(statuses)].join("；"),
+  };
+  // 每天的排程與同步訂閱會對每位主播跑一次 大多數都沒變 沒變就不寫
+  if (fields.onlineSubscriptionId === streamer.onlineSubscriptionId && fields.offlineSubscriptionId === streamer.offlineSubscriptionId && fields.subscriptionStatus === streamer.subscriptionStatus) {
+    return streamer;
+  }
+  const [updated] = await db().update(twitchStreamers).set(fields).where(eq(twitchStreamers.id, streamer.id)).returning();
   return updated;
 }
 

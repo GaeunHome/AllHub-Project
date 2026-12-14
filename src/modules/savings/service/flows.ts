@@ -30,33 +30,41 @@ export function countsInBalance(side: FlowSide): SQL {
 /** 一個帳戶一段時間的合計 金額都是正數 只有調整帶正負號 */
 type FlowRow = { accountId: number; period: string; income: number; expense: number; transferIn: number; transferOut: number; adjust: number };
 
+// union 的兩邊欄位要一樣 沒有的那幾項補 0
+const ZERO = sql<number>`0`.mapWith(Number);
+
 /**
- * 轉出算 account_id 轉入算 counter_account_id 兩邊各查再合起來
+ * 轉出算 account_id 轉入算 counter_account_id 兩邊用 union all 一次查完再合起來
  * period 例如月份或日期 filter 給兩邊加一樣的條件
  */
 async function flowsBy(executor: Executor, period: SQL<string> | typeof t.date, filter: (side: FlowSide) => SQL | undefined): Promise<FlowRow[]> {
-  const [outgoing, incoming] = await Promise.all([
-    executor
-      .select({ accountId: t.accountId, period, income: sumOf("income"), expense: sumOf("expense"), transferOut: sumOf("transfer"), adjust: sumOf("adjust") })
-      .from(t)
-      .where(filter(t.accountId))
-      .groupBy(t.accountId, period),
-    executor
-      .select({ accountId: t.counterAccountId, period, transferIn: sql<number>`sum(${t.amount})`.mapWith(Number) })
-      .from(t)
-      .where(and(eq(t.kind, "transfer"), filter(t.counterAccountId)))
-      .groupBy(t.counterAccountId, period),
-  ]);
+  const outgoing = executor
+    .select({ accountId: t.accountId, period, income: sumOf("income"), expense: sumOf("expense"), transferOut: sumOf("transfer"), adjust: sumOf("adjust"), transferIn: ZERO })
+    .from(t)
+    .where(filter(t.accountId))
+    .groupBy(t.accountId, period);
+  // 轉帳一定有轉入的帳戶 資料庫的 check 擋著
+  const incoming = executor
+    .select({ accountId: sql<number>`${t.counterAccountId}`.mapWith(Number), period, income: ZERO, expense: ZERO, transferOut: ZERO, adjust: ZERO, transferIn: sql<number>`sum(${t.amount})`.mapWith(Number) })
+    .from(t)
+    .where(and(eq(t.kind, "transfer"), filter(t.counterAccountId)))
+    .groupBy(t.counterAccountId, period);
+  const rows = await outgoing.unionAll(incoming);
 
   const flows = new Map<string, FlowRow>();
-  const flowOf = (accountId: number, period: string) => {
-    const key = `${accountId}|${period}`;
-    let flow = flows.get(key);
-    if (!flow) flows.set(key, (flow = { accountId, period, income: 0, expense: 0, transferIn: 0, transferOut: 0, adjust: 0 }));
-    return flow;
-  };
-  for (const row of outgoing) Object.assign(flowOf(row.accountId, row.period), { income: row.income, expense: row.expense, transferOut: row.transferOut, adjust: row.adjust });
-  for (const row of incoming) if (row.accountId !== null) flowOf(row.accountId, row.period).transferIn = row.transferIn;
+  for (const row of rows) {
+    const key = `${row.accountId}|${row.period}`;
+    const flow = flows.get(key);
+    if (!flow) {
+      flows.set(key, { ...row });
+      continue;
+    }
+    flow.income += row.income;
+    flow.expense += row.expense;
+    flow.transferIn += row.transferIn;
+    flow.transferOut += row.transferOut;
+    flow.adjust += row.adjust;
+  }
   return [...flows.values()].sort((a, b) => a.period.localeCompare(b.period) || a.accountId - b.accountId);
 }
 
@@ -142,7 +150,10 @@ export async function accountDayFlows(userId: string, since: DateKey, today: Dat
 
 /** 信用卡每天的流量 since 當天也算 帳單只要看上次結帳日之後 */
 export async function cardDailyFlows(userId: string, since: DateKey): Promise<AccountDayFlow[]> {
-  const cards = db().select({ id: savingsAccounts.id }).from(savingsAccounts).where(eq(savingsAccounts.kind, "credit"));
+  const cards = db()
+    .select({ id: savingsAccounts.id })
+    .from(savingsAccounts)
+    .where(and(eq(savingsAccounts.userId, userId), eq(savingsAccounts.kind, "credit")));
   const flows = await flowsBy(db(), t.date, (side) => and(eq(t.userId, userId), gte(t.date, since), inArray(side, cards)));
   return flows.map(({ period, ...flow }) => ({ ...flow, date: period }));
 }
