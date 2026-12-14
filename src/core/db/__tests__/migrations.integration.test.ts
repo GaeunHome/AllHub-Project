@@ -136,7 +136,10 @@ const statementsOf = (tag: string) =>
 
 // 部署時舊程式還在跑 刪表 刪欄位或改名會讓它出錯
 // 使用者同意直接收斂的照 migration 逐條列在這裡
-const ALLOWED_CONVERGENCE: Record<string, string[]> = {};
+const ALLOWED_CONVERGENCE: Record<string, string[]> = {
+  // 站長同意的 定期定額先扣款 扣款日早於成交日 交割日的檢查換成較寬的 同一個 migration 裡加回來
+  "0002_savings_regular_prepay": [`ALTER TABLE "savings_transactions" DROP CONSTRAINT "savings_transactions_settle_date";`],
+};
 
 describe("基準檔之後的 migration 都只擴充（明列的收斂例外除外）", () => {
   const pending = journal().entries.filter((entry) => entry.tag !== BASELINE);
@@ -238,5 +241,82 @@ describe("模組內資料之間的外鍵與唯一限制", { timeout: 30_000 }, (
     expect((await client.query(`select "id" from "savings_holdings" where "user_id" = $1`, [boss])).rows).toEqual([]);
     expect((await client.query(`select "id" from "savings_holdings" where "user_id" = $1 order by "id"`, [early])).rows).toEqual([{ id: theirs.etf.id }, { id: theirs.tw50.id }]);
     expect((await client.query(`select "id" from "savings_recurring" where "id" = $1`, [theirs.rule.id])).rows).toHaveLength(1);
+  });
+});
+
+// 站長的券商 定期定額在成交日的前一個營業日先扣約定的金額 多的交割日退回
+describe("0002_savings_regular_prepay：定期定額先扣款、多扣的退回，遇假日一律順延", { timeout: 30_000 }, () => {
+  const TAG = "0002_savings_regular_prepay";
+  const sqlOf = (tag: string) => readMigrationFiles({ migrationsFolder: MIGRATIONS })[journal().entries.findIndex((entry) => entry.tag === tag)].sql;
+
+  async function previousVersion() {
+    for (const tag of [BASELINE, "0001_savings_settle_date"]) for (const statement of sqlOf(tag)) await client.exec(statement);
+    const { boss } = USERS;
+    await insertUser(boss, "boss", "owner");
+    const deposit = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '台銀', 'deposit') returning "id"`, [boss]);
+    const broker = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind") values ($1, '證券', 'investment') returning "id"`, [boss]);
+    const etf = await one<{ id: number }>(`insert into "savings_holdings" ("user_id", "account_id", "symbol", "name", "shares", "cost") values ($1, $2, '006208', '富邦台50', 10, 1200) returning "id"`, [boss, broker.id]);
+    return { boss, deposit, broker, etf };
+  }
+
+  const apply = async () => {
+    await client.transaction(async (tx) => {
+      for (const statement of sqlOf(TAG)) await tx.exec(statement);
+    });
+  };
+
+  it("定期定額的規則遇假日改成順延（照原日、提前的都改），其他固定收支不動", async () => {
+    const { boss, deposit, broker, etf } = await previousVersion();
+    const rule = (name: string, fields: Record<string, unknown>) => {
+      const row: Record<string, unknown> = { user_id: boss, name, kind: "expense", account_id: deposit.id, amount: 1000, day_of_month: 12, ...fields };
+      const columns = Object.keys(row);
+      return client.query(`insert into "savings_recurring" (${columns.map((column) => `"${column}"`).join(", ")}) values (${columns.map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(row));
+    };
+    const regular = { kind: "transfer", counter_account_id: broker.id, holding_id: etf.id, mode: "confirm" };
+    await rule("照原日的定期定額", { ...regular, holiday_rule: "none" });
+    await rule("提前的定期定額", { ...regular, holiday_rule: "before" });
+    await rule("順延的定期定額", { ...regular, holiday_rule: "after" });
+    await rule("提前的薪水", { kind: "income", allocate: true, mode: "confirm", holiday_rule: "before" });
+    await rule("照原日的房租", { holiday_rule: "none" });
+
+    await apply();
+
+    const { rows } = await client.query<{ name: string; holiday_rule: string }>(`select "name", "holiday_rule" from "savings_recurring" order by "id"`);
+    expect(Object.fromEntries(rows.map((row) => [row.name, row.holiday_rule]))).toEqual({
+      照原日的定期定額: "after",
+      提前的定期定額: "after",
+      順延的定期定額: "after",
+      提前的薪水: "before",
+      照原日的房租: "none",
+    });
+  });
+
+  it("舊程式的買進（交割日不早於成交日、沒有退款）照樣寫得進去；新的買進的扣款日可以早於成交日；退款要是轉帳、沒有股數、有退款日，刪掉那筆買進時一起刪", async () => {
+    const { boss, deposit, broker, etf } = await previousVersion();
+    await apply();
+    const insertBuy = (settle: string) =>
+      one<{ id: number }>(
+        `insert into "savings_transactions" ("user_id", "kind", "account_id", "counter_account_id", "amount", "date", "settle_date", "holding_id", "shares", "cost_change") values ($1, 'transfer', $2, $3, 3000, '2026-12-14', $4, $5, 47, 2985) returning "id"`,
+        [boss, deposit.id, broker.id, settle, etf.id],
+      );
+    await insertBuy("2026-12-16");
+    const buy = await insertBuy("2026-12-11");
+    const insertRefund = (fields: { kind?: string; shares?: number | null; settle?: string | null }) =>
+      client.query(
+        `insert into "savings_transactions" ("user_id", "kind", "account_id", "counter_account_id", "amount", "date", "settle_date", "holding_id", "shares", "refund_of_id") values ($1, $2, $3, $4, 15, '2026-12-14', $5, $6, $7, $8)`,
+        [boss, fields.kind ?? "transfer", broker.id, fields.kind === "income" ? null : deposit.id, fields.settle === undefined ? "2026-12-16" : fields.settle, etf.id, fields.shares ?? null, buy.id],
+      );
+
+    await insertRefund({});
+    await expect(insertRefund({ shares: 1 })).rejects.toThrow(/savings_transactions_refund_of/);
+    await expect(insertRefund({ settle: null })).rejects.toThrow(/savings_transactions_refund_of/);
+    await expect(insertRefund({ kind: "income" })).rejects.toThrow();
+    // 一般的收支照舊不能有交割日
+    await expect(client.query(`insert into "savings_transactions" ("user_id", "kind", "account_id", "amount", "date", "settle_date") values ($1, 'expense', $2, 100, '2026-12-14', '2026-12-16')`, [boss, deposit.id])).rejects.toThrow(
+      /savings_transactions_settle_date/,
+    );
+
+    await client.query(`delete from "savings_transactions" where "id" = $1`, [buy.id]);
+    expect(await one(`select count(*)::int as n from "savings_transactions" where "refund_of_id" is not null`)).toEqual({ n: 0 });
   });
 });

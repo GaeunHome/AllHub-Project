@@ -21,6 +21,8 @@ const record = (fields: Partial<RecordItem>): RecordItem => ({
   shares: null,
   holdingSymbol: null,
   cardBillId: null,
+  refundOfId: null,
+  refunded: false,
   backToPending: false,
   categoryIcon: null,
   ...fields,

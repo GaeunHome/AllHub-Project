@@ -23,14 +23,16 @@ import { accountFilterFrom, categoryFilterFrom, type RecordItem } from "../recor
 
 /**
  * 只交給瀏覽器用得到的欄位
- * 刪掉確認來的最後一期會退回 條件跟伺服器一樣
+ * 刪掉確認來的最後一期會退回 條件跟伺服器一樣 refunded 是有多扣退款的買進
  */
-function toRecordItem(view: TransactionView, rules: ReadonlyMap<number, Pick<PendingRuleRow, "kind" | "mode" | "lastPostedMonth">>, icons: ReadonlyMap<number, string | null>): RecordItem {
-  const { id, kind, accountId, accountName, counterAccountId, counterAccountName, categoryId, categoryName, amount, date, settleDate, note, recurring, recurringName, shares, holdingSymbol, cardBillId } = view;
+type RecordLookups = { rules: ReadonlyMap<number, Pick<PendingRuleRow, "kind" | "mode" | "lastPostedMonth">>; icons: ReadonlyMap<number, string | null>; refunded: ReadonlySet<number> };
+
+function toRecordItem(view: TransactionView, { rules, icons, refunded }: RecordLookups): RecordItem {
+  const { id, kind, accountId, accountName, counterAccountId, counterAccountName, categoryId, categoryName, amount, date, settleDate, note, recurring, recurringName, shares, holdingSymbol, cardBillId, refundOfId } = view;
   const rule = view.recurringId === null ? undefined : rules.get(view.recurringId);
   const backToPending = rule !== undefined && revertsPeriod(view, rule);
   const categoryIcon = categoryId === null ? null : (icons.get(categoryId) ?? null);
-  return { id, kind, accountId, accountName, counterAccountId, counterAccountName, categoryId, categoryName, amount, date, settleDate, note, recurring, recurringName, shares, holdingSymbol, cardBillId, backToPending, categoryIcon };
+  return { id, kind, accountId, accountName, counterAccountId, counterAccountName, categoryId, categoryName, amount, date, settleDate, note, recurring, recurringName, shares, holdingSymbol, cardBillId, refundOfId, backToPending, categoryIcon, refunded: refunded.has(id) };
 }
 
 /**
@@ -78,12 +80,16 @@ export async function RecordsSection({ searchParams }: { searchParams: SearchPar
   }
 
   const today = taipeiToday(now);
-  const ruleById = new Map(rules.map((rule) => [rule.id, rule]));
-  const iconById = new Map(categories.map((category) => [category.id, category.icon]));
+  // 退款的日期跟著買進的成交日 一定在同一個月的清單裡
+  const lookups: RecordLookups = {
+    rules: new Map(rules.map((rule) => [rule.id, rule])),
+    icons: new Map(categories.map((category) => [category.id, category.icon])),
+    refunded: new Set(transactions.flatMap((view) => (view.refundOfId === null ? [] : [view.refundOfId]))),
+  };
   const withHoldings = accountsWithHoldings(holdings);
   return (
     <RecordList
-      records={transactions.map((view) => toRecordItem(view, ruleById, iconById))}
+      records={transactions.map((view) => toRecordItem(view, lookups))}
       accounts={accounts.map((account) => ({ id: account.id, name: account.name, kind: account.kind, active: account.active, ...formExtras(account), withHoldings: withHoldings.has(account.id) }))}
       categories={categoryOptions(categories)}
       today={today}
