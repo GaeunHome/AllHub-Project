@@ -18,7 +18,7 @@ const { notify } = mocksOf(await import("@/core/notify"), "notify");
 const { linkAccount } = await import("../link");
 const { loginAccount } = await import("../login");
 const { readWithRefresh, refreshOwnCookie } = await import("../refresh");
-const { indexFor } = await import("../page-reads");
+const { noteFor } = await import("../page-reads");
 
 const getDb = setupTestDb();
 let me: string;
@@ -148,15 +148,16 @@ describe("loginAccount：用 HoYoverse 帳號密碼連結絕區零", () => {
 });
 
 describe("頁面讀到登入過期：在回應後換新（refreshOwnCookie）", () => {
-  it("有 stoken 時讀取的結果標著可以自動換新、請你重新整理，不標失效；沒有 stoken 的照原本的訊息並帶著 cookie 失效", async () => {
+  // cookie 失效標記看即時便箋 照星穹鐵道
+  it("即時便箋：有 stoken 時讀取的結果標著可以自動換新、請你重新整理，不標失效；沒有 stoken 的照原本的訊息並帶著 cookie 失效", async () => {
     await linkAccount(me, LOGGED_IN);
     const { id } = await accountRow();
-    hoyolab.fetchIndex.mockResolvedValue(EXPIRED);
+    hoyolab.fetchNote.mockResolvedValue(EXPIRED);
 
-    expect(await indexFor(me, id)).toMatchObject({ ok: false, loginExpired: true, cookieInvalid: false, message: expect.stringContaining("重新整理") });
+    expect(await noteFor(me, id)).toMatchObject({ ok: false, loginExpired: true, cookieInvalid: false, message: expect.stringContaining("重新整理") });
 
     await linkAccount(me, COOKIE);
-    expect(await indexFor(me, id)).toMatchObject({ ok: false, loginExpired: false, cookieInvalid: true, message: "cookie 已失效" });
+    expect(await noteFor(me, id)).toMatchObject({ ok: false, loginExpired: false, cookieInvalid: true, message: "cookie 已失效" });
   });
 
   it("換新成功：同一個 HoYoLAB 帳號的每個角色都換成新的 cookie、清掉失效標記、讓帳號的快取失效；一分鐘內好幾次只換一次", async () => {

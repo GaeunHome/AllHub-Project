@@ -1,0 +1,282 @@
+/* 絕區零頁的元件 由 globals.css 在 @layer components 裡引入 */
+/* 參考 HoYoLAB 的絕區零戰績與社群的工具 程式與樣式都是自己寫的 */
+
+/* 面板 比整頁的底亮一點 */
+.zzz-panel {
+  @apply flex flex-col gap-4 rounded-xl p-5 sm:p-6;
+  background-color: var(--zzz-panel);
+  border: 1px solid var(--line);
+}
+
+/* 區段標題 左邊一小塊斜的黃黑警示條紋 */
+.zzz-title {
+  @apply flex min-h-7 items-center gap-2.5 text-lg font-extrabold tracking-wide text-ink;
+}
+.zzz-title::before {
+  content: "";
+  @apply h-3.5 w-6 shrink-0;
+  background-image: repeating-linear-gradient(-45deg, var(--zzz-yellow) 0 4px, #111 4px 8px);
+  transform: skewX(-20deg);
+}
+
+/* 帳號名牌 */
+.zzz-profile {
+  @apply flex flex-wrap items-center gap-5;
+}
+.zzz-avatar-ring {
+  @apply shrink-0 rounded-full p-1;
+  background: conic-gradient(from 210deg, var(--zzz-yellow), #3a3d37 40%, var(--zzz-yellow));
+}
+.zzz-lv {
+  @apply inline-flex h-[22px] items-center rounded-full px-2.5 text-xs font-extrabold tabular-nums;
+  background-color: var(--zzz-yellow);
+  color: var(--zzz-on-yellow);
+}
+.zzz-uid {
+  @apply inline-flex h-[22px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold tabular-nums text-ink-soft;
+  border: 1px solid var(--line-strong);
+}
+
+/* 黃色的統計列 中間用斜的黑線隔開 手機上三欄兩列 */
+.zzz-stats {
+  @apply grid grid-cols-3 overflow-hidden rounded-lg;
+  background-color: var(--zzz-yellow);
+  color: var(--zzz-on-yellow);
+}
+.zzz-stat {
+  @apply relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-3 py-3 text-center;
+}
+.zzz-stat-value {
+  @apply text-2xl leading-none font-black tabular-nums sm:text-3xl;
+}
+/* 數字在上 標籤在下 標籤寫在前面 dt 才會在 dd 前面 */
+.zzz-stat-label {
+  @apply order-last text-xs font-bold;
+}
+@media (min-width: 48rem) {
+  .zzz-stats {
+    @apply flex;
+  }
+  .zzz-stat {
+    @apply flex-1;
+  }
+  .zzz-stat + .zzz-stat::before {
+    content: "";
+    @apply absolute inset-y-2 left-0 w-[3px];
+    background-color: var(--zzz-on-yellow);
+    transform: skewX(-18deg);
+  }
+}
+
+/* 兩欄 左邊便箋 右邊簽到與兌換碼 */
+.zzz-columns {
+  @apply grid items-start gap-8 lg:grid-cols-2;
+}
+
+/* 電量 電池形狀的長條 數字最大 */
+.zzz-battery {
+  @apply flex flex-col gap-3;
+}
+.zzz-big {
+  @apply text-5xl leading-none font-black tabular-nums;
+  color: var(--zzz-yellow);
+}
+.zzz-big-max {
+  @apply text-xl font-bold text-ink-soft;
+}
+.zzz-battery-bar {
+  @apply relative h-7 rounded-md p-[3px];
+  /* 右邊留給電池的凸點 */
+  width: calc(100% - 0.625rem);
+  border: 2px solid var(--line-strong);
+}
+.zzz-battery-bar::after {
+  content: "";
+  @apply absolute top-1/2 -right-2.5 h-3 w-1.5 -translate-y-1/2 rounded-r-sm;
+  background-color: var(--line-strong);
+}
+.zzz-battery-fill {
+  @apply h-full rounded-sm;
+  background-image: linear-gradient(90deg, #c9b000, var(--zzz-yellow));
+}
+
+/* 便箋的清單 左邊項目 右邊狀態 */
+.zzz-checklist {
+  @apply flex flex-col;
+}
+.zzz-check {
+  @apply flex min-h-11 items-center justify-between gap-3 py-2;
+}
+.zzz-check + .zzz-check {
+  border-top: 1px solid var(--line);
+}
+.zzz-check-state {
+  @apply flex items-center gap-1.5 text-right font-semibold tabular-nums;
+}
+.zzz-check-state[data-state="done"] {
+  color: var(--zzz-done);
+}
+.zzz-check-state[data-state="pending"] {
+  color: var(--zzz-pending);
+}
+
+/* 簽到獎勵 一天一格 領過的變淡打勾 今天的框起來 */
+.zzz-rewards {
+  @apply grid gap-2;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+}
+.zzz-reward {
+  @apply relative flex flex-col items-center gap-1 rounded-lg px-1 pt-1.5 pb-1 text-center;
+  background-color: var(--zzz-panel-raised);
+  border: 1px solid var(--line);
+}
+.zzz-reward[data-claimed] > .zzz-reward-art {
+  opacity: 0.4;
+}
+.zzz-reward[data-today] {
+  border-color: var(--zzz-yellow);
+  box-shadow: 0 0 0 1px var(--zzz-yellow);
+}
+.zzz-reward-art {
+  @apply relative grid size-10 place-items-center;
+}
+.zzz-reward-check {
+  @apply absolute -top-1 -right-1 grid size-5 place-items-center rounded-full;
+  background-color: var(--zzz-done);
+  color: var(--zzz-on-yellow);
+}
+.zzz-reward-count {
+  @apply text-xs font-bold tabular-nums text-ink;
+}
+
+/* 代理人 一格 4 比 5 左邊與下緣是等級色的 L 形框 */
+.zzz-agents {
+  @apply grid gap-3;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+}
+.zzz-agent {
+  --zzz-rank: var(--line-strong);
+  @apply flex flex-col gap-1.5 rounded-md;
+}
+.zzz-agent[data-rank="S"] {
+  --zzz-rank: var(--zzz-rank-s);
+}
+.zzz-agent[data-rank="A"] {
+  --zzz-rank: var(--zzz-rank-a);
+}
+.zzz-agent[data-rank="B"] {
+  --zzz-rank: var(--zzz-rank-b);
+}
+.zzz-agent-art {
+  @apply relative aspect-[4/5] overflow-hidden rounded-md;
+  background-color: var(--zzz-tile);
+  border-left: 3px solid var(--zzz-rank);
+  border-bottom: 3px solid var(--zzz-rank);
+}
+.zzz-agent:hover .zzz-agent-art {
+  outline: 2px solid var(--zzz-yellow);
+}
+.zzz-agent-rank {
+  @apply absolute top-1 left-1.5 text-xl leading-none font-black italic;
+  color: var(--zzz-rank);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+.zzz-agent-element {
+  @apply absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black text-[0.625rem] font-bold text-white;
+}
+.zzz-agent-band {
+  @apply absolute inset-x-0 bottom-0 flex items-center justify-between px-1.5 py-0.5 text-xs font-bold text-white tabular-nums;
+  background-color: rgb(0 0 0 / 0.72);
+}
+.zzz-agent-name {
+  @apply truncate text-center text-sm font-semibold text-ink;
+}
+
+/* 篩選的按鈕 選到的是黃底 */
+.zzz-filter {
+  @apply inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-ink-soft;
+  border: 1px solid var(--line);
+}
+.zzz-filter[aria-pressed="true"] {
+  background-color: var(--zzz-yellow);
+  border-color: var(--zzz-yellow);
+  color: var(--zzz-on-yellow);
+}
+
+/* 代理人詳情 寬螢幕左右兩欄 */
+.zzz-detail {
+  @apply grid items-start gap-6 lg:grid-cols-2;
+}
+.zzz-portrait {
+  @apply relative aspect-[4/5] overflow-hidden rounded-xl sm:aspect-[5/4] lg:aspect-[4/5];
+  background-color: var(--zzz-painting, var(--zzz-tile));
+}
+.zzz-portrait-name {
+  @apply pointer-events-none absolute -left-2 bottom-2 text-7xl leading-none font-black whitespace-nowrap select-none sm:text-8xl;
+  color: rgb(255 255 255 / 0.12);
+}
+.zzz-ranks {
+  @apply flex items-center gap-1;
+}
+.zzz-rank-dot {
+  @apply size-2.5 rounded-full;
+  border: 1.5px solid var(--zzz-yellow);
+}
+.zzz-rank-dot[data-on] {
+  background-color: var(--zzz-yellow);
+}
+.zzz-skills {
+  @apply grid grid-cols-2 gap-2 sm:grid-cols-3;
+}
+.zzz-skill {
+  @apply flex items-center justify-between gap-2 rounded-md px-3 py-2;
+  background-color: var(--zzz-panel-raised);
+}
+.zzz-pill {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold;
+  background-color: var(--zzz-yellow-soft);
+  color: var(--zzz-yellow-ink);
+}
+.zzz-stat-table {
+  @apply flex flex-col;
+}
+.zzz-stat-row {
+  @apply flex min-h-10 items-center justify-between gap-3 py-1.5;
+}
+.zzz-stat-row + .zzz-stat-row {
+  border-top: 1px solid var(--line);
+}
+.zzz-discs {
+  @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-3;
+}
+.zzz-disc {
+  @apply flex flex-col gap-2 rounded-lg p-3;
+  background-color: var(--zzz-panel-raised);
+  border: 1px solid var(--line);
+}
+.zzz-disc-slot {
+  @apply text-lg leading-none font-black tabular-nums;
+  color: var(--zzz-yellow);
+}
+.zzz-disc-main {
+  @apply flex items-center justify-between gap-2 rounded px-2 py-1 font-semibold;
+  background-color: var(--zzz-yellow-soft);
+  color: var(--zzz-yellow-ink);
+}
+.zzz-disc-sub {
+  @apply flex items-center justify-between gap-2 px-2 text-sm text-ink-soft;
+}
+.zzz-disc-sub[data-valid] {
+  @apply font-semibold text-ink;
+}
+.zzz-disc-hits {
+  @apply text-xs font-bold;
+  color: var(--zzz-yellow);
+}
+
+/* 觸控裝置上小按鈕放大到 44px */
+@media (pointer: coarse) {
+  .zzz-filter {
+    @apply min-h-11;
+  }
+}

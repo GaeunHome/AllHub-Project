@@ -1,5 +1,6 @@
 import { vi } from "vitest";
-import type { GameRole, ZzzIndex } from "../lib/responses";
+import type { AgentSummary } from "../lib/agents";
+import type { GameRole, ZzzIndex, ZzzNote } from "../lib/responses";
 import type { ZzzAccount } from "../data/schema";
 
 // 絕區零的測試共用的假資料 只有測試可以 import
@@ -27,8 +28,39 @@ export const zzzIndex = (overrides: Partial<ZzzIndex> = {}): ZzzIndex => ({
   ...overrides,
 });
 
+/**
+ * 即時便箋 電量 182/240 到不了預設門檻 220
+ * 刮刮樂還沒做 錄影帶店正在營業
+ */
+export const zzzNote = (overrides: Partial<ZzzNote> = {}): ZzzNote => ({
+  battery: 182,
+  batteryMax: 240,
+  batteryRecoverSeconds: 20_880,
+  engagement: 300,
+  engagementMax: 400,
+  scratchCard: "pending",
+  videoStore: "open",
+  bounty: { done: 2, total: 4, refreshSeconds: 172_800 },
+  weekly: { points: 800, max: 1300, refreshSeconds: 259_200 },
+  survey: { points: 3000, max: 8000 },
+  missing: [],
+  ...overrides,
+});
+
+export const agent = (overrides: Partial<AgentSummary> = {}): AgentSummary => ({
+  id: 1191,
+  name: "艾蓮",
+  level: 60,
+  rank: 1,
+  rarity: "S",
+  element: { name: "冰", icon: "/icons/zzz/element/ice.svg" },
+  profession: { name: "強攻", icon: "/icons/zzz/specialty/attack.png" },
+  image: "https://cdn/zzz/1191.png",
+  ...overrides,
+});
+
 /** 頁面拿到的帳號 欄位跟 service 的 ZzzAccountView 一樣 不含 cookie */
-type AccountView = Pick<ZzzAccount, "id" | "uid" | "nickname" | "region" | "level" | "cookieInvalid">;
+type AccountView = Pick<ZzzAccount, "id" | "uid" | "nickname" | "region" | "level" | "cookieInvalid" | "batteryAlertThreshold" | "autoRedeem"> & { canAutoRedeem: boolean };
 
 export const accountView = (overrides: Partial<AccountView> = {}): AccountView => ({
   id: 3,
@@ -37,6 +69,9 @@ export const accountView = (overrides: Partial<AccountView> = {}): AccountView =
   region: "prod_gf_sg",
   level: 50,
   cookieInvalid: false,
+  batteryAlertThreshold: null,
+  autoRedeem: false,
+  canAutoRedeem: false,
   ...overrides,
 });
 
@@ -47,6 +82,13 @@ export const accountView = (overrides: Partial<AccountView> = {}): AccountView =
 export const hoyolab = {
   fetchGameRoles: vi.fn(),
   fetchIndex: vi.fn(),
+  fetchNote: vi.fn(),
+  fetchAgents: vi.fn(),
+  fetchAgentDetail: vi.fn(),
+  fetchCheckinInfo: vi.fn(),
+  fetchCheckinHome: vi.fn(),
+  signIn: vi.fn(),
+  redeemCode: vi.fn(),
   appLogin: vi.fn(),
   verifyEmailCode: vi.fn(),
   tokensFromStoken: vi.fn(),

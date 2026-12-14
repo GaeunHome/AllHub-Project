@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from "vitest";
+import { fakeFetch } from "@/dev/fake-fetch";
+
+const { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchNote, redeemCode, signIn } = await import("../hoyolab");
+
+const COOKIE = "ltoken_v2=v2_top_secret; ltuid_v2=42; ltmid_v2=m; stoken=v2_stoken";
+const ok = (data: unknown) => Response.json({ retcode: 0, message: "OK", data });
+const endpoint = (url: string) => `${new URL(url).origin}${new URL(url).pathname}`;
+const headersOf = (call: { init: RequestInit }) => call.init.headers as Record<string, string>;
+const record = "https://sg-act-public-api.hoyolab.com/event/game_record_zzz/api/zzz";
+
+describe("戰績類（game_record_zzz）：帶 server、role_id 與 DS，cookie 拿掉 stoken", () => {
+  it.each([
+    ["即時便箋", () => fetchNote(COOKIE, "1700000001", "prod_gf_sg"), `${record}/note`, { server: "prod_gf_sg", role_id: "1700000001" }],
+    ["代理人清單", () => fetchAgents(COOKIE, "1700000001", "prod_gf_sg"), `${record}/avatar/basic`, { server: "prod_gf_sg", role_id: "1700000001" }],
+  ])("%s", async (_name, run, url, query) => {
+    const hoyolab = fakeFetch(() => ok({}));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await run();
+
+    expect(endpoint(hoyolab.urls[0])).toBe(url);
+    expect(Object.fromEntries(new URL(hoyolab.urls[0]).searchParams)).toEqual(query);
+    expect(headersOf(hoyolab.calls[0]).ds).toMatch(/^\d+,[a-z0-9]{6},[0-9a-f]{32}$/);
+    expect(headersOf(hoyolab.calls[0]).Cookie).not.toContain("stoken");
+  });
+
+  it("代理人詳情：一次只問一個代理人（id_list[]），照 genshin.py 帶 need_wiki", async () => {
+    const hoyolab = fakeFetch(() => ok({ avatar_list: [] }));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await fetchAgentDetail(COOKIE, "1700000001", "prod_gf_sg", 1191);
+
+    const url = new URL(hoyolab.urls[0]);
+    expect(endpoint(hoyolab.urls[0])).toBe(`${record}/avatar/info`);
+    expect(url.searchParams.getAll("id_list[]")).toEqual(["1191"]);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ need_wiki: "true", server: "prod_gf_sg", role_id: "1700000001" });
+  });
+});
+
+describe("每日簽到（luna/zzz/os）：act_id e202406031448091，標頭 x-rpc-signgame: zzz", () => {
+  it("info 與 home 是 GET、sign 是 POST JSON", async () => {
+    const hoyolab = fakeFetch(() => ok({ total_sign_day: 1, is_sign: false, awards: [], month: 12 }));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await fetchCheckinInfo(COOKIE);
+    await fetchCheckinHome(COOKIE);
+    await signIn(COOKIE);
+
+    expect(hoyolab.urls.map(endpoint)).toEqual([
+      "https://sg-public-api.hoyolab.com/event/luna/zzz/os/info",
+      "https://sg-public-api.hoyolab.com/event/luna/zzz/os/home",
+      "https://sg-public-api.hoyolab.com/event/luna/zzz/os/sign",
+    ]);
+    for (const url of hoyolab.urls.slice(0, 2)) expect(new URL(url).searchParams.get("act_id")).toBe("e202406031448091");
+    expect(hoyolab.calls.map((call) => headersOf(call)["x-rpc-signgame"])).toEqual(["zzz", "zzz", "zzz"]);
+    expect(hoyolab.calls[2].init.method).toBe("POST");
+    expect(hoyolab.calls[2].body).toEqual({ act_id: "e202406031448091", lang: "zh-tw" });
+  });
+});
+
+describe("兌換碼（webExchangeCdkeyRisk）", () => {
+  it("POST 到絕區零的兌換介面，game_biz 是 nap_global，Origin 是官方兌換頁；沒貼 account_id_v2 用 ltuid_v2 補上", async () => {
+    const hoyolab = fakeFetch(() => Response.json({ retcode: 0, message: "OK", data: {} }));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    expect(await redeemCode(COOKIE, "1700000001", "prod_gf_sg", "ZZZGIFT")).toMatchObject({ ok: true });
+
+    const [call] = hoyolab.calls;
+    expect(call.url).toBe("https://public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk");
+    expect(call.init.method).toBe("POST");
+    expect(call.body).toMatchObject({ cdkey: "ZZZGIFT", game_biz: "nap_global", region: "prod_gf_sg", uid: "1700000001", lang: "zh-tw" });
+    expect(headersOf(call)).toMatchObject({ Origin: "https://zenless.hoyoverse.com" });
+    expect(headersOf(call).Cookie).toContain("account_id_v2=42");
+    expect(headersOf(call).Cookie).not.toContain("stoken");
+  });
+});

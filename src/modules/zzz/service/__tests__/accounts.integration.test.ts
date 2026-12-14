@@ -127,7 +127,8 @@ describe("每個人的帳號各自一份：別人的帳號 id 當作不存在", 
 
     expect(await accounts.listAccountViews(other)).toEqual([]);
     const [view] = await accounts.listAccountViews(me);
-    expect(view).toEqual({ id: mine.id, uid: "1700000001", nickname: "繩匠", region: "prod_gf_sg", level: 50, cookieInvalid: false });
+    expect(view).toEqual({ id: mine.id, uid: "1700000001", nickname: "繩匠", region: "prod_gf_sg", level: 50, cookieInvalid: false, batteryAlertThreshold: null, autoRedeem: false, canAutoRedeem: false });
+    expect(JSON.stringify(view)).not.toContain(mine.cookieEncrypted);
   });
 
   it("用別人的帳號 id 移除、同步 cookie 狀態、讀 cookie_都沒有效果", async () => {

@@ -1,8 +1,13 @@
 import "server-only";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, getTableColumns, ne } from "drizzle-orm";
 import { expireTags } from "@/core/cache";
 import { decryptSecret } from "@/core/crypto";
 import { db } from "@/core/db";
+import { coreUsers } from "@/core/db/schema";
+import { activeOwnerOf } from "@/core/db/users";
+import { logError } from "@/core/errors";
+import { withAccountIds } from "../lib/cookie";
+import { redeemCookieProblem } from "../lib/redeem";
 import { zzzAccounts, type ZzzAccount } from "../data/schema";
 import { zzzTags } from "./cache-tags";
 
@@ -33,6 +38,16 @@ export async function trackingAccountChanges<T>(work: (changes: AccountChanges) 
   }
 }
 
+/** 換了 ENCRYPTION_KEY 這類解密失敗時回 null 並標記失效 頁面仍能移除或重新連結 */
+export async function cookieOf(account: ZzzAccount, changes?: AccountChanges): Promise<string | null> {
+  try {
+    return decryptSecret(account.cookieEncrypted);
+  } catch {
+    await setCookieInvalid(account, true, changes);
+    return null;
+  }
+}
+
 /**
  * cookie 失效標記只從這裡寫 比對資料庫的值而不是記憶體裡的帳號
  * 擁有者也寫在同一個條件裡 回傳有沒有改
@@ -45,6 +60,38 @@ export async function setCookieInvalid(account: Pick<ZzzAccount, "id" | "userId"
     .returning({ id: zzzAccounts.id });
   if (updated.length > 0 && changes) changes.changed = true;
   return updated.length > 0;
+}
+
+/** 擁有者被停用或被關掉絕區零時凍結 排程不用他的 cookie 簽到 查便箋或兌換 */
+export async function listAccounts(): Promise<ZzzAccount[]> {
+  return db().select(getTableColumns(zzzAccounts)).from(zzzAccounts).innerJoin(coreUsers, activeOwnerOf(zzzAccounts.userId, "zzz")).orderBy(zzzAccounts.id);
+}
+
+/** 非官方介面 不同的 HoYoLAB 帳號同時處理幾個就好 不要一次送太多 */
+export const HOYOLAB_CONCURRENCY = 3;
+
+/** 排程只在這段時間內開始新的帳號 做完還在 Vercel 的 300 秒內 照星穹鐵道 */
+export const CRON_BUDGET_MS = 180_000;
+
+/**
+ * ltuid 是貼上的 cookie 自填的值 沒有向 HoYoLAB 確認過
+ * 排程的分組與去重一律加上擁有者 別人填了同一個值也不會讓我的帳號被略過
+ */
+export const hoyolabAccountKey = (account: Pick<ZzzAccount, "userId" | "ltuid">) => `${account.userId}:${account.ltuid}`;
+
+/** 同一個人同一個 HoYoLAB 帳號的角色排在同一組 保持原本的順序 */
+export function byHoyolabAccount(accounts: ZzzAccount[]): ZzzAccount[][] {
+  return [...Map.groupBy(accounts, hoyolabAccountKey).values()];
+}
+
+/** 單一帳號出錯不能中斷整批排程 錯誤細節只進 log */
+export async function isolate<T extends object>(account: ZzzAccount, work: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+  try {
+    return await work();
+  } catch (error) {
+    logError("zzz", "處理帳號時發生錯誤", error, account.uid);
+    return { ok: false, error: "發生錯誤（詳見伺服器 log）" };
+  }
 }
 
 /**
@@ -64,11 +111,14 @@ export async function pageAccount(
   }
 }
 
-/** 不含 cookie 連密文也不回傳 才能放進快取 */
-export type ZzzAccountView = Pick<ZzzAccount, "id" | "uid" | "nickname" | "region" | "level" | "cookieInvalid">;
+/**
+ * 不含 cookie 連密文也不回傳 才能放進快取
+ * canAutoRedeem 是 cookie 有沒有兌換要用的鍵
+ */
+export type ZzzAccountView = Pick<ZzzAccount, "id" | "uid" | "nickname" | "region" | "level" | "cookieInvalid" | "batteryAlertThreshold" | "autoRedeem"> & { canAutoRedeem: boolean };
 
 export async function listAccountViews(userId: string): Promise<ZzzAccountView[]> {
-  return db()
+  const rows = await db()
     .select({
       id: zzzAccounts.id,
       uid: zzzAccounts.uid,
@@ -76,10 +126,46 @@ export async function listAccountViews(userId: string): Promise<ZzzAccountView[]
       region: zzzAccounts.region,
       level: zzzAccounts.level,
       cookieInvalid: zzzAccounts.cookieInvalid,
+      batteryAlertThreshold: zzzAccounts.batteryAlertThreshold,
+      autoRedeem: zzzAccounts.autoRedeem,
+      cookieEncrypted: zzzAccounts.cookieEncrypted,
     })
     .from(zzzAccounts)
     .where(eq(zzzAccounts.userId, userId))
     .orderBy(zzzAccounts.id);
+  return rows.map(({ cookieEncrypted, ...view }) => ({ ...view, canAutoRedeem: redeemKeysProblem(cookieEncrypted) === null }));
+}
+
+/** 兌換要 cookie_token_v2 與帳號 id 送出時會用 lt 開頭的值補上 account_ 開頭的鍵 */
+function redeemKeysProblem(cookieEncrypted: string): string | null {
+  try {
+    return redeemCookieProblem(withAccountIds(decryptSecret(cookieEncrypted)));
+  } catch {
+    return UNDECRYPTABLE;
+  }
+}
+
+/**
+ * 打開前先確認 cookie 有兌換要用的鍵 沒有的話說明要補哪些
+ * 關掉不用檢查 試過的兌換碼留著 再打開時不會重送
+ */
+export async function setAutoRedeem(userId: string, id: number, enabled: boolean): Promise<Outcome> {
+  const [account] = await db().select({ cookieEncrypted: zzzAccounts.cookieEncrypted }).from(zzzAccounts).where(ownAccount(userId, id));
+  if (!account) return { ok: false, error: ACCOUNT_NOT_FOUND };
+  const problem = enabled ? redeemKeysProblem(account.cookieEncrypted) : null;
+  if (problem) return { ok: false, error: problem };
+  await db().update(zzzAccounts).set({ autoRedeem: enabled, updatedAt: new Date() }).where(ownAccount(userId, id));
+  return { ok: true };
+}
+
+/** 改門檻時重設這一輪的提醒狀態 回傳有沒有找到自己的這個帳號 */
+export async function setBatteryThreshold(userId: string, id: number, threshold: number | null): Promise<boolean> {
+  const updated = await db()
+    .update(zzzAccounts)
+    .set({ batteryAlertThreshold: threshold, lastBatteryAlertAt: null, updatedAt: new Date() })
+    .where(ownAccount(userId, id))
+    .returning({ id: zzzAccounts.id });
+  return updated.length > 0;
 }
 
 export async function removeAccount(userId: string, id: number): Promise<void> {

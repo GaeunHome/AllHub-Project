@@ -28,7 +28,9 @@ AllHub 是個人製作、非商業的整合網站，把平常會用到的小工�
   - 查看：即時便箋、活動日曆、角色與遺器、開拓月曆、終局戰績與躍遷紀錄。
   - 自動：每日簽到、兌換社群整理的新兌換碼。
   - 提醒：開拓力快滿，以及每日、每週與終局挑戰。
-- **絕區零**（非官方介面）：連結自己的 HoYoLAB 帳號（跟星穹鐵道分開，可以是不同的帳號），看遊戲頭像與戰績。
+- **絕區零**（非官方介面）：連結自己的 HoYoLAB 帳號（跟星穹鐵道分開，可以是不同的帳號）。
+  - 查看：電量與即時便箋、戰績、代理人（技能、音擎與驅動光碟）。
+  - 自動：每日簽到、兌換社群整理的新兌換碼；電量快滿時提醒。
 - **理財**：管理帳戶、收支、信用卡帳單、持股與每月固定收支，總覽看得到每月收支與資產走勢，第一次用有「開始設定」清單帶著做。
   - 總覽有總資產、要先處理的事與「這個月要做的事」，常用動作直接放在帳戶和持股上。
   - 固定收支可以設間隔、遇假日提前或延後，到期自動記一筆；薪水與定期定額到期按一下確認，薪水入帳後照設定分配到各帳戶，訂閱看得到平均每月多少錢。
@@ -141,6 +143,7 @@ npm run dev             # 開 http://localhost:3000，用剛建立的帳號登�
 
 - 《崩壞：星穹鐵道》的標誌（`public/images/starrail-logo.png`）：只用來標示串接的服務，商標也屬於 HoYoverse。
 - 元素、命途、屬性圖示（`public/icons/starrail/`）：來自社群整理的 [StarRailRes](https://github.com/Mar-7th/StarRailRes)（從遊戲解出的素材），只用在本專案的非商業用途。
+- 絕區零的屬性、職業與數值圖示（`public/icons/zzz/`）：來自 [Zenless Optimizer](https://github.com/frzyc/genshin-optimizer)（MIT），著作權屬於 HoYoverse，只用在本專案的非商業用途。
 
 **字型**：[Geist](https://vercel.com/font)、Geist Mono 與 [Rajdhani](https://fonts.google.com/specimen/Rajdhani)（星穹鐵道頁的數字），都是 SIL Open Font License 1.1。
 

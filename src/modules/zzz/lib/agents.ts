@@ -1,0 +1,197 @@
+// 代理人的清單與詳情 欄位依 genshin.py 的 ZZZPartialAgent 與 ZZZFullAgent 還沒用真實帳號驗證
+// 讀不到的欄位給 null 認不得的屬性與職業只記編號
+
+import { asArray, asRecord, createMissing, numberOf, text } from "@/core/json";
+import { elementOf, knownElement, professionOf, type GameTag } from "./game-icons";
+import { image } from "./image";
+
+export type Rarity = "S" | "A" | "B";
+
+export type AgentSummary = {
+  id: number;
+  name: string | null;
+  level: number | null;
+  /** 意象 0 到 6 */
+  rank: number | null;
+  rarity: Rarity | null;
+  element: GameTag;
+  profession: GameTag;
+  /** 方形頭像 role_square_url */
+  image: string | null;
+};
+
+const rarityOf = (value: unknown): Rarity | null => {
+  const rarity = text(value);
+  return rarity === "S" || rarity === "A" || rarity === "B" ? rarity : null;
+};
+
+function summaryOf(record: Record<string, unknown>, id: number, unknown: Set<string>): AgentSummary {
+  const elementType = numberOf(record.element_type);
+  const subElement = numberOf(record.sub_element_type);
+  const profession = numberOf(record.avatar_profession);
+  if (!knownElement(elementType, subElement)) unknown.add(subElement ? `sub_element_type ${subElement}` : `element_type ${elementType}`);
+  if (profession !== null && professionOf(profession).name === null) unknown.add(`avatar_profession ${profession}`);
+  return {
+    id,
+    name: text(record.name_mi18n) ?? text(record.full_name_mi18n),
+    level: numberOf(record.level),
+    rank: numberOf(record.rank),
+    rarity: rarityOf(record.rarity),
+    element: elementOf(elementType, subElement),
+    profession: professionOf(profession),
+    image: image(record.role_square_url),
+  };
+}
+
+/** unknown 是認不得的編號 只給 log 用 */
+export type AgentList = { agents: AgentSummary[]; unknown: string[]; missing: string[] };
+
+export function parseAgents(data: unknown): AgentList {
+  const missing = createMissing();
+  const unknown = new Set<string>();
+  const agents = missing.list(asRecord(data), "avatar_list", "avatar_list").flatMap((item) => {
+    const record = asRecord(item);
+    const id = numberOf(record?.id);
+    return record && id !== null ? [summaryOf(record, id, unknown)] : [];
+  });
+  return { agents, unknown: [...unknown].sort(), missing: missing.sorted() };
+}
+
+const RARITY_ORDER: Record<string, number> = { S: 0, A: 1, B: 2 };
+
+/** 使用者要的 等級高的在前 同等級 S 在 A 前 */
+export function sortAgents(agents: AgentSummary[]): AgentSummary[] {
+  return [...agents].sort((a, b) => (b.level ?? -1) - (a.level ?? -1) || (RARITY_ORDER[a.rarity ?? ""] ?? 9) - (RARITY_ORDER[b.rarity ?? ""] ?? 9) || a.id - b.id);
+}
+
+export type AgentFilter = { rarity?: Rarity; element?: string; profession?: string };
+
+export function filterAgents(agents: AgentSummary[], filter: AgentFilter): AgentSummary[] {
+  return agents.filter(
+    (agent) =>
+      (!filter.rarity || agent.rarity === filter.rarity) && (!filter.element || agent.element.name === filter.element) && (!filter.profession || agent.profession.name === filter.profession),
+  );
+}
+
+export type Stat = { name: string; value: string };
+export type DiscSub = Stat & { upgrades: number; valid: boolean };
+export type Disc = { slot: number; name: string | null; setName: string | null; icon: string | null; level: number | null; rarity: Rarity | null; main: Stat | null; subs: DiscSub[] };
+export type DiscSet = { name: string; count: number; two: string | null; four: string | null };
+export type Weapon = { name: string | null; icon: string | null; level: number | null; refine: number | null; rarity: Rarity | null; main: Stat | null; sub: Stat | null; effectTitle: string | null; effect: string | null };
+export type Skill = { type: number; label: string; level: number | null };
+
+export type AgentDetail = AgentSummary & {
+  portrait: string | null;
+  /** 立繪的底色 只收色碼 */
+  paintingColor: string | null;
+  stats: Stat[];
+  skills: Skill[];
+  weapon: Weapon | null;
+  discs: Disc[];
+  sets: DiscSet[];
+  /** 驅動光碟的評分 有的版本才有 */
+  rating: string | null;
+};
+
+/** genshin.py 的 ZZZSkillType 畫面照遊戲裡的順序 */
+const SKILLS: [number, string][] = [
+  [0, "普通攻擊"],
+  [2, "閃避"],
+  [6, "支援技"],
+  [1, "特殊技"],
+  [3, "連攜技"],
+  [5, "核心技"],
+];
+
+/** 說明文字的顏色標籤只是遊戲裡的樣式 拿掉 */
+const plain = (value: unknown): string | null => {
+  const content = text(value);
+  return content === null ? null : content.replace(/<\/?[a-z]+(?:=[^>]*)?>/gi, "").trim() || null;
+};
+
+function statOf(value: unknown, field: "final" | "base"): Stat | null {
+  const record = asRecord(value);
+  const name = text(record?.property_name);
+  const amount = text(record?.[field]) ?? text(record?.base);
+  return name && amount ? { name, value: amount } : null;
+}
+
+function weaponOf(value: unknown): Weapon | null {
+  const weapon = asRecord(value);
+  if (!weapon) return null;
+  return {
+    name: text(weapon.name),
+    icon: image(weapon.icon),
+    level: numberOf(weapon.level),
+    refine: numberOf(weapon.star),
+    rarity: rarityOf(weapon.rarity),
+    main: statOf(asArray(weapon.main_properties)[0], "base"),
+    sub: statOf(asArray(weapon.properties)[0], "base"),
+    effectTitle: text(weapon.talent_title),
+    effect: plain(weapon.talent_content),
+  };
+}
+
+/** 副屬性的 level 推定跟星穹鐵道的遺器一樣含初始那一次 強化次數是 level 減 1 */
+function discOf(value: unknown): Disc | null {
+  const disc = asRecord(value);
+  const slot = numberOf(disc?.equipment_type);
+  if (!disc || slot === null) return null;
+  const subs = asArray(disc.properties).flatMap((item) => {
+    const stat = statOf(item, "base");
+    const record = asRecord(item);
+    return stat ? [{ ...stat, upgrades: Math.max(0, (numberOf(record?.level) ?? 1) - 1), valid: record?.valid === true }] : [];
+  });
+  return {
+    slot,
+    name: text(disc.name),
+    setName: text(asRecord(disc.equip_suit)?.name),
+    icon: image(disc.icon),
+    level: numberOf(disc.level),
+    rarity: rarityOf(disc.rarity),
+    main: statOf(asArray(disc.main_properties)[0], "base"),
+    subs,
+  };
+}
+
+/** 同一套裝只列一次 件數照 equip_suit 的 own */
+function setsOf(discs: unknown[]): DiscSet[] {
+  const sets = new Map<string, DiscSet>();
+  for (const item of discs) {
+    const suit = asRecord(asRecord(item)?.equip_suit);
+    const name = text(suit?.name);
+    if (!name || sets.has(name)) continue;
+    sets.set(name, { name, count: numberOf(suit?.own) ?? 0, two: plain(suit?.desc1), four: plain(suit?.desc2) });
+  }
+  return [...sets.values()];
+}
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+/** 一次只問一個代理人 清單裡沒有那個 id 就是沒擁有 回 null */
+export function parseAgentDetail(data: unknown, agentId: number): { agent: AgentDetail | null; unknown: string[]; missing: string[] } {
+  const missing = createMissing();
+  const unknown = new Set<string>();
+  const record = missing
+    .list(asRecord(data), "avatar_list", "avatar_list")
+    .map(asRecord)
+    .find((item) => numberOf(item?.id) === agentId);
+  if (!record) return { agent: null, unknown: [], missing: missing.sorted() };
+
+  const equip = asArray(record.equip);
+  const skillLevels = new Map(asArray(record.skills).map((item) => [numberOf(asRecord(item)?.skill_type), numberOf(asRecord(item)?.level)]));
+  const plan = asRecord(record.equip_plan_info);
+  const color = text(record.vertical_painting_color);
+  const agent: AgentDetail = {
+    ...summaryOf(record, agentId, unknown),
+    portrait: missing.need(image(record.role_vertical_painting_url), "role_vertical_painting_url"),
+    paintingColor: color && COLOR.test(color) ? color : null,
+    stats: missing.list(record, "properties", "properties").flatMap((item) => statOf(item, "final") ?? []),
+    skills: SKILLS.map(([type, label]) => ({ type, label, level: skillLevels.get(type) ?? null })),
+    weapon: weaponOf(record.weapon),
+    discs: equip.flatMap((item) => discOf(item) ?? []).sort((a, b) => a.slot - b.slot),
+    sets: setsOf(equip),
+    rating: text(plan?.equip_rating) ?? text(plan?.rating),
+  };
+  return { agent, unknown: [...unknown].sort(), missing: missing.sorted() };
+}

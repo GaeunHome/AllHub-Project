@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { mockRequest } from "@/dev/mock-request";
 import { interpretAppLogin, interpretEmailVerify, interpretTokens, verifyTicketOf, aigisHeader } from "../../lib/passport";
-import { interpretWith, parseGameRoles, parseIndex } from "../../lib/responses";
+import { parseAgentDetail, parseAgents } from "../../lib/agents";
+import { parseActiveCodes } from "../../lib/codes";
+import { interpretRedeem, redeemVerdict } from "../../lib/redeem";
+import { interpretSign, interpretWith, parseCheckinHome, parseCheckinInfo, parseGameRoles, parseIndex, parseNote } from "../../lib/responses";
 import { serverLabel } from "../../lib/roles";
 import { handle } from "../mock.mjs";
 
@@ -74,5 +77,78 @@ describe("假的帳號密碼登入：圖形驗證 → email 驗證 → 成功，
     const refresh = () => mockRequest(handle, "/account/ma-passport/token/getBySToken", { method: "POST", body: "{}", headers: { Cookie: "stoken=v2_mock_stoken; mid=mock_mid" } });
     const [a, b] = [interpretTokens((await refresh()).data), interpretTokens((await refresh()).data)];
     expect(a.ok && b.ok && a.ltoken !== b.ltoken).toBe(true);
+  });
+});
+
+const COOKIE = { Cookie: "ltoken_v2=t; ltuid_v2=1" };
+const record = (path: string, roleId = "1700000001") => mockRequest(handle, `/event/game_record_zzz/api/zzz/${path}${path.includes("?") ? "&" : "?"}server=prod_gf_sg&role_id=${roleId}`, { headers: COOKIE });
+const imageOf = async (url: string | null) => (await mockRequest(handle, new URL(url!).pathname)).image;
+
+describe("假的即時便箋、代理人與詳情：用正式的解析讀得懂，欄位都在", () => {
+  it("即時便箋：每個欄位都讀得到；小號沒有麗都週記", async () => {
+    const note = interpretWith((await record("note")).data, parseNote);
+    const small = interpretWith((await record("note", "1000000002")).data, parseNote);
+
+    expect(note.ok && note.data.missing).toEqual([]);
+    expect(note.ok && note.data.battery).toBe(182);
+    expect(small.ok && small.data.weekly).toBeNull();
+  });
+
+  it("代理人清單：屬性與職業都認得；頭像是佔位圖", async () => {
+    const list = interpretWith((await record("avatar/basic")).data, parseAgents);
+
+    expect(list.ok && list.data.missing).toEqual([]);
+    expect(list.ok && list.data.unknown).toEqual([]);
+    expect(list.ok && list.data.agents.length).toBeGreaterThan(5);
+    expect(await imageOf(list.ok ? list.data.agents[0].image : null)).toMatchObject({ label: "艾蓮" });
+  });
+
+  it("代理人詳情：一次一個；立繪、音擎與驅動光碟的圖都是佔位圖；安比少一件光碟；沒有的代理人回空清單", async () => {
+    const detail = interpretWith((await record("avatar/info?id_list[]=1191&need_wiki=true")).data, (data) => parseAgentDetail(data, 1191));
+    const anby = interpretWith((await record("avatar/info?id_list[]=1011&need_wiki=true")).data, (data) => parseAgentDetail(data, 1011));
+    const none = interpretWith((await record("avatar/info?id_list[]=9999&need_wiki=true")).data, (data) => parseAgentDetail(data, 9999));
+
+    const agent = detail.ok ? detail.data.agent : null;
+    expect(detail.ok && detail.data.missing).toEqual([]);
+    expect(agent?.discs).toHaveLength(6);
+    expect(agent?.stats.map((stat) => stat.name)).toContain("衝擊力");
+    expect(await imageOf(agent!.portrait)).toMatchObject({ label: "艾蓮" });
+    expect(await imageOf(agent!.weapon!.icon)).toBeDefined();
+    expect(await imageOf(agent!.discs[0].icon)).toBeDefined();
+    expect(anby.ok && anby.data.agent?.discs).toHaveLength(5);
+    expect(none.ok && none.data.agent).toBeNull();
+  });
+});
+
+describe("假的每日簽到（luna/zzz/os）", () => {
+  it("info 與 home 讀得懂；簽到後 info 變成已簽、再簽一次是今天已簽過；獎勵圖是佔位圖", async () => {
+    const cookie = { Cookie: "ltoken_v2=t; ltuid_v2=77" };
+    const info = async () => interpretWith((await mockRequest(handle, "/event/luna/zzz/os/info?lang=zh-tw&act_id=e202406031448091", { headers: cookie })).data, parseCheckinInfo);
+    const sign = async () => interpretSign((await mockRequest(handle, "/event/luna/zzz/os/sign", { method: "POST", body: "{}", headers: cookie })).data);
+    const home = interpretWith((await mockRequest(handle, "/event/luna/zzz/os/home?lang=zh-tw&act_id=e202406031448091")).data, parseCheckinHome);
+
+    expect(await info()).toEqual({ ok: true, data: { isSigned: false, totalSignDay: 13 } });
+    expect(await sign()).toMatchObject({ result: "success" });
+    expect(await info()).toEqual({ ok: true, data: { isSigned: true, totalSignDay: 14 } });
+    expect(await sign()).toMatchObject({ result: "already" });
+    expect(home.ok && home.data.missing).toEqual([]);
+    expect(home.ok && home.data.awards).toHaveLength(28);
+    expect(await imageOf(home.ok ? home.data.awards[0].icon : null)).toBeDefined();
+  });
+});
+
+describe("假的兌換碼與社群清單", () => {
+  it("社群清單 game=nap 讀得懂；hkrpg 的不回應（交給星穹鐵道的假服務）", async () => {
+    const list = await mockRequest(handle, "/codes?game=nap");
+
+    expect(parseActiveCodes(list.data)?.map((code) => code.code)).toContain("GIFTZZZ2026");
+    expect((await mockRequest(handle, "/codes?game=hkrpg")).handled).toBe(false);
+  });
+
+  it("GIFT 開頭成功、同一個 UID 再兌換是已兌換（冷卻 5 秒內是太頻繁）", async () => {
+    const send = (code: string, uid: string) => mockRequest(handle, "/common/apicdkey/api/webExchangeCdkeyRisk", { method: "POST", body: JSON.stringify({ cdkey: code, uid, game_biz: "nap_global" }), headers: COOKIE });
+
+    expect(redeemVerdict(interpretRedeem((await send("GIFTZZZ2026", "1700000091")).data))).toMatchObject({ kind: "success" });
+    expect(redeemVerdict(interpretRedeem((await send("GIFTZZZ2026", "1700000091")).data))).toMatchObject({ kind: "cooldown" });
   });
 });

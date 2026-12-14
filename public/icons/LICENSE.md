@@ -5,6 +5,7 @@
 - `app/`：加到手機主畫面的圖示，把 `ui/` 的 `flower-2` 放在網站的主色上產生，授權同 `ui/`。瀏覽器分頁的圖示 `src/app/favicon.ico`（32、16、48px）也是同一朵花。
 - `../images/starrail-logo.png`：《崩壞：星穹鐵道》的官方中文標誌，著作權與商標屬於 HoYoverse（COGNOSPHERE）。這裡只用來標示系統串接的服務，不在本專案的授權範圍內，本專案與 HoYoverse 無關；星穹鐵道頁的背景是本專案自己用 CSS／SVG 畫的，沒有使用官方美術圖。
 - `starrail/`：《崩壞：星穹鐵道》的元素（`element/`）、命途（`path/`）與屬性（`property/`，面板與遺器詞條）圖示，從社群整理的 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 下載（從遊戲解出的素材；它的 repository 標示 AGPL-3.0，沒有另外說明遊戲素材的授權）。檔名改成原檔名的 kebab-case（屬性圖示去掉開頭的 `Icon`），元素與命途圖示縮小成 128×128。圖示的著作權屬於 HoYoverse（COGNOSPHERE），這裡只用在本專案的非商業用途、標示遊戲裡的屬性，不在本專案的授權範圍內，本專案與 HoYoverse 無關。
+- `zzz/`：《絕區零》的屬性（`element/`：物理、火、冰、電、以太與烈霜）、職業（`specialty/`：強攻、擊破、異常、支援、防護、命破）與數值（`stat/`：生命值、攻擊力、暴擊率這類）圖示，來自 [Zenless Optimizer](https://github.com/frzyc/genshin-optimizer)（frzyc/genshin-optimizer 的 `libs/zzz`，repository 是 MIT License）：職業是它的 PNG（100×100），屬性與數值是它用 SVG 路徑畫的元件，這裡只取出其中的 SVG 標記另存成 `.svg`（沒有用它的程式）。檔名改成英文的 kebab-case。圖示的著作權屬於 HoYoverse（COGNOSPHERE），這裡只用在本專案的非商業用途、標示遊戲裡的屬性，不在本專案的授權範圍內，本專案與 HoYoverse 無關。
 
 ---
 

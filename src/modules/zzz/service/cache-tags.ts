@@ -6,4 +6,8 @@ import type { CacheTag } from "@/core/cache";
  */
 export const zzzTags = {
   accounts: "zzz:accounts",
+  /** 自動兌換試過的兌換碼 */
+  redeemCodes: "zzz:redeem-codes",
+  /** HoYoLAB 上今天簽了沒 簽到後讓它失效 不用動帳號的 tag */
+  checkin: "zzz:checkin",
 } as const satisfies Record<string, CacheTag<"zzz">>;

@@ -1,8 +1,8 @@
 // 介面沒有公開文件也還沒驗證 讀不到的欄位給 null
 
-import { asRecord, createMissing, numberOf, text } from "@/core/json";
+import { asRecord, boolOf, createMissing, numberOf, text } from "@/core/json";
 import { image } from "./image";
-import { DAILY_LIMIT, DATA_NOT_PUBLIC, GEETEST, NOT_LOGGED_IN, TOO_FREQUENT } from "./retcodes";
+import { ALREADY_SIGNED, DAILY_LIMIT, DATA_NOT_PUBLIC, GEETEST, NOT_LOGGED_IN, TOO_FREQUENT } from "./retcodes";
 
 export type HoyolabResult<T> = { ok: true; data: T } | { ok: false; retcode: number | null; message: string; cookieInvalid: boolean };
 
@@ -95,6 +95,92 @@ export function parseIndex(data: unknown): ZzzIndex {
     reputation: missing.need(text(stats?.world_level_name), "stats.world_level_name"),
     missing: missing.sorted(),
   };
+}
+
+/**
+ * 即時便箋 欄位依 genshin.py 的 ZZZNotes 電量是 energy 活躍度是 vitality
+ * 每週的項目不一定有 沒有就是 null 不算少了欄位
+ */
+export type ZzzNote = {
+  battery: number | null;
+  batteryMax: number | null;
+  /** 距離電量回滿的秒數 */
+  batteryRecoverSeconds: number | null;
+  engagement: number | null;
+  engagementMax: number | null;
+  scratchCard: "done" | "pending" | null;
+  videoStore: "waiting" | "open" | "settle" | null;
+  bounty: { done: number | null; total: number | null; refreshSeconds: number | null } | null;
+  weekly: { points: number | null; max: number | null; refreshSeconds: number | null } | null;
+  survey: { points: number | null; max: number | null } | null;
+  missing: string[];
+};
+
+const SCRATCH: Record<string, ZzzNote["scratchCard"]> = { CardSignDone: "done", CardSignNo: "pending" };
+const VIDEO_STORE: Record<string, ZzzNote["videoStore"]> = { SaleStateNo: "waiting", SaleStateDoing: "open", SaleStateDone: "settle" };
+
+export function parseNote(data: unknown): ZzzNote {
+  const missing = createMissing();
+  const root = asRecord(data);
+  const energy = asRecord(root?.energy);
+  const progress = asRecord(energy?.progress);
+  const vitality = asRecord(root?.vitality);
+  const cardSign = missing.need(text(root?.card_sign), "card_sign");
+  const saleState = missing.need(text(asRecord(root?.vhs_sale)?.sale_state), "vhs_sale.sale_state");
+  const bounty = asRecord(root?.bounty_commission);
+  const weekly = asRecord(root?.weekly_task);
+  const survey = asRecord(root?.survey_points);
+  return {
+    battery: missing.need(numberOf(progress?.current), "energy.progress.current"),
+    batteryMax: missing.need(numberOf(progress?.max), "energy.progress.max"),
+    batteryRecoverSeconds: missing.need(numberOf(energy?.restore), "energy.restore"),
+    engagement: missing.need(numberOf(vitality?.current), "vitality.current"),
+    engagementMax: missing.need(numberOf(vitality?.max), "vitality.max"),
+    scratchCard: cardSign === null ? null : (SCRATCH[cardSign] ?? null),
+    videoStore: saleState === null ? null : (VIDEO_STORE[saleState] ?? null),
+    bounty: bounty && { done: numberOf(bounty.num), total: numberOf(bounty.total), refreshSeconds: numberOf(bounty.refresh_time) },
+    weekly: weekly && { points: numberOf(weekly.cur_point), max: numberOf(weekly.max_point), refreshSeconds: numberOf(weekly.refresh_time) },
+    survey: survey && { points: numberOf(survey.num), max: numberOf(survey.total) },
+    missing: missing.sorted(),
+  };
+}
+
+export type CheckinInfo = { isSigned: boolean | null; totalSignDay: number | null };
+
+export function parseCheckinInfo(data: unknown): CheckinInfo {
+  const info = asRecord(data);
+  return { isSigned: boolOf(info?.is_sign), totalSignDay: numberOf(info?.total_sign_day) };
+}
+
+/** 簽到頁這個月每天的獎勵 第幾格就是第幾天 */
+export type CheckinAward = { name: string | null; icon: string | null; count: number | null };
+export type CheckinRewards = { month: number | null; awards: CheckinAward[]; missing: string[] };
+
+export function parseCheckinHome(data: unknown): CheckinRewards {
+  const missing = createMissing();
+  const root = asRecord(data);
+  const awards = missing.list(root, "awards", "awards").map((item) => {
+    const award = asRecord(item);
+    return { name: text(award?.name), icon: image(award?.icon), count: numberOf(award?.cnt) };
+  });
+  return { month: numberOf(root?.month), awards, missing: missing.sorted() };
+}
+
+/** retcode 只給 log 用 回應原文可能帶有帳號資料 */
+export type CheckinOutcome = { result: "success" | "already" | "failed"; message: string; cookieInvalid: boolean; retcode: number | null };
+
+export function interpretSign(json: unknown): CheckinOutcome {
+  const response = interpretResponse(json);
+  const retcode = retcodeOf(json);
+  if (!response.ok) {
+    if (response.retcode === ALREADY_SIGNED) return { result: "already", message: "今天已經簽到過了", cookieInvalid: false, retcode };
+    return { result: "failed", message: response.message, cookieInvalid: response.cookieInvalid, retcode };
+  }
+  // 被風控要求驗證碼時 retcode 仍是 0 要看 gt_result
+  if (asRecord(asRecord(response.data)?.gt_result)?.is_risk === true) {
+    return { result: "failed", message: "HoYoLAB 要求驗證碼，請到 HoYoLAB 網站手動簽到一次", cookieInvalid: false, retcode };
+  }
+  return { result: "success", message: "簽到成功", cookieInvalid: false, retcode };
 }
 
 function str(value: unknown): string | null {

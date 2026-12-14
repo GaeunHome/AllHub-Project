@@ -87,7 +87,7 @@ describe("帳號的名牌：戰績首頁的頭像與統計", () => {
     expect(text).not.toContain("null");
   });
 
-  it("讀不到_原因留在這一塊；cookie 失效標記不同時在回應後寫回；有 stoken 時在回應後換新", async () => {
+  it("讀不到_原因留在這一塊；有 stoken 時在回應後換新（cookie 失效標記交給即時便箋）", async () => {
     cached.cachedIndex.mockResolvedValue({ ok: false, message: "HoYoLAB 的登入過期了，正在自動換新，過幾秒重新整理就好", loginExpired: true, cookieInvalid: false });
 
     const html = markup(await AccountProfile({ account: view(2, "1300000002") }));

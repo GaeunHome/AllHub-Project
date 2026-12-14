@@ -673,6 +673,7 @@ describe("架構規則", () => {
     twitch: ["tw-"],
     weather: ["wx-"],
     youtube: ["yt-", "player-", "subtitle-"],
+    zzz: ["zzz-"],
   };
   const isModuleClass = (name: string) => Object.values(MODULE_CSS_PREFIXES).some((prefixes) => prefixes.some((p) => name.startsWith(p))) || moduleIds.some((id) => name === `theme-${id}`);
 
@@ -710,8 +711,10 @@ describe("架構規則", () => {
   const SHARED_IN_GLOBALS = [
     ".theme-twitch",
     ".theme-starrail",
+    ".theme-zzz",
     ":root:has(.theme-twitch:not([data-activity-hidden])) .app-header",
     ":root:has(.theme-starrail:not([data-activity-hidden])) .app-header",
+    ":root:has(.theme-zzz:not([data-activity-hidden])) .app-header",
     ".tw-card:hover .tw-preview",
     ".yt-pill-sm",
     ".yt-chip",

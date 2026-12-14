@@ -1,0 +1,253 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { filterAgents, parseAgentDetail, parseAgents, sortAgents, type AgentSummary } from "../agents";
+import { elementOf, professionOf, statIconOf } from "../game-icons";
+
+// 欄位依 genshin.py 的 ZZZPartialAgent 與 ZZZFullAgent 還沒用真實帳號驗證
+const basic = (overrides: Record<string, unknown> = {}) => ({
+  id: 1011,
+  level: 60,
+  name_mi18n: "安比",
+  full_name_mi18n: "安比・德瑪拉",
+  element_type: 203,
+  sub_element_type: 0,
+  camp_name_mi18n: "狡兔屋",
+  avatar_profession: 2,
+  rarity: "A",
+  rank: 2,
+  role_square_url: "https://act-webstatic.hoyoverse.com/game_record/zzz/role_square_avatar/1011.png",
+  ...overrides,
+});
+
+describe("屬性與職業的對照（HoYoLAB 的編號）", () => {
+  it.each([
+    [200, 0, "物理", "physical"],
+    [201, 0, "火", "fire"],
+    [202, 0, "冰", "ice"],
+    [203, 0, "電", "electric"],
+    [205, 0, "以太", "ether"],
+    [202, 1, "烈霜", "frost"],
+  ])("element_type %i sub %i → %s", (type, sub, name, file) => {
+    expect(elementOf(type, sub)).toEqual({ name, icon: `/icons/zzz/element/${file}.svg` });
+  });
+
+  it("認不得的編號_寫文字、沒有圖示（畫面退回文字標籤）", () => {
+    expect(elementOf(204, 0)).toEqual({ name: null, icon: null });
+    expect(elementOf(null, null)).toEqual({ name: null, icon: null });
+  });
+
+  it.each([
+    [1, "強攻", "attack"],
+    [2, "擊破", "stun"],
+    [3, "異常", "anomaly"],
+    [4, "支援", "support"],
+    [5, "防護", "defense"],
+    [6, "命破", "rupture"],
+  ])("avatar_profession %i → %s", (id, name, file) => {
+    expect(professionOf(id)).toEqual({ name, icon: `/icons/zzz/specialty/${file}.png` });
+  });
+
+  it("職業 7 這類認不得的_沒有名稱與圖示", () => {
+    expect(professionOf(7)).toEqual({ name: null, icon: null });
+  });
+
+  it("屬性的名稱對到圖示；認不得的沒有圖示", () => {
+    expect(statIconOf("暴擊率")).toBe("/icons/zzz/stat/crit-rate.svg");
+    expect(statIconOf("異常精通")).toBe("/icons/zzz/stat/anomaly-proficiency.svg");
+    expect(statIconOf("冰屬性傷害加成")).toBe("/icons/zzz/element/ice.svg");
+    expect(statIconOf("某個新屬性")).toBeNull();
+  });
+
+  it("對照到的圖示檔都在 public/icons/zzz/，資料夾裡也沒有沒用到的檔", () => {
+    const used = new Set<string>();
+    for (const [type, sub] of [[200, 0], [201, 0], [202, 0], [203, 0], [205, 0], [202, 1]]) used.add(elementOf(type, sub).icon!);
+    for (let id = 1; id <= 6; id += 1) used.add(professionOf(id).icon!);
+    for (const name of ["生命值", "攻擊力", "防禦力", "衝擊力", "暴擊率", "暴擊傷害", "異常掌控", "異常精通", "穿透率", "穿透值", "能量自動回復", "貫穿力"]) used.add(statIconOf(name)!);
+    const root = new URL("../../../../../public", import.meta.url);
+    const files = fs.readdirSync(new URL("icons/zzz/", `${root.href}/`), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(png|svg)$/.test(e.name));
+    const onDisk = new Set(files.map((e) => `/icons/zzz/${e.parentPath.split("icons/zzz/")[1]}/${e.name}`));
+
+    expect([...used].filter((icon) => !onDisk.has(icon))).toEqual([]);
+    expect([...onDisk].filter((icon) => !used.has(icon))).toEqual([]);
+  });
+});
+
+describe("parseAgents：代理人清單（avatar/basic）", () => {
+  it("讀出名稱、等級、意象、稀有度、屬性、職業與方形頭像", () => {
+    expect(parseAgents({ avatar_list: [basic()] })).toEqual({
+      agents: [
+        {
+          id: 1011,
+          name: "安比",
+          level: 60,
+          rank: 2,
+          rarity: "A",
+          element: { name: "電", icon: "/icons/zzz/element/electric.svg" },
+          profession: { name: "擊破", icon: "/icons/zzz/specialty/stun.png" },
+          image: "https://act-webstatic.hoyoverse.com/game_record/zzz/role_square_avatar/1011.png",
+        },
+      ],
+      unknown: [],
+      missing: [],
+    });
+  });
+
+  it("沒有 id 的略過；認不得的屬性與職業記下編號（只記編號）；沒有清單記下欄位路徑", () => {
+    const result = parseAgents({ avatar_list: [basic({ id: null }), basic({ id: 1091, element_type: 204, avatar_profession: 7 })] });
+
+    expect(result.agents.map((agent) => agent.id)).toEqual([1091]);
+    expect(result.unknown).toEqual(["avatar_profession 7", "element_type 204"]);
+    expect(parseAgents({}).missing).toEqual(["avatar_list"]);
+  });
+});
+
+const summary = (id: number, level: number | null, rarity: "S" | "A" | "B" | null, element = "電", profession = "擊破"): AgentSummary => ({
+  id,
+  name: `代理人 ${id}`,
+  level,
+  rank: 0,
+  rarity,
+  element: { name: element, icon: null },
+  profession: { name: profession, icon: null },
+  image: null,
+});
+
+describe("代理人的排序與篩選", () => {
+  it("等級高的在前；同等級 S 在 A 前；再照 id", () => {
+    const sorted = sortAgents([summary(3, 50, "S"), summary(1, 60, "A"), summary(2, 60, "S"), summary(4, null, "S")]);
+
+    expect(sorted.map((agent) => agent.id)).toEqual([2, 1, 3, 4]);
+  });
+
+  it("篩選稀有度、屬性與職業；沒選就是全部", () => {
+    const agents = [summary(1, 60, "S", "電", "擊破"), summary(2, 60, "A", "火", "強攻"), summary(3, 60, "S", "火", "強攻")];
+
+    expect(filterAgents(agents, {}).map((a) => a.id)).toEqual([1, 2, 3]);
+    expect(filterAgents(agents, { rarity: "S", element: "火" }).map((a) => a.id)).toEqual([3]);
+    expect(filterAgents(agents, { profession: "擊破" }).map((a) => a.id)).toEqual([1]);
+  });
+});
+
+const DETAIL_JSON = {
+  avatar_list: [
+    {
+      ...basic({ id: 1191, name_mi18n: "艾蓮", element_type: 202, sub_element_type: 0, avatar_profession: 1, rarity: "S", rank: 1 }),
+      role_vertical_painting_url: "https://act-webstatic.hoyoverse.com/game_record/zzz/role_vertical_painting/1191.png",
+      vertical_painting_color: "#2E5FAE",
+      properties: [
+        { property_name: "生命值", property_id: 1, base: "7673", add: "+2128", final: "9801" },
+        { property_name: "暴擊率", property_id: 5, base: "19.4%", add: "+42%", final: "61.4%" },
+      ],
+      skills: [
+        { level: 12, skill_type: 0, items: [] },
+        { level: 9, skill_type: 1, items: [] },
+        { level: 11, skill_type: 2, items: [] },
+        { level: 10, skill_type: 3, items: [] },
+        { level: 7, skill_type: 5, items: [] },
+        { level: 8, skill_type: 6, items: [] },
+      ],
+      weapon: {
+        id: 14119,
+        level: 60,
+        name: "深海訪客",
+        star: 1,
+        icon: "https://act-webstatic.hoyoverse.com/game_record/zzz/weapon/14119.png",
+        rarity: "S",
+        main_properties: [{ property_name: "基礎攻擊力", property_id: 12101, base: "713" }],
+        properties: [{ property_name: "暴擊率", property_id: 20103, base: "24%" }],
+        talent_title: "冰海之息",
+        talent_content: "冰屬性傷害提高<color=#2BAD00>25%</color>。\n普通攻擊命中時…",
+      },
+      equip: [
+        {
+          id: 32301,
+          level: 15,
+          name: "啄木鳥電音[1]",
+          icon: "https://act-webstatic.hoyoverse.com/game_record/zzz/suit/32301.png",
+          rarity: "S",
+          equipment_type: 1,
+          main_properties: [{ property_name: "生命值", property_id: 11103, base: "2200" }],
+          properties: [
+            { property_name: "暴擊率", property_id: 20103, base: "7.2%", level: 3, valid: true },
+            { property_name: "防禦力", property_id: 13103, base: "15", level: 1, valid: false },
+          ],
+          equip_suit: { suit_id: 32300, name: "啄木鳥電音", own: 4, desc1: "暴擊率提高<color=#2BAD00>8%</color>。", desc2: "普通攻擊…" },
+        },
+        {
+          id: 31302,
+          level: 15,
+          name: "極地重金屬[2]",
+          icon: null,
+          rarity: "S",
+          equipment_type: 2,
+          main_properties: [{ property_name: "攻擊力", property_id: 12103, base: "316" }],
+          properties: [],
+          equip_suit: { suit_id: 31300, name: "極地重金屬", own: 2, desc1: "冰屬性傷害提高 10%。", desc2: "…" },
+        },
+      ],
+    },
+  ],
+};
+
+describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
+  it("讀出立繪、底色、技能（照遊戲的順序）、音擎、屬性、驅動光碟與套裝效果；說明文字拿掉顏色標籤", () => {
+    const { agent, missing } = parseAgentDetail(DETAIL_JSON, 1191);
+
+    expect(missing).toEqual([]);
+    expect(agent).toMatchObject({
+      id: 1191,
+      name: "艾蓮",
+      rarity: "S",
+      element: { name: "冰" },
+      profession: { name: "強攻" },
+      portrait: "https://act-webstatic.hoyoverse.com/game_record/zzz/role_vertical_painting/1191.png",
+      paintingColor: "#2E5FAE",
+      stats: [
+        { name: "生命值", value: "9801" },
+        { name: "暴擊率", value: "61.4%" },
+      ],
+      weapon: { name: "深海訪客", level: 60, refine: 1, rarity: "S", main: { name: "基礎攻擊力", value: "713" }, sub: { name: "暴擊率", value: "24%" }, effectTitle: "冰海之息", effect: "冰屬性傷害提高25%。\n普通攻擊命中時…" },
+    });
+    expect(agent!.skills.map((skill) => [skill.label, skill.level])).toEqual([
+      ["普通攻擊", 12],
+      ["閃避", 11],
+      ["支援技", 8],
+      ["特殊技", 9],
+      ["連攜技", 10],
+      ["核心技", 7],
+    ]);
+  });
+
+  it("驅動光碟：位置 01–06、主屬性、副屬性的有效詞條與強化次數（level 推定含初始那一次）", () => {
+    const { agent } = parseAgentDetail(DETAIL_JSON, 1191);
+
+    expect(agent!.discs[0]).toEqual({
+      slot: 1,
+      name: "啄木鳥電音[1]",
+      setName: "啄木鳥電音",
+      icon: "https://act-webstatic.hoyoverse.com/game_record/zzz/suit/32301.png",
+      level: 15,
+      rarity: "S",
+      main: { name: "生命值", value: "2200" },
+      subs: [
+        { name: "暴擊率", value: "7.2%", upgrades: 2, valid: true },
+        { name: "防禦力", value: "15", upgrades: 0, valid: false },
+      ],
+    });
+  });
+
+  it("套裝效果：照穿的件數列 2 件與 4 件，件數夠了才算生效", () => {
+    const { agent } = parseAgentDetail(DETAIL_JSON, 1191);
+
+    expect(agent!.sets).toEqual([
+      { name: "啄木鳥電音", count: 4, two: "暴擊率提高8%。", four: "普通攻擊…" },
+      { name: "極地重金屬", count: 2, two: "冰屬性傷害提高 10%。", four: "…" },
+    ]);
+  });
+
+  it("清單裡沒有這個代理人（沒擁有或 id 不對）_null；立繪底色不是色碼_null", () => {
+    expect(parseAgentDetail(DETAIL_JSON, 9999).agent).toBeNull();
+    const odd = { avatar_list: [{ ...DETAIL_JSON.avatar_list[0], vertical_painting_color: "red;background:url(x)" }] };
+    expect(parseAgentDetail(odd, 1191).agent!.paintingColor).toBeNull();
+  });
+});

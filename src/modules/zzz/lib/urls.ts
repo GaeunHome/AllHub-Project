@@ -5,7 +5,13 @@ export const ZZZ_HREF = "/zzz";
 /** 頁面一次只看一個帳號 選擇放在網址參數 */
 export const accountHref = (accountId: number) => `${ZZZ_HREF}?account=${accountId}`;
 
-// 下面是之後的簽到與兌換要用的 照社群整理的 還沒用真實帳號驗證
+/** 代理人詳情 帳號也放在網址參數 */
+export const agentHref = (accountId: number, agentId: number) => `${ZZZ_HREF}/agents/${agentId}?account=${accountId}`;
+
+/** 簽到的通知連到 HoYoLAB 的簽到頁 */
+export const CHECKIN_PAGE = "https://act.hoyolab.com/bbs/event/signin/zzz/e202406031448091.html?act_id=e202406031448091";
+
+// 簽到與兌換照社群整理的 還沒用真實帳號驗證
 
 /** 每日簽到的活動 簽到要帶 x-rpc-signgame: zzz */
 export const CHECKIN_ACT_ID = "e202406031448091";

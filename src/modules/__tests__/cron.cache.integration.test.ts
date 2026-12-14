@@ -31,6 +31,11 @@ const EXPECTED: Record<string, string[]> = {
   "starrail:redeem": [],
   // 絕區零也一樣 帳號的 tag 只在真的重新加密了才失效
   "zzz:reencrypt": [],
+  "zzz:battery": [],
+  // 今天簽了沒放在快取裡 簽完要重讀
+  "zzz:checkin": ["zzz:checkin"],
+  // 兌換碼那一塊列出試過的碼
+  "zzz:redeem": ["zzz:redeem-codes"],
   // 自動記的紀錄改了餘額與統計 固定收支記到的月份也往前推
   // 到期通知認領信用卡寄到哪一天
   "savings:recurring": ["savings:accounts", "savings:bills", "savings:recurring", "savings:transactions"],

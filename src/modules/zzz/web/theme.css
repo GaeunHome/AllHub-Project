@@ -1,0 +1,62 @@
+/* 由 globals.css 在 @layer 外面引入 跟全站的 :root 變數同一層 */
+/* text-zzz-yellow 這類 class 用的招牌黃 */
+@theme inline {
+  --color-zzz-yellow: var(--zzz-yellow);
+}
+
+/* 絕區零頁不論外觀都是深色 調色盤只放在外框上 做法同星穹鐵道 */
+.theme-zzz {
+  color-scheme: dark;
+  --zzz-yellow: #fddd00;
+  --zzz-yellow-ink: #ffe94d;
+  --zzz-yellow-soft: rgb(253 221 0 / 0.14);
+  --zzz-panel: #262924;
+  --zzz-panel-raised: #30332d;
+  --zzz-tile: #3a3d37;
+  --zzz-on-yellow: #141512;
+  /* 代理人的等級色 */
+  --zzz-rank-s: #ff8800;
+  --zzz-rank-a: #e12bfa;
+  --zzz-rank-b: #14a9fe;
+  /* 便箋清單 做完是綠色 還沒做是橘色 */
+  --zzz-done: #6ee7a0;
+  --zzz-pending: #ffb547;
+  --surface: #262924;
+  --surface-solid: #262924;
+  --surface-muted: rgb(255 255 255 / 0.05);
+  --surface-sunken: rgb(255 255 255 / 0.09);
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.26);
+  --ink: #f4f4ef;
+  --ink-soft: #d9dbd3;
+  --muted: #b3b6ac;
+  --placeholder: #8d9186;
+  --brand: #fddd00;
+  --brand-hover: #ffe94d;
+  --brand-ink: #ffe94d;
+  --brand-soft: rgb(253 221 0 / 0.14);
+  --brand-line: rgb(253 221 0 / 0.45);
+  --on-brand: #141512;
+  --focus: #ffe94d;
+  --ring: rgb(253 221 0 / 0.35);
+  --accent: #fddd00;
+  --accent-ink: #ffe94d;
+  --accent-soft: rgb(253 221 0 / 0.12);
+  --accent-line: rgb(253 221 0 / 0.4);
+  --success: #7ee2b8;
+  --success-soft: rgb(52 211 153 / 0.13);
+  --success-line: rgb(52 211 153 / 0.34);
+  --warning: #ffc46b;
+  --warning-soft: rgb(255 181 71 / 0.12);
+  --warning-line: rgb(255 181 71 / 0.32);
+  --danger: #ffaaa8;
+  --danger-soft: rgb(239 68 68 / 0.15);
+  --danger-line: rgb(248 113 113 / 0.4);
+  --danger-hover: rgb(239 68 68 / 0.24);
+  --elevation-card: none;
+  --elevation-lift: 0 16px 40px -16px rgb(0 0 0 / 0.8);
+  --skeleton-base: rgb(255 255 255 / 0.08);
+  --skeleton-shine: rgb(255 255 255 / 0.06);
+  color: var(--ink);
+  accent-color: var(--brand);
+}

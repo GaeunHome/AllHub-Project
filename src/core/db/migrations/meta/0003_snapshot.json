@@ -1,5 +1,5 @@
 {
-  "id": "7d679527-d765-4920-813f-e72ea723b4ae",
+  "id": "cc2c4615-ecf4-4036-838a-4f961ab06978",
   "prevId": "9c830721-ab8a-49d5-8e76-69e87896afc3",
   "version": "7",
   "dialect": "postgresql",
@@ -5461,8 +5461,27 @@
           "primaryKey": false,
           "notNull": false
         },
+        "battery_alert_threshold": {
+          "name": "battery_alert_threshold",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_battery_alert_at": {
+          "name": "last_battery_alert_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "cookie_invalid": {
           "name": "cookie_invalid",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "auto_redeem": {
+          "name": "auto_redeem",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -5525,6 +5544,86 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.zzz_redeem_codes": {
+      "name": "zzz_redeem_codes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "zzz_redeem_codes_account_code": {
+          "name": "zzz_redeem_codes_account_code",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zzz_redeem_codes_account_id_zzz_accounts_id_fk": {
+          "name": "zzz_redeem_codes_account_id_zzz_accounts_id_fk",
+          "tableFrom": "zzz_redeem_codes",
+          "tableTo": "zzz_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": true

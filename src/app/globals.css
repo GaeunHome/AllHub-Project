@@ -222,13 +222,15 @@
 }
 
 /* 四個主題頁的調色盤與整頁底色放在各模組的 web/ 照這個順序引入 */
-/* Twitch 與星穹鐵道共用的兩條留在這裡 */
+/* Twitch 星穹鐵道與絕區零共用的兩條留在這裡 */
 @import "../modules/twitch/web/theme.css";
 @import "../modules/starrail/web/theme.css";
+@import "../modules/zzz/web/theme.css";
 
 /* 固定深色的頁面選淺色外觀時 圖示與狀態點也用深色值 深色底上才不會太暗 */
 .theme-twitch,
-.theme-starrail {
+.theme-starrail,
+.theme-zzz {
   --success-dot: #34d399;
   --warning-dot: #fbbf24;
   --danger-dot: #f87171;
@@ -260,10 +262,12 @@
 
 @import "../modules/twitch/web/page-background.css";
 @import "../modules/starrail/web/page-background.css";
-/* 半透明的導覽列疊在深色底上會被染灰 這兩頁改成跟別頁一樣的不透明顏色 */
+@import "../modules/zzz/web/page-background.css";
+/* 半透明的導覽列疊在深色底上會被染灰 這三頁改成跟別頁一樣的不透明顏色 */
 /* 內容捲到底下時也不會透出深色 */
 :root:has(.theme-twitch:not([data-activity-hidden])) .app-header,
-:root:has(.theme-starrail:not([data-activity-hidden])) .app-header {
+:root:has(.theme-starrail:not([data-activity-hidden])) .app-header,
+:root:has(.theme-zzz:not([data-activity-hidden])) .app-header {
   background-color: var(--bg-base);
   background-image: linear-gradient(var(--header-bg), var(--header-bg));
   /* 不透明了看不到模糊 拿掉才不用每次捲動都重算 */
@@ -371,6 +375,7 @@
   @import "../modules/starrail/web/starrail-panels.css";
   @import "../modules/starrail/web/starrail-pass.css";
   @import "../modules/starrail/web/starrail-cards.css";
+  @import "../modules/zzz/web/zzz.css";
   @import "../modules/travel/web/travel.css";
   @import "../modules/transit/web/transit.css";
   @import "../modules/transit/web/transit-routes.css";

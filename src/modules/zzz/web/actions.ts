@@ -4,14 +4,16 @@ import { requireModule } from "@/core/auth";
 import { updateTags } from "@/core/cache";
 import { externalAssetUrl } from "@/core/external-url";
 import { runAction } from "@/core/action";
-import { INVALID_FORM_MESSAGE, formId, formText } from "@/core/form";
+import { INVALID_FORM_MESSAGE, formFlag, formId, formText } from "@/core/form";
 import type { FormState } from "@/core/ui/form-message";
 import { GEETEST_SCRIPT } from "../lib/geetest";
 import type { CaptchaChallenge } from "../lib/passport";
-import { removeAccount } from "../service/accounts";
+import { removeAccount, setAutoRedeem, setBatteryThreshold, type Outcome } from "../service/accounts";
 import { zzzTags } from "../service/cache-tags";
+import { checkinAccount } from "../service/checkin";
 import { linkAccount, type RoleChoice, type RoleSelection } from "../service/link";
 import { loginAccount, type LoginFields } from "../service/login";
+import { redeemCodeFor } from "../service/redeem";
 
 /**
  * 好幾個伺服器都有角色時 第一步回傳清單讓使用者選
@@ -19,8 +21,11 @@ import { loginAccount, type LoginFields } from "../service/login";
  */
 export type LinkState = FormState & { roles?: RoleChoice[]; warning?: string; accountId?: number };
 
+const done = (result: Outcome<{ message: string }>): FormState => (result.ok ? { message: result.message } : { error: result.error });
 // 輸入與 HoYoLAB 的錯誤由 service 用結果回傳 丟出來的都是預期外的錯誤
 const run = (action: string, work: () => Promise<FormState | string | void>) => runAction({ module: "zzz", action }, work);
+// 簽到 門檻 兌換的提示視窗標題已經寫了失敗 預期外的錯誤只寫原因不明
+const runTitled = (action: string, work: () => Promise<FormState | string | void>) => runAction({ module: "zzz", action, titled: true }, work);
 
 // 逐個角色寫入 可能只完成一部分 所以在 finally 讓 tag 失效
 // 表單送來的帳號 id 只決定操作哪一個
@@ -117,6 +122,67 @@ export async function removeAccountAction(_prev: FormState, formData: FormData):
   try {
     return await run("移除帳號", () => removeAccount(userId, id));
   } finally {
+    // 試過的兌換碼會跟著帳號一起刪除
+    updateTags(zzzTags.accounts, zzzTags.redeemCodes);
+  }
+}
+
+export async function checkinAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId } = await requireModule("zzz");
+  const id = formId(formData, "accountId");
+  if (id === null) return { error: INVALID_FORM_MESSAGE };
+  // 預期外的錯誤時不知道改了沒有 當作改了
+  let accountChanged = true;
+  try {
+    return await runTitled("簽到", async () => {
+      const result = await checkinAccount(userId, id);
+      accountChanged = result.accountChanged;
+      return done(result);
+    });
+  } finally {
+    // 帳號的快取標著所有 HoYoLAB 的資料 只在 cookie 失效標記改了時失效
+    updateTags(zzzTags.checkin, ...(accountChanged ? [zzzTags.accounts] : []));
+  }
+}
+
+/** 留空是改回預設 上限減 20 */
+export async function setThresholdAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId } = await requireModule("zzz");
+  const raw = formText(formData, "threshold").trim();
+  const threshold = raw === "" ? null : Number(raw);
+  if (threshold !== null && (!Number.isInteger(threshold) || threshold < 0 || threshold > 1000)) {
+    return { error: "門檻要是 0–1000 的整數，留空表示用預設值" };
+  }
+  const id = formId(formData, "accountId");
+  if (id === null) return { error: INVALID_FORM_MESSAGE };
+  try {
+    return await runTitled("設定電量提醒門檻", async () => {
+      if (!(await setBatteryThreshold(userId, id, threshold))) return { error: "找不到這個帳號，請重新整理頁面" };
+      return threshold === null ? "已改回預設門檻" : `門檻已設為 ${threshold}`;
+    });
+  } finally {
     updateTags(zzzTags.accounts);
   }
+}
+
+/** 打開時 service 會先確認 cookie 有兌換要用的鍵 單一指令 成功後才讓帳號的快取失效 */
+export async function setAutoRedeemAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId } = await requireModule("zzz");
+  const id = formId(formData, "accountId");
+  const enabled = formFlag(formData, "enabled");
+  if (id === null || enabled === null) return { error: INVALID_FORM_MESSAGE };
+  return run("設定自動兌換", async () => {
+    const result = await setAutoRedeem(userId, id, enabled);
+    if (!result.ok) return { error: result.error };
+    updateTags(zzzTags.accounts);
+    return enabled ? "已打開自動兌換" : "已關閉自動兌換";
+  });
+}
+
+// 兌換不寫資料庫 cookie 失效標記也不動 所以不用讓快取失效
+export async function redeemCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId } = await requireModule("zzz");
+  const id = formId(formData, "accountId");
+  if (id === null) return { error: INVALID_FORM_MESSAGE };
+  return runTitled("兌換", async () => done(await redeemCodeFor(userId, id, formText(formData, "code"))));
 }
