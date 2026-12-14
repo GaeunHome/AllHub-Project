@@ -3,7 +3,6 @@ import { and, asc, eq, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { avatarOf, uploadedAvatar } from "../avatars";
 import { db } from "../db";
 import { coreAvatarImages, coreModuleDenials, coreUsers, type UserRole } from "../db/schema";
-import { userAvatar, userLastSeen } from "../db/users";
 import { HOUR_MS } from "../time";
 import { AVATAR_STORED_MAX_BYTES, KEEP_AVATAR, isJpeg } from "./avatar-rules";
 import { hashPassword, needsRehash, newPasswordProblem, normalizeUsername, usernameProblem, verifyPassword } from "./credentials";
@@ -101,22 +100,21 @@ export async function findSessionUser(claims: SessionClaims): Promise<SessionUse
 /** 登入檢查順便讀最後上線 不用為了每小時記一次多查一次資料庫 */
 export async function findSessionRow({ userId, version }: SessionClaims): Promise<{ user: SessionUser; lastSeenAt: Date | null } | null> {
   const [row] = await db()
-    // 每個請求都會走到這裡 新程式比 migration 先上線時欄位還不存在 從整列取值才不會全站登入失敗
     .select({
       id: coreUsers.id,
       username: coreUsers.username,
-      nickname: sql<string | null>`to_jsonb(${coreUsers}) ->> 'nickname'`,
-      avatar: userAvatar,
+      nickname: coreUsers.nickname,
+      avatar: coreUsers.avatar,
       role: coreUsers.role,
       // 每個請求都要判斷模組權限 一起讀才不用再來回一次
       denied: sql<string[]>`coalesce((select array_agg(${coreModuleDenials.moduleId}) from ${coreModuleDenials} where ${coreModuleDenials.userId} = ${coreUsers.id}), '{}')`,
-      lastSeenAt: userLastSeen,
+      lastSeenAt: coreUsers.lastSeenAt,
     })
     .from(coreUsers)
     .where(and(eq(coreUsers.id, userId), eq(coreUsers.sessionVersion, version), isNull(coreUsers.disabledAt)));
   if (!row) return null;
   const { lastSeenAt, ...user } = row;
-  return { user, lastSeenAt: lastSeenAt ? new Date(lastSeenAt) : null };
+  return { user, lastSeenAt };
 }
 
 /** 每小時最多寫一次 通知每 10 秒輪詢一次 每個請求都寫太多 */
