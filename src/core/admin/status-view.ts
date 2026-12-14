@@ -28,7 +28,7 @@ export type CronView = { task: string; label: string; state: "failed" | "warning
 const PARTIAL_FAILURE = /失敗|讀不到|寄不出去/;
 const STATE_ORDER: readonly CronView["state"][] = ["failed", "warning", "stale", "ok", "none"];
 
-/** hours 是 vercel.json 排的 UTC 小時 now 是算多久沒跑的基準 */
+/** hours 是 info.ts 登記的 UTC 小時 now 是算多久沒跑的基準 */
 type CronSchedule = { hours?: Readonly<Record<string, readonly number[]>>; now?: Date };
 
 function cronView(task: string, label: string, row: CronStatusRow | undefined, hours: readonly number[], now: Date): CronView {

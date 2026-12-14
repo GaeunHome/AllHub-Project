@@ -10,7 +10,7 @@ stubCoreEnv();
 vi.mock("../status", { spy: true });
 
 const status = await import("../status");
-const { alertCronProblems } = await import("../cron-alerts");
+const { alertCronFailure, alertCronProblems, alertStaleCrons } = await import("../cron-alerts");
 
 const getDb = setupTestDb();
 const NOW = new Date("2026-11-05T18:20:00Z");
@@ -104,6 +104,45 @@ describe("太久沒跑的排程：每個排程跑完時順便檢查其他排程"
     vi.mocked(status.listCronStatus).mockRejectedValueOnce(Object.assign(new Error("connection refused"), { name: "PostgresError" }));
 
     await expect(alertCronProblems({ task: "starrail:stamina", failure: null, plans: PLANS, now: NOW })).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalled();
+  });
+});
+
+describe("每小時那一支：開始時檢查一次太久沒跑，每個排程跑完只寄自己的失敗", () => {
+  it("開始時檢查太久沒跑：還沒有排程剛跑完，每小時的排程超過 3 小時沒跑也算", async () => {
+    await recordRun("starrail:stamina", new Date("2026-11-05T15:10:00Z"));
+    await recordRun("starrail:checkin", new Date("2026-11-04T18:00:00Z"));
+
+    await alertStaleCrons({ plans: PLANS, now: NOW });
+
+    const rows = await sent();
+    expect(rows.map((row) => row.title).toSorted()).toEqual(Array(owners.length).fill("開拓力與每日提醒 太久沒跑了"));
+    expect(rows.map((row) => row.userId).toSorted()).toEqual(owners);
+  });
+
+  it("排程跑完只寄自己的失敗，不再檢查其他排程（開始時檢查過了）", async () => {
+    await recordRun("starrail:checkin", new Date("2026-11-04T16:10:00Z"));
+
+    await alertCronFailure({ task: "starrail:stamina", failure: "失敗：TypeError", plans: PLANS, now: NOW });
+
+    const rows = await sent();
+    expect(rows.map((row) => row.userId).toSorted()).toEqual(owners);
+    expect(rows.map((row) => row.title)).toEqual(Array(owners.length).fill("開拓力與每日提醒 排程失敗"));
+  });
+
+  it("同一次呼叫裡太久沒跑與失敗同時寄到同一個排程，一天還是只有一則", async () => {
+    await recordRun("starrail:checkin", new Date("2026-11-04T16:10:00Z"));
+
+    await Promise.all([alertStaleCrons({ plans: PLANS, now: NOW }), alertCronFailure({ task: "starrail:checkin", failure: "失敗：TypeError", plans: PLANS, now: NOW })]);
+
+    expect((await sent()).map((row) => row.userId).toSorted()).toEqual(owners);
+  });
+
+  it("檢查出錯不影響排程：不丟錯，只記 log", async () => {
+    const log = captureErrorLog();
+    vi.mocked(status.listCronStatus).mockRejectedValueOnce(Object.assign(new Error("connection refused"), { name: "PostgresError" }));
+
+    await expect(alertStaleCrons({ plans: PLANS, now: NOW })).resolves.toBeUndefined();
     expect(log).toHaveBeenCalled();
   });
 });

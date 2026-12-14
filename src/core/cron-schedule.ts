@@ -2,7 +2,7 @@ import { HOUR_MS } from "./time";
 
 // 太久沒跑的判斷 系統狀態頁與通知站長共用 純函式
 
-/** 排程的中文名稱與 vercel.json 排在哪幾個 UTC 小時 只能手動跑的 hours 是空的 */
+/** 排程的中文名稱與每小時那一支在哪幾個 UTC 小時跑它 只能手動跑的 hours 是空的 */
 export type CronPlan = { label: string; hours: readonly number[] };
 
 /** Hobby 只保證在排定的那個小時內 前後兩次最多差將近一小時 再多留一小時才不會誤報 */

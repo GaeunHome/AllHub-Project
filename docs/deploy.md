@@ -12,7 +12,7 @@
 │                    ├─ db-migrate.yml：套用 migration ──Session pooler 5432──▶ Supabase
 │                    ├─ cron.yml：手動執行排程（Run workflow）──▶ Vercel
 │                    └─ 自動部署 ──▶ Vercel（函式在 hnd1 東京）
-│                                     ├─ Vercel Cron：vercel.json 的排程（開拓力提醒每小時，其他每天）
+│                                     ├─ Vercel Cron：每個 UTC 小時呼叫 /api/cron/hourly，跑那個小時的排程
 │                                     └─ DATABASE_URL ──Transaction pooler 6543──▶ Supabase（東京）
 └─ npm run account（建站長帳號，依提示貼上連線字串）──Session pooler 5432──▶ Supabase
 ```
@@ -62,7 +62,7 @@
    - 每個值是什麼、常見的錯誤，見 [密鑰管理](secrets.md)。
    - 按 Deploy。
 4. 部署完到專案 → **Settings** → **Environment Variables** 檢查：每個變數的 Environments 只勾 **Production**，`ENCRYPTION_KEY` 不要勾 Sensitive（原因見 [密鑰管理 › 填到 Vercel](secrets.md#填到-vercel)）。
-5. 函式區域（`hnd1` 東京）與所有排程（含每小時的開拓力提醒）都寫在 `vercel.json` 裡，不用到後台設定。順便到 **Settings** → **Functions** 確認 **Fluid Compute** 是開著的（新專案預設開啟）：排程沒有設 `maxDuration`，靠它的預設 300 秒跑完。
+5. 函式區域（`hnd1` 東京）與排程（每個 UTC 小時一條，共 24 條；每個排程在哪個小時跑寫在各模組的 `info.ts`）都寫在 `vercel.json` 裡，不用到後台設定。順便到 **Settings** → **Functions** 確認 **Fluid Compute** 是開著的（新專案預設開啟）：排程沒有設 `maxDuration`，同一個小時的排程靠它的預設 300 秒一起跑完。
 6. **Settings** → **Deployment Protection** 維持預設的 Vercel Authentication（Standard Protection），這樣每次部署的專屬網址都要先登入 Vercel 才看得到（原因見 [Deployment Protection 要保持開啟](#deployment-protection-要保持開啟)）。
 7. **Settings** → **Git** 的 **Git Fork Protection** 維持開啟（預設）：別人從 fork 開的 PR 要你在 Vercel 核准才會建 Preview，不會在你的帳號下自動建置陌生的程式。
 
@@ -458,7 +458,7 @@ Attack Mode（舊名 Attack Challenge Mode，所有方案都免費；[官方說�
 2. 在 **Attack Mode** 選 **Enable**。攻擊結束後回到同一個地方選 **Disable**。
 
 - Vercel 平常就會自動擋 DDoS，Attack Mode 只在被針對性攻擊時才開，不要一直開著。
-- 自己帳號的 Vercel Cron（`vercel.json` 的排程，含每小時的開拓力提醒）會自動放行。
+- 自己帳號的 Vercel Cron（`vercel.json` 的排程，每個小時一次）會自動放行。
 - 不在 Vercel 已知機器人名單裡的請求可能會被擋，例如 Twitch 的開台通知、在 GitHub Actions 手動執行的排程。關掉之後到 Twitch 頁按「同步訂閱」確認訂閱狀態，需要的話手動補跑排程（見 [架構 › 排程](architecture.md#排程)）。
 
 **3. 三個帳號都開兩步驟驗證**

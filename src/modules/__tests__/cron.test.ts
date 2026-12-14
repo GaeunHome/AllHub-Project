@@ -8,89 +8,72 @@ import { modules } from "../index";
 
 const { crons } = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8")) as { crons: { path: string; schedule: string }[] };
 
-// 登記了卻沒排進 vercel.json 的排程永遠不會自動跑 反過來 Vercel 會呼叫到不存在的排程
-// 只能手動跑的排程列在這裡
+const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)];
+const plans = cronPlans(modules);
+const hoursOf = (task: string) => [...plans[task].hours].sort((a, b) => a - b);
+const EVERY_UTC_HOUR = Array.from({ length: 24 }, (_, hour) => hour);
+
+// 每小時那一支只照 info.ts 的時段跑 登記了卻沒寫時段的排程永遠不會自動跑
+// 只能手動跑的排程列在這裡 hours 寫空陣列
 const MANUAL_ONLY: string[] = [];
 
 describe("排程清單", () => {
   it("每個排程都有中文名稱 系統狀態頁才不會只看到代碼", () => {
     const labels = [...modules.flatMap((module) => (module.crons ?? []).map((cron) => cron.id)), ...Object.keys(coreCronLabels)].sort();
 
-    expect(labels).toEqual([...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)].sort());
+    expect(labels).toEqual([...registered].sort());
   });
 
-  it("登記的排程（模組的與 core 的 notifications:cleanup、audit:cleanup）跟 vercel.json 的路徑一一對應；只能手動跑的另外列", () => {
-    const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)];
-    const scheduled = [...new Set(crons.map((c) => c.path))].sort();
+  it("vercel.json 固定 24 條：都呼叫 /api/cron/hourly，每個 UTC 小時（0–23 點）整點各一條，排程再多也不會碰到 Vercel 每個專案 100 條的上限", () => {
+    expect(crons).toHaveLength(24);
+    expect(new Set(crons.map((c) => c.path))).toEqual(new Set(["/api/cron/hourly"]));
+    expect(crons.map((c) => c.schedule).sort()).toEqual(EVERY_UTC_HOUR.map((hour) => `0 ${hour} * * *`).sort());
+  });
 
+  // 太久沒跑也照這份時段算 不然會誤報或漏報
+  it("每個登記的排程（模組的與 core 的 notifications:cleanup、audit:cleanup）都在 info.ts 或 core 寫了時段：UTC 0–23 點、不重複；只能手動跑的另外列、時段是空的", () => {
     expect(MANUAL_ONLY.filter((task) => !registered.includes(task))).toEqual([]);
-    expect(scheduled).toEqual(
-      registered
-        .filter((task) => !MANUAL_ONLY.includes(task))
-        .map((task) => `/api/cron/${task}`)
-        .sort(),
-    );
-  });
-
-  // 太久沒跑照這份時段算 不然會誤報或漏報
-  it("系統狀態照 vercel.json 算多久該跑一次：模組 info.ts 與 core 的 crons 寫的 hours 等於 vercel.json 排的 UTC 小時，只能手動跑的是空的", () => {
-    const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)];
-    const plans = cronPlans(modules);
-    const scheduledHours = (task: string) =>
-      crons
-        .filter((c) => c.path === `/api/cron/${task}`)
-        .map((c) => Number(c.schedule.split(" ")[1]))
-        .sort((a, b) => a - b);
-
-    // 時段只看小時 每週或每月的排程要另外算間隔
-    expect(crons.filter((c) => !/^\d{1,2} \d{1,2} \* \* \*$/.test(c.schedule))).toEqual([]);
     expect(Object.keys(plans).sort()).toEqual([...registered].sort());
-    expect(Object.fromEntries(registered.map((task) => [task, [...plans[task].hours].sort((a, b) => a - b)]))).toEqual(Object.fromEntries(registered.map((task) => [task, scheduledHours(task)])));
+    for (const task of registered) {
+      const hours = hoursOf(task);
+      expect({ task, hours: hours.length > 0 }).toEqual({ task, hours: !MANUAL_ONLY.includes(task) });
+      expect({ task, valid: hours.every((hour) => Number.isInteger(hour) && hour >= 0 && hour <= 23) && new Set(hours).size === hours.length }).toEqual({ task, valid: true });
+    }
   });
 
-  it("理財的固定收支每天自動記帳：vercel.json 在台北 00:30 呼叫（UTC 16:30，Hobby 只保證那個小時內，台北還是同一天）", () => {
-    expect(crons).toContainEqual({ path: "/api/cron/savings:recurring", schedule: "30 16 * * *" });
+  it("理財的固定收支每天自動記帳：在 UTC 16 點那個小時（台北 0 點多，台北已經是新的一天）；資產走勢同一個小時、在 info.ts 排在它後面（同一個模組照順序跑，當天的紀錄都記好了才算市值）", () => {
+    const savings = modules.find((module) => module.id === "savings")!.crons!.map((cron) => cron.id);
+
+    expect(hoursOf("savings:recurring")).toEqual([16]);
+    expect(hoursOf("savings:trend")).toEqual([16]);
+    expect(savings.indexOf("savings:recurring")).toBeLessThan(savings.indexOf("savings:trend"));
   });
 
-  it("星穹鐵道的自動兌換每天一次：vercel.json 只有一條、每天固定的時間", () => {
-    const redeem = crons.filter((c) => c.path === "/api/cron/starrail:redeem");
-
-    expect(redeem).toHaveLength(1);
-    expect(redeem[0].schedule).toMatch(/^\d+ \d+ \* \* \*$/);
+  it("星穹鐵道的自動兌換每天一次：只有一個時段", () => {
+    expect(hoursOf("starrail:redeem")).toHaveLength(1);
   });
 
-  it("天氣的下雨提醒每天早上一次：vercel.json 只有一條、在台北 06:00 那個小時（UTC 22 點，Hobby 只保證那個小時內）", () => {
-    const rain = crons.filter((c) => c.path === "/api/cron/weather:rain").map((c) => c.schedule);
-
-    expect(rain).toHaveLength(1);
-    expect(rain[0]).toMatch(/^\d{1,2} 22 \* \* \*$/);
+  it("天氣的下雨提醒每天早上一次：只在 UTC 22 點那個小時（台北 6 點多，Hobby 只保證那個小時內）", () => {
+    expect(hoursOf("weather:rain")).toEqual([22]);
   });
 
-  it("天氣警特報大約每小時檢查一次：vercel.json 每個 UTC 小時各一條（特報隨時會發，Hobby 每條一天最多一次）", () => {
-    const hours = crons
-      .filter((c) => c.path === "/api/cron/weather:warnings")
-      .map((c) => Number(c.schedule.match(/^\d{1,2} (\d{1,2}) \* \* \*$/)?.[1]))
-      .sort((a, b) => a - b);
-
-    expect(hours).toEqual(Array.from({ length: 24 }, (_, hour) => hour));
+  it("天氣警特報大約每小時檢查一次：每個 UTC 小時都跑（特報隨時會發）", () => {
+    expect(hoursOf("weather:warnings")).toEqual(EVERY_UTC_HOUR);
   });
 
-  it("提醒與倒數每天兩次：vercel.json 在台北 07:00 與 12:00 那個小時各一條（UTC 23 點與 4 點，Hobby 只保證那個小時內；早上寄不出去的中午補寄，隔天項目就刪掉了）", () => {
-    const hours = crons
-      .filter((c) => c.path === "/api/cron/reminders:daily")
-      .map((c) => Number(c.schedule.match(/^\d{1,2} (\d{1,2}) \* \* \*$/)?.[1]))
-      .sort((a, b) => a - b);
-
-    expect(hours).toEqual([4, 23]);
+  it("提醒與倒數每天兩次：UTC 23 點與 4 點那個小時（台北 7 點多與 12 點多；早上寄不出去的中午補寄，隔天項目就刪掉了）", () => {
+    expect(hoursOf("reminders:daily")).toEqual([4, 23]);
   });
 
-  it("排程總數在 Vercel 每個專案 100 條的上限內", () => {
-    expect(crons.length).toBeLessThanOrEqual(100);
+  it("開拓力提醒大約每小時跑一次：每個 UTC 小時都跑（GitHub Actions 的定時排程常漏跑，不再用）", () => {
+    expect(hoursOf("starrail:stamina")).toEqual(EVERY_UTC_HOUR);
   });
 
-  it("開拓力提醒大約每小時跑一次：vercel.json 每個 UTC 小時各一條（Hobby 每條一天最多一次；GitHub Actions 的定時排程常漏跑，不再用）", () => {
-    const stamina = crons.filter((c) => c.path === "/api/cron/starrail:stamina").map((c) => c.schedule);
+  it("notifications:cleanup 每天一次，排在沒有其他每天一次排程的小時（每小時的不算，每個小時都有）", () => {
+    const [hour, ...rest] = hoursOf("notifications:cleanup");
+    const daily = registered.filter((task) => task !== "notifications:cleanup" && plans[task].hours.length < 24);
 
-    expect(stamina.sort()).toEqual(Array.from({ length: 24 }, (_, hour) => `0 ${hour} * * *`).sort());
+    expect(rest).toEqual([]);
+    expect(daily.filter((task) => plans[task].hours.includes(hour))).toEqual([]);
   });
 });
