@@ -1,12 +1,11 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "@/core/db";
+import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { isSerialId, parseSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
 import { taipeiToday, type DateKey } from "../lib/dates";
-import { parseSettleDate, settleDateOf } from "../lib/holding-fields";
-import { parseRefundDate } from "../lib/recurring-fields";
+import { isPrepaidBuy, parseRefundDate, parseSettleDate, settleDateOf } from "../lib/holding-fields";
 import type { TransactionKind } from "../lib/kinds";
 import { accountBalances, accountIdsOf, balanceAdjustment } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
@@ -129,8 +128,8 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
   if (changesLockedFields(existing, fields)) throw new SavingsUserError(TRADE_NOT_EDITABLE);
   const date = valid(parseEntryDate(fields.date, taipeiToday(now)));
   const settleRaw = fields.settleDate ?? "";
-  // 定期定額是確認來的買進 券商先扣款 規則刪掉後看存的扣款日早於成交日
-  const prepay = (existing.shares ?? 0) > 0 && (existing.recurringId !== null || (existing.settleDate !== null && existing.settleDate < existing.date));
+  const buy = (existing.shares ?? 0) > 0;
+  const prepay = isPrepaidBuy({ shares: existing.shares, recurring: existing.recurringId !== null, settleDate: existing.settleDate, date: existing.date });
   // 只改備註時留著原本的交割日 改了日期才照新的日期重算
   const settleDate = settleRaw.trim() === "" && date === existing.date ? existing.settleDate : valid(parseSettleDate(settleRaw, date, { prepay }));
   const note = valid(parseNote(fields.note));
@@ -138,23 +137,31 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
   return db().transaction(async (tx) => {
     const [transaction] = await tx.update(savingsTransactions).set({ date, settleDate, note }).where(own(userId, id)).returning();
     if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
-    if (date !== existing.date) {
-      const refund = and(eq(savingsTransactions.userId, userId), eq(savingsTransactions.refundOfId, id));
-      // 退款日還是舊成交日的 T+2 或早於新的成交日時 照新的成交日重算 自己改過的留著
-      const follows = sql`${savingsTransactions.settleDate} = ${settleDateOf(existing.date)} or ${savingsTransactions.settleDate} < ${date}`;
-      await tx
-        .update(savingsTransactions)
-        .set({ date, settleDate: sql`case when ${follows} then ${settleDateOf(date)} else ${savingsTransactions.settleDate} end` })
-        .where(refund);
-    }
+    // 只有定期定額的買進有退款
+    if (buy && date !== existing.date) await followRefund(tx, userId, id, existing.date, date);
     return transaction;
   });
 }
 
+/**
+ * 退款的日期跟著買進的成交日 退款日還是舊成交日的 T+2 或早於新的成交日時照新的重算
+ * 自己改過的留著 剛好改成跟舊的 T+2 同一天時當成沒改過
+ */
+async function followRefund(tx: Executor, userId: string, buyId: number, from: DateKey, to: DateKey): Promise<void> {
+  const t = savingsTransactions;
+  const follows = sql`${t.settleDate} = ${settleDateOf(from)} or ${t.settleDate} < ${to}`;
+  await tx
+    .update(t)
+    .set({ date: to, settleDate: sql`case when ${follows} then ${settleDateOf(to)} else ${t.settleDate} end` })
+    .where(and(eq(t.userId, userId), eq(t.refundOfId, buyId)));
+}
+
 /** 定期定額多扣的退款 金額照成交金額算 只能改退款日與備註 */
-async function updateRefund(userId: string, id: number, existing: Pick<TradeShape, "kind" | "accountId" | "counterAccountId" | "amount" | "date">, fields: TransactionFields): Promise<SavingsTransaction> {
+async function updateRefund(userId: string, id: number, existing: Pick<TradeShape, "kind" | "accountId" | "counterAccountId" | "amount" | "date" | "settleDate">, fields: TransactionFields): Promise<SavingsTransaction> {
   if (changesLockedFields(existing, fields)) throw new SavingsUserError(REFUND_NOT_EDITABLE);
-  const settleDate = valid(parseRefundDate(fields.settleDate ?? "", existing.date));
+  const settleRaw = fields.settleDate ?? "";
+  // 只改備註時留著原本的退款日 跟改買賣紀錄一樣
+  const settleDate = settleRaw.trim() === "" ? existing.settleDate : valid(parseRefundDate(settleRaw, existing.date));
   const note = valid(parseNote(fields.note));
   const [transaction] = await db().update(savingsTransactions).set({ settleDate, note }).where(own(userId, id)).returning();
   if (!transaction) throw new SavingsUserError(NOT_FOUND.transaction);
