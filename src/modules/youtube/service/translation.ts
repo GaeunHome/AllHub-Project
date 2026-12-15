@@ -5,7 +5,7 @@ import { takeCooldown } from "@/core/cooldown";
 import { db } from "@/core/db";
 import type { UserRole } from "@/core/db/schema";
 import { groupDigits } from "@/core/number";
-import { parseVideoId } from "../lib/parse";
+import { parseVideoId, type GlossaryEntry } from "../lib/parse";
 import { youtubeTranslations, type YoutubeTranslation } from "../data/schema";
 import {
   AI_TIMEOUT_MS,
@@ -15,6 +15,7 @@ import {
   parseSubtitles,
   pickNextBatch,
   translateBatch,
+  type AiConfig,
   type Cue,
 } from "../lib/subtitles";
 import { currentAi, glossaryOf } from "./ai-settings";
@@ -256,8 +257,6 @@ const VIEWER_HINTS: Partial<Record<AiError["kind"], string>> = {
   other: "，可以按「繼續翻譯」",
 };
 
-const isContentError = (error: unknown): error is AiError => error instanceof AiError && error.kind in CONTENT_HINTS;
-
 /** 錯誤只回給這次呼叫的人 非預期的原樣往上丟 由 Server Action 回摘要 log 只記種類 */
 function viewerError(error: unknown): unknown {
   if (!(error instanceof AiError)) return error;
@@ -265,38 +264,53 @@ function viewerError(error: unknown): unknown {
   return error.kind === "auth" ? new ApiKeySetupError(message) : new TranslationUserError(message);
 }
 
-type ContinueOptions = {
-  budgetMs?: number;
-  now?: () => number;
-  /** 觀看中的播放位置 單位毫秒 從這裡優先翻 */
-  positionMs?: number;
-  /** 觀看者同意的那一份 translationInstance 換了一份就不用他的 Key */
-  instance?: string;
-};
+/** 這次續翻寫回共用那一列的結果 */
+type Outcome = Pick<YoutubeTranslation, "status" | "error">;
 
 /** 鎖已經被上傳 重新翻譯 重試或別的請求換掉 這次的結果不能再寫回 */
 class LockLostError extends Error {}
 
-/**
- * 每批寫回 中斷也不會白翻 寫回都要 lock_id 相符
- * 用觀看者的 Key 與發起時的名詞表
- */
-export async function continueTranslation(
-  userId: string,
-  input: string,
-  { budgetMs = DEFAULT_BUDGET_MS, now = Date.now, positionMs, instance }: ContinueOptions = {},
-): Promise<Progress> {
-  const videoId = videoIdFromInput(input);
-  const existing = await translationState(videoId);
-  if (!existing) throw new TranslationUserError("這支影片還沒開始翻譯");
-  const isOther = (row: Pick<YoutubeTranslation, "id" | "createdAt">) => instance !== undefined && translationInstance(row) !== instance;
-  /** 換了一份 回報目前狀態讓觀看頁重新讀取 再問一次要不要用他的 Key */
-  const changed = async (): Promise<Progress> => ({ ...progressFrom((await translationState(videoId)) ?? existing), changed: true });
-  if (isOther(existing)) return changed();
-  if (existing.status === "done" || existing.status === "failed") return progressFrom(existing);
+type Failure = { kind: "lockLost" } | { kind: "content"; outcome: Outcome } | { kind: "viewer"; error: unknown };
 
-  const { ai, glossary: own } = await currentAi(userId);
-  const started = now();
+/**
+ * 鎖被換掉就以對方為準 字幕內容的問題換誰翻都一樣 才把共用的那一列標成失敗
+ * 其他是觀看者自己的問題 錯誤只丟給他
+ */
+function classifyFailure(error: unknown): Failure {
+  if (error instanceof LockLostError) return { kind: "lockLost" };
+  if (error instanceof AiError && error.kind in CONTENT_HINTS) return { kind: "content", outcome: { status: "failed", error: error.message + CONTENT_HINTS[error.kind] } };
+  return { kind: "viewer", error: viewerError(error) };
+}
+
+/** 觀看者同意的不是這一份 沒帶 instance 的呼叫不比對 */
+const isOtherInstance = (row: Pick<YoutubeTranslation, "id" | "createdAt">, instance: string | undefined) => instance !== undefined && translationInstance(row) !== instance;
+
+/** 換了一份 回報目前狀態讓觀看頁重新讀取 再問一次要不要用他的 Key */
+async function changedProgress(videoId: string, fallback: ProgressSource): Promise<Progress> {
+  return { ...progressFrom((await translationState(videoId)) ?? fallback), changed: true };
+}
+
+/** 鎖被拿走了 這次沒做事 回報對方寫的狀態 */
+async function busyProgress(videoId: string, fallback: ProgressSource): Promise<Progress> {
+  return progressFrom((await translationState(videoId)) ?? fallback, true);
+}
+
+type TranslationValues = Partial<typeof youtubeTranslations.$inferInsert>;
+
+/** 拿到的翻譯鎖 之後的寫入都要 lock_id 相符 同時更新心跳 */
+type HeldLock = {
+  /** 拿鎖時連整份字幕一起讀回來 */
+  row: YoutubeTranslation;
+  /** 寫不進去代表鎖被換掉了 丟 LockLostError */
+  keep: (values?: TranslationValues) => Promise<void>;
+  /** 放回排隊 下一個人照常接著翻 */
+  release: () => Promise<void>;
+  /** 寫下結果並放掉鎖 寫不進去回 undefined */
+  finish: (outcome: Outcome) => Promise<Outcome | undefined>;
+};
+
+/** 排隊中或心跳過期的才拿得到 別人正在翻回 null */
+async function acquireLock(videoId: string, ai: AiConfig, started: number, now: () => number): Promise<HeldLock | null> {
   const lockId = randomUUID();
   const [row] = await db()
     .update(youtubeTranslations)
@@ -311,75 +325,131 @@ export async function continueTranslation(
       ),
     )
     .returning();
-  /** 鎖被拿走了 這次沒做事 回報對方寫的狀態 */
-  const busy = async () => progressFrom((await translationState(videoId)) ?? existing, true);
-  // 別人正在翻 回報剛才讀到的狀態 不再讀一次
-  if (!row) return progressFrom(existing, true);
+  if (!row) return null;
 
-  // 只在仍持有鎖時寫入 同時更新心跳
-  const writeOwned = (values: Partial<typeof youtubeTranslations.$inferInsert>) =>
+  const writeOwned = (values: TranslationValues) =>
     db()
       .update(youtubeTranslations)
       .set({ ...values, updatedAt: new Date(now()) })
       .where(and(eq(youtubeTranslations.id, row.id), eq(youtubeTranslations.lockId, lockId)));
-  const keepOwned = async (values: Partial<typeof youtubeTranslations.$inferInsert> = {}) => {
-    const [kept] = await writeOwned(values).returning({ id: youtubeTranslations.id });
-    if (!kept) throw new LockLostError();
+  return {
+    row,
+    keep: async (values = {}) => {
+      const [kept] = await writeOwned(values).returning({ id: youtubeTranslations.id });
+      if (!kept) throw new LockLostError();
+    },
+    release: async () => {
+      await writeOwned({ status: "queued", lockId: null });
+    },
+    finish: async (outcome) => {
+      const [saved] = await writeOwned({ ...outcome, lockId: null }).returning({ status: youtubeTranslations.status, error: youtubeTranslations.error });
+      return saved;
+    },
   };
+}
 
+type BatchOptions = {
+  ai: AiConfig;
+  glossary: GlossaryEntry[];
+  positionMs?: number;
+  budgetMs: number;
+  /** 這次呼叫開始的時間 預算從這裡算 */
+  started: number;
+  now: () => number;
+};
+
+/**
+ * 每批寫回並更新 translated 中途出錯時呼叫的人仍拿得到已經寫回的部分
+ * 回傳還有沒有沒翻的句子 鎖被換掉時丟 LockLostError
+ */
+async function translateUntilBudget(lock: HeldLock, translated: (string | null)[], { ai, glossary, positionMs, budgetMs, started, now }: BatchOptions): Promise<boolean> {
+  const cues = lock.row.sourceCues;
+  let batch = pickNextBatch(cues, translated, positionMs);
+  let lastBatchMs = 0;
+  for (let finished = 0; batch; finished++) {
+    // 第一批一定做 觀看中翻完一批就回傳 字幕馬上出現 下次呼叫也跟得上拖曳
+    // 否則預估下一批會超過預算才停 交給下一次呼叫
+    if (finished > 0 && (positionMs !== undefined || now() - started + lastBatchMs * 1.2 > budgetMs)) break;
+
+    const { start, end } = batch;
+    const batchStarted = now();
+    const lines = await translateBatch({
+      cues,
+      batch,
+      ai,
+      glossary,
+      context: {
+        before: cues.slice(Math.max(0, start - CONTEXT_LINES), start).map((c) => c.text),
+        after: cues.slice(end, end + CONTEXT_LINES).map((c) => c.text),
+      },
+      // 一批最多呼叫 AI 兩次 每次之前都更新心跳 鎖被拿走就不再花錢
+      beforeCall: () => lock.keep(),
+    });
+    lastBatchMs = now() - batchStarted;
+
+    lines.forEach((line, i) => (translated[start + i] = line));
+    await lock.keep({ translated });
+    batch = pickNextBatch(cues, translated, positionMs);
+  }
+  return batch !== null;
+}
+
+type ContinueOptions = {
+  budgetMs?: number;
+  now?: () => number;
+  /** 觀看中的播放位置 單位毫秒 從這裡優先翻 */
+  positionMs?: number;
+  /** 觀看者同意的那一份 translationInstance 換了一份就不用他的 Key */
+  instance?: string;
+};
+
+/**
+ * 每批寫回 中斷也不會白翻 寫回都要 lock_id 相符
+ * 用觀看者的 Key 與發起時的名詞表
+ */
+export async function continueTranslation(
+  userId: string,
+  input: string,
+  { budgetMs = DEFAULT_BUDGET_MS, now = Date.now, positionMs, instance }: ContinueOptions = {},
+): Promise<Progress> {
+  const videoId = videoIdFromInput(input);
+  const existing = await translationState(videoId);
+  if (!existing) throw new TranslationUserError("這支影片還沒開始翻譯");
+  if (isOtherInstance(existing, instance)) return changedProgress(videoId, existing);
+  if (existing.status === "done" || existing.status === "failed") return progressFrom(existing);
+
+  const { ai, glossary: own } = await currentAi(userId);
+  const started = now();
+  const lock = await acquireLock(videoId, ai, started, now);
+  // 別人正在翻 回報剛才讀到的狀態 不再讀一次
+  if (!lock) return progressFrom(existing, true);
   // 拿到鎖之前剛好換了一份 放掉鎖 不花觀看者的錢
-  if (isOther(row)) {
-    await writeOwned({ status: "queued", lockId: null });
-    return changed();
+  if (isOtherInstance(lock.row, instance)) {
+    await lock.release();
+    return changedProgress(videoId, existing);
   }
 
   // 誰接著翻都用發起時的名詞表 譯名才一致 舊程式寫的列沒有快照 用觀看者自己的
-  const glossary = row.glossary ?? own;
-  const translated = [...row.translated];
-  let batch = pickNextBatch(row.sourceCues, translated, positionMs);
-  let lastBatchMs = 0;
-  let outcome: Pick<YoutubeTranslation, "status" | "error">;
-
+  const glossary = lock.row.glossary ?? own;
+  const translated = [...lock.row.translated];
+  let outcome: Outcome;
   try {
-    for (let finished = 0; batch; finished++) {
-      // 第一批一定做 觀看中翻完一批就回傳 字幕馬上出現 下次呼叫也跟得上拖曳
-      // 否則預估下一批會超過預算才停 交給下一次呼叫
-      if (finished > 0 && (positionMs !== undefined || now() - started + lastBatchMs * 1.2 > budgetMs)) break;
-
-      const { start, end } = batch;
-      const batchStarted = now();
-      const lines = await translateBatch({
-        cues: row.sourceCues,
-        batch,
-        ai,
-        glossary,
-        context: {
-          before: row.sourceCues.slice(Math.max(0, start - CONTEXT_LINES), start).map((c) => c.text),
-          after: row.sourceCues.slice(end, end + CONTEXT_LINES).map((c) => c.text),
-        },
-        // 一批最多呼叫 AI 兩次 每次之前都更新心跳 鎖被拿走就不再花錢
-        beforeCall: () => keepOwned(),
-      });
-      lastBatchMs = now() - batchStarted;
-
-      lines.forEach((line, i) => (translated[start + i] = line));
-      await keepOwned({ translated });
-      batch = pickNextBatch(row.sourceCues, translated, positionMs);
-    }
-    outcome = { status: batch ? "queued" : "done", error: null };
+    const unfinished = await translateUntilBudget(lock, translated, { ai, glossary, positionMs, budgetMs, started, now });
+    outcome = { status: unfinished ? "queued" : "done", error: null };
   } catch (error) {
-    if (error instanceof LockLostError) return busy();
-    if (!isContentError(error)) {
+    const failure = classifyFailure(error);
+    if (failure.kind === "lockLost") return busyProgress(videoId, existing);
+    if (failure.kind === "viewer") {
       // 共用的翻譯不能因為某人的金鑰失效或額度用完就失敗 讓其他人看到他的錯誤
       // 所以放掉鎖 下一個人照常接著翻
-      await writeOwned({ status: "queued", lockId: null });
-      throw viewerError(error);
+      await lock.release();
+      throw failure.error;
     }
-    outcome = { status: "failed", error: error.message + CONTENT_HINTS[error.kind] };
+    outcome = failure.outcome;
   }
 
-  // 釋放鎖 寫不進去代表剛好被別人換掉 以對方的狀態為準
+  // 寫不進去代表剛好被別人換掉 以對方的狀態為準
   // 鎖一直在自己手上 資料庫裡的譯文就是記憶體裡這份 不必整列讀回來
-  const [saved] = await writeOwned({ ...outcome, lockId: null }).returning({ status: youtubeTranslations.status, error: youtubeTranslations.error });
-  return saved ? progressFrom({ ...saved, translated, total: row.sourceCues.length }) : busy();
+  const saved = await lock.finish(outcome);
+  return saved ? progressFrom({ ...saved, translated, total: lock.row.sourceCues.length }) : busyProgress(videoId, existing);
 }
