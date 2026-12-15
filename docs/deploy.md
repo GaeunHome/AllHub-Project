@@ -140,6 +140,13 @@ fork 這個 repo 部署的，照版本標籤升級：
 - 中間每一版的說明都要看，有要手動做的照順序做。部署完成前的一兩分鐘，舊程式可能讀不到後面版本收斂掉的欄位，避開排程的時段（台北 0 點到 7 點）、不要正在用網站。
 - 下面只列 v3 的說明。更早的版本的說明在 `v3.0.0` 標籤的 `docs/deploy.md`（`git show v3.0.0:docs/deploy.md`），再舊的在各自版本的標籤裡。
 
+**從 v3.0.0 升級到 v3.1.0**：推送前不用另外設定，環境變數沒變。
+
+- db-migrate 套用 `0002_zzz`（一開始設 `lock_timeout = 5s`）：只新增 `zzz_accounts`、`zzz_redeem_codes` 兩張表（都開了 RLS），不動既有的表，部署空窗期還在線上的 v3.0.0 照常運作。
+- 排程：絕區零的電量、簽到、兌換、重新加密照 `info.ts` 的時段由 `/api/cron/hourly` 一起跑，`vercel.json` 不變。換 `ENCRYPTION_KEY` 時要等 `zzz:reencrypt` 也回報沒有失敗才刪舊金鑰（見 [密鑰管理](secrets.md)）。
+- 部署後確認：Actions 的 db-migrate 成功；導覽列有絕區零、首頁的絕區零卡片在星穹鐵道旁邊；理財確認定期定額時退款日預設是成交後隔一個營業日。
+- 要退回 v3.0.0 時可以用 Instant Rollback：舊程式不認得絕區零的兩張表，留著不影響。
+
 **從 v2.6.0 升級到 v3.0.0**：推送前不用另外設定，環境變數沒變。v2.x 要先升到 v2.6.0。
 
 - db-migrate 套用 `0001_savings_regular_prepay`（一開始設 `lock_timeout = 5s`）：`savings_transactions` 加可以是 null 的 `refund_of_id`（定期定額多扣的退款連到那筆買進，刪掉買進時一起刪）與它的索引，交割日的 check 換成較寬的。部署空窗期還在線上的 v2.6.0 照常寫入。
