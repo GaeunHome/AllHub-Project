@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHoldingFields, parseHoldingUpdateFields, parseSettleDate, parseSplitFields, parseTradeFields, prepayDateOf, settleDateOf } from "../holding-fields";
+import { parseHoldingFields, parseHoldingUpdateFields, parseRefundDate, parseSettleDate, parseSplitFields, parseTradeFields, prepayDateOf, refundDateOf, settleDateOf } from "../holding-fields";
 import { NOT_FOUND } from "../validation";
 
 const TODAY = "2026-10-14";
@@ -90,6 +90,22 @@ describe("parseSettleDate 的定期定額（券商先扣款）", () => {
 
   it("自己買進的（不是定期定額）照舊不能早於成交日", () => {
     expect(parseSettleDate("2026-10-13", TODAY)).toEqual({ ok: false, error: "交割日不能早於成交日" });
+  });
+});
+
+describe("refundDateOf（定期定額多扣的錢在成交後隔一個營業日退回，站長的券商）", () => {
+  it.each([
+    ["2026-12-14", "2026-12-15", "週一成交_週二退回"],
+    ["2026-12-11", "2026-12-14", "週五成交_下週一退回"],
+    ["2026-12-24", "2026-12-28", "12/25 行憲紀念日放假_下週一退回"],
+    ["2026-10-08", "2026-10-12", "10/9 國慶補假_10/12"],
+  ])("%s 成交_%s 退回（%s）", (trade, refund) => {
+    expect(refundDateOf(trade)).toBe(refund);
+  });
+
+  it("退款日沒填_照它；一般買進的交割日照舊是 T+2", () => {
+    expect(parseRefundDate("", "2026-12-14")).toEqual({ ok: true, value: "2026-12-15" });
+    expect(settleDateOf("2026-12-14")).toBe("2026-12-16");
   });
 });
 

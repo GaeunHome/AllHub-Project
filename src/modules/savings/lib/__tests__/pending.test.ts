@@ -60,6 +60,13 @@ describe("pendingItems（待處理）", () => {
     ]);
   });
 
+  it("定期定額要到成交日才能確認（之前還沒有股數與成交金額，日子會記錯）：7 天內的還不列、今天成交的照列；薪水照舊 7 天內就能先確認", () => {
+    const regular = { kind: "transfer" as const, accountId: 1, counterAccountId: 5, holdingId: 21, amount: 5000 };
+    const items = pendingItems([rule({ id: 1, dayOfMonth: 15, ...regular }), rule({ id: 2, dayOfMonth: 20, ...regular }), rule({ id: 3, dayOfMonth: 20, kind: "income", allocate: true })], [], TODAY, CONTEXT);
+
+    expect(items.map((item) => item.key)).toEqual(["recurring:1:2026-10", "recurring:3:2026-10"]);
+  });
+
   it("自動記的、停用的、用到停用帳戶的（扣款或轉入）都不列", () => {
     const items = pendingItems(
       [
