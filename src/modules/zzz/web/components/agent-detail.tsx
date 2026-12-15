@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { externalAssetUrl } from "@/core/external-url";
 import { ExternalImage } from "@/core/ui/external-image";
-import type { AgentDetail, Disc } from "../../lib/agents";
+import { InfoTip } from "@/core/ui/info-tip";
+import type { AgentDetail, Disc, DiscRating } from "../../lib/agents";
 import { statIconOf } from "../../lib/game-icons";
 import { ElementBadge, GameIcon, StatIcon, ZzzTitle } from "./zzz-visuals";
 
@@ -139,13 +140,14 @@ function DiscsPanel({ agent }: { agent: AgentDetail }) {
   const bySlot = new Map(agent.discs.map((disc) => [disc.slot, disc]));
   return (
     <section aria-labelledby="zzz-discs" className="zzz-panel">
-      <ZzzTitle id="zzz-discs" actions={agent.rating ? <span className="zzz-pill">評分 {agent.rating}</span> : undefined}>
+      <ZzzTitle id="zzz-discs" actions={agent.rating ? <RatingSummary rating={agent.rating} /> : undefined}>
         驅動光碟
       </ZzzTitle>
+      {agent.rating && agent.rating.effective.length > 0 && <p className="text-sm text-ink">有效詞條：{agent.rating.effective.join("、")}</p>}
       <ul className="zzz-discs">
         {SLOTS.map((slot) => (
           <li key={slot}>
-            <DiscCard slot={slot} disc={bySlot.get(slot) ?? null} />
+            <DiscCard slot={slot} disc={bySlot.get(slot) ?? null} rated={agent.rating !== null} />
           </li>
         ))}
       </ul>
@@ -178,8 +180,27 @@ function SetEffect({ pieces, text, active }: { pieces: number; text: string; act
   );
 }
 
-/** 主屬性一列有底色 副屬性的有效詞條加粗 強化過的寫 +N */
-function DiscCard({ slot, disc }: { slot: number; disc: Disc | null }) {
+/**
+ * 跟星穹鐵道的遺器總評一樣寫等級字母 等級與分數是 HoYoLAB 自己算的
+ * 認不得的等級格式不寫字母 只寫分數
+ */
+function RatingSummary({ rating }: { rating: DiscRating }) {
+  return (
+    <p className="flex items-center gap-2 text-ink">
+      <span className="font-medium">總評</span>
+      {rating.grade && (
+        <span className="zzz-grade" data-grade={rating.grade}>
+          {rating.grade}
+        </span>
+      )}
+      {rating.score !== null && <span className="font-bold tabular-nums">{rating.score.toFixed(1)} 分</span>}
+      <InfoTip label="驅動光碟評分的說明">HoYoLAB 官方的評分{rating.hits !== null ? `，有效詞條命中 ${rating.hits} 次` : ""}</InfoTip>
+    </p>
+  );
+}
+
+/** 主屬性一列有底色 副屬性的有效詞條加粗 強化過的寫 +N 有評分時每一片寫有效詞條命中幾次 */
+function DiscCard({ slot, disc, rated }: { slot: number; disc: Disc | null; rated: boolean }) {
   const label = String(slot).padStart(2, "0");
   if (!disc) {
     return (
@@ -194,26 +215,33 @@ function DiscCard({ slot, disc }: { slot: number; disc: Disc | null }) {
       <div className="flex items-center gap-2.5">
         <span className="zzz-disc-slot">{label}</span>
         <ExternalImage src={externalAssetUrl(disc.icon)} alt="" width={40} height={40} className="size-10 shrink-0 object-contain" />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-semibold text-ink">{disc.setName ?? disc.name ?? "驅動光碟"}</span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="line-clamp-2 text-sm leading-snug font-semibold break-words text-ink">{disc.setName ?? disc.name ?? "驅動光碟"}</span>
           <span className="text-xs text-ink-soft tabular-nums">
             {disc.rarity ?? "?"} 級 Lv.{disc.level ?? "?"}
           </span>
         </div>
+        {rated && (
+          <span className="zzz-disc-score" title={`有效詞條命中 ${disc.hits} 次`}>
+            <span aria-hidden>{disc.hits}</span>
+            <span className="sr-only">有效詞條命中 {disc.hits} 次</span>
+          </span>
+        )}
       </div>
       {disc.main && (
         <p className="zzz-disc-main">
-          <span className="flex items-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-1.5">
             <StatIcon icon={statIconOf(disc.main.name)} />
             {disc.main.name}
           </span>
-          <span className="tabular-nums">{disc.main.value}</span>
+          <span className="shrink-0 tabular-nums">{disc.main.value}</span>
         </p>
       )}
       <ul className="flex flex-col gap-1">
         {disc.subs.map((sub) => (
           <li key={sub.name} className="zzz-disc-sub" data-valid={sub.valid || undefined}>
-            <span className="flex items-center gap-1.5">
+            {/* 英文的名稱很長 換行時 +N 跟在名稱後面 數值不換行 */}
+            <span className="min-w-0">
               {sub.name}
               {sub.upgrades > 0 && (
                 <span className="zzz-disc-hits" title={`強化 ${sub.upgrades} 次`}>
@@ -221,7 +249,7 @@ function DiscCard({ slot, disc }: { slot: number; disc: Disc | null }) {
                 </span>
               )}
             </span>
-            <span className="tabular-nums">{sub.value}</span>
+            <span className="shrink-0 tabular-nums">{sub.value}</span>
           </li>
         ))}
       </ul>

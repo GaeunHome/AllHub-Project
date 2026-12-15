@@ -118,6 +118,17 @@ describe("假的即時便箋、代理人與詳情：用正式的解析讀得懂�
     expect(anby.ok && anby.data.agent?.discs).toHaveLength(5);
     expect(none.ok && none.data.agent).toBeNull();
   });
+
+  it("代理人詳情的驅動光碟評分：等級、分數、命中次數與有效詞條都讀得懂；命中次數跟每一片加起來一樣；可琳還沒有評分", async () => {
+    const detail = interpretWith((await record("avatar/info?id_list[]=1191&need_wiki=true")).data, (data) => parseAgentDetail(data, 1191));
+    const corin = interpretWith((await record("avatar/info?id_list[]=1071&need_wiki=true")).data, (data) => parseAgentDetail(data, 1071));
+
+    const agent = detail.ok ? detail.data.agent : null;
+    expect(detail.ok && detail.data.unknown).toEqual([]);
+    expect(agent?.rating).toMatchObject({ grade: expect.stringMatching(/^[SAB]$/), score: expect.any(Number), effective: ["暴擊率", "暴擊傷害", "攻擊力"] });
+    expect(agent?.rating?.hits).toBe(agent?.discs.reduce((sum, disc) => sum + disc.hits, 0));
+    expect(corin.ok && corin.data.agent?.rating).toBeNull();
+  });
 });
 
 describe("假的每日簽到（luna/zzz/os）", () => {

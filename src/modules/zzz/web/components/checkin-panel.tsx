@@ -2,6 +2,7 @@ import { requireModule } from "@/core/auth";
 import { externalAssetUrl } from "@/core/external-url";
 import { ExternalImage } from "@/core/ui/external-image";
 import { Icon } from "@/core/ui/icon";
+import { InfoTip } from "@/core/ui/info-tip";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { checkinAction } from "../actions";
 import { rewardCells } from "../../lib/checkin";
@@ -26,6 +27,7 @@ export async function CheckinPanel({ account }: { account: ZzzAccountView }) {
     <section aria-labelledby="zzz-checkin-title" className="zzz-panel">
       <ZzzTitle
         id="zzz-checkin-title"
+        info={<InfoTip label="關於每日簽到">每天台北凌晨 1 點自動簽到，簽好會通知你</InfoTip>}
         actions={
           info?.isSigned ? (
             <span className="chip chip-success">

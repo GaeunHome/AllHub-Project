@@ -114,3 +114,12 @@ describe("帳號的名牌：戰績首頁的頭像與統計", () => {
     expect(after).not.toHaveBeenCalled();
   });
 });
+
+describe("頁首：跟星穹鐵道一樣用官方標誌（站長要的遊戲圖示）", () => {
+  it("標誌就是 h1，alt 是模組名稱", async () => {
+    const { ZzzBanner } = await import("../../components/zzz-banner");
+    const html = await markup(ZzzBanner({ info: { id: "zzz", name: "絕區零", href: "/zzz", description: "", icon: "/icons/ui/videotape.svg", accent: "violet" } }));
+
+    expect(html).toMatch(/<h1[^>]*>.*<img[^>]*alt="絕區零"[^>]*src="\/images\/zzz-logo.png"|<h1[^>]*>.*<img[^>]*src="\/images\/zzz-logo.png"[^>]*alt="絕區零"/);
+  });
+});

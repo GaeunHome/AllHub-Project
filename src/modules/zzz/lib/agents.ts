@@ -75,10 +75,14 @@ export function filterAgents(agents: AgentSummary[], filter: AgentFilter): Agent
 
 export type Stat = { name: string; value: string };
 export type DiscSub = Stat & { upgrades: number; valid: boolean };
-export type Disc = { slot: number; name: string | null; setName: string | null; icon: string | null; level: number | null; rarity: Rarity | null; main: Stat | null; subs: DiscSub[] };
+/** hits 是有效詞條命中幾次 有效的副屬性的 level 加總 */
+export type Disc = { slot: number; name: string | null; setName: string | null; icon: string | null; level: number | null; rarity: Rarity | null; main: Stat | null; subs: DiscSub[]; hits: number };
 export type DiscSet = { name: string; count: number; two: string | null; four: string | null };
 export type Weapon = { name: string | null; icon: string | null; level: number | null; refine: number | null; rarity: Rarity | null; main: Stat | null; sub: Stat | null; effectTitle: string | null; effect: string | null };
 export type Skill = { type: number; label: string; level: number | null };
+
+/** HoYoLAB 自己算的評分 grade 是 S 這類字母 認不得的格式是 null */
+export type DiscRating = { grade: string | null; score: number | null; hits: number | null; effective: string[] };
 
 export type AgentDetail = AgentSummary & {
   portrait: string | null;
@@ -89,8 +93,8 @@ export type AgentDetail = AgentSummary & {
   weapon: Weapon | null;
   discs: Disc[];
   sets: DiscSet[];
-  /** 驅動光碟的評分 有的版本才有 */
-  rating: string | null;
+  /** 驅動光碟的評分 HoYoLAB 有算時才有 */
+  rating: DiscRating | null;
 };
 
 /** genshin.py 的 ZZZSkillType 畫面照遊戲裡的順序 */
@@ -157,15 +161,21 @@ function weaponOf(value: unknown): Weapon | null {
   };
 }
 
-/** 副屬性的 level 推定跟星穹鐵道的遺器一樣含初始那一次 強化次數是 level 減 1 */
+/** 副屬性的 level 含初始那一次 add 是強化次數 舊的回應沒有 add 時用 level 減 1 */
 function discOf(value: unknown): Disc | null {
   const disc = asRecord(value);
   const slot = numberOf(disc?.equipment_type);
   if (!disc || slot === null) return null;
+  let hits = 0;
   const subs = asArray(disc.properties).flatMap((item) => {
     const stat = statOf(item, "base");
     const record = asRecord(item);
-    return stat ? [{ ...stat, upgrades: Math.max(0, (numberOf(record?.level) ?? 1) - 1), valid: record?.valid === true }] : [];
+    if (!stat) return [];
+    const level = numberOf(record?.level) ?? 1;
+    const upgrades = numberOf(record?.add) ?? Math.max(0, level - 1);
+    const valid = record?.valid === true;
+    if (valid) hits += 1 + upgrades;
+    return [{ ...stat, upgrades, valid }];
   });
   return {
     slot,
@@ -176,6 +186,7 @@ function discOf(value: unknown): Disc | null {
     rarity: rarityOf(disc.rarity),
     main: statOf(asArray(disc.main_properties)[0], "base"),
     subs,
+    hits,
   };
 }
 
@@ -192,6 +203,24 @@ function setsOf(discs: unknown[]): DiscSet[] {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
+const RATING_CODE = /^ER_([A-Z]{1,3})$/;
+
+/** 等級與分數都沒有就是 HoYoLAB 沒算 空字串與 0 分也是 */
+function ratingOf(value: unknown, unknown: Set<string>): DiscRating | null {
+  const plan = asRecord(value);
+  const code = text(plan?.equip_rating);
+  const rawScore = numberOf(plan?.equip_rating_score);
+  const score = rawScore === null || rawScore <= 0 ? null : rawScore;
+  if (code === null && score === null) return null;
+  const grade = code === null ? null : (RATING_CODE.exec(code)?.[1] ?? null);
+  if (code !== null && grade === null) unknown.add(`equip_rating ${code}`);
+  return {
+    grade,
+    score,
+    hits: numberOf(plan?.valid_property_cnt),
+    effective: asArray(plan?.plan_effective_property_list).flatMap((item) => text(asRecord(item)?.name) ?? []),
+  };
+}
 
 /** 一次只問一個代理人 清單裡沒有那個 id 就是沒擁有 回 null */
 export function parseAgentDetail(data: unknown, agentId: number): { agent: AgentDetail | null; unknown: string[]; missing: string[] } {
@@ -205,7 +234,6 @@ export function parseAgentDetail(data: unknown, agentId: number): { agent: Agent
 
   const equip = asArray(record.equip);
   const skillLevels = new Map(asArray(record.skills).map((item) => [numberOf(asRecord(item)?.skill_type), numberOf(asRecord(item)?.level)]));
-  const plan = asRecord(record.equip_plan_info);
   const color = text(record.vertical_painting_color);
   const agent: AgentDetail = {
     ...summaryOf(record, agentId, unknown),
@@ -216,7 +244,7 @@ export function parseAgentDetail(data: unknown, agentId: number): { agent: Agent
     weapon: weaponOf(record.weapon),
     discs: equip.flatMap((item) => discOf(item) ?? []).sort((a, b) => a.slot - b.slot),
     sets: setsOf(equip),
-    rating: text(plan?.equip_rating) ?? text(plan?.rating),
+    rating: ratingOf(record.equip_plan_info, unknown),
   };
   return { agent, unknown: [...unknown].sort(), missing: missing.sorted() };
 }

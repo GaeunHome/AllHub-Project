@@ -1,6 +1,11 @@
 /* 絕區零頁的元件 由 globals.css 在 @layer components 裡引入 */
 /* 參考 HoYoLAB 的絕區零戰績與社群的工具 程式與樣式都是自己寫的 */
 
+/* 官方標誌當標題 手機置中 黑底的一塊跟整頁的深色接得上 */
+.zzz-logo {
+  @apply mx-auto block h-auto w-52 sm:mx-0;
+}
+
 /* 面板 比整頁的底亮一點 */
 .zzz-panel {
   @apply flex flex-col gap-4 rounded-xl p-5 sm:p-6;
@@ -52,6 +57,13 @@
 /* 數字在上 標籤在下 標籤寫在前面 dt 才會在 dd 前面 */
 .zzz-stat-label {
   @apply order-last text-xs font-bold;
+}
+/* 繩網信譽是一段字 不是數字 手機上佔兩欄 字小一級 英文長的名稱才不會擠成三行 */
+.zzz-stat[data-text] {
+  @apply col-span-2;
+}
+.zzz-stat[data-text] .zzz-stat-value {
+  @apply text-lg leading-tight text-balance sm:text-2xl;
 }
 @media (min-width: 48rem) {
   .zzz-stats {
@@ -252,8 +264,10 @@
 .zzz-stat-row + .zzz-stat-row {
   border-top: 1px solid var(--line);
 }
+/* 照這一欄的寬度排 英文的套裝名稱與詞條很長 1280 寬時三欄會被切掉 */
 .zzz-discs {
-  @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-3;
+  @apply grid gap-3;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
 }
 .zzz-disc {
   @apply flex flex-col gap-2 rounded-lg p-3;
@@ -276,7 +290,26 @@
   @apply font-semibold text-ink;
 }
 .zzz-disc-hits {
-  @apply text-xs font-bold;
+  @apply ps-1.5 text-xs font-bold whitespace-nowrap;
+  color: var(--zzz-yellow);
+}
+
+/* 驅動光碟評分 等級字母照代理人的等級色 每一片的命中次數靠右 */
+.zzz-grade {
+  @apply text-2xl leading-none font-black italic;
+  color: var(--zzz-yellow);
+}
+.zzz-grade[data-grade="S"] {
+  color: var(--zzz-rank-s);
+}
+.zzz-grade[data-grade="A"] {
+  color: var(--zzz-rank-a);
+}
+.zzz-grade[data-grade="B"] {
+  color: var(--zzz-rank-b);
+}
+.zzz-disc-score {
+  @apply ml-auto shrink-0 text-xl leading-none font-black tabular-nums;
   color: var(--zzz-yellow);
 }
 

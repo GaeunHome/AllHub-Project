@@ -20,7 +20,7 @@ import { refreshLoginAfter, syncCookieFlagAfter } from "../cookie-flag";
 // web 層不能 import 模組根目錄 名稱 圖示 點綴色由 src/app 從 info.ts 傳進來
 export function ZzzHomeCard({ info }: { info: ModuleInfo }) {
   return (
-    <HomeCard info={info} title="電量與簽到" skeleton={<RowSkeleton />}>
+    <HomeCard info={info} title="電量與簽到" art="/images/scenes/banner-zzz.svg" skeleton={<RowSkeleton />}>
       <ZzzHome />
     </HomeCard>
   );

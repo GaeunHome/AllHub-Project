@@ -25,6 +25,18 @@ describe("戰績類（game_record_zzz）：帶 server、role_id 與 DS，cookie 
     expect(headersOf(hoyolab.calls[0]).Cookie).not.toContain("stoken");
   });
 
+  it("語言照 genshin.py 的 get_ds_headers 兩個標頭都送 zh-tw（站長選亞服時很多地方是英文：新的 act 介面看 x-rpc-lang）", async () => {
+    const hoyolab = fakeFetch(() => ok({}));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await fetchNote(COOKIE, "1700000001", "prod_gf_jp");
+    await fetchAgents(COOKIE, "1700000001", "prod_gf_jp");
+    await fetchAgentDetail(COOKIE, "1700000001", "prod_gf_jp", 1191);
+    await fetchCheckinHome(COOKIE);
+
+    for (const call of hoyolab.calls) expect(headersOf(call)).toMatchObject({ "x-rpc-lang": "zh-tw", "x-rpc-language": "zh-tw" });
+  });
+
   it("代理人詳情：一次只問一個代理人（id_list[]），照 genshin.py 帶 need_wiki", async () => {
     const hoyolab = fakeFetch(() => ok({ avatar_list: [] }));
     vi.stubGlobal("fetch", hoyolab.impl);
