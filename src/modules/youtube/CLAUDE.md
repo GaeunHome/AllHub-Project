@@ -1,6 +1,7 @@
 # YouTube（youtube）的注意事項
 
 - **只在使用者打開觀看頁播放（「自動即時翻譯」開關，localStorage，預設關：開著的話按播放就花 API 費用）或按「開始翻譯」時翻譯**；新影片推送、排程、背景一律不翻譯（`translation.triggers.test.ts` 檢查只有 `web/actions.ts` 會呼叫）。
+- 整頁主題 `.theme-youtube`（照 YouTube 網站的淺色與深色，跟著外觀切換，連導覽列一起換；紅色只用在標誌與進度條）。
 - 畫面照 YouTube 網站：列表頁上方一個輸入框（`classifyYoutubeInput()`：影片網址開觀看頁、頻道網址或 @帳號就追蹤；伺服器的 action 仍各自驗證），篩選（`web/video-filter.ts`）在瀏覽器切換。觀看頁播放器大小優先：寬螢幕的欄寬依視窗高度封頂（`watch-page.tsx`，`watch-page.test.ts` 依實際量到的高度驗算 1920×950、1440×760、1280×680），lg 以下與手機橫放的高度封頂在 `player.css`。
 - 播放器（`youtube-player.tsx` 只負責組合）：`.player-slot` 先佔好位置、`.player-frame` 疊在裡面。官方 API 與 `playerVars` 在 `web/youtube-iframe-api.ts`、建立與字幕同步 `use-youtube-player.ts`、全螢幕 `use-player-fullscreen.ts`、快捷鍵 `use-player-shortcuts.ts`、疊上去的字幕與按鈕 `player-overlay.tsx`。
   - 劇院模式（`web/player-size.ts`，`allhub:youtube:player-size`，只在 lg 以上）：整頁載入時 `PlayerSizeSync` 用 `core/ui/html-flag.tsx` 的同步腳本在 html 標 `data-youtube-theater`，第一次繪製就是劇院模式；站內換頁不放腳本（瀏覽器端產生的 script 不會執行），改由 layout effect 在骨架繪製前標好；藏起來或卸載時拿掉。骨架的播放器也是 `.player-slot`、外層排法跟 `WatchClient` 一樣。
