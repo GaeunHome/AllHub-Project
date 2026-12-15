@@ -20,6 +20,7 @@ paths:
 
 - 一律用 `next dev`＋`npm run mock:external`＋`DEV_EXTERNAL_ORIGIN`。**production 模式（`next start`）會忽略 `DEV_EXTERNAL_ORIGIN`**，請求會送到真的服務：`next start` 只測不會對外連線的流程（登入、通知頁、帳號頁、還沒追蹤或連結任何東西的使用者），有追蹤、連結帳號、持股、天氣或跑排程的只能用 `next dev`＋mock。
 - 瀏覽器用獨立的 headless Chrome：暫存設定檔，`--host-resolver-rules="MAP * 127.0.0.1:9, EXCLUDE localhost, EXCLUDE 127.0.0.1"` 擋掉外部網域，截圖時順便確認沒有向 localhost 與假伺服器以外發請求。啟動時加 `--disable-features=MacAppCodeSignClone`（不然 macOS 的區域網路設定會多出刪不掉的 Chrome），結束時用 CDP 的 `Browser.close` 正常關閉。
+- 瀏覽器一律開 `http://localhost:<port>`，不用 `127.0.0.1`：Next 16 擋其他來源的 `/_next/hmr`（`allowedDevOrigins`），頁面不會 hydrate、按鈕都沒反應。
 - 點按一律用 CDP 的 `Input.dispatchMouseEvent`（手機用 `Input.dispatchTouchEvent`），不用 `element.click()`：它不經過命中測試、也不發 pointerdown，會漏掉點不到的問題。
 - 分頁用 `Target.createTarget` 開新的再 `Page.bringToFront`，不用啟動時的 about:blank（它算藏起來的分頁，`requestAnimationFrame` 不跑、`<dialog>` 的關閉事件收不到）。
 - 手機版截圖要一起開觸控模擬（`Emulation.setTouchEmulationEnabled`），`(hover: none)` 才會成立。
