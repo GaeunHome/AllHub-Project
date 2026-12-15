@@ -9,54 +9,71 @@ paths:
 
 # 架構規則
 
-`src/__tests__/architecture.test.ts` 檢查，改規則時兩邊一起改。
+`src/__tests__/architecture.test.ts` 檢查，改規則時兩邊一起改。所有程式碼都在 `src/`，根目錄只放設定檔與文件。
 
-所有程式碼都在 `src/`，根目錄只放設定檔與文件。
+## `src/app/`：路由殼
 
-- `src/app/`：路由殼。頁面與 layout 只 render 模組 `web/pages/` 或 core 的頁面元件（模組自己的 layout 目前只有交通，放只換網址參數時不用重算的部分）；route handler 只轉接（`export { GET } from …`；排程的 `api/cron/hourly` 與 `api/cron/[task]` 例外，把模組的排程與模組清單交給 core 的 `runDueCrons()`、`runCron()`）。segment config（例如 `maxDuration`）必須直接寫在這裡。只能用模組的 `info`、`cron`、`web/pages`、`web/routes`；core 只能用頁面元件（`*-page`、`home-page`、`app-shell`、`session-guard`）、route handler（`auth/captcha-route`、`auth/avatar-route`、`notifications/api`、`push/api`）、`cron`、`robots`、`manifest`、`ui/theme`＋`ui/theme-sync`（`architecture.test.ts` 的允許清單，新的入口要加進去；`import type` 不算）。
-- `src/core/`：共用基礎，不能 import 模組、模組清單或 `src/app`。
-  - `env.ts`：所有環境變數（zod，分組用到才驗證，手機通知的金鑰用 `pushKeys()` 讀，兩把都有才算設定好，順序同 `.env.example`，`env.test.ts` 檢查；`docs/secrets.md` 產生亂數的那行指令也由它實際執行並驗證）；別處不直接讀 `process.env`，例外只有 `NODE_ENV`、`proxy.ts` 的 `SESSION_SECRET`、`drizzle.config.ts` 的 `DATABASE_URL`、`src/dev` 的命令列工具（有 `import.meta.main` 的入口）、假外部服務（`dev/mock-external.mjs`、模組的 `dev/mock.mjs`）的 `MOCK_` 設定（`MOCK_PORT`、`MOCK_AI_MS_PER_LINE`、`MOCK_TDX_PER_MINUTE`），以及測試檔；`import { env } from "node:process"`、整個 `node:process` 與 `const { env } = process` 也算讀環境變數。`architecture.test.ts` 會掃 `src/` 與根目錄的設定檔檢查；新的用法對不上這份清單時，先回報再決定要不要改規則，不要直接放寬。
-  - `db/`：postgres-js（4.x，`prepare: false` 配 Supabase pooler；`max_pipeline: 1`：Supavisor 2.10 以前在 transaction mode 收到管線化的查詢不會回應，v0.2.12、v0.2.13 正式站因此時常卡住、按登出沒反應；`query_timeout` 20 秒，連線池不回應時報錯重連；`ssl` 由 `db/tls.ts` 的 `databaseSsl()` 依主機決定，連 Supabase 只信任 `db/supabase-ca.ts` 的根憑證並驗證，見 `.claude/rules/security.md`；這幾項 `core/db/__tests__/client.test.ts` 檢查；參數的型別由資料庫決定，時間照 `.claude/rules/code-style.md` 一律傳 ISO 字串）；`Executor` 型別是 `db()` 或交易的 `tx`；`db/schema.ts` 放 core 的表（`core_users`（含可以是 null 的暱稱 `nickname`、頭像 `avatar` 與最後上線 `last_seen_at`）、`core_avatar_images`（上傳的頭像，每人一張）、`core_invites`、`core_rate_limits`、`core_notifications`、`core_module_denials`（模組權限，只記不能用的）、`core_audit_logs`（操作紀錄）、`core_cron_status` 與 `core_service_status`（系統狀態，只更新不新增）、`core_announcements`（公告）、`core_push_subscriptions` 與 `core_push_mutes`（手機通知））與 `ROLE_LABELS`（角色的中文名稱，網站與 account CLI 共用）。
-    - `db/timing.ts`：`watchDatabaseTiming()`（`createDb()` 建連線池時訂閱一次 postgres 的診斷頻道，log 只記耗時、指令與資料表名稱，不記 SQL 的條件與參數：每條新連線、每 200 個查詢的中位數與 p95、超過 300ms 的查詢、等連線池超過 100ms；怎麼看寫在 `docs/deploy.md`）。
-    - `db/users.ts`：`activeOwnerOf(table.userId, 模組 id)`（`innerJoin(coreUsers, …)` 只留擁有者沒停用、能用這個模組的列，見 `.claude/rules/multi-user.md` 的停用＝凍結與模組權限）、`canUseModuleSql(模組 id)`（同一個條件的 SQL，`notify()` 也用）、`lockUserRow(executor, userId, mode)`（交易一開始先鎖使用者那一列：`key share` 只擋刪除帳號，`no key update` 連同一個人的其他交易也排隊，先數再新增時用）。
-  - `admin/`：管理頁（只有站長，使用者選的營運主控台，v1.5.0）：頁首的「發布公告」（`announcement-list.tsx` 的 `NewAnnouncementButton`）與「建立邀請連結」（`create-invite-form.tsx` 的 `CreateInvite`：視窗填表單，建好後另一個視窗跳出連結；跳出連結的視窗、再看一次與關掉後的提示跟重設密碼連結共用 `created-link.tsx`）都在 `AdminActions`；下面一排四格系統健康（`AdminOverview`、`admin-overview.tsx`：排程與外部服務照系統狀態頁的 `loadStatusViews()` 寫正常數／總數，有問題時變黃或紅、點了到系統狀態頁，使用者寫人數與鎖定幾個，有效邀請寫數量與最近一個幾天後到期；算法在 `admin-view.ts`），有問題時下面一條 `NoticeStrip`（外部服務與排程的問題看詳情、被鎖的帳號直接解除）；使用者表格（`user-table.tsx`，client：搜尋名稱或帳號、篩選全部／成員／停用都在瀏覽器裡做，欄是使用者、角色、可以用的功能（細長條加「6 / 9」）、最後上線，手機只留三欄），點一列網址帶 `?user=<id>`，`UserConsole` 在同一次讀取裡算繪那個人的面板（`user-panel.tsx`：每個模組一個開關、重設密碼連結 `reset-link-button.tsx`、停用恢復與解除鎖定、最近 5 筆操作紀錄 `listRecentAuditLogs()`、刪除帳號；自己那一列沒有停用、刪除與重設密碼）；最後上線、鎖定與權限每次直接讀（`listLastSeen()`、`listLockedUsers()`、`listModuleDenials()`），不走 `cachedUsers()` 的快取；最下面是邀請連結（使用者選的，v1.2.0：有效的在上面、用完過期撤銷的收在「已失效（N）」的 `<details>`）與公告兩欄。讀取在 `admin/cached.ts`。模組清單與排程清單由 `src/app` 傳進來。系統狀態頁 `/admin/status`（`status-page.tsx`、`status-view.ts`，每次直接讀、不走快取，讀法 `loadStatusViews()` 跟管理頁的格子共用）：最上面是總覽（`statusSummary()`），下面是外部服務與排程兩張白底的表（使用者選的：一列一個、名稱前面是燈號、結果與時間對齊，時間靠右，排程的代碼接在名稱後面，不用灰底，`.status-table`，手機上每一列改成兩行），正常是綠色圓圈、異常是紅色圓圈（使用者要的），太久沒跑是黃色圓圈（`stale`，上次失敗或部分失敗的維持紅色，多久沒跑寫在結果下面），還沒有紀錄是灰色，有問題的排最前面；排程的中文名稱與 UTC 小時來自模組 `info.ts` 的 `crons`，core 自己的在 `core/cron.ts`（`coreCronLabels`、`cronPlans(modules)`）。
-  - `auth/`（`attempts.ts` 的 `claimOnce()`：同一件事只認領一次，例如驗證碼的 nonce、星穹鐵道與天氣的提醒，記在 `core_rate_limits`、一天後清掉，週期超過一天的事不能靠它；認領後要做的事沒做成時用 `releaseOnce()` 放掉；`password-rules.ts` 是帳號與密碼的長度與說明文字（`PASSWORD_CASE_RULE`，註冊、改密碼、CLI 與錯誤訊息共用），瀏覽器的表單也用，不 import 任何東西）。
-  - `claim.ts`（排程寄的提醒同一件事只寄一次：`claimKey(...parts)` 是認領用的 key，各段用冒號接起來算 sha256；`sendOnce({ scope, key, now, log }, send)` 用 `claimOnce()` 認領到才寄，寄不出去放掉並丟出原本的錯誤；`sendOnceEach({ scope, now, log }, items, keyOf, send)` 一批人各自認領、認領到的一起寄一次，出錯不丟出，結果帶 `sent`／`already`／`failed` 與 `error`；`sendOrRelease(send, release, log)` 給自己用條件式 update 認領的；放掉也失敗時只用 `log` 的 `module`、`what` 記一行，丟出的一律是寄送的錯誤）。
-  - `cron.ts`（排程入口，合併 core 自己的排程，模組蓋不掉；`runDueCrons(request, 模組的排程, 模組清單)` 是 Vercel Cron 每個 UTC 小時呼叫的 `/api/cron/hourly`：照 `cronPlans()` 的 `hours` 挑出這個小時的排程，同一個模組（排程名稱冒號前面）照 `info.ts` 的順序依序跑，不同模組同時跑，一個丟錯不影響其他，每個排程收到同一個 `context`（開始後 220 秒的 `deadline`，`INVOCATION_BUDGET_MS`），各自 `recordCronRun()`、丟錯時 `alertCronFailure()`，開始時跟排程同時 `alertStaleCrons()` 一次；`runCron(request, task, 模組的排程, 模組清單)` 是手動跑一個的 `/api/cron/<排程>`，名稱來自網址，只認自己登記的，用 `Object.hasOwn` 比對，`constructor` 這類名稱回 404，一樣帶開始後 220 秒的 `deadline`，跑完記下結果，再呼叫 `alertCronProblems()`）。
-  - `cron-schedule.ts`（純函式：`CronPlan` 是排程的中文名稱與在哪幾個 UTC 小時跑；`overdueNote(上次執行, hours, now)` 超過兩次之間最長的間隔再加 2 小時寬限就回傳「已經 N 小時沒有執行，平常每天一次」，沒有就是 null，只能手動跑的（hours 是空的）一律 null）。
-  - `cron-alerts.ts`（`alertCronProblems({ task, failure, plans, now })`：手動跑的排程丟錯就寄「排程失敗」，再檢查其他排程有沒有太久沒跑（剛跑完的自己不算）；`alertCronFailure()` 只寄失敗、`alertStaleCrons({ plans, now })` 只檢查太久沒跑，給 `runDueCrons()` 用；都寄給所有沒停用的站長；通知歸在 `notifications/system.ts` 的 `SYSTEM_NOTIFICATIONS`（模組 id `system`）、連到 `/admin/status`；`sendOnce()` 的 scope `system:cron`，key 是排程與台北日期，同一個排程一天最多一則，同時寄也只有一則認領得到；出錯只記 log，不丟出）。
-  - `announcements/`（站長的公告，見 `src/core/announcements/CLAUDE.md`）、`push/`（手機通知，見 `src/core/push/CLAUDE.md`）、`manifest.ts`（加到主畫面用的資料）、`same-origin.ts`（`isSameOrigin()`：Route Handler 的同源檢查）。
-  - `order.ts`（使用者自己排的順序：`movedIds()` 把一筆放到另一筆前面、`swapTarget()` 上移下移、`sameOrder()` 放回原位，天氣的城市、交通的常用路線、旅遊的看板與理財的上移下移共用，伺服器與畫面用同一套，畫面先換好再等回應）；伺服器存檔用 `db/reorder.ts` 的 `moveOwnRow(executor, table, { userId, id, beforeId }, notFound)`（表要有 `id`、`userId`、`sortOrder`、`createdAt`：先 `lockUserRow`，照 `ownOrder(table)`（`sort_order`、加入時間、id，清單也用它排）讀自己的列，不是自己的 id 丟 `notFound` 給的模組錯誤，放回原位回 false；傳 `db()` 自己開交易、傳 `tx` 就在呼叫的人的交易裡；新的順序用 `changedPositions()` 挑出位置有變的列、`integerById()` 組成一句 UPDATE 寫回，旅遊看板的 `moveItem()` 與理財的上移下移（`service/shared.ts` 的 `moveWithin()`，範圍是同一類，也先 `lockUserRow`）也用，一列一句要好幾十個來回；`integerById()` 的值可以是 null（清掉），理財的修改分配一句改好幾個帳戶的每月規劃與目標）；新增前用 `nextOwnSlot(tx, table, userId)` 先 `lockUserRow` 再數自己有幾列，回傳 `total` 與排到最後的 `sortOrder`。
-  - `concurrency.ts`（`cronDeadline(budgetMs, context)`：排程自己的上限跟這次呼叫的 deadline 取早的，沒帶 `context` 時只看自己的；`eachGroupBefore(deadline, groups, concurrency, task)`：排程的時間上限，同一組依序、不同組同時跑 `concurrency` 組，過了 deadline 不開始新的，一個出錯也等每個 worker 停下來才丟出，回傳沒輪到的；`eachBefore()` 是每一項自己一組；星穹鐵道的簽到與開拓力、YouTube 清理 Shorts 與續訂共用）。
-  - `cooldown.ts`（`takeCooldown()`：每人每段時間只能做一次，例如手動同步訂閱，計數在 `core_rate_limits`，只存使用者 id 的雜湊）。
-  - `crypto.ts`（`encryptSecret()`／`decryptSecret()`；`reencryptEach(items, { ciphertext, write, log })`：換金鑰的排程逐筆解開再用目前的金鑰加密，`write` 只在密文沒變時寫回，回傳寫回與失敗的筆數）。
-  - `notify.ts`（`notify()`；`notifiedSince()`：寄之前查這個人在某個時間之後有沒有收過同一種通知，只看他自己的）。
-  - `retention/`：`index.ts`（保留期，純函式）＋`cleanup.ts`（`deleteExpired(column, label)`：通知類紀錄的清理排程，照指定的時間欄位刪掉超過保留期的列，回傳摘要）。
-  - `external-url.ts`（`externalFetch()`；瀏覽器載入的圖片網址用 `externalAssetUrl()`；`readExternalJson(url, { module, what, parse })` 讀外部的 JSON，狀態碼不對、逾時、不是 JSON 或 `parse` 丟錯都記 log 回 null，log 不記網址；狀態碼不對是 `HttpStatusError`）。
-  - `json.ts`（外部回應的欄位：`asRecord()`、`asArray()`、`text()`（只有空白的當成沒有，`allowBlank` 時空字串也收）、`numberOf()`（`stringsOnly` 只收字串）、`boolOf()`、`createMissing()` 記下讀不到的欄位路徑，`logMissing(scope, what, missing, ...context)` 回應少了欄位時用 `console.warn` 記一行，只有欄位路徑）。
-  - `api-route.ts`（Route Handler 的共用骨架：`jsonResponse()`／`noContent()` 一律 `private, no-store`；`withSession(guard, work)` 讀 `currentSession()`，沒登入回 401，`guard.module` 有寫時沒權限回 403，出錯回 500、`logError()` 只記種類（未處理的錯誤 Next 會連 message 印出）；`withJsonBody(request, schema, guard, work)` 先擋跨站（403）與不是 JSON（415），登入後才用 zod 解析（400）；通知、手機通知、交通的即時資料、字幕下載、旅遊的匯率與韓文學習的同步、查單字、加進複習都用它，排程的回應也用 `jsonResponse()`；頭像這類回圖片的 route 不用它，照樣自己接住錯誤、只記種類）。
-  - `parsed.ts`（`Parsed<T>`、`ok()`、`fail()`：lib 解析表單的結果；service 用 `valueOrThrow(result, 模組的使用者錯誤)` 拆開；不 import 任何東西，瀏覽器的表單也能用）。
-  - `text.ts`（`tidyText()`：NFC、連續空白縮成一個、去頭尾，名稱與標題存檔前用；`charLength()`：用 code point 算字數；只 trim 的公告、邀請備註不用 `tidyText`；不 import 任何東西）。
-  - `token-cache.ts`（`createTokenCache(fetchToken, refreshMarginMs)`：外部服務的 OAuth token 記在記憶體，快到期前重拿，同時要的共用一個請求；`invalidate()` 給對方提早作廢時用（TDX 這次照樣失敗、下次重拿，Twitch 馬上重拿再送一次），`reset()` 給測試，連拿到一半的請求一起清掉）。
-  - `number.ts`（`groupDigits()`：千分位，不依賴 ICU）。
-  - `ids.ts`（`USER_ID_PATTERN`、`MODULE_ID_PATTERN`；資料表 serial id 的 `isSerialId()`、網址與欄位字串用的 `parseSerialId()`（超過 integer 範圍查資料庫會丟錯，一律當成找不到；`form.ts` 的 `toId()`、`formId()`，理財的表單與旅遊的頁面都用它，模組不另外寫上限）；proxy 用的 `auth/session.ts` 與瀏覽器的表單也用，不 import 任何東西）。
-  - `module.ts`（`ModuleInfo`（`icon` 必填，`cover` 是首頁入口的背景圖，`services` 是系統狀態頁列出的外部服務，`crons` 是排程的中文名稱與在哪幾個 UTC 小時跑 `hours`，每小時的用 `EVERY_HOUR`，順序就是同一個小時裡的執行順序）、`CronTask`（收選填的 `CronContext`：同一次呼叫共用的 `deadline`）、頁面元件收的 `SearchParams` 型別）。
-  - `time.ts`（台北時間的顯示，導覽列時鐘的 `formatTaipeiHourMinuteSecond()`、首頁日期的 `formatTaipeiLongDate()` 也在這裡；`taipeiDateKey()`、`taipeiMonthKey()`、`taipeiDayOffset(date, now)`（台北日曆上差幾天）；`isRealDateKey()`（YYYY-MM-DD 是真實存在的日期，2 月 30 日這種不算）；`formatRelativeTime()` 寫成「3 小時前」，通知用 `largestUnit: "day"` 只寫到幾天前；`DAY_MS`、`HOUR_MS`；`addDaysToKey()`、`daysBetweenKeys()`、`weekdayOfKey()`（0 是星期日）、`weekdayNameOfKey()`（星期幾的那個字）、`dateKeyOf(year, month, day)`（補零，那個月沒有這一天時算月底）：YYYY-MM-DD 的日曆運算，模組不另外寫 `Date.parse(...) / DAY_MS`；`taipeiInstant(key, clock?)`：沒有時區的日期與時間（表單、時刻表、資料庫的 date 欄位）當成台北的那一刻，沒給時間是午夜，模組不另外手寫 `+08:00`）。
-  - `errors.ts`（`errorKind()`、`logError()`（錯誤帶數字的 `status` 時自動印出狀態碼）、`connectionProblem()`：逾時、連不上這類連線錯誤給畫面看的中文摘要）。
-  - `robots.ts`（robots.txt 與 `NO_INDEX`）。
-  - `form.ts`（Server Action 的欄位解析；`formId()` 超過 serial 範圍的回 null；`UserError`：訊息給使用者看的錯誤，`runAction()`／`actionErrorMessage()` 一律原樣顯示，判斷參數可以再加別的類別；不能加 `"use server"`，否則每個 export 都會變成可直接 POST 的 action，`architecture.test.ts` 檢查；`toId()`：直接呼叫的 Server Action（不經表單，例如拖曳排序、`.bind` 綁定的 id）收到的 id 一律用它驗，只收 number，跟 `formId()` 共用 serial 的上限，壞值回模組既有的找不到或 `INVALID_FORM_MESSAGE`；`UserError` 的子類別都寫 `name = "類別名稱"`，log 的錯誤種類才看得出是哪一種（不用 `new.target.name`，正式環境壓縮後類別名稱可能被改掉），模組的放在 `service/errors.ts`）。
-  - `action.ts`（`runAction()`：寫入包在裡面，錯誤變成表單訊息，成功失敗都寫進操作紀錄；要讀 header 與 session，只有 Server Action 能 import，所以跟給 service 用的 `form.ts` 分開）。
-  - `audit/index.ts`（操作紀錄，見 `.claude/rules/security.md`；`audit(actor, ...entries)`：回應送出後才寫，同一次呼叫的項目共用一個批次編號；`auditActor()`：動作開始前讀是誰與 IP；`auditLoginFailure()`、`auditMergedFailure()`：外人能無限觸發的失敗合併成一列）。
-  - `audit/cron.ts`（`audit:cleanup` 排程）。
-  - `status.ts`（系統狀態的資料，使用者要的：只更新不新增，每個排程、每個外部服務固定一列，資料量不會長大，所以不用清理。`recordCronRun()` 由 `runCron()` 統一呼叫；`reportService(服務 id, 問題或 null)` 由模組的 service 呼叫，`trackService()` 包住整段，丟錯時記錯誤種類再丟出去；都寫不進去只記 log，不影響排程與操作。服務 id 是「模組 id:種類」，要在模組的 `info.ts` 宣告 `services`，`architecture.test.ts` 檢查宣告的跟回報的一一對應。同一個平台依功能分開記，例如 `starrail:note`、`starrail:warps`，不然便箋成功會蓋掉躍遷紀錄的錯誤；使用者自己的 cookie 失效不算服務有問題，不回報。快取函式裡不能寫資料庫，只有打開頁面才讀的資料記不到）。
-  - `notifications/`（見 `src/core/notifications/CLAUDE.md`）、`cache.ts`（`updateTags()`、`expireTags()`，見 `.claude/rules/cache.md`）。
-  - `ui/`：共用的畫面元件，清單在 `.claude/rules/ui.md` 的〈core/ui 的共用元件〉（讀寫畫面時載入），寫畫面前先看有沒有現成的。
-- `src/modules/<id>/`：功能模組，彼此獨立（不能 import 其他模組、模組清單或 `src/app`）。
-  - 根目錄只有 `info.ts`、`cron.ts` 與這個模組的注意事項 `CLAUDE.md`（每個模組都要有），前兩個分別登記在 `src/modules/index.ts`、`src/modules/cron.ts`；各層都不能 import 根目錄（環境變數用 `@/core/env`，service 裡另外寫死模組 id）。沒有呼叫 `notify()` 的模組在 `info.ts` 設 `notifies: false`，「提醒方式」只列會發通知的模組（`architecture.test.ts` 檢查）。模組 id 就是資料夾名稱：`info.id`、`module:`（`notify`、`runAction`、認領失敗的 log）、`logError` 的 scope、認領與冷卻的 scope（`claimOnce`／`releaseOnce`／`takeCooldown` 的第一個參數、`sendOnce` 這類的 `scope:`，寫成「模組 id:種類」的字串或同一個檔案裡的常數）與 `allhub:<id>:` 的 localStorage key 都要一樣（`architecture.test.ts` 檢查）。只有首頁卡片、沒有自己頁面的模組（提醒與倒數）設 `homeOnly: true`，`href` 填 `/`：導覽列與首頁的模組入口不列出它（`core/module.ts` 的 `pageModules()`），卡片標題列也不放連結。
-  - 四層只能往下依賴：`web → service → data → lib`。web 只能 `import type` data，不能用 `@/core/db`，登入檢查一律用 `requireModule("<模組 id>")`（不用 `requireSession`／`requireOwner`），也不直接用會寫資料庫的 `core/notify`、`core/cooldown`、`core/auth/attempts`、`core/claim`、`core/retention/cleanup`（經 service）；service、data、lib 不 import `@/core/auth`（登入，`import type` 除外）與 `next/headers`，使用者 id 由 web 傳進來。
-  - `web/`（`pages/`、`components/`、`actions.ts`、`routes/`，樣式是 `web/*.css`，見 `.claude/rules/ui.md` 的樣式檔）、`service/`、`data/schema.ts`、`lib/`、`dev/`：`dev/mock.mjs`（假外部服務，`mock:external` 自動載入）與測試共用的 TS 輔助（例如 `dev/fixtures.ts`）。只有測試檔可以 import 同一個模組的 `dev/`，正式程式不行；`dev/` 的 TS 輔助只 import 同模組的 lib、data（測試要用資料表物件寫入假資料）與 `src/dev`（不碰 service、web、cached.ts）。
-- 首頁卡片放在模組的 `web/pages/home-card.tsx`，要提醒的事放在 `web/pages/home-notices.tsx`（回傳 `NoticeItem`，沒有事就是空的；理財是逾期與待填帳單、提醒與倒數是今天與明天、星穹鐵道是 cookie 失效與開拓力到九成，天氣的特報與帶傘留在自己的卡片上），都由 `src/app/(main)/page.tsx` 組合，傳給 core 的 `HomePage` 排版：每一區是 `{ id, card }` 的陣列，core 先依登入者能用的模組過濾（沒有卡片的區塊不留空列），再排版（`notices` 是最上面的「今天要注意」，都沒有事時整條不出現；`top` 在最前面，天氣與提醒與倒數，使用者要的，`lg` 以上 3:2 兩欄、只剩一張時撐滿；`wide` 一張一列、彼此不並排；`half` 是星穹鐵道與絕區零（站長要的，2026-12-15：兩個遊戲放一起），只有一張時一張一列，兩張時 `lg` 以上左右並排、超寬螢幕整組佔左半並改回上下排，`compact` 那組在右半改成上下排、從上緣對齊，不會被拉高；`compact` 兩張一列等寬等高，最後固定是 core 的未讀通知，過濾後是雙數張時兩欄獨佔一整列、單數張時補滿最後一格（core 自己算，旁邊才不會空一格），超寬螢幕在 `half` 旁邊上下排時照樣一欄；排欄寫在 `HomePage` 的各個外框上，core 不 import 模組）；`architecture.test.ts` 檢查每張卡片都組合到首頁。
-  - 卡片外框用 `core/ui/home-card.tsx` 的 `HomeCard`（標題列與前往模組頁的連結先出現，內容各自包一層 Suspense 骨架與 `CardErrorBoundary`，慢或出錯都只影響那一張）；內容是 server component，先 `requireModule("<模組 id>")` 再讀模組自己的 `service/cached.ts`（使用者 id 當第一個參數，跟模組頁共用同一份快取），不另外寫一套讀法。
-- 資料表只能定義在 `core/db/schema.ts`（`core_` 開頭）或模組的 `data/schema.ts`（`<id>_` 開頭）。每張表都在 `pgTable(...)` 後面加 `.enableRLS()`，不加 policy、不用 FORCE：Supabase 的 Data API 用 anon、authenticated 讀寫 `public` 的表（預設有讀寫權限），開了 RLS 又沒有 policy 就一列都碰不到；網站與 db-migrate 用資料表的擁有者 `postgres` 連線，不受 RLS 限制（`migrations.integration.test.ts` 檢查每張表都開了、沒有 FORCE 與 policy，並模擬 anon 讀寫不到）。Supabase 的安全通知「Table publicly accessible」（`rls_disabled_in_public`）就是 v0.1.3 以前沒開。
-- `src/dev/`：命令列工具、假外部服務入口、測試輔助，正式程式不能 import（模組 `dev/` 的測試輔助可以）。測試輔助的清單與用法在 `.claude/rules/testing.md`（讀寫測試時載入）。
-  - 命令列工具與 `core/auth/credentials.ts`（含它 import 的 `password-rules.ts`）、`core/db/schema.ts`、`core/db/tls.ts`（含 `supabase-ca.ts`，`drizzle.config.ts` 也用）、`core/errors.ts` 會被純 node 載入：相對路徑寫 `.ts`、不能用 `@/`、型別用 `import type`（`account.test.ts` 實際載入一次確認）。
+- 頁面與 layout 只 render 模組 `web/pages/` 或 core 的頁面元件；route handler 只轉接（`export { GET } from …`），排程的 `api/cron/hourly` 與 `api/cron/[task]` 例外，把模組的排程與模組清單交給 core 的 `runDueCrons()`、`runCron()`。segment config（例如 `maxDuration`）必須直接寫在這裡。
+- 只能用模組的 `info`、`cron`、`web/pages`、`web/routes`；core 只能用頁面元件（`*-page`、`home-page`、`app-shell`、`session-guard`）、route handler（`auth/captcha-route`、`auth/avatar-route`、`notifications/api`、`push/api`）、`cron`、`robots`、`manifest`、`ui/theme`＋`ui/theme-sync`。這是測試的允許清單，新的入口要加進去（`import type` 不算）。
+
+## `src/core/`：共用基礎
+
+不能 import 模組、模組清單或 `src/app`。不看會用錯的才寫在這裡，其他看檔案本身。
+
+- `env.ts`：所有環境變數（zod，分組用到才驗證，順序同 `.env.example`，`env.test.ts` 檢查）。別處不直接讀 `process.env`，例外只有 `NODE_ENV`、`proxy.ts` 的 `SESSION_SECRET`、`drizzle.config.ts` 的 `DATABASE_URL`、`src/dev` 的命令列工具（有 `import.meta.main` 的入口）、假外部服務的 `MOCK_` 設定與測試檔；`node:process` 的 `env` 與 `const { env } = process` 也算。新的用法對不上時先回報再決定要不要改規則，不要直接放寬。
+- `db/`：postgres-js 接 Supabase pooler，`prepare: false`、`max_pipeline: 1`（Supavisor 2.10 以前收到管線化的查詢不回應，正式站會卡住）、`query_timeout`，`ssl` 由 `db/tls.ts` 決定（見 security.md），這幾項 `client.test.ts` 檢查。`Executor` 是 `db()` 或交易的 `tx`。`db/schema.ts` 放 core 的表與 `ROLE_LABELS`。
+  - `db/timing.ts`：查詢耗時的 log，只記耗時、指令與表名，不記條件與參數。
+  - `db/users.ts`：`activeOwnerOf(table.userId, 模組 id)` 只留擁有者沒停用、能用這個模組的列；`canUseModuleSql()`；`lockUserRow(executor, userId, mode)` 在交易開頭鎖使用者那一列（`key share` 只擋刪除帳號，`no key update` 連同一個人的其他交易也排隊，先數再新增時用）。
+  - `db/reorder.ts`：自己排的順序存檔用 `moveOwnRow()`（先 `lockUserRow`，不是自己的 id 丟模組給的錯誤），新增前用 `nextOwnSlot()`；新順序用 `changedPositions()`＋`integerById()` 組成一句 UPDATE，不要一列一句。畫面的計算在 `order.ts`，伺服器與畫面共用。
+- `admin/`：管理頁，只有站長。站長選的營運主控台：頁首是「發布公告」「建立邀請連結」，下面一排四格系統健康，有問題時一條 `NoticeStrip`，再下面是使用者表格（搜尋與篩選在瀏覽器裡做），點一列網址帶 `?user=<id>`，由伺服器算繪那個人的面板（lg 以上 sticky 在旁邊，lg 以下自己佔一頁），最下面是邀請連結與公告兩欄。最後上線、鎖定與權限每次直接讀，不走快取。模組清單與排程清單由 `src/app` 傳進來。
+  - 系統狀態頁 `/admin/status`：每次直接讀，外部服務與排程各一張表，正常綠色、異常紅色、太久沒跑黃色、還沒有紀錄灰色（站長的決定），有問題的排前面。
+- `auth/attempts.ts`：`claimOnce()` 同一件事只認領一次（記在 `core_rate_limits`、一天後清掉，週期超過一天的事不能靠它），沒做成時用 `releaseOnce()` 放掉。`auth/password-rules.ts` 瀏覽器也用，不 import 任何東西。
+- `claim.ts`：排程寄的提醒同一件事只寄一次，`sendOnce()`、`sendOnceEach()`（一批人各自認領）、`sendOrRelease()`（自己用條件式 update 認領的）；寄不出去放掉認領。
+- `cron.ts`：排程入口，`runDueCrons()`（每小時）與 `runCron()`（手動跑一個，名稱用 `Object.hasOwn` 比對）；`cron-schedule.ts` 算多久沒跑算太久；`cron-alerts.ts` 寄排程失敗與太久沒跑給站長。規則見 deploy.md 的排程。
+- `concurrency.ts`：`cronDeadline()` 取排程自己的上限與這次呼叫的 deadline 較早的；`eachGroupBefore()`、`eachBefore()` 同時跑幾組、過了 deadline 不開始新的。
+- `cooldown.ts`：`takeCooldown()` 每人每段時間一次。
+- `crypto.ts`：`encryptSecret()`／`decryptSecret()`，換金鑰的排程用 `reencryptEach()`。
+- `notify.ts`：`notify()`、`notifiedSince()`。
+- `retention/`：保留期與 `deleteExpired()`。
+- `external-url.ts`：`externalFetch()`、`externalAssetUrl()`、`readExternalJson()`（出錯一律記 log 回 null，log 不記網址）。
+- `json.ts`：讀外部回應的欄位，少了欄位用 `logMissing()` 記一行。
+- `api-route.ts`：Route Handler 的骨架，`withSession(guard, work)` 與 `withJsonBody(request, schema, guard, work)`，回應一律 `private, no-store`；新的 JSON route 都用它，回圖片的 route 例外。
+- `parsed.ts`：lib 解析表單的結果（`ok()`、`fail()`），service 用 `valueOrThrow()` 拆開；不 import 任何東西。
+- `text.ts`：名稱與標題存檔前用 `tidyText()`，字數用 `charLength()`（code point）；不 import 任何東西。
+- `token-cache.ts`：外部服務的 OAuth token。
+- `number.ts`：`groupDigits()` 千分位，不依賴 ICU。
+- `ids.ts`：`parseSerialId()`，超過 integer 範圍一律當成找不到（模組不另外寫上限）；不 import 任何東西。
+- `module.ts`：`ModuleInfo`（`icon` 必填，`services` 是系統狀態頁的外部服務，`crons` 是排程的中文名稱與 UTC 小時）、`CronTask`、`SearchParams`。
+- `time.ts`：台北時間的顯示與 YYYY-MM-DD 的日曆運算。模組不另外寫 `Date.parse(...) / DAY_MS` 或手寫 `+08:00`，沒有時區的日期時間用 `taipeiInstant()`。
+- `errors.ts`：`errorKind()`、`logError()`、`connectionProblem()`。
+- `form.ts`：Server Action 的欄位解析與 `UserError`。不能加 `"use server"`（每個 export 都會變成可直接 POST 的 action，`architecture.test.ts` 檢查）。不經表單直接呼叫的 Server Action 收到的 id 一律用 `toId()` 驗。`UserError` 的子類別都寫 `name = "類別名稱"`（正式環境壓縮後類別名稱會被改掉），模組的放在 `service/errors.ts`。
+- `action.ts`：`runAction()`，要讀 header 與 session，只有 Server Action 能 import。
+- `audit/`：操作紀錄（見 security.md）與 `audit:cleanup` 排程。
+- `status.ts`：系統狀態，只更新不新增。`recordCronRun()` 由 `runCron()` 統一呼叫；模組的 service 用 `reportService()`、`trackService()` 回報，服務 id 是「模組 id:種類」，要在 `info.ts` 宣告 `services`（`architecture.test.ts` 檢查一一對應）。同一個平台依功能分開記（例如 `starrail:note`、`starrail:warps`），不然一個成功會蓋掉另一個的錯誤；使用者自己的 cookie 失效不回報；快取函式裡不能寫，所以只有打開頁面才讀的資料記不到。
+- `announcements/`、`push/`、`notifications/`：見各自的 `CLAUDE.md`。`cache.ts` 見 cache.md。`same-origin.ts`、`manifest.ts`、`robots.ts`。
+- `ui/`：共用的畫面元件，清單在 ui.md 的〈core/ui 的共用元件〉。
+
+## `src/modules/<id>/`：功能模組
+
+- 彼此獨立：不能 import 其他模組、模組清單或 `src/app`。
+- 根目錄只有 `info.ts`、`cron.ts` 與這個模組的注意事項 `CLAUDE.md`（每個模組都要有），前兩個登記在 `src/modules/index.ts`、`src/modules/cron.ts`；各層不 import 根目錄（環境變數用 `@/core/env`，service 裡另外寫死模組 id）。
+- 沒有呼叫 `notify()` 的模組在 `info.ts` 設 `notifies: false`。只有首頁卡片的模組設 `homeOnly: true`、`href` 填 `/`（導覽列與首頁的模組入口不列出它）。
+- 模組 id 就是資料夾名稱：`info.id`、`module:`、`logError` 的 scope、認領與冷卻的 scope（寫成「模組 id:種類」）與 `allhub:<id>:` 的 localStorage key 都要一樣。
+- 四層只能往下依賴：`web → service → data → lib`。web 只能 `import type` data，不能用 `@/core/db`，登入檢查一律用 `requireModule("<模組 id>")`，也不直接用會寫資料庫的 `core/notify`、`core/cooldown`、`core/auth/attempts`、`core/claim`、`core/retention/cleanup`（經 service）。service、data、lib 不 import `@/core/auth`（`import type` 除外）與 `next/headers`，使用者 id 由 web 傳進來。
+- 資料夾：`web/`（`pages/`、`components/`、`actions.ts`、`routes/`、`*.css`）、`service/`、`data/schema.ts`、`lib/`、`dev/`（`dev/mock.mjs` 是假外部服務，`mock:external` 自動載入；測試共用的 TS 輔助）。只有測試檔可以 import 同模組的 `dev/`；`dev/` 的 TS 輔助只 import 同模組的 lib、data 與 `src/dev`。
+
+## 首頁
+
+- 卡片放在模組的 `web/pages/home-card.tsx`，要提醒的事放在 `web/pages/home-notices.tsx`（回傳 `NoticeItem`），都由 `src/app/(main)/page.tsx` 組合，交給 core 的 `HomePage` 排版（`architecture.test.ts` 檢查每張卡片都組合到首頁）。
+- 每一區是 `{ id, card }` 的陣列，core 先依登入者能用的模組過濾再排版：`notices` 是最上面的「今天要注意」；`top` 是天氣與提醒與倒數，lg 以上 3:2；`wide` 一張一列；`half` 是星穹鐵道與絕區零（站長的決定，兩個遊戲放一起），兩張時 lg 以上左右並排；`compact` 兩張一列，最後固定是未讀通知，core 自己算單雙數補滿。排欄寫在 `HomePage` 的外框上，core 不 import 模組。
+- 卡片外框用 `HomeCard`（內容各自包 Suspense 與 `CardErrorBoundary`，慢或出錯只影響那一張）；內容先 `requireModule()` 再讀模組自己的 `service/cached.ts`（使用者 id 當第一個參數，跟模組頁共用快取），不另外寫一套讀法。
+
+## 資料表
+
+- 只能定義在 `core/db/schema.ts`（`core_` 開頭）或模組的 `data/schema.ts`（`<id>_` 開頭）。
+- 每張表都在 `pgTable(...)` 後面加 `.enableRLS()`，不加 policy、不用 FORCE：Supabase 的 Data API 用 anon、authenticated 讀寫 `public` 的表，開了 RLS 又沒有 policy 就一列都碰不到；網站與 db-migrate 用擁有者 `postgres` 連線，不受影響（`migrations.integration.test.ts` 檢查）。
+
+## `src/dev/`
+
+- 命令列工具、假外部服務入口、測試輔助，正式程式不能 import。測試輔助見 testing.md。
+- 命令列工具與 `core/auth/credentials.ts`（含 `password-rules.ts`）、`core/db/schema.ts`、`core/db/tls.ts`（含 `supabase-ca.ts`）、`core/errors.ts` 會被純 node 載入：相對路徑寫 `.ts`、不能用 `@/`、型別用 `import type`（`account.test.ts` 實際載入一次確認）。

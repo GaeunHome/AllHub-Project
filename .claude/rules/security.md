@@ -20,33 +20,65 @@ paths:
 
 # 安全
 
-- `proxy.ts` 只驗 JWT 簽章與期限（不查資料庫，維持 edge 可用）。**Server Action 與讀資料的元件都要呼叫 `requireSession()`**：Server Action 可被直接 POST，改密碼後舊 cookie 的簽章仍有效、被停用的帳號 cookie 也還有效，只有它會比對資料庫的 `session_version` 與 `disabled_at`。停用帳號時 `session_version` 也加一，恢復後停用前的 cookie 不能再用；他所有手機的推播訂閱也一起刪掉（站長的決定，`admin/service.ts` 的 `setUserDisabled()`，版本先加一再刪，外洩的 cookie 不能再登記新的手機），恢復後要在手機上重新開啟。`(main)/layout.tsx` 的 `SessionGuard` 讓沒讀資料的頁面也會擋；Route Handler 用 `core/api-route.ts` 的 `withSession()`／`withJsonBody()`（底下是 `currentSession()`），沒登入回 401。
-  - `currentSession()` 讀 cookie 之前先 `await navigation()`（`next/cache`，速度優化）：開了 `partialPrefetching`，外框裡有讀 cookie 時每個站內連結的預先抓取都要伺服器重算一次、查兩次資料庫；放在 `navigation()` 下面後預先抓取直接用建置時的外框，點進去才查登入。Route Handler 與 Server Action 呼叫時會直接往下走。vitest 的 `next-cache-stub.ts` 有它的替身。讀完 cookie 後、驗 JWT 之前再 `await connection()`：驗期限要讀現在的時間，開發模式預先算繪時讀現在的時間會報「unstable value `new Date()`」（左下角的 Issue）；不能在 `after()` 裡呼叫登入檢查（`connection()` 在那裡會丟錯），要用的使用者 id 在回應前先拿好。
-  - 最後上線（使用者要的，站長在管理頁看多久沒來）：`currentSession()` 用 `findSessionRow()` 在同一次查詢讀 `last_seen_at`，超過一小時（`LAST_SEEN_INTERVAL_MS`）才用 `after()` 寫（`touchLastSeen()` 是條件式 update，同時好幾個請求只寫一次）；通知每 10 秒輪詢，每個請求都寫太多。寫不進去只記 log。
-- 瀏覽器快取（速度優化）：`/icons/*` 與登入頁的照片 `/auth-photos/*` 不用登入，`next.config.ts` 的 `headers()` 給一週；要登入的 `/images/*`、`/illustrations/*` 由 `proxy.ts` 在驗過登入、放行時才加 `private` 一週（`next.config.ts` 的 headers 也會套到導回登入頁的轉址，瀏覽器記住後重新登入圖會壞掉）。檔名沒有雜湊，換圖時換檔名，不然要等效期過。
-- 安全標頭（`next.config.ts` 的 `headers()`，`src/__tests__/security-headers.test.ts` 照建置時的比對方式檢查）：全站 `X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`（YouTube 嵌入的播放器沒有 referrer 會拒絕播放，不能改成 `no-referrer`／`same-origin`）、`Permissions-Policy` 關掉相機、定位這類用不到的，麥克風只開給自己的網域 `microphone=(self)`（韓文學習的跟讀要錄音，站長同意的；跨網域的 iframe 一律拿不到；policy 跟著文件走，站內換頁沿用第一頁的標頭，所以不能只開跟讀那一頁；`on-device-speech-recognition` 預設就是 `self`，不寫）（全螢幕、自動播放、子母畫面是播放器要的，不能關）。CSP 只放 `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`：不加 `script-src`、`default-src` 與 nonce（nonce 會讓 Cache Components 的靜態外框失效，YouTube 與 Geetest 要載入外部腳本）。設定檔的標頭會蓋掉 route 自己設的同名標頭（Next 只在還沒有時才補上 route 的），所以頭像與驗證碼圖片這兩個自己設了更嚴 CSP 的路徑排除在全站 CSP 之外，新的 route 要自己的 CSP 時也加進排除。HSTS 由 Vercel 自動加，不另外設。
-- 圖片最佳化整個關掉（`next.config.ts` 的 `images.unoptimized: true`，`security-headers.test.ts` 檢查）：全站的 `next/image` 本來就加 `unoptimized`，`/_next/image` 開著只會讓人不用登入就叫 Vercel 轉換公開的圖、用掉額度；關掉後它回 404。
-- 角色：`core_users.role` 是 `owner`／`member`，權限一律讀資料庫（cookie 不帶角色）。管理頁的讀取與 Server Action 都呼叫 `requireOwner()`（不是站長就導回首頁），導覽列的「管理」只是不顯示。
-- 模組權限（使用者要的，`core/auth/module-access.ts`）：`core_module_denials` 只記某個人不能用的模組（主鍵是使用者加模組 id），預設全部能用，新模組自動開放；站長一律全部能用、不查這張表，管理頁面板裡站長的開關都打開而且不能改。站長在 `/admin` 點一個人打開他的面板，每個模組一個開關，切換即存（`setModuleAccessAction`，只檢查模組 id 的格式：core 不能 import 模組清單）；建立邀請連結時先勾要開放的功能（使用者要的，預設都不勾、至少一個，`core_invites.denied_modules` 記沒勾的，舊邀請是空的＝全部能用），註冊時跟建立帳號同一個交易寫進 `core_module_denials`，之後要多開再到那個人的面板打開；一般使用者看不到任何權限的文字或入口，沒權限的模組就是不出現。
-  - `requireModule(id)`：先 `requireSession()` 再查，不能用時導回首頁、不說原因；Route Handler 用 `canUseModule()` 或 `core/api-route.ts` 的 `withSession()` 的 `module`（`architecture.test.ts` 檢查要帶自己的模組 id），不能用回 403。成員不能用的模組跟登入檢查同一次查詢讀到（`findSessionRow()` 的子查詢，`SessionUser.denied`，速度優化：每個請求與每次輪詢少一次資料庫來回），沒帶的才另外查；不跨請求快取，關掉後下一次請求就生效。
-  - 導覽列、首頁模組入口與卡片、通知頁的篩選、提醒方式只列能用的（`usableModules()`）；能用哪些要讀資料庫，所以導覽列與首頁先出現骨架，被關掉的模組不會閃一下。被關掉的模組的舊通知在鈴鐺、未讀數與通知頁也濾掉（`notifications/visible.ts`，資料保留，恢復後照常；「全部標為已讀」也不動藏起來的，`markAllNotificationsRead()` 帶 `hidden`）。
-  - 沒權限＝那個模組凍結（同停用帳號）：資料全部保留、追蹤照樣算數；`notify()` 跳過對那個模組沒權限的收件人，用使用者憑證或替他做事的排程（星穹鐵道、理財的自動記帳、天氣、提醒與倒數）都用 `activeOwnerOf(…, 模組 id)` 略過他；重新加密排程例外。跨模組的檢查在 `src/__tests__/module-access.integration.test.ts`（直接 POST 每個 Server Action、凍結、恢復）。
-- 操作紀錄（使用者要的，`core_audit_logs`，`core/audit/index.ts`）：所有人的登入、登出、註冊與 Server Action（`runAction()` 自動記，不用的動作要自己呼叫 `audit()`），記帳號名稱、IP 原文、功能、操作、對象、結果與批次編號（同一次操作寫出的幾列共用，例如註冊的「註冊帳號」與「使用邀請連結」）；站長在 `/admin/logs` 看（`core/admin/audit-page.tsx`，每次直接讀、不走快取，篩選條件在網址上），管理頁的面板列出那個人最近 5 筆（`listRecentAuditLogs()`，照 `actor_id` 比對，帳號刪掉後同名的新帳號不會混在一起），最後連到帶著他帳號名稱篩選的 `/admin/logs?actor=<帳號>`，保留 7 天（`AUDIT_RETENTION_DAYS`，排程 `audit:cleanup`）。
-  - 不記密碼、cookie、API Key、邀請碼與記帳的金額：`ActionScope` 的 `target`、`detail` 不能放這些。不存在的帳號不存原文（`UNKNOWN_ACCOUNT`），有人會把密碼打進帳號欄。續翻每批太多不記，只記「開始翻譯」。
-  - 登入與註冊失敗誰都能觸發：同一小時同一件事同一個 IP 併成一列算次數（`merge_key` 唯一、`attempts` 加一），一小時最多 200 列（`MERGED_ROWS_PER_HOUR`），超過的全部併進同一列，7 天最多約 3 萬列。
-  - `actor_id` 刻意不設外鍵：帳號刪掉後紀錄要留到保留期，所以帳號名稱也存一份（`/terms` 有寫）。寫入在 `after()` 裡，登入的回應時間才不會洩漏帳號存不存在，寫不進去只記 log，不影響使用者的操作。
-- 公開頁面只有 `/login`、`/register`、`/reset-password`、`/terms` 與驗證碼圖片 `/api/auth/captcha`，加到主畫面用的 `/manifest.webmanifest`、`/sw.js`、沒網路時的離線頁 `/offline.html`（見 `src/core/push/CLAUDE.md`）、`public/icons/`、登入頁的照片 `public/auth-photos/`（`public/images/` 要登入，見 `src/core/auth/CLAUDE.md`）與分頁圖示 `/favicon.ico` 也不用登入（`proxy.ts` 的 matcher 排除，整段比對）；圖片轉換的 `/_next/image` 全站都用不到（一律 `unoptimized`），但正式站實測 Vercel 的圖片服務不看 `images.unoptimized`、也在 proxy 之前就接走請求（proxy 的 matcher 不排除它，只在本機與自架時有效），所以 `next.config.ts` 的 `images.localPatterns` 只放一條對不到任何檔案的路徑，讓它一張都不轉（`security-headers.test.ts` 用 Next 的比對函式檢查 `public/` 每個檔都對不到）；不用登入的 Server Action 只有 `login`、`registerAction`（各自有次數限制與圖形驗證碼）、`resetPasswordAction`（要有站長產生的連結，有次數限制）與 `logout`（只刪自己的 cookie），其他都要登入。
-- 換人登入：登出、刪除帳號、被導回登入頁都是站內換頁，前一個人的頁面還藏在 Activity 裡（打到一半的密碼、API Key、cookie）。登入與註冊共用的 `AuthCard` 放了 `discard-hidden-pages.tsx`：發現藏起來的 AppShell（`<main data-app-shell>`）就整頁重新載入，換人登入時看不到上一個人的東西。
-- 登出其他裝置（使用者要的：被偷走的 cookie 30 天內都還能用，`logout` 只刪這台的）：帳號頁的「登出其他裝置」（`logout-others-button.tsx`，`DialogButton` 裡再輸入目前的密碼，照刪除帳號的做法）→ `logoutOtherDevicesAction` → `users.ts` 的 `logoutOtherSessions()`：驗過密碼才把 `session_version` 加一，再用新版本 `createSession()` 重發這台的 cookie，所以這台保持登入、其他裝置的 cookie 被 `requireSession()` 擋下；其他手機的推播訂閱跟改密碼一樣刪掉（這支的 endpoint 跟著表單送出）。密碼的次數跟改密碼、刪除帳號共用同一個依帳號的限制（`core/auth/attempts.ts` 的 `PASSWORD_ATTEMPTS`：scope `password-check`，key 是使用者 id 的 sha256，15 分鐘最多 5 次）：跟登入一樣先用 `recordAttempt()` 在資料庫記一次再驗密碼，同時送出很多次、換到別的執行個體也只有 5 次驗得到；密碼對了 `clearAttempts()` 歸零，改密碼的新密碼不合規則在記之前就擋下。取捨：key 只有帳號，偷到 cookie 的人可以故意用掉這 5 次，讓本人 15 分鐘內不能用這三個動作（跟以前一樣，登入不受影響，鎖定不加長）；本人可以請站長產生重設密碼連結（版本加一，偷來的 cookie 跟著失效），站長自己用 `npm run account passwd`。`runAction()` 寫進操作紀錄「登出其他裝置」。使用者 id 一律來自 session。
-- 圖形驗證碼（`core/auth/captcha.ts`、`captcha-image.ts`）：5 個不易混淆的字，用內建的筆畫字型畫成扭曲的 `<path>`，SVG 裡不能有 `<text>` 或字元本身。`/api/auth/captcha?for=login|register` 回 SVG（`no-store`）並設 HttpOnly、SameSite=Strict（production 加 Secure）的 cookie，只放 nonce、5 分鐘的到期時間與兩個 HMAC（金鑰從 `SESSION_SECRET` 用 `allhub:captcha` 衍生，跟 IP 雜湊分開）：一個含答案，一個不含答案、只涵蓋用途、nonce 與到期時間；不放驗證碼。Server Action 先用 `takeCaptchaToken()` 讀出並清掉 cookie（每次送出都換一張），再 `verifyCaptcha()`：先驗不含答案的 HMAC（偽造、改過期限或用途的 cookie 在這裡就擋下，不寫資料庫），通過了才用 `claimOnce()` 把 nonce 的 sha256 記在 `core_rate_limits`（每個只能用一次，答錯也用掉，超過 1 天的順便清掉），最後不分大小寫與空白比對答案。登入在檢查密碼前驗證，答錯不算帳號的鎖定次數、只算 IP 的；註冊在蜜罐之後驗證。錯誤一律「驗證碼錯誤，請重新輸入」。
-- 只能用邀請註冊：`core_invites` 只存邀請碼（32 bytes 亂數）的 sha256，完整連結只在 `createInviteAction` 的回應裡出現一次（建立下一條時不把上一次的結果送回伺服器）。用掉一次是條件式 update（沒撤銷、沒過期、已用次數小於上限才加一），跟建立帳號在同一個交易裡，資料庫另有 `used_count <= max_uses` 的檢查。註冊表單有蜜罐欄位（`messages.ts` 的 `HONEYPOT_FIELD`）、要勾選同意 `/terms`；邀請有效時才告訴對方帳號已被使用。
-- 重設密碼連結（`core/auth/password-reset.ts`，使用者要的：成員忘記密碼時站長不用在電腦上連正式資料庫）：站長在管理頁那個人的面板產生（`reset-link-button.tsx` → `createResetLinkAction` → `admin/service.ts` 的 `issuePasswordReset()`：不能替自己、不能替停用的帳號，產生本身不改密碼），連結只在這次回應裡出現（同邀請連結，視窗與「再看一次」也照邀請的做法）。token 是 `<使用者 id>.<session 版本>.<到期毫秒>.<HMAC>`，HMAC-SHA256 的金鑰從 `SESSION_SECRET` 用 `allhub:password-reset` 衍生，不存資料庫、不新增環境變數；1 小時到期（`RESET_LINK_TTL_MS`），簽章對了才說過期。`/reset-password`（proxy 的 matcher 排除）打開時 `findResetTarget()` 先確認版本還對得上、沒停用才顯示表單；送出 `resetPasswordAction`：先記一次 IP 的嘗試（`RESET_ATTEMPTS`，每小時 10 次），再 `resetPasswordWithToken()` 用條件式 update（id、版本、沒停用）寫新雜湊、`session_version` 加一、清掉登入鎖定，所以連結只能用一次、所有裝置登出；成功後刪掉他所有手機的推播訂閱，`audit` 記「重設密碼」，連結無效或過期用 `auditMergedFailure` 併成一列，不記密碼與連結，導回 `/login?reset=1` 用提示視窗告知（登入頁沒有 AppShell，`reset-done-toast.tsx` 自己帶 `ToastProvider`）。取捨：連結收不回來，同一個人可以同時有好幾條，用掉、過期或版本變了之前都有效（站長停用再恢復、或成員自己按「登出其他裝置」可以讓它們失效）。
-- 次數限制：註冊（每個 IP 每小時 10 次）、無效邀請碼（10 次）與重設密碼（10 次）的計數存在資料庫（`core/auth/attempts.ts`、`core_rate_limits`，serverless 的記憶體不共用），IP 用 `SESSION_SECRET` 做 HMAC 後才存，不存原文。登入依帳號鎖定（`core_users.failed_logins`、`locked_until`：連錯 5 次鎖 15 分鐘，之後 30、60 分鐘），先在資料庫占用一次再驗證密碼；錯誤一律「帳號或密碼錯誤」，鎖定中也一樣。依 IP 的登入限制仍在記憶體（盡力而為）。星穹鐵道的帳號密碼登入每人每小時 5 次（scope `starrail:login`，key 是使用者 id 的 sha256）：每一次送到 HoYoverse 的登入或 email 驗證都算，圖形驗證的結果（`aigis`）與 email 驗證（`verify`）是瀏覽器自己填的，不能拿來分是不是後面的步驟；正常的流程（第一步、圖形驗證、email 驗證碼）是 3 次，打錯一兩次還夠。欄位不齊、送不出去的不算。絕區零的帳號密碼登入同一套規則，scope `zzz:login`，跟星穹鐵道分開算。
-- 外部呼叫的端點不走登入、各自驗證：`/api/twitch/eventsub`（HMAC-SHA256）、`/api/youtube/websub`（GET 要帶 callback 上跟頻道綁定的 `k`，訂閱只確認追蹤中頻道；POST 驗 HMAC-SHA1，不符回 204 但忽略）、`/api/cron/<排程>`（`CRON_SECRET`）。新增這類端點要同步改 `proxy.ts` 的 matcher（整段比對，後面接 `(?:/|$)`）。webhook 只在真的寫入時才讓快取失效。
-- `/api/notifications` 的 POST 檢查同源（`Origin` 對 `Host`）與 JSON。
-- 錯誤訊息可能夾帶憑證或 SQL 參數：對外回應（cron 結果、Server Action 回傳）只放摘要，log 用 `core/errors.ts` 的 `logError()` 只記錯誤種類（`error.name`，DecryptionError 記原因代碼），不記 message。寫進資料庫、會顯示在畫面上的狀態也一樣：Twitch 與 YouTube 的訂閱失敗用各自 lib 的 `subscriptionFailure()` 寫中文摘要（依錯誤種類與狀態碼，逾時是「連線逾時，稍後會自動重試」），不寫原文。
-- 防機器人：`/robots.txt`（實作在 `core/robots.ts`，`src/app/robots.ts` 只轉接）對所有爬蟲 `Disallow: /`，根版面的 metadata 帶 `NO_INDEX`（noindex、nofollow）；`robots.txt` 在 `proxy.ts` matcher 的排除清單裡，沒登入的爬蟲才讀得到。登入與註冊次數的 Vercel Firewall 規則（同一條規則用 OR 涵蓋 POST `/login`、POST `/register` 與 `/api/auth/captcha`）與 Attack Mode 寫在 `docs/deploy.md`。
-- 手機通知的 `endpoint` 是瀏覽器送來的網址，只收推送服務的網域（`core/push/rules.ts` 的 `isPushEndpoint()`），不然等於讓人指定伺服器去 POST 哪裡；`/api/push` 檢查同源與 JSON。
-- 第三方憑證（HoYoLAB cookie、AI API Key）用 `core/crypto` 的 `encryptSecret` 加密後才存（HoYoLAB 用帳號密碼登入時拿到的 `stoken` 放在同一個 cookie 欄位，一起加密；它能換出新的 cookie，權限比 cookie 大）；HoYoverse 的帳號密碼只在登入那一個請求經過伺服器，用 HoYoverse 的公鑰加密後轉給 HoYoverse，不存、不記 log、不進操作紀錄；畫面與 log 不出現原文（AI Key 只顯示前 8 碼：讀設定時解密後取，回傳值只有這 8 碼，資料庫不另外存）。新增加密欄位要加進該模組的 `reencrypt` 排程（逐筆換金鑰用 `core/crypto` 的 `reencryptEach()`）。
-- 資料庫連線（`core/db/tls.ts`，網站的 `core/db/index.ts`、`drizzle.config.ts` 與 `src/dev/account.ts` 共用）：postgres 套件預設不加密，網址的 `sslmode=require` 也只加密不驗證憑證，所以 `databaseSsl(連線字串)` 一律算出 `ssl` 選項傳給 postgres（選項蓋過網址的 `sslmode`）：本機（`localhost`、`127.0.0.1`、`::1`）`false`，`*.supabase.com`、`*.supabase.co` 只信任 `supabase-ca.ts` 的 Supabase Root 2021 CA（`rejectUnauthorized: true`，用主機名稱連線時 postgres 帶 `servername`，主機名稱也驗證），其他主機 `verify-full`（系統的 CA）。主機照 postgres 套件拆網址的方式取（最後一個 `@` 之後、`?host=` 優先），判斷的才會是實際連上的那一台。drizzle-kit 只有拆開的 `dbCredentials`（`drizzleCredentials()`）能帶 `ssl`，網址的寫法照 `sslmode` 不驗證。`tls-handshake.test.ts` 用 openssl 簽的假憑證在本機起一個只做 TLS 握手的伺服器，確認假的憑證、主機名稱不符都在送出登入資料前被擋下。根憑證 2031-04-26 到期，換法與 Supabase 的強制加密見 `docs/deploy.md`。
-- 原始碼與部署設定不放任何密碼或密鑰；正式環境的密鑰只存在 Vercel 環境變數與 GitHub Secrets，本機不保存。
+## 登入
+
+- `proxy.ts` 只驗 JWT 簽章與期限（不查資料庫，維持 edge 可用）。**Server Action 與讀資料的元件都要呼叫 `requireSession()`**：Server Action 可被直接 POST，改了密碼或被停用的帳號舊 cookie 簽章仍有效，只有它會比對資料庫的 `session_version` 與 `disabled_at`。`(main)/layout.tsx` 的 `SessionGuard` 讓沒讀資料的頁面也會擋；Route Handler 用 `withSession()`／`withJsonBody()`，沒登入回 401。
+- 停用帳號時 `session_version` 加一，並刪掉他所有手機的推播訂閱（站長的決定，版本先加一再刪，外洩的 cookie 不能再登記新手機）。
+- `currentSession()` 讀 cookie 之前先 `await navigation()`（開了 `partialPrefetching`，不然每個站內連結的預先抓取都要查資料庫），讀完 cookie、驗 JWT 之前再 `await connection()`（驗期限要讀現在的時間）。不能在 `after()` 裡呼叫登入檢查，要用的使用者 id 在回應前先拿好。
+- 最後上線：`currentSession()` 在同一次查詢讀 `last_seen_at`，超過一小時才用 `after()` 條件式寫一次，寫不進去只記 log。
+- 換人登入：前一個人的頁面還藏在 Activity 裡，`AuthCard` 的 `discard-hidden-pages.tsx` 發現藏起來的 AppShell 就整頁重新載入。
+
+## 公開的路徑
+
+- 不用登入的只有 `/login`、`/register`、`/reset-password`、`/terms`、`/api/auth/captcha`、`/manifest.webmanifest`、`/sw.js`、`/offline.html`、`public/icons/`、`public/auth-photos/`、`/favicon.ico` 與 `robots.txt`（`proxy.ts` 的 matcher 排除，整段比對）；`public/images/` 要登入。
+- 不用登入的 Server Action 只有 `login`、`registerAction`（各自有次數限制與圖形驗證碼）、`resetPasswordAction`（要有站長產生的連結，有次數限制）與 `logout`（只刪自己的 cookie）。
+- 外部呼叫的端點不走登入、各自驗證：`/api/twitch/eventsub`（HMAC-SHA256）、`/api/youtube/websub`（GET 要帶跟頻道綁定的 `k`；POST 驗 HMAC-SHA1，不符回 204 但忽略）、`/api/cron/<排程>`（`CRON_SECRET`）。新增這類端點要同步改 `proxy.ts` 的 matcher（後面接 `(?:/|$)`）。webhook 只在真的寫入時才讓快取失效。
+
+## 標頭與圖片
+
+- 瀏覽器快取：不用登入的 `/icons/*`、`/auth-photos/*` 由 `next.config.ts` 的 `headers()` 給一週；要登入的 `/images/*`、`/illustrations/*` 由 `proxy.ts` 在放行時才加 `private` 一週（`next.config.ts` 的 headers 也會套到導回登入頁的轉址）。檔名沒有雜湊，換圖時換檔名。
+- 安全標頭在 `next.config.ts` 的 `headers()`（`src/__tests__/security-headers.test.ts` 檢查）：
+  - `Referrer-Policy: strict-origin-when-cross-origin`：YouTube 嵌入的播放器沒有 referrer 會拒絕播放，不能改嚴。
+  - `Permissions-Policy` 關掉用不到的；麥克風只開 `microphone=(self)`（韓文學習的跟讀要錄音，站長同意的），policy 跟著文件走，不能只開一頁；全螢幕、自動播放、子母畫面是播放器要的。
+  - CSP 只放 `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`，不加 `script-src`、`default-src` 與 nonce（nonce 會讓 Cache Components 的靜態外框失效，YouTube 與 Geetest 要載入外部腳本）。設定檔的標頭會蓋掉 route 自己設的，所以自己設了更嚴 CSP 的頭像與驗證碼圖片排除在全站 CSP 之外，新的也加進排除。HSTS 由 Vercel 加。
+- 圖片最佳化整個關掉：`images.unoptimized: true`，`/_next/image` 回 404；Vercel 的圖片服務不看這個設定、也在 proxy 之前接走請求，所以 `images.localPatterns` 只放一條對不到任何檔案的路徑（`security-headers.test.ts` 檢查 `public/` 每個檔都對不到）。不然誰都能不登入叫 Vercel 轉換圖、用掉額度。
+- 防機器人：`robots.txt` 對所有爬蟲 `Disallow: /`，根版面帶 `NO_INDEX`。Vercel Firewall 規則與 Attack Mode 寫在 `docs/deploy.md`。
+
+## 角色與模組權限
+
+- `core_users.role` 是 `owner`／`member`，一律讀資料庫（cookie 不帶角色）。管理頁的讀取與 Server Action 都呼叫 `requireOwner()`，導覽列不顯示只是表面。
+- 模組權限（`core/auth/module-access.ts`）：`core_module_denials` 只記不能用的，預設全部能用、新模組自動開放；站長一律全部能用。邀請連結建立時勾要開放的功能，註冊時跟建立帳號同一個交易寫進去。一般使用者看不到任何權限的文字，沒權限的模組就是不出現。
+  - `requireModule(id)`：先 `requireSession()` 再查，不能用時導回首頁、不說原因。Route Handler 用 `canUseModule()` 或 `withSession()` 的 `module`（`architecture.test.ts` 檢查帶自己的模組 id），不能用回 403。不能用的模組跟登入檢查同一次查詢讀到，不跨請求快取。
+  - 導覽列、首頁、通知頁的篩選、提醒方式只列能用的（`usableModules()`）；沒權限的模組的舊通知在鈴鐺、未讀數與通知頁也濾掉（資料保留，「全部標為已讀」也不動它們）。
+  - 沒權限＝那個模組凍結：資料全部保留，`notify()` 跳過，替他做事的排程用 `activeOwnerOf(…, 模組 id)` 略過；重新加密排程例外。跨模組的檢查在 `src/__tests__/module-access.integration.test.ts`。
+
+## 操作紀錄
+
+- `core_audit_logs`：所有人的登入、登出、註冊與 Server Action（`runAction()` 自動記，不用它的動作自己呼叫 `audit()`），記帳號名稱、IP 原文、功能、操作、對象與結果。站長在 `/admin/logs` 看（每次直接讀）。
+- 不記密碼、cookie、API Key、邀請碼與記帳的金額（`ActionScope` 的 `target`、`detail` 不能放）。不存在的帳號不存原文（有人會把密碼打進帳號欄）。
+- 登入與註冊失敗誰都能觸發：同一小時同一件事同一個 IP 併成一列算次數，一小時最多 200 列，超過的併進同一列。
+- `actor_id` 刻意不設外鍵（帳號刪掉後紀錄要留到保留期，帳號名稱另存一份）。寫入在 `after()` 裡，登入的回應時間才不會洩漏帳號存不存在。
+
+## 驗證碼、邀請與重設密碼
+
+- 圖形驗證碼（`core/auth/captcha.ts`）：字畫成扭曲的 `<path>`，SVG 裡不能有 `<text>` 或字元本身。cookie 只放 nonce、到期時間與兩個 HMAC（一個含答案、一個不含），不放答案。驗證時先讀出並清掉 cookie，先驗不含答案的 HMAC（偽造的不寫資料庫），再用 `claimOnce()` 用掉 nonce（答錯也用掉），最後比對答案。登入在檢查密碼前驗，答錯只算 IP 的次數。
+- 邀請：`core_invites` 只存邀請碼的 sha256，完整連結只在建立的回應裡出現一次。用掉一次是條件式 update（沒撤銷、沒過期、次數未滿），跟建立帳號同一個交易，資料庫另有 `used_count <= max_uses` 的檢查。註冊表單有蜜罐欄位、要勾選同意 `/terms`；邀請有效時才說帳號已被使用。
+- 重設密碼連結（`core/auth/password-reset.ts`）：站長在管理頁產生（不能替自己或停用的帳號），連結只在這次回應裡出現。token 帶使用者 id、session 版本、到期時間與 HMAC，不存資料庫，1 小時到期。送出時先記一次 IP 的嘗試，再用條件式 update（id、版本、沒停用）寫新密碼並把版本加一，所以只能用一次、所有裝置登出，也刪掉他所有手機的推播訂閱；無效或過期的用 `auditMergedFailure` 併成一列。取捨：連結收不回來，版本變了之前都有效。
+- 登出其他裝置：再輸入目前的密碼，`session_version` 加一後重發這台的 cookie，其他手機的推播訂閱跟改密碼一樣刪掉。
+
+## 次數限制
+
+- 註冊、無效邀請碼、重設密碼每個 IP 每小時 10 次，計數存在資料庫（`core_rate_limits`，serverless 的記憶體不共用），IP 用 `SESSION_SECRET` 做 HMAC 後才存。
+- 登入依帳號鎖定（連錯 5 次鎖 15 分鐘，之後 30、60 分鐘），先在資料庫占用一次再驗證密碼；錯誤一律「帳號或密碼錯誤」，鎖定中也一樣。依 IP 的登入限制在記憶體（盡力而為）。
+- 改密碼、登出其他裝置、刪除帳號要再輸入的密碼共用 `PASSWORD_ATTEMPTS`（依帳號，15 分鐘 5 次）：先 `recordAttempt()` 再驗，同時送很多次或換執行個體也只驗得到 5 次。取捨：偷到 cookie 的人能用掉這 5 次，本人可以請站長產生重設密碼連結。
+- 星穹鐵道、絕區零的帳號密碼登入每人每小時 5 次（scope `starrail:login`、`zzz:login`，分開算）：每一次送到 HoYoverse 的登入或 email 驗證都算，欄位不齊、送不出去的不算。
+
+## 憑證與錯誤
+
+- 第三方憑證（HoYoLAB cookie 與 `stoken`、AI API Key）用 `encryptSecret` 加密後才存；HoYoverse 的帳號密碼只在登入那一個請求經過伺服器，不存、不記 log、不進操作紀錄；畫面與 log 不出現原文（AI Key 只顯示前 8 碼，不另外存）。新增加密欄位要加進該模組的 `reencrypt` 排程（`reencryptEach()`）。
+- 錯誤訊息可能夾帶憑證或 SQL 參數：對外回應只放摘要，log 用 `logError()` 只記錯誤種類，不記 message；寫進資料庫、會顯示在畫面上的狀態也只寫中文摘要（例如訂閱失敗的 `subscriptionFailure()`）。
+- `/api/notifications` 的 POST、`/api/push` 檢查同源與 JSON。手機通知的 `endpoint` 只收推送服務的網域（`isPushEndpoint()`），不然等於讓人指定伺服器去 POST 哪裡。
+
+## 資料庫連線
+
+- `core/db/tls.ts` 的 `databaseSsl(連線字串)` 一律算出 `ssl` 選項（網址的 `sslmode=require` 只加密不驗證）：本機 `false`，Supabase 只信任 `supabase-ca.ts` 的根憑證並驗證主機名稱，其他主機 `verify-full`。網站、`drizzle.config.ts`（只有 `dbCredentials` 能帶 `ssl`）與 `src/dev/account.ts` 共用。根憑證 2031-04-26 到期，換法見 `docs/deploy.md`。
