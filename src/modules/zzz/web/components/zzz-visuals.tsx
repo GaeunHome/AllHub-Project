@@ -3,13 +3,16 @@ import type { ReactNode } from "react";
 import { Icon } from "@/core/ui/icon";
 import type { GameTag } from "../../lib/game-icons";
 
-/** 區段標題 左邊是斜的黃黑條紋 */
-export function ZzzTitle({ id, children, actions }: { id?: string; children: ReactNode; actions?: ReactNode }) {
+/** 區段標題 左邊是斜的黃黑條紋 info 是標題旁的 i 圓圈 */
+export function ZzzTitle({ id, children, actions, info }: { id?: string; children: ReactNode; actions?: ReactNode; info?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id={id} className="zzz-title">
-        {children}
-      </h2>
+      <span className="flex items-center gap-1.5">
+        <h2 id={id} className="zzz-title">
+          {children}
+        </h2>
+        {info}
+      </span>
       {actions}
     </div>
   );

@@ -61,6 +61,8 @@ function headers(cookie: string, extra: Record<string, string> = {}): Record<str
     Referer: "https://act.hoyolab.com/",
     "x-rpc-app_version": "1.5.0",
     "x-rpc-client_type": "5",
+    // 照 genshin.py 兩個都送 絕區零只送 x-rpc-language 時很多地方回英文
+    "x-rpc-lang": "zh-tw",
     "x-rpc-language": "zh-tw",
     ...extra,
   };

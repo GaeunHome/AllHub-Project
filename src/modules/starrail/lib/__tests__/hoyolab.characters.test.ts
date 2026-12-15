@@ -23,6 +23,16 @@ describe("fetchCharacters：戰績的角色詳情（avatar/info）", () => {
     expect(result.ok && result.data.characters.map((c) => c.name)).toEqual(["希兒"]);
   });
 
+  it("語言照 genshin.py 的 get_ds_headers 兩個標頭都送 zh-tw（絕區零只送 x-rpc-language 時回英文，兩邊一起改）", async () => {
+    const hoyolab = fakeFetch(() => ok({ avatar_list: [], property_info: {} }));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await fetchCharacters(COOKIE, "900000001", "prod_official_cht");
+    await fetchDailyNote(COOKIE, "900000001", "prod_official_cht");
+
+    for (const call of hoyolab.calls) expect(call.init.headers).toMatchObject({ "x-rpc-lang": "zh-tw", "x-rpc-language": "zh-tw" });
+  });
+
   it("資料不公開_回中文提示", async () => {
     vi.stubGlobal("fetch", fakeFetch(() => Response.json({ retcode: 10102, message: "Data is not public", data: null })).impl);
 

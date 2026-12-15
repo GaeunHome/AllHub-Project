@@ -118,6 +118,20 @@ describe("假的即時便箋、代理人與詳情：用正式的解析讀得懂�
     expect(anby.ok && anby.data.agent?.discs).toHaveLength(5);
     expect(none.ok && none.data.agent).toBeNull();
   });
+
+  it("代理人詳情的驅動光碟評分：等級、分數、命中次數與有效詞條都讀得懂；命中次數跟每一片加起來一樣；星見雅是 S+；蒼角的 ER_Default 與可琳只有 type 都是沒有評分", async () => {
+    const detailOf = async (id: number) => interpretWith((await record(`avatar/info?id_list[]=${id}&need_wiki=true`)).data, (data) => parseAgentDetail(data, id));
+    const [ellen, miyabi, soukaku, corin] = await Promise.all([1191, 1091, 1131, 1071].map(detailOf));
+
+    const agent = ellen.ok ? ellen.data.agent : null;
+    expect(ellen.ok && ellen.data.unknown).toEqual([]);
+    expect(agent?.rating).toMatchObject({ grade: { rank: expect.stringMatching(/^[SAB]$/) }, score: expect.any(Number), effective: ["暴擊率", "暴擊傷害", "攻擊力百分比"] });
+    expect(agent?.rating?.hits).toBe(agent?.discs.reduce((sum, disc) => sum + disc.hits, 0));
+    expect(miyabi.ok && miyabi.data.agent?.rating?.grade).toEqual({ rank: "S", plus: true, crown: false });
+    expect(soukaku.ok && soukaku.data.agent?.rating).toBeNull();
+    expect(soukaku.ok && soukaku.data.unknown).toEqual([]);
+    expect(corin.ok && corin.data.agent?.rating).toBeNull();
+  });
 });
 
 describe("假的每日簽到（luna/zzz/os）", () => {

@@ -63,15 +63,19 @@ const STATS = [
 const SKILL_LEVELS = [[0, 12], [1, 10], [2, 11], [3, 12], [5, 7], [6, 9]];
 /** 六個位置的主屬性 第四到六格看位置 */
 const DISC_MAINS = [["生命值", "2200"], ["攻擊力", "316"], ["防禦力", "184"], ["暴擊率", "24%"], ["冰屬性傷害加成", "30%"], ["攻擊力", "30%"]];
-const DISC_SUBS = [["暴擊率", "%"], ["暴擊傷害", "%"], ["攻擊力", "%"], ["穿透值", ""], ["生命值", ""], ["異常精通", ""]];
+/** 副屬性的名稱 編號與單位 驅動光碟用長編號 照社群整理的米游社回應 */
+const DISC_SUBS = [["暴擊率", 20103, "%"], ["暴擊傷害", 21103, "%"], ["攻擊力", 12102, "%"], ["穿透值", 23203, ""], ["生命值", 11103, ""], ["異常精通", 31203, ""]];
+/** HoYoLAB 照代理人的養成方案給的有效詞條 百分比的 name 跟固定值一樣 full_name 才分得出來 */
+const EFFECTIVE = [["暴擊率", 20103, "暴擊率"], ["暴擊傷害", 21103, "暴擊傷害"], ["攻擊力", 12102, "攻擊力百分比"]];
 
-/** 每個位置四條副屬性 強化次數是 level 減 1 前兩條是有效詞條 */
+/** 每個位置四條副屬性 level 含初始那一次 add 是強化次數 有效詞條照上面的方案 */
 function discOf(agent, slot) {
   const set = agent.sets[slot <= 4 ? 0 : 1];
   const subs = [0, 1, 2, 3].map((i) => {
-    const [name, unit] = DISC_SUBS[(slot + i) % DISC_SUBS.length];
+    const [name, id, unit] = DISC_SUBS[(slot + i) % DISC_SUBS.length];
     const level = 1 + ((slot + i) % 3);
-    return { property_name: name, property_id: 20000 + i, base: unit ? `${(2.4 * level).toFixed(1)}%` : String(9 * level), level, valid: i < 2 };
+    const valid = EFFECTIVE.some(([, effective]) => effective === id);
+    return { property_name: name, property_id: id, base: unit ? `${(2.4 * level).toFixed(1)}%` : String(9 * level), level, valid, system_id: Math.floor(id / 100), add: level - 1 };
   });
   return {
     id: agent.id * 10 + slot,
@@ -89,6 +93,7 @@ function discOf(agent, slot) {
 /** 安比少一件驅動光碟 看得到沒有裝備的格子 */
 function detailOf(agent) {
   const slots = agent.id === 1011 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6];
+  const equip = slots.map((slot) => discOf(agent, slot));
   return {
     ...basicOf(agent),
     role_vertical_painting_url: `${IMG}/vertical/${agent.id}.png`,
@@ -108,10 +113,28 @@ function detailOf(agent) {
       talent_content: `${agent.weapon[1]}的效果：<color=#2BAD00>暴擊率提高 10%</color>。\n命中時再提高……`,
       profession: agent.profession,
     },
-    equip: slots.map((slot) => discOf(agent, slot)),
+    equip,
     rank: agent.rank,
     ranks: [],
-    equip_plan_info: { type: 1 },
+    equip_plan_info: planOf(agent, equip),
+  };
+}
+
+/**
+ * HoYoLAB 自己算的驅動光碟評分 欄位與代碼照公開的國際服真實回應
+ * 星見雅是 S+ 蒼角是還沒評分的 ER_Default 可琳只有 type
+ */
+function planOf(agent, equip) {
+  if (agent.id === 1071) return { type: 1 };
+  const hits = equip.flatMap((disc) => disc.properties).reduce((sum, sub) => sum + (sub.valid ? sub.level : 0), 0);
+  const rating = agent.id === 1131 ? "ER_Default" : agent.id === 1091 ? "ER_S_Plus" : hits >= 26 ? "ER_S" : hits >= 20 ? "ER_A" : "ER_B";
+  return {
+    type: 1,
+    valid_property_cnt: hits,
+    plan_only_special_property: false,
+    equip_rating: rating,
+    equip_rating_score: rating === "ER_Default" ? 0 : Math.round(hits * 321) / 100,
+    plan_effective_property_list: EFFECTIVE.map(([name, id, fullName]) => ({ id, name, full_name: fullName, system_id: Math.floor(id / 100), is_select: true })),
   };
 }
 

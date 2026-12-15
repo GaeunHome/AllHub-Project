@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { requireModule } from "@/core/auth";
 import type { ModuleInfo, SearchParams } from "@/core/module";
-import { Icon } from "@/core/ui/icon";
-import { PageHeader } from "@/core/ui/page-header";
 import { PageTheme } from "@/core/ui/page-theme";
 import { cachedAccounts } from "../../service/cached";
 import { pickAccount } from "../account-tabs";
@@ -14,13 +12,14 @@ import { CheckinPanel, CheckinPanelSkeleton } from "../components/checkin-panel"
 import { LinkAccountForm } from "../components/link-account-form";
 import { NotePanel, NotePanelSkeleton } from "../components/note-panel";
 import { RedeemPanel } from "../components/redeem-panel";
+import { ZzzBanner } from "../components/zzz-banner";
 
 // web 不能 import 模組根目錄 info 由 src/app 傳進來
 // theme-zzz 不論外觀都是深色 導覽列不變
 export function ZzzPage({ info, searchParams }: { info: ModuleInfo; searchParams: SearchParams }) {
   return (
     <PageTheme accent={info.accent} className="theme-zzz page-stack">
-      <PageHeader icon={<Icon src={info.icon} />} title={info.name} />
+      <ZzzBanner info={info} />
       <Suspense fallback={<AccountProfileSkeleton />}>
         <AccountArea searchParams={searchParams} />
       </Suspense>

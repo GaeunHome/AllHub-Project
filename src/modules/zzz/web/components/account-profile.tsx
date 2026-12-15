@@ -49,7 +49,7 @@ export async function AccountProfile({ account }: { account: ZzzAccountView }) {
           <Stat label="獲得代理人" value={stat(result.index.agents)} />
           <Stat label="邦布" value={stat(result.index.bangboos)} />
           <Stat label="成就" value={stat(result.index.achievements)} />
-          <Stat label="繩網信譽" value={result.index.reputation ?? "—"} />
+          <Stat label="繩網信譽" value={result.index.reputation ?? "—"} text />
         </dl>
       ) : (
         <p className="notice">
@@ -61,9 +61,9 @@ export async function AccountProfile({ account }: { account: ZzzAccountView }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, text = false }: { label: string; value: string; text?: boolean }) {
   return (
-    <div className="zzz-stat">
+    <div className="zzz-stat" data-text={text || undefined}>
       <dt className="zzz-stat-label">{label}</dt>
       <dd className="zzz-stat-value">{value}</dd>
     </div>

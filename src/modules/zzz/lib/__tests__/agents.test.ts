@@ -249,6 +249,7 @@ describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
         { name: "暴擊率", value: "7.2%", upgrades: 2, valid: true },
         { name: "防禦力", value: "15", upgrades: 0, valid: false },
       ],
+      hits: 3,
     });
   });
 
@@ -265,5 +266,91 @@ describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
     expect(parseAgentDetail(DETAIL_JSON, 9999).agent).toBeNull();
     const odd = { avatar_list: [{ ...DETAIL_JSON.avatar_list[0], vertical_painting_color: "red;background:url(x)" }] };
     expect(parseAgentDetail(odd, 1191).agent!.paintingColor).toBeNull();
+  });
+});
+
+// 官方評分附在 avatar/info 的 equip_plan_info 欄位與等級代碼照公開的國際服真實回應 level 是 1 加 add
+describe("parseAgentDetail：驅動光碟評分（HoYoLAB 自己算好的 equip_plan_info，站長要的「跟崩鐵一樣的評分」）", () => {
+  const withPlan = (plan: unknown, properties?: unknown[]) => {
+    const [agent] = DETAIL_JSON.avatar_list;
+    const equip = properties ? [{ ...agent.equip[0], properties }, agent.equip[1]] : agent.equip;
+    return { avatar_list: [{ ...agent, equip, equip_plan_info: plan }] };
+  };
+  const PLAN = {
+    type: 1,
+    valid_property_cnt: 21,
+    plan_only_special_property: false,
+    equip_rating: "ER_S",
+    equip_rating_score: 77.17,
+    plan_effective_property_list: [
+      { id: 12102, name: "攻擊力", full_name: "攻擊力百分比", system_id: 121, is_select: true },
+      { id: 20103, name: "暴擊率", full_name: "暴擊率", system_id: 201, is_select: true },
+      { id: 21103, name: "暴擊傷害", system_id: 211, is_select: true },
+    ],
+  };
+  const gradeOf = (code: string) => parseAgentDetail(withPlan({ ...PLAN, equip_rating: code }), 1191);
+
+  it("總評的等級是 equip_rating 去掉 ER_ 前綴（不把 ER_S 這種代碼直接寫在畫面上），另外有連續分數與有效詞條命中次數", () => {
+    expect(parseAgentDetail(withPlan(PLAN), 1191).agent!.rating).toMatchObject({ grade: { rank: "S", plus: false, crown: false }, score: 77.17, hits: 21 });
+  });
+
+  it.each([
+    ["ER_C", { rank: "C", plus: false, crown: false }],
+    ["ER_B", { rank: "B", plus: false, crown: false }],
+    ["ER_A", { rank: "A", plus: false, crown: false }],
+    ["ER_S_Plus", { rank: "S", plus: true, crown: false }],
+    ["ER_SS", { rank: "SS", plus: false, crown: false }],
+    ["ER_SS_Plus", { rank: "SS", plus: true, crown: false }],
+    ["ER_SSS", { rank: "SSS", plus: false, crown: false }],
+    ["ER_SSS_Plus", { rank: "SSS", plus: true, crown: false }],
+    ["ER_SSS_Plus_Crown", { rank: "SSS", plus: true, crown: true }],
+  ])("真實回應的等級 %s 都認得，不記 log", (code, grade) => {
+    const { agent, unknown } = gradeOf(code);
+
+    expect(agent!.rating!.grade).toEqual(grade);
+    expect(unknown).toEqual([]);
+  });
+
+  it("有效詞條用 full_name：攻擊力百分比的 name 只是「攻擊力」，跟固定值分不出來；沒有 full_name 才用 name", () => {
+    expect(parseAgentDetail(withPlan(PLAN), 1191).agent!.rating!.effective).toEqual(["攻擊力百分比", "暴擊率", "暴擊傷害"]);
+  });
+
+  it("每一片的有效詞條命中次數：有效的副屬性的 level 加總（level 含初始那一次）", () => {
+    const { agent } = parseAgentDetail(withPlan(PLAN), 1191);
+
+    expect(agent!.discs.map((disc) => disc.hits)).toEqual([3, 0]);
+  });
+
+  it("副屬性有 add 時強化次數照 add（level 是 1 加 add），沒有 add 才用 level 減 1", () => {
+    const { agent } = parseAgentDetail(
+      withPlan(PLAN, [
+        { property_name: "暴擊率", property_id: 20103, base: "12%", level: 5, valid: true, system_id: 20, add: 4 },
+        { property_name: "暴擊傷害", property_id: 21103, base: "4.8%", level: 1, valid: true, system_id: 21, add: 0 },
+      ]),
+      1191,
+    );
+
+    expect(agent!.discs[0].subs.map((sub) => sub.upgrades)).toEqual([4, 0]);
+    expect(agent!.discs[0].hits).toBe(6);
+  });
+
+  it("沒有評分（沒有 equip_plan_info、只有 type、等級是空字串）_null，畫面不畫總評", () => {
+    expect(parseAgentDetail(withPlan(undefined), 1191).agent!.rating).toBeNull();
+    expect(parseAgentDetail(withPlan({ type: 1 }), 1191).agent!.rating).toBeNull();
+    expect(parseAgentDetail(withPlan({ ...PLAN, equip_rating: "", equip_rating_score: 0 }), 1191).agent!.rating).toBeNull();
+  });
+
+  it("真實回應的 ER_Default（分數 0、命中次數照樣有）是還沒評分_null，不記 log", () => {
+    const { agent, unknown } = parseAgentDetail(withPlan({ ...PLAN, equip_rating: "ER_Default", equip_rating_score: 0, valid_property_cnt: 4 }), 1191);
+
+    expect(agent!.rating).toBeNull();
+    expect(unknown).toEqual([]);
+  });
+
+  it("認不得的等級格式_不畫字母、記進 unknown 給 log；分數與命中次數照留", () => {
+    const { agent, unknown } = gradeOf("rating-x");
+
+    expect(agent!.rating).toMatchObject({ grade: null, score: 77.17, hits: 21 });
+    expect(unknown).toContain("equip_rating rating-x");
   });
 });

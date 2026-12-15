@@ -9,6 +9,7 @@ export const zzzInfo: ModuleInfo = {
   href: "/zzz",
   description: "連結 HoYoLAB 帳號：電量與即時便箋、代理人，每天自動簽到與兌換",
   icon: "/icons/ui/videotape.svg",
+  cover: "/images/scenes/module-zzz.svg",
   accent: "violet",
   services: [
     { id: "zzz:note", label: "HoYoLAB 絕區零即時便箋" },
