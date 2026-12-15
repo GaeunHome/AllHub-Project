@@ -13,7 +13,7 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { TOPIK_BANK, miniAvailable, newMiniSeed, paperItems, reviewedAll, topikNote } from "../../lib/topik";
 import { FULL_EXAM, MINI_EXAM, SECTION_LABELS, TOPIK_TYPES, levelLabel, type TopikSection, type TopikType } from "../../lib/topik-rules";
 import { cachedTopikProgress } from "../../service/cached";
-import { TopikResume } from "../components/topik-resume";
+import { TopikResume } from "../components/topik/topik-resume";
 import { latestAttempt, listedPapers, paperRecords, typeRates, type LatestAttempt, type PaperRecord } from "../../service/topik-results";
 
 /** 題目都有盲審紀錄時 i 圓圈才寫盲審 */

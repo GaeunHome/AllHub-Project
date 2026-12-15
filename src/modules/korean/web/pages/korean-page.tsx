@@ -10,10 +10,10 @@ import { SHADOW_SETS } from "../../lib/shadowing";
 import { levelProgress, VOCAB_TOTAL } from "../../lib/vocab-index";
 import { cachedGrammarCards, cachedLearnedIds, cachedProgress, cachedSummary, cachedTopikProgress } from "../../service/cached";
 import { latestAttempt } from "../../service/topik-results";
-import { CourseMap } from "../components/course-map";
-import { HangulCard, ShadowCard, TopikCard, VocabCard, WritingCard } from "../components/entry-cards";
-import { KoreanBanner } from "../components/korean-banner";
-import { StreakCard, TodayCard } from "../components/today-cards";
+import { CourseMap } from "../components/home/course-map";
+import { HangulCard, ShadowCard, TopikCard, VocabCard, WritingCard } from "../components/home/entry-cards";
+import { KoreanBanner } from "../components/home/korean-banner";
+import { StreakCard, TodayCard } from "../components/home/today-cards";
 import { courseView, shadowView, todayView } from "../korean-view";
 import { latestWriting } from "../writing-view";
 

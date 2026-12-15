@@ -7,7 +7,7 @@ import { FOCUS_FRAME } from "@/core/ui/focus-frame";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { mockPairFor, newMockSeed, parseMockSeed, reviewedAllPrompts, writingNote } from "../../lib/writing";
-import { WritingMock } from "../components/writing-mock";
+import { WritingMock } from "../components/writing/writing-mock";
 
 const MOCK_PATH = "/korean/writing/mock";
 

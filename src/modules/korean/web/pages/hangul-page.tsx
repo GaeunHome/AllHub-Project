@@ -8,8 +8,8 @@ import { InfoTip } from "@/core/ui/info-tip";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { DOUBLE_FINALS, FINAL_SOUNDS, FINALS, HANGUL_TABLE, composeSyllable, finalSound, sayJamo, type Jamo } from "../../lib/hangul";
-import { FinalSounds, JamoTiles, type JamoTile } from "../components/jamo-tiles";
-import { SyllableBuilder, SyllableSplitter } from "../components/syllable-workshop";
+import { FinalSounds, JamoTiles, type JamoTile } from "../components/hangul/jamo-tiles";
+import { SyllableBuilder, SyllableSplitter } from "../components/hangul/syllable-workshop";
 
 // 字母表本身不算進度 分頁放在網址上 重新整理或分享都停在同一頁
 

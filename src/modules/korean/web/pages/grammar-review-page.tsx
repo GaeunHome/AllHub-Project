@@ -12,7 +12,7 @@ import { grammarDueToday, lessonOfGrammarCard, pickGrammarItems } from "../../li
 import { buildQuestions } from "../../lib/lesson-rules";
 import { findGrammarLesson } from "../../lib/lessons";
 import { cachedGrammarCards } from "../../service/cached";
-import { GrammarReview, type GrammarRound } from "../components/grammar-review";
+import { GrammarReview, type GrammarRound } from "../components/lessons/grammar-review";
 
 /** 今天到期的文法課 每天最多 5 課 題目在伺服器抽好再交給畫面 hydration 才對得上 */
 export function KoreanGrammarReviewPage({ info }: { info: ModuleInfo }) {

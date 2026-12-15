@@ -9,7 +9,7 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { buildQuestions, lessonItemId, type Lesson } from "../../lib/lesson-rules";
 import { findLesson } from "../../lib/lessons";
 import { cachedProgress } from "../../service/cached";
-import { LessonPlayer } from "../components/lesson-player";
+import { LessonPlayer } from "../components/lessons/lesson-player";
 
 type LessonPageProps = { info: ModuleInfo; params: Promise<{ id: string }> };
 

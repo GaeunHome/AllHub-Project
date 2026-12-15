@@ -11,7 +11,7 @@ import { sourceNote } from "../../lib/lesson-rules";
 import { SHADOW_SETS, findShadowSet } from "../../lib/shadowing";
 import { todaysShadowSet, type ShadowSet } from "../../lib/shadowing-rules";
 import { cachedProgress } from "../../service/cached";
-import { ShadowPlayer } from "../components/shadow-player";
+import { ShadowPlayer } from "../components/shadowing/shadow-player";
 
 // 沒帶 ?set= 是今天的那一組 帶了就練那一組 不認得的組也回到今天的
 
