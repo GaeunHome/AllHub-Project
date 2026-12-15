@@ -40,11 +40,11 @@ beforeEach(() => {
 describe("確認固定收支", () => {
   const confirm = (draft: ConfirmDraft) => render(createElement(ConfirmForm, { draft, today: TODAY, onDone: vi.fn(), onCancel: vi.fn() }));
 
-  it("定期定額：成交價先填收盤價，股數與成交金額照它估；扣款先填約定的金額；扣款日是成交日的前一個營業日，多扣的 $100 成交後第 2 個營業日退回", () => {
+  it("定期定額：成交價先填收盤價，股數與成交金額照它估；扣款先填約定的金額；扣款日是成交日的前一個營業日，多扣的 $100 成交後隔一個營業日退回", () => {
     const markup = confirm(CONFIRM);
 
     expect([valueOf(markup, "ruleId"), valueOf(markup, "period"), valueOf(markup, "price"), valueOf(markup, "shares"), valueOf(markup, "cost"), valueOf(markup, "amount")]).toEqual(["3", "2026-10", "106.50", "46", "4900", "5000"]);
-    expect([valueOf(markup, "date"), valueOf(markup, "settleDate"), valueOf(markup, "refundDate")]).toEqual([TODAY, "2026-10-14", "2026-10-19"]);
+    expect([valueOf(markup, "date"), valueOf(markup, "settleDate"), valueOf(markup, "refundDate")]).toEqual([TODAY, "2026-10-14", "2026-10-16"]);
     expect(textOf(markup)).toContain("多扣的 $100");
     expect(inputOf(markup, "note")).toContain("placeholder=\"留空會寫「買進 006208 N 股」\"");
   });

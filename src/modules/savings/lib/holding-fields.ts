@@ -64,7 +64,7 @@ export function settleDateOf(trade: DateKey): DateKey {
   return addBusinessDays(trade, SETTLE_BUSINESS_DAYS);
 }
 
-/** 定期定額在成交日的前一個營業日先扣約定的金額 多的交割日退回 */
+/** 定期定額在成交日的前一個營業日先扣約定的金額 多的隔一個營業日退回 */
 export function prepayDateOf(trade: DateKey): DateKey {
   return addBusinessDays(trade, -1);
 }
@@ -80,9 +80,14 @@ export function parseSettleDate(raw: string, trade: DateKey, { prepay = false }:
   return dateAround(raw, trade, "交割日", prepay ? addDays(trade, -MAX_SETTLE_DAYS) : trade);
 }
 
-/** 定期定額多扣的交割日退回 沒填照 T+2 */
+/** 定期定額多扣的錢在成交後隔一個營業日退回 站長的券商 跟一般買進的 T+2 交割不同 */
+export function refundDateOf(trade: DateKey): DateKey {
+  return addBusinessDays(trade, 1);
+}
+
+/** 沒填照成交後隔一個營業日 */
 export function parseRefundDate(raw: string, trade: DateKey): Parsed<DateKey> {
-  if (raw.trim() === "") return ok(settleDateOf(trade));
+  if (raw.trim() === "") return ok(refundDateOf(trade));
   return dateAround(raw, trade, "退款日", trade);
 }
 

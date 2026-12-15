@@ -4,7 +4,7 @@ import { useId, useState, type ChangeEvent, type ReactNode } from "react";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { MIN_DATE, addDays, parseDate, type DateKey } from "../../../lib/dates";
-import { MAX_SETTLE_DAYS, prepayDateOf, settleDateOf } from "../../../lib/holding-fields";
+import { MAX_SETTLE_DAYS, prepayDateOf, refundDateOf, settleDateOf } from "../../../lib/holding-fields";
 import { LABEL_MAX_LENGTH, NAME_MAX_LENGTH, NOTE_MAX_LENGTH, categoryIconOf } from "../../../lib/kinds";
 import { formatTwd } from "../../../lib/money";
 import { UNCATEGORIZED_LABEL } from "../../entry-display";
@@ -128,7 +128,7 @@ type TradeDateFieldsProps = {
   defaultSettle?: DateKey | null;
   /** 定期定額 券商在成交日的前一個營業日先扣款 */
   prepay?: boolean;
-  /** 定期定額多扣的錢 大於 0 時多一格退款日 跟著成交日照 T+2 */
+  /** 定期定額多扣的錢 大於 0 時多一格退款日 跟著成交日照隔一個營業日 */
   refund?: number;
   today: DateKey;
   autoFocus?: boolean;
@@ -144,7 +144,7 @@ export function TradeDateFields({ side, defaultDate, defaultSettle = null, prepa
   const [chosenRefund, setChosenRefund] = useState<string | null>(null);
   const valid = parseDate(date) !== null;
   const settle = chosen ?? (valid ? settleOf(date) : "");
-  const refundDate = chosenRefund ?? (valid ? settleDateOf(date) : "");
+  const refundDate = chosenRefund ?? (valid ? refundDateOf(date) : "");
   const buy = side === "buy";
   const tip = prepay ? "定期定額在成交日的前一個營業日先扣款，券商不同時照實際改" : `台股成交後第 2 個營業日才${buy ? "扣款" : "入帳"}，券商不同時照實際改`;
   return (
@@ -171,7 +171,7 @@ export function TradeDateFields({ side, defaultDate, defaultSettle = null, prepa
       </div>
       {refund > 0 && (
         <div className="field">
-          <FieldLabel htmlFor={refundId} label="退款日" tip="多扣的錢成交後第 2 個營業日退回，券商不同時照實際改" />
+          <FieldLabel htmlFor={refundId} label="退款日" tip="多扣的錢成交後隔一個營業日退回，券商不同時照實際改" />
           <input
             id={refundId}
             type="date"
