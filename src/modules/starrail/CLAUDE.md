@@ -1,78 +1,41 @@
 # 星穹鐵道（starrail，HoYoLAB）的注意事項
 
-全站的規則在根目錄的 `CLAUDE.md` 與 `.claude/rules/`（讀寫相關的檔案時自動載入），這裡只寫這個部分自己的。
-
-- 非官方介面，參考 genshin.py。DS salt、act_id、header 可能隨 HoYoLAB 改版失效；**尚未用真實帳號驗證**，第一次連結真實帳號時要確認：回應格式（log 裡缺少的欄位）、遺器副詞條的 `times` 是不是含初始那一次、詞條的 `property_type` 編號跟圖示對照表對不對得上（後兩項見下面的圖示與強化次數）。cookie 只留需要的鍵，加密存放；即時便箋快取 5 分鐘（`cacheLife("external")`）；角色、開拓月曆、終局戰績、活動日曆、躍遷紀錄讀到時用 `hoyolab`（15 分鐘後背景重讀，隔很久才打開時先給最多 6 小時前的；使用者同意的：以前最多 30 分鐘，隔一陣子沒開每一區都要等 HoYoLAB，代價是剛玩過時第一眼可能還是舊的，重新整理就是新的），便箋會跟著玩遊戲變，不改。帳號的 cookie 失效標記（`cookie_invalid`）只由即時便箋（頁面在 `after()` 用 `web/cookie-flag.ts` 的 `syncCookieFlagAfter()` 寫回）與簽到、開拓力（排程與立即簽到）決定，只有讀得到才清、讀到失效才標，連不上、太頻繁這類看不出 cookie 好壞的失敗不動標記；角色、終局戰績、開拓月曆、活動日曆、遊戲頭像、兌換碼與自動兌換只在自己那一塊（或通知）顯示錯誤，不設也不清（以前角色會清、終局戰績會設，標記在換頁之間來回跳，每跳一次 `starrail:accounts` 就失效一次）；所以頁面讀取的結果（`service/page-reads.ts`）只有即時便箋帶 `cookieInvalid`。
-- 角色詳情（`avatar/info`）、戰績首頁（`index`，只取遊戲頭像 `cur_head_icon_url`，即 genshin.py 的 `in_game_avatar`）、開拓月曆（`srledger/month_info`，只取那個月的星瓊與車票、今天已獲得與星瓊來源）、活動日曆（`get_act_calender`，HoYoLAB 的拼字；照 genshin.py 的 `HSREventCalendar`：終局挑戰、活動與躍遷，快取 `hoyolab`）、終局戰績（`challenge`、`challenge_story`、`challenge_boss`；使用者用真實帳號確認過三種都正常，2026-11-11）、異相仲裁（`challenge_peak`，`schedule_type=3` 一次回最近三期，照 genshin.py 的 `AnomalyArbitration` 與 Starward 的 `ChallengePeak` 整理）與兌換碼（`webExchangeCdkeyRisk`）除了終局戰績的三種之外都**尚未用真實帳號驗證**：解析都在 lib，讀不到的欄位給 null 並記下欄位路徑，service 的 log 只記 retcode 與缺少的欄位名稱，不記回應原文；回的不是 JSON（被擋或維護時的網頁）時畫面說格式不同，log 只記路徑與 HTTP 狀態碼；資料不公開（10102）提示到「HoYoLAB → 戰績 → 設定」打開。錯誤代碼共用的放 `lib/retcodes.ts`，戰績類的 GET 都經 `lib/hoyolab.ts` 的 `recordGet()`（帶 DS）。
-- 遊戲頭像：`service/cached.ts` 的 `cachedProfile(userId, accountId)` 只回網址（成功 `cacheLife("avatar")` 一天、讀不到 `external`，標 `starrail:accounts`），不動 cookie 失效標記。畫在星穹鐵道頁的帳號名牌（`Avatar` 的 xl，使用者要的放大，金色外圈是 `sr-nameplate-avatar`）與首頁卡片的帳號名稱前（sm），不放導覽列：`web/components/account-avatar.tsx` 包一層 Suspense，還在讀、讀不到時是列車圖示；首頁卡片的骨架只放列車圖示，頭像等便箋那一列才讀。
-- cookie 的鍵：連結只要 `ltoken_v2`、`ltuid_v2`；表單請使用者貼六個（再加 `ltmid_v2`、`cookie_token_v2`、`account_id_v2`、`account_mid_v2`），少了的在連結結果的 warning 列出少了哪些、哪些功能可能不能用（`lib/cookie.ts` 的 `missingKeysWarning()`：`ltmid_v2` 即時便箋、`cookie_token_v2` 開拓月曆、兌換碼與躍遷紀錄、`account_mid_v2` 開拓月曆、`account_id_v2` 兌換碼）。
-  - 開拓月曆只有 lt 開頭的鍵時回 -100（genshin.py issue #151，補上 `cookie_token_v2` 與 `account_mid_v2` 就好）。
-  - 呼叫開拓月曆與兌換時，沒貼 `account_id_v2`／`account_mid_v2` 就用 `ltuid_v2`／`ltmid_v2` 的值補上（`withAccountIds()`；推定是同一組 id，HoYoVista 也這樣補，**尚未用真實帳號驗證**）；`cookie_token_v2` 補不出來，少了它要登出 HoYoLAB 再登入。
-  - 開拓月曆已用真實帳號確認讀得到（2026-11-04）；貼了六個鍵還回 -100 時是 `cookie_token_v2` 的值無效：可能過期、被新的登入換掉，或沒複製完整（值裡有 `-`，雙擊選取會截斷），這次登出再登入、重新複製後就好了，分不出是哪一個。
-  - 開拓月曆回 -100／10001 時不說整個 cookie 失效（`lib/ledger.ts` 的 `explainLedgerLogin()`，只看鍵名、不帶值）：補完還少 `cookie_token_v2` 或 `account_mid_v2` 就請使用者重新貼上含這兩個欄位的 cookie，都在就寫「開拓月曆無法讀取（代碼：訊息），請重新貼上最新的 cookie」。
-  - 假服務的開拓月曆照正式環境，Cookie 少了這兩個就回 -100（`请先登录`）。
-- 帳號密碼登入與自動換新（使用者要的：盡可能不用重貼 cookie，v1.2.0；照 genshin.py 的 auth 與 cookie manager 整理，**尚未用真實帳號驗證**，壞了時貼 cookie 照常能用）：
-  - 連結一律用彈出視窗（使用者選的，v1.2.0）：沒有帳號時頁面上是一張「連結 HoYoLAB 帳號」的大卡片加金色按鈕，已有帳號時是「新增帳號或更新 cookie」按鈕，打開同一個視窗（`web/components/link-account-form.tsx`）。視窗是星穹列車的乘車證（`boarding-pass.tsx`，不畫標題列的 `Dialog bare`）：左邊票根（列車圖示、直寫的星穹列車、乘車日），撕口是金色虛線，寬螢幕時視窗上下緣在撕口挖半圓（`mask`）；手機上票根是最上面一條。表單上方的軌道是帳號、驗證、伺服器三站（`PassTrack`），票上的輸入框只留底線，金色按鈕兩端是斜角（焦點框畫在裡面）。樣式都在 `starrail-pass.css` 的 `sr-pass-*`，圖都用 CSS 畫。
-  - 預設「帳號密碼登入」（`login-link-form.tsx`；貼上 cookie 與選伺服器在 `cookie-link-form.tsx`），「貼上 cookie」是最下面的小連結「登不進去？改用貼上 cookie」（使用者選的），那邊有「改回帳號密碼登入」；換表單時焦點移到新表單的第一個欄位。
-  - `service/login.ts` 的 `loginAccount()`：HoYoLAB App 的登入介面（`lib/hoyolab.ts` 的 `appLogin()`，DS、RSA 加密與回應解析在 `lib/passport.ts`）拿到 `stoken` 與 `mid`，立刻換出 `ltoken_v2`、`cookie_token_v2`（`tokensFromStoken()`），組成 cookie（`lib/cookie.ts` 的 `loginCookie()`）後跟貼上的一樣 `linkAccount(..., "ask")`；好幾個伺服器都有角色時 cookie 交回瀏覽器，用貼上 cookie 那一份的選伺服器。
-  - HoYoverse 要求驗證時：圖形驗證（-3101）是 Geetest v4，瀏覽器到這一步才載入程式（`lib/geetest.ts`，開發時經 `externalAssetUrl()` 改寫到假伺服器），用 `float` 畫在視窗裡（modal 視窗外面的東西點不到），解完自動再登入一次；email 驗證碼（-3239）由使用者填，先驗證再登入。device id 每次登入在瀏覽器產生一個，同一次登入的每一步都一樣，不存。
-  - `stoken` 跟 cookie 放在同一個加密欄位（`KEPT_KEYS` 的最後一個），送給其他介面時 `requestCookie()` 拿掉；換新只帶 `stoken` 與 `mid`（`ltmid_v2`）。
-  - 換新（`service/refresh.ts`）：排程（開拓力、簽到）讀到登入過期（`lib/retcodes.ts` 的 `isLoginExpired()`）時 `readWithRefresh()` 換新再讀一次；自動兌換有新的碼時先換新（`cookie_token_v2` 最常被換掉）；頁面讀到時結果帶 `loginExpired`、畫面寫「正在自動換新」，`web/cookie-flag.ts` 的 `refreshLoginAfter()` 在 `after()` 換新並讓 `starrail:accounts` 失效（一分鐘內只換一次，已標失效的頁面不換，等排程試）。同一個 HoYoLAB 帳號連結的每個角色一起換，換好清掉 cookie 失效標記。
-  - 換新被拒（例如改了密碼）標 cookie 失效，標記從沒失效變成失效時寄一次 `login_expired` 通知請擁有者重新登入；連不上這類暫時的不算。標記要到讀得到、換新成功或重新連結才清掉，所以一次失效只寄一次（以前頁面或排程讀便箋、簽到時連不上就會清掉標記，stoken 也失效的帳號下一次換新被拒又寄一次，`web/__tests__/login-expired.integration.test.ts`、`login.integration.test.ts` 檢查）。
-  - 次數限制與密碼不存見 `.claude/rules/security.md`：每一次送到 HoYoverse 的登入或 email 驗證都算一次（每人每小時 5 次），不看瀏覽器送來的 `aigis`、`verify` 判斷是不是後面的步驟（以前只算第一步，自己填一個 `aigis` 就能略過，稽核找到的）。正常的兩步驟流程在額度內，`login.integration.test.ts` 檢查。
-- 帳號每人一份（`starrail_accounts.user_id`）；UID 全站唯一，別人已經連結的 UID 拒絕。排程（簽到、開拓力與提醒、自動兌換）處理擁有者沒停用的帳號，同一個人同一個 HoYoLAB 帳號只簽到一次，每個擁有者只收到自己帳號的結果。
-  - `ltuid` 是貼上的 cookie 自填的 `ltuid_v2`，沒有向 HoYoLAB 確認過，所以排程的分組、簽到去重、自動兌換的冷卻與失敗傳遞一律用 `accounts.ts` 的 `hoyolabAccountKey()`（擁有者加 `ltuid`），不只用 `ltuid`：別人填了跟我一樣的值，也不會讓我的帳號不簽到、被跳過兌換或收到別人的結果（`accounts.integration.test.ts`、`auto-redeem.integration.test.ts` 有兩個人連結同一個 ltuid 的測試）。兩個人真的共用同一個 HoYoLAB 帳號時各簽一次，第二次是「今天已經簽到過了」。
-  - `setCookieInvalid()` 收帳號（id 與擁有者），兩個都寫在同一個 WHERE 裡。
-  - 簽到與開拓力的排程有時間上限（站長要的：以前逐一帳號依序問、每個請求最多等 15 秒，帳號一多或 HoYoLAB 變慢就會撞到 Vercel 的 300 秒上限，被砍掉時 `core/cron.ts` 連排程狀態都記不到）：不同的 HoYoLAB 帳號同時處理 3 個，同一個人同一個 HoYoLAB 帳號（`hoyolabAccountKey()`）的角色排在同一組依序處理（`accounts.ts` 的 `byHoyolabAccount()` 分組，`core/concurrency.ts` 的 `eachGroupBefore()` 跑，跟 YouTube 清理 Shorts 共用），簽到照舊只送一次、其他角色沿用結果。
-  - 開始 180 秒後（`CRON_BUDGET_MS`）不開始新的帳號，已經送出的照常做完：最慢的一個帳號約 60 秒（例如便箋、換新、重讀與活動日曆各等 15 秒），做完還在 300 秒內，來得及寄通知與記下排程狀態。同一個小時的排程共用一次呼叫的 300 秒（見 `docs/architecture.md` 的〈Vercel Cron〉）：UTC 16 點先簽到再查開拓力、UTC 4 點查完開拓力再自動兌換，所以三個排程的上限都跟這次呼叫的 deadline（開始後 220 秒）取早的（`core/concurrency.ts` 的 `cronDeadline()`），前面的用掉多少後面的就少多少，沒輪到的帳號或兌換碼照舊留給下一輪或明天；自動兌換開始時已經過了就連清單都不讀，摘要寫「超過時間，今天沒有兌換，明天再試」。
-  - 沒輪到的留給下一輪，摘要寫出剩幾個：開拓力是「超過時間，剩 N 個帳號沒輪到，這一輪讀不到便箋」；簽到一天只跑一次，沒輪到等於今天沒簽，寫「超過時間，剩 N 個 HoYoLAB 帳號沒輪到，今天簽到失敗」（站長可以用 `cron.yml` 手動補跑，已簽過的只會是「今天已經簽到過了」），擁有者的簽到通知不列沒輪到的角色。兩種都帶系統狀態頁認得的字（`core/admin/status-view.ts` 的 `PARTIAL_FAILURE`），標成要注意。每次都照帳號 id 的順序，`cron-budget.integration.test.ts` 檢查。
-- service 依用途分檔：
-  - `accounts.ts`（帳號的讀寫與共用的 `pageAccount()`、`cookieOf()`、`setCookieInvalid()`、`trackingAccountChanges()`、排程分組與同時幾個的 `byHoyolabAccount()`、`HOYOLAB_CONCURRENCY`、`Outcome` 型別）
-  - `link.ts`（連結）
-  - `login.ts`（帳號密碼登入）
-  - `refresh.ts`（用 `stoken` 換新 cookie）
-  - `page-reads.ts`（頁面向 HoYoLAB 讀的資料，`cached.ts` 包上快取）
-  - `warps.ts`（躍遷紀錄，頁面才讀，`cached.ts` 包上快取）
-  - `redeem.ts`（手動兌換）
-  - `checkin.ts`（簽到）
-  - `stamina.ts`（開拓力與提醒）
-  - `reminders.ts`
-  - `auto-redeem.ts`
-  - `maintenance.ts`（清理與重新加密）
-  - 通知一律經 `service/notices.ts` 寄給帳號的擁有者（模組 id 只寫在這裡）。
-  - 站內的路徑（`STARRAIL_HREF`、`accountHref()`）與簽到頁在 `lib/urls.ts`，web 與 service 共用。
-- 開拓力提醒（`starrail:stamina`，大約每小時一次，兩次之間最長將近兩小時）：兩小時內會達到門檻就通知（每 6 分鐘回 1 點，兩小時 20 點；自然回復只到上限，門檻設得比上限高才等於關閉提醒），同一輪只通知一次，降到兩小時內到不了門檻才重設（`lib/stamina.ts` 的 `staminaAlertAction()`）。先用條件式 update 認領 `last_stamina_alert_at` 再寄，同一小時重送的排程只有一個認領得到，寄不出去用 core 的 `sendOrRelease()` 退回。不同的 HoYoLAB 帳號同時查 3 個、開始 180 秒後不開始新的帳號，沒輪到的下一輪再查（見上面的排程時間上限）。
-- 提醒（`lib/reminders.ts`、`service/reminders.ts`，`starrail:stamina` 讀完便箋後發；帳號設定的「每日、每週與終局提醒」＝`game_reminders`，預設開）：時間一律照遊戲伺服器當地（美服 UTC−5、歐服 UTC+1、亞服與台港澳服 UTC+8，認不得的當成 UTC+8；每天 04:00 重置、週一 04:00 換週）。
-  - 每日實訓：21:00 以後還沒做完。每週內容：週日 18:00 以後，模擬宇宙積分沒拿滿或歷戰餘響還有次數。
-  - 終局挑戰：18:00 以後才查活動日曆，還剩 24～48 小時結束、還沒拿滿的（混沌回憶、虛構敘事、末日幻影、異相仲裁）各一則。
-  - 同一個帳號同一期只寄一次：`service/notices.ts` 的 `notifyOnce()` 用 core 的 `sendOnce()`（scope `starrail:<種類>`，key 是 `claimKey(帳號 id, 期別)`）先認領再寄，寄不出去放掉，下一輪再試；提醒出錯不影響開拓力的結果。
-- 自動兌換（`starrail:redeem`，每天 UTC 4 點＝台北 12 點那個小時，在 `starrail:stamina` 之後；`service/auto-redeem.ts`）：
-  - 只處理帳號設定打開「自動兌換新的兌換碼」（`auto_redeem`，預設關）、cookie 沒標失效的帳號（有 `stoken` 的先換新，見上面的帳號密碼登入）；打開前檢查 cookie 有兌換要用的鍵（補完 `account_` 開頭的之後只差 `cookie_token_v2`）。
-  - 清單來自社群的 hoyo-codes（`hoyo-codes.seria.moe/codes?game=hkrpg`，作者用亞服帳號試過、只列有效的；`lib/codes.ts`）：讀清單最多等 5 秒，新加入的先，最多 50 個；讀不到明天再試。
-  - 每個 HoYoLAB 帳號兩次兌換之間等 6 秒（冷卻約 5 秒），不同帳號輪流送；兌換合計 30 秒（一個 HoYoLAB 帳號一天大約試 5、6 個）、每個請求最多 10 秒，加上清單 5 秒也在 60 秒內，剩下的明天再試。
-  - 結果（`lib/redeem.ts` 的 `redeemVerdict()`）：成功、已兌換、過期、無效記進 `starrail_redeem_codes` 不再送；還沒開放（-2014）、等級不足、認不得的代碼明天再試；要求驗證（`RISK`：1034、5003、10035、10041、-502）整批停下；太頻繁（-110、1028、10101）、冷卻、cookie 被拒、連不上時，那個 HoYoLAB 帳號今天先停。log 只記帳號 id 與 retcode，不記兌換碼。
-  - 通知：每個擁有者的每個 HoYoLAB 帳號一則（試完就寄，停下時把還沒寄的寄出），寫出兌換到的碼與社群寫的獎勵；cookie 被拒時請擁有者重新貼上，同一個遊戲帳號一週最多一則（`notifiedSince()` 看 6.5 天內寄過沒有，再用 `notifyOnce()` 擋同一天重送的排程）。
-- 連結帳號時先選伺服器：同一個 cookie 有好幾個角色時，Server Action 第一步回傳清單（`linkAccount(userId, cookie, "ask")`），cookie 只留在瀏覽器的表單狀態裡，第二步跟勾選的 UID 一起再送一次，伺服器不存也不記 log；只信任 HoYoLAB 查到的角色，表單送來的 UID 只用來挑選。頁面一次只看一個帳號，選擇放在網址參數 `?account=<id>`。連結好了導向剛連結的帳號（`linkAccount` 回傳的 `accountId`，只會是自己剛寫入的那一列），結果用提示視窗（cookie 少了建議的鍵時另外一則 warning），導向時捲回最上面。
-- 元素、命途與面板／遺器詞條的圖示是內建的靜態檔 `public/icons/starrail/element|path|property/*.png`（從社群整理的 StarRailRes 下載的遊戲素材，著作權屬 HoYoverse，只用在非商業用途，見 `public/icons/LICENSE.md`；hsr-optimizer、Yunzai 的 StarRail-plugin 也是把圖示放進自己的 repo）：檔名是原檔名的 kebab-case（雷是 `thunder`、記憶是 `remembrance`、歡愉是 `elation`；詞條去掉開頭的 `Icon`），元素與命途縮成 128×128。
-  - 站內路徑在 `lib/game-icons.ts` 組好（屬性與命途的中文名稱與檔名各一張表 `ELEMENTS`、命途表，名稱與圖示都經 `elementOf()`／`pathOf()` 查）：元素、命途放進角色與終局隊伍的 `elementIcon`／`pathIcon`；詞條的 `property_type` 依 hoyo-buddy 整理的 genshin.py 對照表（`constants.py` 的 `YATTA_PROP_TYPE_TO_GPY_TYPE`）對到遊戲的屬性、再依 StarRailRes 的 `properties.json` 對到檔名（`propertyIconUrl()`，固定值、百分比、基礎值共用一個圖示），對照表以外的不顯示圖示（不用 `property_info[type].icon`）。
-  - `web/*-assets.ts` 只改寫外部圖片，這些站內路徑原樣保留；`game-icons.test.ts` 檢查對照到的檔都在、資料夾裡沒有多的檔。
-  - 畫面用 `sr-visuals.tsx` 的 `ElementBadge`（認不得的屬性退回灰色圓加名稱的第一個字，旁邊有屬性名稱時加 `decorative`）與 `GameIcon`（沒有圖示就整個不畫、不留空白）。
-  - 終局戰績的模式名稱跟活動日曆的終局挑戰共用 `lib/calendar.ts` 的 `challengeLabel()`。
-  - 數字的字型 Rajdhani 宣告在根 layout（`src/app/layout.tsx`，`preload: false`，用到才下載；Geist Mono 也是，只用在管理頁、股票代號與幾個輸入框）：放在星穹鐵道的頁面裡會多一個分頁的樣式檔，首頁預先讀取那頁時瀏覽器會警告預載了沒用到的字型與樣式（使用者回報過）。
-  - 星穹鐵道頁的顏色寫成 `globals.css` 裡 `.theme-starrail` 的變數（`--sr-gold-ink`、`--sr-avatar-bg`、`--sr-avatar-ring` 這類），元件寫 `text-[var(--sr-…)]`，不寫色碼；金色的伺服器與稀有度標籤用 `sr-visuals.tsx` 的 `GoldChip`；屬性的退回色例外，留在 `sr-visuals.tsx` 的表裡。
-  - 遺器副詞條的強化次數用 `lib/characters.ts` 的 `relicUpgrades()`（times − 1）：推定 `times` 跟遊戲資料的詞條次數（Enka 的 `cnt`、Mihomo 的 `count`；hsr-optimizer 用 count − 1 算強化次數）一樣含初始那一次，依據是使用者回報實際畫面每條副詞條都至少 +1、+15 遺器的總次數也對得上，尚未用真實帳號的回應確認（mock 也從 1 起算）。
-  - 遺器評分（使用者要的，v1.3.0；使用者選的「等級字母」）：方法與權重照 hsr-optimizer（MIT，授權全文在 `lib/relic-weights.LICENSE.md`，不能刪）。`lib/relic-score.ts`：副詞條的值除以五星一次強化的最大值（`HIGH_ROLL`，照它的 `SubStatValues`）乘上角色的權重，固定值的副詞條是百分比權重的四成（角色有 `flat` 而且主屬性就是那個百分比時算滿，照它的 `flatMainstatBoost`），除以理想的一件（主屬性以外最好的一條強化五次加其他三條各一次）；照它每 5% 一級的門檻併成 SS（60）、S（50）、A（40）、B（30）、C。軀幹、腳、位面球、連結繩的主屬性不在角色的 `parts` 而且權重是 0 時不給等級（`wrongMain`，總評算 0）；只評五星。簡化的地方：主屬性不是最理想的時候，理想的一件照實際的主屬性扣掉，不像它再找最理想的主屬性。總評是各件的平均。`rateCharacters()` 在伺服器的 `CharacterPanel` 呼叫，權重表不進瀏覽器的程式。`lib/relic-weights.ts` 是 `src/dev/relic-weights.ts` 產生的（抓它每個角色檔的 `scoring`，強化版 `b1` 不收：HoYoLAB 的角色 id 分不出來），不要手改；新角色推出後執行 `node src/dev/relic-weights.ts`（可以接 commit），權重表裡沒有的角色不評分。詞條的 `property_type` 照 `RelicStat.type` 對到屬性（同 hoyo-buddy 的對照表）。
-  - 只在強化過時於數值左邊寫「+N」（照資料寫、不設上限，title 與報讀器是「強化 N 次」），主屬性不顯示。
-- 畫面改版（使用者要的：好看精緻、不要都是字、旁邊不要堆灰色的小字；參考 HoYoLAB 官方戰績、Starward 與 StarRail-plugin 的版面，只參考配置，程式、樣式與星星都自己寫，圖片照舊由瀏覽器從 HoYoLAB 載入）。長條的長度都在 `web/chart-scale.ts`（`shareOfMax()` 照最大的一項、`ratioPercent()` 拿到的除以上限、`elapsedPercent()` 過了多久），照資料視覺化的原則只用一種金色、不做圓餅圖：
-  - 終局戰績（使用者選的 B）：上場角色是直式小卡（`team-avatar.tsx`，6 比 7，稀有度底色、屬性在左上、星魂 1 魂以上在右上、等級在下緣，寬度是 `--sr-team`，屬性圖示與字跟著它放大）。v1.2.0 使用者說太小、之後有星啟模式會有三隊，選了「整列寬＋隊伍分欄」：終局戰績獨佔一整列（不再跟開拓月曆並排），每一層的隊伍上面是編號方塊與分數、下面是小卡，`starrail-endgame.css` 的 `.sr-teams` 照這一層卡片的寬度分欄（42rem 起兩欄，三隊在 72rem 起三欄），小卡 68px 起、兩隊或三隊夠寬時 88px；解析一直都讀 `node_1` 到 `node_3`。回合、快速通關、分數與有沒有擊敗首領用圖示加文字（`sr-visuals.tsx` 的 `RoundCount`、`QuickClear`、`ScoreCount`、`BossResult`），不用小標籤。v1.2.1 使用者選的：混沌回憶、虛構敘事與末日幻影照異相仲裁排，最上面是這一期的總覽（大數字），接著把最深的一層放大（`lib/endgame.ts` 的 `deepestFloor()`：先對 `max_floor_id` 與 `maze_id`，再對名稱，都對不到用第一層），每一隊一張卡（`NodeCard`，`slot` 是第幾隊，沒挑戰的那一隊不列、編號照樣對得上）：末日幻影照王棋放首領大圖（第一、二、三隊對上 `groups[0]` 的 `upper_boss`、`lower_boss`、`tierce_boss`，照 genshin.py 的 `APCShadowSeason`），虛構敘事與末日幻影有增益（`challengeBuff()`，異相仲裁共用），混沌回憶沒有圖，角色卡跟著卡片的寬度放大；其他層收在「其他關卡（N）」的 `<details>`，照原本一列一層。首領與增益的圖**尚未用真實帳號驗證**。總覽的大數字、隊伍、增益與隊伍編號是 `endgame-parts.tsx`（異相仲裁共用）。異相仲裁是第四個分頁（`lib/peak.ts` 解析，騎士照 `mob_infos` 的順序、紀錄用 `maze_id` 對上；`web/components/peak-view.tsx`，`peakSeasonFor()` 本期是第一期、上期是第二期）：王棋在上用首領大圖（使用者選的），三個騎士在下並排（騎士卡本身 32rem 以上時左邊名稱與星數、右邊隊伍，平板直放一欄一張時才不會空一半）；王棋的星與高難度用 `--sr-boss-star`，跟一般的金色分開，另外有文字標明。
-  - 開拓月曆：大數字旁邊是最近三個月的直條（選到的月份金色、其他淡白，數字寫在柱頂），星瓊來源是由多到少的橫條。
-  - 帳號名牌（使用者要的，v1.2.1：電腦上中間不要空著）：大頭像、名字、伺服器與 UID，立即簽到在名字下面；`lg` 以上帳號設定直接放在右邊（`account-settings.tsx` 的 `AccountSettings` 加 `side`：開關一欄、門檻與移除一欄），手機上照舊收在「帳號設定」的 `<details>`。
-  - 活動日曆：卡池排在最上面（使用者選的，v1.2.0），終局挑戰與活動的進度、卡池過了多久都是細細的金色進度條；卡池是五星大圖加四星小頭像，同一個池有好幾個五星（例如 4.7 版三個復刻同池，光錐也是）時每個都畫大圖、名字寫在圖下面（使用者回報以前只畫第一個）；卡池的順序是角色在光錐前面，同一種裡只有一個五星的（當期 up）在好幾個五星的復刻池前面，再照結束時間（`lib/calendar.ts` 的 `warpOrder()`，使用者要的）；剩幾天的確切結束時間放在滑過的說明，不多寫一行小字。很寬的螢幕（`2xl`）上卡池佔兩欄、角色躍遷與光錐躍遷左右並排，終局挑戰與活動疊在第三欄（使用者選的，v1.2.1，不然右邊兩欄很短、下面空一大塊）。
-  - 躍遷摘要：每個卡池一條保底進度條與上一隻五星的頭像，沿用躍遷紀錄頁的 `sr-warp-row`；抽到保底的八成以後換成亮金色（`warps-view.ts` 的 `nearPity()`）。
-  - 即時便箋：開拓力是圓環（`StaminaRing`，SVG 的 `pathLength` 是 100）；委託沒有總時長畫不出進度，改放獎勵的圖示（`parseExpeditions()` 的 `reward`，來自 `item_url`）。
-- 躍遷紀錄（使用者要的，`/starrail/warps`、`lib/warps.ts`、`service/warps.ts`，已用真實帳號確認，2026-11-05）：讀 HoYoLAB 官方的活動頁（`sg-act-public-api.hoyolab.com`，照 genshin.py 的 `hsr_warp_records.py` 與 `badge.py`）：先 POST `common/badge/v1/login/account`（body 是 `game_biz`、`lang`、`region`、`uid`，帶 `x-rpc-lang`、`x-rpc-language`，不帶 `x-rpc-device_id` 與 DS），回應的 Set-Cookie 有 `e_hkrpg_token`，接在原本的 cookie 後面讀 `event/rpg_gacha_record/five_star_list`（`gacha_type` 見 `WARP_BANNERS`，`has_more` 時帶 `version_id`、`max_id` 讀下一頁，每個卡池最多 30 頁；還有下一頁卻問不到或超過上限算讀不完，不顯示少掉紀錄的數字；游標可能是 19 位數字，`quoteBigCursors()` 在 JSON 解開前寫成字串）。登入靠 `cookie_token_v2`，別的地方登入就會換掉它，所以讀不到時請使用者重新貼 cookie，不動帳號的 cookie 失效標記（同開拓月曆）。
-  - 走不通的路，不要再試：`genAuthKeyByCookieToken` 換到的金鑰只有 344 字（遊戲內的約 1024 字），`getGachaLog` 對它一律回 `-100：authkey error`。用真實帳號在台灣的網路測過兩個伺服器與帶不帶 cookie、`sign_type`、`auth_appid`、`region`、`plat_type` 的各種組合，所以跟海外與參數都無關；genshin.py 的 `fetch_authkey` 測試只跑原神。
-  - 只有五星與目前已墊幾抽：沒有時間、沒有三星四星，`got_item` 是 false 的那一列是已墊幾抽，`gacha_count` 是官方算好的抽數。常駐與新手的 `is_up` 一律是 false，所以「歪」只標在限定卡池（`limited`）。
-  - 打開時才讀、不存資料庫（使用者的決定）：`cachedWarps()` 只標 `starrail:accounts`，成功 `hoyolab`（15 分鐘後背景重讀、最多 6 小時前）、失敗 `external`，一次讀一個卡池、隔 200ms。快取函式裡不能寫資料庫，頁面在 `after()` 用 `reportWarps()` 回報系統狀態，只回報 30 秒內真的讀到的（`readAt`），快取裡舊的成功不能蓋掉別人剛記下的問題；使用者自己的 cookie、資料沒公開、次數到上限與要求驗證都不算服務有問題。
-  - 畫面（使用者選的）：星穹鐵道頁一張摘要卡（`warp-card.tsx`），專屬頁是保底進度加五星歷史（`warp-history.tsx`）：每個五星一列，頭像（`item.icon`，沒有時用 `big_icon`，經 `externalAssetUrl()`）、名稱、歪、抽數條（抽數除以保底）與抽數，手機上抽數條換到第二行；帳號與卡池都在網址上。保底：角色 90、光錐 80、新手 50，聯動照同類型。
-- 兌換碼要 cookie 的 `cookie_token_v2` 加 `account_id_v2`（或 `account_mid_v2`；沒貼時用 `ltuid_v2` 補上，見上面 cookie 的鍵），缺的話請使用者重新連結；兌換碼是 4–20 個英數字（真的有 5 個字的，例如 OMEGA）；手動輸入的兌換碼與結果都不存，log 只記 retcode；還沒開放（-2014）說晚一點再試，要求驗證請使用者到官方兌換頁；兌換失敗（含 cookie 失效）只回自己的錯誤，不動帳號的失效標記，Server Action 也不讓快取失效；畫面上按完停用按鈕約 5 秒（HoYoLAB 兩次兌換之間的冷卻）。結果用提示視窗：標題是「兌換成功：<碼>」或「兌換失敗：<碼>」（碼照伺服器同一套規則整理，碼本身不合格時只寫「兌換失敗」），內容只寫原因（`lib/redeem.ts` 的訊息不再寫「兌換失敗」）；帳號卡片的「立即簽到」「設定門檻」也用提示視窗，失敗的標題是「<動作>失敗」。卡片上不再留結果框的位置；按鈕的最小寬度放得下最長的「請等 5 秒」。
+- 非官方介面，參考 genshin.py，DS salt、act_id、header 可能隨改版失效。已用真實帳號確認的只有終局戰績（`challenge`、`challenge_story`、`challenge_boss`）、開拓月曆與躍遷紀錄，其他都**尚未用真實帳號驗證**：角色詳情 `avatar/info`、戰績首頁 `index`（只取 `cur_head_icon_url`）、開拓月曆 `srledger/month_info`、活動日曆 `get_act_calender`（HoYoLAB 的拼字，照 genshin.py 的 `HSREventCalendar`）、異相仲裁 `challenge_peak`（`schedule_type=3` 一次回最近三期）、兌換 `webExchangeCdkeyRisk`。第一次連結真實帳號時看 log 缺的欄位、遺器副詞條的 `times` 是不是含初始那一次、`property_type` 跟圖示對不對得上。
+  - 解析都在 lib，讀不到的欄位給 null，log 只記 retcode 與缺的欄位名稱，不記回應原文；回的不是 JSON（被擋或維護的網頁）時 log 只記路徑與狀態碼；資料不公開（10102）提示到 HoYoLAB 的戰績設定打開。錯誤代碼在 `lib/retcodes.ts`，戰績類的 GET 都經 `lib/hoyolab.ts` 的 `recordGet()`（帶 DS）。
+- cookie 失效標記（`cookie_invalid`）只由即時便箋（頁面在 `after()` 用 `syncCookieFlagAfter()` 寫回）與簽到、開拓力（排程與立即簽到）決定：讀得到才清、讀到失效才標，連不上、太頻繁這類不動。角色、終局、月曆、日曆、頭像、兌換只在自己那一塊顯示錯誤、不設也不清（不然標記在換頁之間來回跳，每跳一次 `starrail:accounts` 就失效），所以 `service/page-reads.ts` 只有便箋帶 `cookieInvalid`。`setCookieInvalid()` 收帳號 id 與擁有者，寫在同一個 WHERE。
+- 遊戲頭像：`cachedProfile(userId, accountId)` 只回網址（成功 `avatar`、失敗 `external`），不動標記；`account-avatar.tsx` 包一層 Suspense，讀不到是列車圖示。
+- cookie 的鍵：連結只要 `ltoken_v2`、`ltuid_v2`；表單請使用者貼六個（加 `ltmid_v2`、`cookie_token_v2`、`account_id_v2`、`account_mid_v2`），少了的由 `missingKeysWarning()` 列出哪些功能可能不能用。
+  - 開拓月曆只有 lt 開頭的鍵時回 -100（genshin.py issue #151）；貼了六個還回 -100 是 `cookie_token_v2` 無效（過期、被新的登入換掉，或值裡的 `-` 讓雙擊選取截斷），要登出再登入重新複製。`explainLedgerLogin()` 只看鍵名決定訊息，不說整個 cookie 失效。假服務的月曆少了這兩個鍵也回 -100。
+  - 月曆與兌換沒貼 `account_id_v2`／`account_mid_v2` 時用 `ltuid_v2`／`ltmid_v2` 補（`withAccountIds()`，推定是同一組 id，**尚未用真實帳號驗證**）；`cookie_token_v2` 補不出來。
+- 連結帳號（`link-account-form.tsx`，視窗）分兩步：同一個 cookie 有好幾個角色時第一步回清單（`linkAccount(userId, cookie, "ask")`），cookie 只留在瀏覽器的表單狀態，第二步跟勾選的 UID 一起再送，伺服器不存不記；只信 HoYoLAB 查到的角色，表單的 UID 只用來挑。連好導向 `linkAccount` 回的 `accountId`。頁面一次看一個帳號（`?account=<id>`）。
+- 帳號密碼登入與自動換新（使用者要的：盡量不用重貼 cookie；照 genshin.py 的 auth 整理，**尚未用真實帳號驗證**，壞了時貼 cookie 照常能用）：
+  - `loginAccount()`（`service/login.ts`）：`appLogin()`（DS、RSA 加密在 `lib/passport.ts`）拿 `stoken` 與 `mid`，用 `tokensFromStoken()` 換 `ltoken_v2`、`cookie_token_v2`，`loginCookie()` 組好後跟貼上的一樣走 `linkAccount(..., "ask")`。
+  - 圖形驗證（-3101）是 Geetest v4，到這一步才載入（`lib/geetest.ts`，開發時經 `externalAssetUrl()` 到假伺服器），用 `float` 畫在視窗裡（modal 外面點不到）；email 驗證碼（-3239）先驗證再登入。device id 每次登入在瀏覽器產生，不存。
+  - `stoken` 跟 cookie 放同一個加密欄位（`KEPT_KEYS` 的最後一個），送給其他介面時 `requestCookie()` 拿掉；換新只帶 `stoken` 與 `mid`。
+  - 換新（`service/refresh.ts`）：排程讀到登入過期（`isLoginExpired()`）用 `readWithRefresh()` 換新再讀；自動兌換有新碼時先換新；頁面讀到時 `refreshLoginAfter()` 在 `after()` 換新並讓 `starrail:accounts` 失效（一分鐘一次，已標失效的不換）。同一個 HoYoLAB 帳號的角色一起換，換好清掉標記。
+  - 換新被拒標失效，標記從沒失效變失效時寄一次 `login_expired`；標記要到讀得到、換新成功或重新連結才清，所以一次失效只寄一次（`login-expired.integration.test.ts`、`login.integration.test.ts`）。
+  - 每一次送到 HoYoverse 的登入或 email 驗證都算次數（每人每小時 5 次），不看瀏覽器送來的 `aigis`、`verify` 判斷是不是後面的步驟（自己填一個就能略過）。
+- 排程只處理擁有者沒停用的帳號。`ltuid` 是 cookie 自填的，所以分組、簽到去重、兌換冷卻與失敗傳遞一律用 `hoyolabAccountKey()`（擁有者加 `ltuid`），別人填同一個值也不會影響我（`accounts`、`auto-redeem` 的整合測試有兩人連同一個 ltuid 的情況）。
+  - 時間上限（站長要的，撞到 Vercel 300 秒上限時連排程狀態都記不到）：不同 HoYoLAB 帳號同時 3 個，同一個的角色同一組依序（`byHoyolabAccount()`、`eachGroupBefore()`），簽到只送一次、其他角色沿用。開始 180 秒後（`CRON_BUDGET_MS`）不開始新的，也跟這次呼叫的 deadline 取早的（`cronDeadline()`，同一個小時的排程共用 300 秒：UTC 16 點先簽到再開拓力、UTC 4 點開拓力再自動兌換）。
+  - 沒輪到的摘要寫剩幾個並帶 `PARTIAL_FAILURE`，系統狀態頁標成要注意；簽到沒輪到等於今天沒簽（可用 `cron.yml` 手動補跑）。每次照帳號 id 順序（`cron-budget.integration.test.ts`）。
+- service 依用途分檔（`accounts.ts` 放共用的 `pageAccount()`、`cookieOf()`、`trackingAccountChanges()` 與分組）。通知一律經 `service/notices.ts`（模組 id 只寫在這裡）；站內路徑在 `lib/urls.ts`。
+- 開拓力提醒（`starrail:stamina`，大約每小時，兩次最長將近兩小時）：兩小時內會到門檻就通知（`staminaAlertAction()`；門檻設得比上限高等於關掉），同一輪只通知一次，降到兩小時內到不了才重設。先條件式 update 認領 `last_stamina_alert_at` 再寄，寄不出去 `sendOrRelease()` 退回。
+- 遊戲提醒（`lib/reminders.ts`、`service/reminders.ts`，開拓力排程讀完便箋後發；`game_reminders` 預設開）：時間照遊戲伺服器當地（美服 UTC−5、歐服 UTC+1、亞服與台港澳服 UTC+8，認不得當 UTC+8；每天 04:00 重置、週一 04:00 換週）。每日實訓 21:00 後沒做完；每週內容週日 18:00 後；終局挑戰 18:00 後查活動日曆，剩 24～48 小時、沒拿滿的各一則。同一帳號同一期只寄一次：`notifyOnce()` 用 `sendOnce()`（scope `starrail:<種類>`，key `claimKey(帳號 id, 期別)`）。
+- 自動兌換（`starrail:redeem`，UTC 4 點，`service/auto-redeem.ts`）：
+  - 只處理打開 `auto_redeem`（預設關）、cookie 沒標失效的帳號；打開前檢查 cookie 有兌換要的鍵。
+  - 清單來自 `hoyo-codes.seria.moe/codes?game=hkrpg`（`lib/codes.ts`，最多等 5 秒，新的先、最多 50 個）。
+  - 每個 HoYoLAB 帳號兩次兌換之間等 6 秒（`REDEEM_GAP_MS`；HoYoLAB 兩次兌換之間約 5 秒的冷卻，從上一次的回應起算），不同帳號輪流送；兌換合計 30 秒、每個請求最多 10 秒。
+  - 結果（`redeemVerdict()`）：成功、已兌換、過期、無效記進 `starrail_redeem_codes` 不再送；還沒開放（-2014）、等級不足、認不得明天再試；要求驗證（`RISK`）整批停下；太頻繁、冷卻、cookie 被拒、連不上時那個帳號今天先停。log 只記帳號 id 與 retcode，不記兌換碼。
+  - 通知：每個擁有者的每個 HoYoLAB 帳號一則；cookie 被拒的通知同一帳號一週最多一則（`notifiedSince()` 看 6.5 天，再用 `notifyOnce()` 擋同一天重送）。
+- 手動兌換：要 `cookie_token_v2` 加 `account_id_v2`（或補出來的）；4–20 個英數字（真的有 5 個字的）；碼與結果都不存，log 只記 retcode；失敗不動標記、不失效快取；按完停用約 5 秒。要求驗證請使用者到官方兌換頁。
+- 圖示（元素、命途、詞條）是 `public/icons/starrail/` 的靜態檔（StarRailRes 的遊戲素材，只用在非商業用途，見 `public/icons/LICENSE.md`），檔名是原檔名的 kebab-case。對照在 `lib/game-icons.ts`：`property_type` 照 hoyo-buddy 的 `YATTA_PROP_TYPE_TO_GPY_TYPE` 對到屬性、再照 StarRailRes 的 `properties.json` 對到檔名，對照表以外不顯示（不用 `property_info[type].icon`）。`web/*-assets.ts` 只改寫外部圖片，這些站內路徑原樣保留；`game-icons.test.ts` 檢查檔案一一對應。
+- 數字字型 Rajdhani 宣告在根 layout（`preload: false`）：放在星穹鐵道頁裡會多一個樣式檔，首頁預先讀取時瀏覽器會警告預載了沒用到的字型。
+- 顏色寫成 `globals.css` 裡 `.theme-starrail` 的變數，元件用 `var()`，不寫色碼（屬性的退回色例外，在 `sr-visuals.tsx`）。長條的長度都在 `web/chart-scale.ts`，只用一種金色、不做圓餅圖。
+- 遺器副詞條的強化次數是 `relicUpgrades()`（`times` − 1）：推定 `times` 含初始那一次（使用者回報的畫面對得上），**尚未用真實帳號的回應確認**。只在強化過時寫「+N」，主屬性不顯示。
+- 遺器評分（使用者要的）：方法與權重照 hsr-optimizer（MIT，`lib/relic-weights.LICENSE.md` 不能刪），在 `lib/relic-score.ts`，門檻 SS 60、S 50、A 40、B 30、其他 C；主屬性不在角色的 `parts` 而且權重是 0 時不給等級（`wrongMain`）；只評五星；總評是各件平均。`rateCharacters()` 在伺服器呼叫，權重表不進瀏覽器。`lib/relic-weights.ts` 由 `node src/dev/relic-weights.ts` 產生，不要手改，新角色推出後重跑；強化版 `b1` 不收（HoYoLAB 的角色 id 分不出來）。
+- 終局戰績：解析讀 `node_1` 到 `node_3`；放大最深的一層（`deepestFloor()`：先對 `max_floor_id` 與 `maze_id`，再對名稱，都對不到用第一層）；沒挑戰的隊伍不列、編號照樣對得上（`NodeCard` 的 `slot`）。末日幻影的首領圖第一到三隊對上 `groups[0]` 的 `upper_boss`、`lower_boss`、`tierce_boss`（照 genshin.py 的 `APCShadowSeason`），增益是 `challengeBuff()`，**首領與增益的圖尚未用真實帳號驗證**。異相仲裁（`lib/peak.ts`）騎士照 `mob_infos` 順序、紀錄用 `maze_id` 對，`peakSeasonFor()` 本期是第一期、上期是第二期。模式名稱跟活動日曆共用 `challengeLabel()`。
+- 活動日曆的卡池順序照 `warpOrder()`（使用者要的）；同一個池有好幾個五星時每個都畫。躍遷摘要到保底八成後換亮金色（`nearPity()`）。
+- 躍遷紀錄（`/starrail/warps`，已用真實帳號確認）：照 genshin.py 的 `hsr_warp_records.py` 與 `badge.py`，先 POST `sg-act-public-api.hoyolab.com` 的 `common/badge/v1/login/account`（body `game_biz`、`lang`、`region`、`uid`，帶 `x-rpc-lang`、`x-rpc-language`，不帶 device_id 與 DS），把回應 Set-Cookie 的 `e_hkrpg_token` 接在 cookie 後面讀 `event/rpg_gacha_record/five_star_list`（`WARP_BANNERS`；`has_more` 時帶 `version_id`、`max_id` 讀下一頁，每池最多 30 頁，讀不完不顯示少掉紀錄的數字；游標可能是 19 位數，`quoteBigCursors()` 在 JSON 解開前寫成字串）。登入靠 `cookie_token_v2`，讀不到時請使用者重貼 cookie，不動標記。
+  - 走不通的路，不要再試：`genAuthKeyByCookieToken` 換到的金鑰只有 344 字，`getGachaLog` 一律回 `-100：authkey error`（各種伺服器與參數組合都測過）。
+  - 只有五星與已墊幾抽（`got_item` 是 false 的那列，`gacha_count` 是官方算好的抽數）。常駐與新手的 `is_up` 一律 false，「歪」只標在限定卡池。保底：角色 90、光錐 80、新手 50。
+  - 打開時才讀、不存資料庫（使用者的決定）：`cachedWarps()` 只標 `starrail:accounts`，一次一個卡池、隔 200ms。頁面在 `after()` 用 `reportWarps()` 回報系統狀態，只回報 30 秒內真的讀到的（`readAt`），快取裡舊的成功不能蓋掉別人剛記下的問題。
