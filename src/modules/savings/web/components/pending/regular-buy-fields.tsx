@@ -70,7 +70,7 @@ export function RegularBuyFields({ buy, amount: planned, date, today }: RegularB
       {/* 扣款的標籤有 i 圓圈比較高 對齊底部兩個輸入框才在同一條線 */}
       <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
         <AmountField name="cost" label="成交金額（含手續費）" value={cost} onValueChange={change("cost")} required />
-        <AmountField name="amount" label="扣款" value={amount} onValueChange={change("amount")} required tip="券商在成交日的前一個營業日先扣，多的交割日退回" />
+        <AmountField name="amount" label="扣款" value={amount} onValueChange={change("amount")} required tip="券商在成交日的前一個營業日先扣，多的隔一個營業日退回" />
       </div>
       <TradeDateFields side="buy" defaultDate={date} prepay refund={refund} today={today} />
     </>

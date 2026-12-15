@@ -5,7 +5,7 @@ import { lockUserRow } from "@/core/db/users";
 import { isSerialId, parseSerialId } from "@/core/ids";
 import { savingsAccounts, savingsCardBills, savingsHoldings, savingsRecurring, savingsTransactions, type SavingsAccount, type SavingsTransaction } from "../data/schema";
 import { taipeiToday, type DateKey } from "../lib/dates";
-import { isPrepaidBuy, parseRefundDate, parseSettleDate, settleDateOf } from "../lib/holding-fields";
+import { isPrepaidBuy, parseRefundDate, parseSettleDate, refundDateOf } from "../lib/holding-fields";
 import type { TransactionKind } from "../lib/kinds";
 import { accountBalances, accountIdsOf, balanceAdjustment } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
@@ -144,15 +144,15 @@ async function updateTrade(userId: string, id: number, existing: TradeShape, fie
 }
 
 /**
- * 退款的日期跟著買進的成交日 退款日還是舊成交日的 T+2 或早於新的成交日時照新的重算
- * 自己改過的留著 剛好改成跟舊的 T+2 同一天時當成沒改過
+ * 退款的日期跟著買進的成交日 退款日還是舊成交日的預設或早於新的成交日時照新的重算
+ * 自己改過的留著 剛好改成跟舊的預設同一天時當成沒改過
  */
 async function followRefund(tx: Executor, userId: string, buyId: number, from: DateKey, to: DateKey): Promise<void> {
   const t = savingsTransactions;
-  const follows = sql`${t.settleDate} = ${settleDateOf(from)} or ${t.settleDate} < ${to}`;
+  const follows = sql`${t.settleDate} = ${refundDateOf(from)} or ${t.settleDate} < ${to}`;
   await tx
     .update(t)
-    .set({ date: to, settleDate: sql`case when ${follows} then ${settleDateOf(to)} else ${t.settleDate} end` })
+    .set({ date: to, settleDate: sql`case when ${follows} then ${refundDateOf(to)} else ${t.settleDate} end` })
     .where(and(eq(t.userId, userId), eq(t.refundOfId, buyId)));
 }
 

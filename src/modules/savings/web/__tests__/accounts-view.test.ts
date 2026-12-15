@@ -186,10 +186,11 @@ describe("待處理", () => {
     expect(entryOf("recurring:3:").confirm).toMatchObject({ period: "2026-08", date: "2026-08-08", where: [{ label: "帳戶", value: "生活費帳戶" }, { label: "分類", value: "水電" }] });
   });
 
-  it("還沒到的那一期先確認時，日期預設今天，不能記未來", () => {
+  it("還沒到的那一期先確認時，日期預設今天，不能記未來（定期定額要到成交日才能確認，這裡用舊的要確認的固定支出）", () => {
     const today = "2026-10-14";
-    const early = pendingItems(RULES, [], today, { accounts: ACCOUNTS, categories: CATEGORIES, holdings: HOLDINGS }).filter((item) => item.name === "006208 定期定額");
-    const [entry] = pendingEntries(early, { accounts: ACCOUNTS, rules: RULES, holdings: HOLDINGS, quotes: QUOTES, categories: CATEGORIES, fills: state.fills, today });
+    const rules = [...RULES, rule({ id: 5, name: "管理費", kind: "expense", amount: 2000, accountId: 2, dayOfMonth: 18 })];
+    const early = pendingItems(rules, [], today, { accounts: ACCOUNTS, categories: CATEGORIES, holdings: HOLDINGS }).filter((item) => item.name === "管理費");
+    const [entry] = pendingEntries(early, { accounts: ACCOUNTS, rules, holdings: HOLDINGS, quotes: QUOTES, categories: CATEGORIES, fills: state.fills, today });
 
     expect(entry.confirm?.date).toBe(today);
   });

@@ -145,10 +145,10 @@ describe("parseConfirmFields 與 parseOccurrenceFields（確認或略過待處�
     expect(parseConfirmFields(confirm({ shares: "19", settleDate: "2026-10-16" }), TODAY)).toMatchObject({ ok: true, value: { buy: { settleDate: "2026-10-16" } } });
   });
 
-  it("定期定額先扣 5,000、成交 4,916_多扣的 84 退回，退款日沒填是成交後第 2 個營業日（10/16 週五）", () => {
+  it("定期定額先扣 5,000、成交 4,916_多扣的 84 退回，退款日沒填是成交後隔一個營業日（10/15 週四，站長的券商）", () => {
     expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000", cost: "4,916" }), TODAY)).toEqual({
       ok: true,
-      value: { ruleId: 30, period: "2026-10", amount: 5000, date: TODAY, note: null, buy: { shares: 19, cost: 4916, settleDate: "2026-10-13", refund: { amount: 84, date: "2026-10-16" } } },
+      value: { ruleId: 30, period: "2026-10", amount: 5000, date: TODAY, note: null, buy: { shares: 19, cost: 4916, settleDate: "2026-10-13", refund: { amount: 84, date: "2026-10-15" } } },
     });
     expect(parseConfirmFields(confirm({ shares: "19", amount: "5,000", cost: "4,916", refundDate: "2026-10-19" }), TODAY)).toMatchObject({ ok: true, value: { buy: { refund: { amount: 84, date: "2026-10-19" } } } });
   });

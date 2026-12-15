@@ -2,7 +2,7 @@ import type { CardBill } from "./cards";
 import { daysBetween, dueStatus, type DateKey, type DueStatus } from "./dates";
 import type { AccountKind, EntryKind, RecurringMode } from "./kinds";
 import type { MonthKey } from "./month";
-import { pendingOccurrences, recurringNames, recurringTitle, type RecurringLike } from "./recurring";
+import { PENDING_LOOKAHEAD_DAYS, pendingOccurrences, recurringNames, recurringTitle, type RecurringLike } from "./recurring";
 
 // 總覽的待處理 要確認的固定收支與信用卡帳單 自動記的不列
 // 要確認的只剩薪水與定期定額 其他的到期一律自動記
@@ -83,7 +83,8 @@ export function pendingItems(rules: PendingRuleRow[], bills: CardBill[], today: 
 
   const recurring = rules.flatMap((rule): PendingRecurring[] => {
     if (rule.mode !== "confirm" || !rule.active || !usable(rule.accountId) || !usable(rule.counterAccountId)) return [];
-    const [oldest, ...later] = pendingOccurrences(rule, today);
+    // 定期定額成交之前還沒有股數與成交金額 提早確認的成交日會記成今天 所以到了才能按
+    const [oldest, ...later] = pendingOccurrences(rule, today, rule.holdingId === null ? PENDING_LOOKAHEAD_DAYS : 0);
     if (oldest === undefined) return [];
     return [
       {
