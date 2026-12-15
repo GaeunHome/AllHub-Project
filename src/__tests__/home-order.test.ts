@@ -13,12 +13,12 @@ type Entry = { id: string };
 type Slots = { top: Entry[]; wide: Entry[]; half: Entry[]; compact: Entry[] };
 
 describe("首頁的順序", () => {
-  it("最上面是天氣與提醒與倒數，天氣在前；再來 Twitch、YouTube，最後星穹鐵道、理財、旅遊、韓文學習與絕區零（站長的決定：韓文學習的卡片放 compact；絕區零的電量與簽到卡片也是小卡，排在最後）", () => {
+  it("最上面是天氣與提醒與倒數，天氣在前；再來 Twitch、YouTube，接著星穹鐵道與絕區零放一起（站長 2026-12-15 要的），最後理財、旅遊、韓文學習（站長的決定：韓文學習的卡片放 compact）", () => {
     const { top, wide, half, compact } = (Page() as ReactElement<Slots>).props;
 
     expect(top.map((card) => card.id)).toEqual(["weather", "reminders"]);
     expect(wide.map((card) => card.id)).toEqual(["twitch", "youtube"]);
-    expect(half.map((card) => card.id)).toEqual(["starrail"]);
-    expect(compact.map((card) => card.id)).toEqual(["savings", "travel", "korean", "zzz"]);
+    expect(half.map((card) => card.id)).toEqual(["starrail", "zzz"]);
+    expect(compact.map((card) => card.id)).toEqual(["savings", "travel", "korean"]);
   });
 });

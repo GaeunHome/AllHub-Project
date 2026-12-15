@@ -14,8 +14,9 @@ import type { StarrailAccountView } from "../../service/accounts";
 import type { DailyNoteFetch } from "../../service/page-reads";
 import { AccountAvatar } from "./account-avatar";
 
-// 寬螢幕左邊開拓力 右邊後備開拓力與每日實訓 兩欄等寬等高
-const PAIR = "grid gap-4 sm:grid-cols-2";
+// 卡片夠寬時左邊開拓力 右邊後備開拓力與每日實訓 兩欄等寬等高
+// 照卡片寬度不照螢幕 首頁跟絕區零並排時卡片只有半寬
+const PAIR = "grid gap-4 @md:grid-cols-2";
 
 export function NoLinkedAccount() {
   return (

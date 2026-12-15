@@ -70,6 +70,18 @@ describe("首頁（core 只排版，卡片由 src/app 從各模組組合進來�
     expect(notificationCard(await cards({ half: [] }))).not.toContain("2xl:col-span-1");
   });
 
+  it("half 有兩張（站長要星鐵與絕區零放一起）：同一個外框，寬螢幕左右並排、超寬螢幕在左半上下排；被關掉一張時剩下的撐滿", async () => {
+    const games = [card("starrail", "星鐵的卡片"), card("zzz", "絕區零的卡片")];
+    const pairOf = (markup: string) => markup.match(/<div class="([^"]*)"><p id="starrail"/)?.[1].split(" ") ?? [];
+
+    const markup = await cards({ half: games });
+    expect(markup).toMatch(/<p id="starrail">[^<]*<\/p><p id="zzz">/);
+    expect(pairOf(markup)).toEqual(expect.arrayContaining(["lg:grid-cols-2", "2xl:grid-cols-1"]));
+
+    denyModules("zzz");
+    expect(pairOf(await cards({ half: games }))).not.toContain("lg:grid-cols-2");
+  });
+
   it("並排的卡片是單數張時未讀通知補滿最後一格：兩欄時不跨欄，超寬螢幕在 half 旁邊上下排時照樣一欄", async () => {
     const compact = [card("savings", "並排的卡片")];
 

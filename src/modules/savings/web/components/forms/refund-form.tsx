@@ -5,7 +5,7 @@ import { useDialogForm } from "@/core/ui/dialog";
 import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback } from "@/core/ui/form-message";
 import { addDays } from "../../../lib/dates";
-import { MAX_SETTLE_DAYS, settleDateOf } from "../../../lib/holding-fields";
+import { MAX_SETTLE_DAYS, refundDateOf } from "../../../lib/holding-fields";
 import { updateTransactionAction } from "../../actions-records";
 import { NoteField } from "./fields";
 
@@ -39,7 +39,7 @@ export function RefundForm({ record, onDone, onCancel }: RefundFormProps) {
           type="date"
           name="settleDate"
           required
-          defaultValue={record.settleDate ?? settleDateOf(record.date)}
+          defaultValue={record.settleDate ?? refundDateOf(record.date)}
           min={record.date}
           max={addDays(record.date, MAX_SETTLE_DAYS)}
           data-autofocus

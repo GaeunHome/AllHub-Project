@@ -41,12 +41,14 @@ export default function Page() {
         { id: twitchInfo.id, card: <TwitchHomeCard info={twitchInfo} /> },
         { id: youtubeInfo.id, card: <YoutubeHomeCard info={youtubeInfo} /> },
       ]}
-      half={[{ id: starrailInfo.id, card: <StarrailHomeCard info={starrailInfo} /> }]}
+      half={[
+        { id: starrailInfo.id, card: <StarrailHomeCard info={starrailInfo} /> },
+        { id: zzzInfo.id, card: <ZzzHomeCard info={zzzInfo} /> },
+      ]}
       compact={[
         { id: savingsInfo.id, card: <SavingsHomeCard info={savingsInfo} /> },
         { id: travelInfo.id, card: <TravelHomeCard info={travelInfo} />, shown: travelCardShown },
         { id: koreanInfo.id, card: <KoreanHomeCard info={koreanInfo} /> },
-        { id: zzzInfo.id, card: <ZzzHomeCard info={zzzInfo} /> },
       ]}
     />
   );

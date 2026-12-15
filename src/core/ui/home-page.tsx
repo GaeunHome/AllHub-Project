@@ -31,8 +31,8 @@ type HomeCardsProps = {
   /** 有縮圖或預覽圖需要寬度的卡片 一張一列不並排 */
   wide: HomeSlot[];
   /**
-   * 內容少 拉成一長條會很空的卡片 平常跟 wide 一樣一張一列
-   * 超寬螢幕時跟並排的那組各佔半列
+   * 一張時跟 wide 一樣一張一列 兩張時寬螢幕左右並排 例如星鐵與絕區零
+   * 超寬螢幕時整組佔左半 並排的那組在右半
    */
   half: HomeSlot[];
   /**
@@ -160,7 +160,8 @@ export async function HomeCards({ top, wide, half, compact }: HomeCardsProps) {
       <div className="grid grid-cols-1 gap-8 2xl:grid-cols-2 2xl:items-start">
         {/* 寬卡片不並排 直播常只有一兩位 並排會被影片格拉高留下一大片空白 */}
         {shownWide.length > 0 && <div className="page-stack 2xl:col-span-2">{cardsOf(shownWide)}</div>}
-        {cardsOf(shownHalf)}
+        {/* 超寬螢幕的左半只有約 900px 兩張再並排會太擠 所以改回上下排 */}
+        {hasHalf && <div className={shownHalf.length > 1 ? "grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start 2xl:grid-cols-1" : "grid grid-cols-1 gap-8"}>{cardsOf(shownHalf)}</div>}
         {/* 超寬螢幕時在 half 旁邊改上下排 並排的話會比旁邊矮很多 底下留一大片空白 */}
         <div className={`grid grid-cols-1 gap-8 sm:grid-cols-2 ${hasHalf ? "2xl:grid-cols-1" : "2xl:col-span-2"}`}>
           {cardsOf(shownCompact)}
