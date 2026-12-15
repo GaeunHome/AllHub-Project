@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BackLink } from "@/core/ui/back-link";
 import { useClientValue } from "@/core/ui/client-value";
 import { Dialog, useDialog } from "@/core/ui/dialog";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import { useClockStep } from "@/core/ui/live-clock";
 import { useToast } from "@/core/ui/toast";
-import { formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type ExamClock } from "../../../lib/topik-rules";
-import { MOCK_WRITING_MINUTES, countCells, lengthItemScore, lengthState, mockItemId, writingItemId, writingLengthItemId, type ChartPrompt, type EssayPrompt, type WritingScore } from "../../../lib/writing-rules";
+import { formatClock, remainingMs, type ExamClock } from "../../../lib/topik-rules";
+import { MOCK_WRITING_MINUTES, countCells, lengthState, writingItemId, type ChartPrompt, type EssayPrompt, type WritingScore } from "../../../lib/writing-rules";
 import { addPendingProgress, flushPending } from "../../pending-answers";
-import { useExamPause } from "../../exam-pause";
+import { useExamAutosave } from "../../exam-pause";
 import { clearWritingMock, parseWritingMock, rawWritingMock, writeWritingMock, writingMockHref, type WritingMockSession } from "../../writing-drafts";
+import { ExamAutosave, ExamTimeLeft, useExamCountdown } from "../exam-clock";
+import { startWritingMock, usedMs, writingMockProgress } from "./writing-mock-state";
 import { ChartFigure, EssayBox, PromptAsk } from "./writing-prompt";
 import { SelfRating, TextResult, type SaveState } from "./writing-result";
 import { ManuscriptSheet } from "./writing-sheet";
@@ -45,23 +46,17 @@ export function WritingMock({ userId, seed, chart, essay, retakeHref, note }: Wr
   const begin = (from: WritingMockSession | null) => {
     const now = Date.now();
     submitted.current = false;
-    setSession(from ? { ...from, clock: resumeClock(from.clock, now) } : { seed, chart: chart.id, essay: essay.id, texts: { chart: "", essay: "" }, clock: startClock(MOCK_WRITING_MINUTES * 60_000, now) });
+    setSession(startWritingMock({ seed, chart: chart.id, essay: essay.id }, from, now));
   };
 
   const submit = (timeUp: boolean) => {
     if (!session || submitted.current) return;
     submitted.current = true;
     const at = new Date();
-    const usedMs = MOCK_WRITING_MINUTES * 60_000 - remainingMs(session.clock, at.getTime());
-    const parts = [
-      { prompt: chart.id, cells: countCells(session.texts.chart) },
-      { prompt: essay.id, cells: countCells(session.texts.essay) },
-    ];
-    // 模擬寫作的字數與題型練習的字數同一次交卷 時間一樣
-    addPendingProgress(userId, ...parts.flatMap(({ prompt, cells }) => [{ item: mockItemId(prompt), score: lengthItemScore(cells), at: at.toISOString() }, { item: writingLengthItemId(prompt), score: lengthItemScore(cells), at: at.toISOString() }]));
+    addPendingProgress(userId, ...writingMockProgress({ chart: chart.id, essay: essay.id }, session.texts, at));
     clearWritingMock(userId);
     setSession(null);
-    setFinished({ texts: session.texts, at, usedMs });
+    setFinished({ texts: session.texts, at, usedMs: usedMs(session.clock, at.getTime()) });
     if (timeUp) toast.warning("時間到了", "已經自動交卷");
     window.scrollTo({ top: 0 });
     void flushPending(userId);
@@ -149,26 +144,8 @@ type MockDeskProps = {
 
 function MockDesk({ userId, chart, essay, session, setSession, submittedRef, onSubmit, note }: MockDeskProps) {
   const dialog = useDialog();
-  const latest = useRef(session);
-
-  // 存的時鐘一律是暫停的 改了字就存 剩下的時間由 MockAutosave 定時存 離開這一頁時暫停計時
-  const persist = useCallback(() => {
-    if (!submittedRef.current) writeWritingMock(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
-  }, [userId, submittedRef]);
-  const isPaused = useExamPause(setSession, persist);
-  const save = useCallback(() => {
-    if (!isPaused()) persist();
-  }, [isPaused, persist]);
-  const timeUp = useCallback(
-    (byTime: boolean) => {
-      if (!isPaused()) onSubmit(byTime);
-    },
-    [isPaused, onSubmit],
-  );
-  useEffect(() => {
-    latest.current = session;
-    save();
-  }, [session, save]);
+  // 存的時鐘一律是暫停的 改了字就存 剩下的時間由 ExamAutosave 定時存 離開這一頁時暫停計時
+  const { save, timeUp } = useExamAutosave(session, setSession, { userId, write: writeWritingMock, submittedRef, onSubmit });
 
   const change = (part: Part, value: string) => setSession((current) => current && { ...current, texts: { ...current.texts, [part]: value } });
   const chartCount = countCells(session.texts.chart);
@@ -187,7 +164,7 @@ function MockDesk({ userId, chart, essay, session, setSession, submittedRef, onS
           交卷
         </button>
       </div>
-      <MockAutosave save={save} />
+      <ExamAutosave save={save} everyMs={SAVE_EVERY_MS} />
       <MockPart part="chart" prompt={chart} text={session.texts.chart} count={chartCount} onChange={change} />
       <MockPart part="essay" prompt={essay} text={session.texts.essay} count={essayCount} onChange={change} />
       <Dialog {...dialog.dialogProps} title="交卷" size="sm">
@@ -196,7 +173,7 @@ function MockDesk({ userId, chart, essay, session, setSession, submittedRef, onS
             53 題 {chartCount} 字、54 題 {essayCount} 字。
           </p>
           <p>
-            交卷後就不能再改，剩下的時間是 <MockTimeLeft clock={session.clock} />。
+            交卷後就不能再改，剩下的時間是 <ExamTimeLeft clock={session.clock} />。
           </p>
           <div className="button-row justify-end">
             <button type="button" className="btn-secondary" onClick={dialog.close}>
@@ -249,11 +226,7 @@ function MockPart({ part, prompt, text, count, onChange }: { part: Part; prompt:
 
 /** 倒數自己每秒重畫 時間到自動交卷 */
 function MockTimer({ clock, onSubmit }: { clock: ExamClock; onSubmit: (timeUp: boolean) => void }) {
-  const now = useClockStep(1000);
-  const left = now === null ? clock.leftMs : remainingMs(clock, now);
-  useEffect(() => {
-    if (now !== null && isTimeUp(clock, now)) onSubmit(true);
-  }, [now, clock, onSubmit]);
+  const left = useExamCountdown(clock, onSubmit);
   return (
     <p className="kr-wr-timer" data-over={left < 5 * 60_000 ? "" : undefined}>
       <Icon name="timer" className="size-4" />
@@ -263,19 +236,6 @@ function MockTimer({ clock, onSubmit }: { clock: ExamClock; onSubmit: (timeUp: b
       </b>
     </p>
   );
-}
-
-function MockTimeLeft({ clock }: { clock: ExamClock }) {
-  const now = useClockStep(1000);
-  return formatClock(now === null ? clock.leftMs : remainingMs(clock, now));
-}
-
-function MockAutosave({ save }: { save: () => void }) {
-  const slot = useClockStep(SAVE_EVERY_MS);
-  useEffect(() => {
-    if (slot !== null) save();
-  }, [slot, save]);
-  return null;
 }
 
 /** 交卷後兩題各看範文 自己檢查 各自自評 */

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
 import { useToast } from "@/core/ui/toast";
 import { SELF_RATINGS, type SelfScore } from "../../../lib/shadowing-rules";
-import { asrPref, startListening, type Listening, type LocalRecognition } from "../../recognition";
+import type { LocalRecognition } from "../../recognition";
 import { useRecorder, type RecorderError } from "../../recorder";
 import { SPEECH_RATES, type SpeakEvents, type SpeechRateId } from "../../speech";
+import { useShadowListening } from "./use-shadow-listening";
+import { useShadowPlayback } from "./use-shadow-playback";
 import { RecognitionResult } from "./shadow-recognition";
 
 /** source 是句子旁 i 圓圈寫的來源 alt 是另一種也標準的念法 note 是念法的說明 */
@@ -18,18 +20,12 @@ type Say = (text: string, rate?: number, events?: SpeakEvents) => boolean;
 /** 主卡上面的四個步驟 */
 const SHADOW_STEPS = ["聽", "錄", "比對", "自評"] as const;
 
-/** 交替播放 示範與自己的錄音輪流兩次 中間停一下 */
-const ALTERNATE = ["demo", "mine", "demo", "mine"] as const;
-const ALTERNATE_GAP_MS = 400;
-
 const RECORDER_ERRORS: Record<RecorderError, [string, string]> = {
   unsupported: ["這個瀏覽器不能錄音", "換用新版的 Chrome、Safari 或 Firefox"],
   denied: ["沒有麥克風的權限", "到瀏覽器的網站設定允許麥克風，再按一次錄音"],
   "no-device": ["找不到麥克風", "接上麥克風再按一次錄音"],
   failed: ["錄音失敗", "請再按一次錄音"],
 };
-
-type Playing = { mode: "demo" | "mine" | "alternate"; now: "demo" | "mine" } | null;
 
 type StepProps = {
   sentence: ShadowSentenceView;
@@ -47,19 +43,12 @@ type StepProps = {
 export function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, recognition, rating, onRating, onNext }: StepProps) {
   const toast = useToast();
   const recorder = useRecorder();
-  const asrOn = asrPref.useValue();
-  const [playing, setPlaying] = useState<Playing>(null);
-  const [demoSeconds, setDemoSeconds] = useState<Partial<Record<SpeechRateId, number>>>({});
-  const [heard, setHeard] = useState<{ text: string; error: string | null } | null>(null);
-  const [listened, setListened] = useState(false);
-  const [compared, setCompared] = useState(false);
-  const tokenRef = useRef(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const listeningRef = useRef<Listening | null>(null);
+  const mine = recorder.recording;
+  const playback = useShadowPlayback({ say, text: sentence.ko, rate, mine });
+  const listening = useShadowListening(recognition, recorder.phase, playback.generation);
+  const { playing, demoSeconds } = playback;
   const demoRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
-  const speed = SPEECH_RATES.find((option) => option.id === rate)!.rate;
-  const mine = recorder.recording;
   const recordingNow = recorder.phase !== "idle";
 
   // 按下一句後焦點移到新句子的聽示範 不掉到 body
@@ -67,126 +56,24 @@ export function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, 
     if (focusOnMount) demoRef.current?.focus();
   }, [focusOnMount]);
 
-  // 換句 卸載或 Activity 藏起頁面時停掉播放與辨識
-  useLayoutEffect(
-    () => () => {
-      tokenRef.current++;
-      window.speechSynthesis?.cancel();
-      const audio = audioRef.current;
-      audioRef.current = null;
-      if (audio) {
-        audio.pause();
-        audio.removeAttribute("src");
-      }
-      listeningRef.current?.abort();
-      listeningRef.current = null;
-      setPlaying(null);
-    },
-    [],
-  );
-
-  // 錄音停了 不管是按停止還是太久自己停 辨識跟著停 拿結果跟原句比
-  useEffect(() => {
-    if (recorder.phase !== "idle" || !listeningRef.current) return;
-    const listening = listeningRef.current;
-    listeningRef.current = null;
-    const token = tokenRef.current;
-    void listening.stop().then((result) => {
-      if (token === tokenRef.current) setHeard(result);
-    });
-  }, [recorder.phase]);
-
-  const stopPlayback = () => {
-    tokenRef.current++;
-    window.speechSynthesis?.cancel();
-    audioRef.current?.pause();
-    setPlaying(null);
-  };
-
-  /** 念示範 量念了多久 跟錄音比語速 */
-  const playDemo = (token: number, then: () => void): boolean => {
-    let startedAt = 0;
-    return say(sentence.ko, speed, {
-      onStart: () => {
-        startedAt = performance.now();
-      },
-      onEnd: (finished) => {
-        if (token !== tokenRef.current) return;
-        if (finished && startedAt > 0) setDemoSeconds((before) => ({ ...before, [rate]: (performance.now() - startedAt) / 1000 }));
-        then();
-      },
-    });
-  };
-
-  const playMine = (token: number, then: () => void): boolean => {
-    if (!mine) return false;
-    audioRef.current ??= new Audio();
-    const audio = audioRef.current;
-    audio.src = mine.url;
-    audio.onended = () => {
-      if (token === tokenRef.current) then();
-    };
-    void audio.play().catch(() => {
-      if (token === tokenRef.current) setPlaying(null);
-    });
-    return true;
-  };
-
-  const play = (mode: "demo" | "mine") => {
-    stopPlayback();
-    const token = tokenRef.current;
-    const finish = () => setPlaying(null);
-    if (!(mode === "demo" ? playDemo(token, finish) : playMine(token, finish))) return;
-    setPlaying({ mode, now: mode });
-    if (mode === "demo") setListened(true);
-    else setCompared(true);
-  };
-
-  const alternate = () => {
-    if (playing?.mode === "alternate") {
-      stopPlayback();
-      return;
-    }
-    stopPlayback();
-    setListened(true);
-    setCompared(true);
-    const token = tokenRef.current;
-    const run = (step: number) => {
-      if (token !== tokenRef.current) return;
-      const now = ALTERNATE[step];
-      if (!now) {
-        setPlaying(null);
-        return;
-      }
-      const then = () => window.setTimeout(() => run(step + 1), ALTERNATE_GAP_MS);
-      const started = now === "demo" ? playDemo(token, then) : playMine(token, then);
-      setPlaying(started ? { mode: "alternate", now } : null);
-    };
-    run(0);
-  };
-
   const record = async () => {
     if (recorder.phase === "recording") {
       recorder.stop();
       return;
     }
     if (recorder.phase === "starting") return;
-    stopPlayback();
-    setHeard(null);
-    const ctor = asrOn && recognition.status === "available" ? recognition.ctor : null;
-    const error = await recorder.start((stream) => {
-      if (ctor) listeningRef.current = startListening(ctor, stream.getAudioTracks()[0] ?? null);
-    });
+    playback.stop();
+    const error = await recorder.start(listening.prepare());
     if (error) toast.warning(...RECORDER_ERRORS[error]);
   };
 
-  const longest = Math.max(demoSeconds[rate] ?? 0, mine?.voicedSeconds ?? mine?.seconds ?? 0);
+  const longest = Math.max(demoSeconds ?? 0, mine?.voicedSeconds ?? mine?.seconds ?? 0);
   const fraction = (seconds: number | undefined | null) => (seconds && longest > 0 ? seconds / longest : 1);
   const mineSeconds = mine ? (mine.voicedSeconds ?? mine.seconds) : null;
   const elapsed = Math.floor(recorder.elapsed / 1000);
 
   // 四個步驟 做過的打勾 第一個還沒做的是現在這一步
-  const steps = [listened, Boolean(mine), compared, rating !== null];
+  const steps = [playback.listened, Boolean(mine), playback.compared, rating !== null];
   const now = steps.indexOf(false);
 
   return (
@@ -220,7 +107,7 @@ export function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, 
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
-        <button ref={demoRef} type="button" className="btn-primary" disabled={recordingNow} onClick={() => play("demo")}>
+        <button ref={demoRef} type="button" className="btn-primary" disabled={recordingNow} onClick={() => playback.play("demo")}>
           <Icon name="play" className="size-4" />
           聽示範
         </button>
@@ -245,17 +132,17 @@ export function SentenceStep({ sentence, last, focusOnMount, rate, onRate, say, 
           </span>
         </div>
         <div className="stack min-w-0 gap-2.5">
-          <WaveRow label="示範" tone="model" seconds={demoSeconds[rate] ?? null} fraction={fraction(demoSeconds[rate])} bars={syllableBars(sentence.ko)} playing={playing?.now === "demo"} disabled={recordingNow} playLabel="播放示範" onPlay={() => play("demo")} />
-          <WaveRow label="我的" tone="me" seconds={mineSeconds} fraction={fraction(mineSeconds)} bars={mine ? (mine.bars ?? []) : null} playing={playing?.now === "mine"} disabled={!mine || recordingNow} playLabel="播放我的錄音" onPlay={() => play("mine")} />
+          <WaveRow label="示範" tone="model" seconds={demoSeconds} fraction={fraction(demoSeconds)} bars={syllableBars(sentence.ko)} playing={playing?.now === "demo"} disabled={recordingNow} playLabel="播放示範" onPlay={() => playback.play("demo")} />
+          <WaveRow label="我的" tone="me" seconds={mineSeconds} fraction={fraction(mineSeconds)} bars={mine ? (mine.bars ?? []) : null} playing={playing?.now === "mine"} disabled={!mine || recordingNow} playLabel="播放我的錄音" onPlay={() => playback.play("mine")} />
           <div>
-            <button type="button" className="btn-secondary btn-sm" disabled={!mine || recordingNow} onClick={alternate}>
+            <button type="button" className="btn-secondary btn-sm" disabled={!mine || recordingNow} onClick={playback.alternate}>
               <Icon name="repeat" className="size-4" />
               {playing?.mode === "alternate" ? "停止交替" : "交替播放"}
             </button>
           </div>
         </div>
       </div>
-      <RecognitionResult recognition={recognition} on={asrOn} heard={heard} target={sentence.ko} />
+      <RecognitionResult recognition={recognition} on={listening.on} heard={listening.heard} target={sentence.ko} />
       <div className="kr-shadow-rate">
         <h3 className="kr-heading">自己覺得</h3>
         <div role="group" aria-label="自己覺得" className="kr-self">

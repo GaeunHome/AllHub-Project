@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import type { ExamClock } from "../lib/topik-rules";
+import { pauseClock, type ExamClock } from "../lib/topik-rules";
 
 // 模擬考作答中離開這一頁 換頁 關分頁或 Activity 藏起來時暫停計時 回來時把離開的時間補回時鐘
 // TOPIK 的模擬考與模擬寫作共用 補回之前時鐘還是舊的 這段時間 paused 是 true 不判斷時間到也不存檔
@@ -40,4 +40,39 @@ export function useExamPause<T extends Clocked>(setSession: (update: (session: T
   }, []);
 
   return useCallback(() => paused.current, []);
+}
+
+type AutosaveOptions<T> = {
+  userId: string;
+  /** 存進這台裝置 傳模組層的函式 每次重畫都換一個會讓每次重畫都存一次 */
+  write: (userId: string, session: T) => void;
+  /** 交卷後卸載的那一次不再存 */
+  submittedRef: { current: boolean };
+  onSubmit: (timeUp: boolean) => void;
+};
+
+/**
+ * 作答中的存檔與時間到 作答一改就存 時鐘存成暫停的 離開這一頁時暫停計時
+ * 回傳的 save 給定時存檔 timeUp 給倒數 補回離開的時間之前兩個都不做
+ */
+export function useExamAutosave<T extends Clocked>(session: T, setSession: (update: (session: T | null) => T | null) => void, { userId, write, submittedRef, onSubmit }: AutosaveOptions<T>) {
+  const latest = useRef(session);
+  const persist = useCallback(() => {
+    if (!submittedRef.current) write(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
+  }, [userId, submittedRef, write]);
+  const isPaused = useExamPause(setSession, persist);
+  const save = useCallback(() => {
+    if (!isPaused()) persist();
+  }, [isPaused, persist]);
+  const timeUp = useCallback(
+    (byTime: boolean) => {
+      if (!isPaused()) onSubmit(byTime);
+    },
+    [isPaused, onSubmit],
+  );
+  useEffect(() => {
+    latest.current = session;
+    save();
+  }, [session, save]);
+  return { save, timeUp };
 }

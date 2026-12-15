@@ -15,7 +15,7 @@ type Recording = { url: string; seconds: number; voicedSeconds: number | null; b
 
 export type RecorderError = "unsupported" | "denied" | "no-device" | "failed";
 
-type RecorderPhase = "idle" | "starting" | "recording";
+export type RecorderPhase = "idle" | "starting" | "recording";
 
 function errorOf(error: unknown): RecorderError {
   const name = error instanceof Error || error instanceof DOMException ? error.name : "";

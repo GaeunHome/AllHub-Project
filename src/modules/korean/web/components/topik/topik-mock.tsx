@@ -1,151 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { formatTaipeiDateTime } from "@/core/time";
 import { BackLink } from "@/core/ui/back-link";
 import { useClientValue } from "@/core/ui/client-value";
 import { Dialog, useDialog } from "@/core/ui/dialog";
 import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import { useClockStep } from "@/core/ui/live-clock";
-import { useToast } from "@/core/ui/toast";
 import type { TopikItem } from "../../../lib/topik";
-import { SECTION_LABELS, SPEAKER_PITCH, answerItemId, formatClock, isTimeUp, pauseClock, remainingMs, resumeClock, startClock, type ExamClock, type TopikSection } from "../../../lib/topik-rules";
-import { addPendingProgress, flushPending } from "../../pending-answers";
-import { useExamPause } from "../../exam-pause";
+import { SECTION_LABELS, formatClock, remainingMs, type ExamClock, type TopikSection } from "../../../lib/topik-rules";
+import { useExamAutosave } from "../../exam-pause";
 import { useKoreanVoice } from "../../speech";
-import { clearMockSession, parseMockSession, rawMockSession, sameExam, writeMockSession, type MockSession } from "../../topik-session";
-import { useSayScript } from "../speak-button";
+import { parseMockSession, rawMockSession, sameExam, writeMockSession, type MockSession } from "../../topik-session";
+import { ExamAutosave, ExamTimeLeft, useExamCountdown } from "../exam-clock";
 import { OptionList, QuestionStem } from "./topik-parts";
 import { TopikResult } from "./topik-result";
+import { useTopikMock, type TopikMockControls } from "./use-topik-mock";
 
 /** 一份模擬考 href 是這一份的網址 迷你模擬考帶著種子 回來繼續時用 */
 export type MockPaperView = { id: string; title: string; minutes: number; seed: number | null; href: string; items: TopikItem[]; note: string };
 
-/** 念兩次之間停一下 */
-const PLAY_GAP_MS = 1500;
 /** 作答中每隔一段時間把剩下的時間存起來 當掉時最多差這麼多 */
 const SAVE_EVERY_MS = 5000;
 
-type Playing = { setId: string; round: 1 | 2 };
-type Finished = { chosen: Record<string, number>; at: Date; saving: "saving" | "failed" };
-
-const resultHref = (paper: string) => `/korean/topik/result/${paper}`;
-
 /** 開始前說明規則 作答中上方固定倒數與交卷 交卷後存檔再換到成績頁 */
 export function TopikMock({ userId, paper }: { userId: string; paper: MockPaperView }) {
-  const router = useRouter();
-  const toast = useToast();
   const voice = useKoreanVoice();
-  const sayScript = useSayScript(voice);
+  const exam = useTopikMock(userId, paper, voice);
   const raw = useClientValue(() => rawMockSession(userId), null);
   const stored = useMemo(() => parseMockSession(raw), [raw]);
-  const questionIds = useMemo(() => paper.items.map((item) => item.id), [paper.items]);
-  const [session, setSession] = useState<MockSession | null>(null);
-  const [playing, setPlaying] = useState<Playing | null>(null);
-  const [finished, setFinished] = useState<Finished | null>(null);
-  const gapTimer = useRef<number | undefined>(undefined);
-  const submitted = useRef(false);
-
-  const stopAudio = useCallback(() => {
-    window.clearTimeout(gapTimer.current);
-    voice.stop();
-    setPlaying(null);
-  }, [voice]);
-
-  // 正式考試每題念兩次 念完或被打斷都不能再聽 念不出來的不算聽過
-  const playSet = (item: TopikItem, heard: readonly string[]): boolean => {
-    if (item.section !== "listen" || !item.script || heard.includes(item.setId)) return false;
-    const lines = item.script.map((line) => ({ text: line.ko, pitch: SPEAKER_PITCH[line.who] }));
-    const setId = item.setId;
-    const stopped = () => setPlaying((now) => (now?.setId === setId ? null : now));
-    const ok = sayScript(lines, 0.9, {
-      onEnd: (done) => {
-        if (!done) return stopped();
-        setPlaying({ setId, round: 2 });
-        gapTimer.current = window.setTimeout(() => {
-          if (!voice.speakScript(lines, 0.9, { onEnd: stopped })) stopped();
-        }, PLAY_GAP_MS);
-      },
-    });
-    if (ok) setPlaying({ setId, round: 1 });
-    return ok;
-  };
-
-  const begin = (from: MockSession | null) => {
-    const now = Date.now();
-    const next: MockSession = from
-      ? { ...from, clock: resumeClock(from.clock, now) }
-      : { paper: paper.id, title: paper.title, href: paper.href, seed: paper.seed, questions: questionIds, chosen: {}, flags: [], heard: [], current: 0, clock: startClock(paper.minutes * 60_000, now) };
-    submitted.current = false;
-    const item = paper.items[next.current];
-    // 按開始是使用者的動作 瀏覽器才讓它出聲
-    const heard = item && playSet(item, next.heard) ? [...next.heard, item.setId] : next.heard;
-    setSession({ ...next, heard });
-  };
-
-  const goTo = (index: number) => {
-    const to = paper.items[index];
-    if (!session || !to) return;
-    const from = paper.items[session.current];
-    const sameSet = from?.setId === to.setId;
-    if (!sameSet) stopAudio();
-    const heard = !sameSet && playSet(to, session.heard) ? [...session.heard, to.setId] : session.heard;
-    setSession({ ...session, current: index, heard });
-  };
-
-  const submit = async (timeUp: boolean) => {
-    if (!session || submitted.current) return;
-    submitted.current = true;
-    stopAudio();
-    const at = new Date();
-    const { chosen } = session;
-    addPendingProgress(userId, ...questionIds.map((id) => ({ item: answerItemId(paper.id, id), score: chosen[id] ?? 0, at: at.toISOString() })));
-    clearMockSession(userId);
-    setSession(null);
-    setFinished({ chosen, at, saving: "saving" });
-    if (timeUp) toast.warning("時間到了", "已經自動交卷");
-    const outcome = await flushPending(userId);
-    if (outcome.ok) router.replace(resultHref(paper.id));
-    else setFinished((now) => now && { ...now, saving: "failed" });
-  };
-
-  // 離開這一頁或 Activity 藏起頁面時停下念到一半的對話 開發模式重跑作答畫面的 effect 時不會打斷
-  const { stop } = voice;
-  useEffect(
-    () => () => {
-      window.clearTimeout(gapTimer.current);
-      stop();
-    },
-    [stop],
-  );
+  const { finished, session } = exam;
 
   if (finished) {
     return <TopikResult title={paper.title} when={formatTaipeiDateTime(finished.at)} items={paper.items} chosen={finished.chosen} best={null} retakeHref={paper.href.split("?")[0]} saving={finished.saving} />;
   }
   if (!session) {
-    const resumable = stored && sameExam(stored, paper.id, questionIds) ? stored : null;
+    const resumable = stored && sameExam(stored, paper.id, exam.questionIds) ? stored : null;
     const other = stored && !resumable ? stored : null;
-    return <MockIntro paper={paper} resumable={resumable} other={other} voiceMissing={voice.status === "missing"} onStart={begin} />;
+    return <MockIntro paper={paper} resumable={resumable} other={other} voiceMissing={voice.status === "missing"} onStart={exam.begin} />;
   }
-  return (
-    <MockExam
-      userId={userId}
-      paper={paper}
-      session={session}
-      setSession={setSession}
-      playing={playing}
-      submittedRef={submitted}
-      onGoTo={goTo}
-      onPlay={() => {
-        const item = paper.items[session.current];
-        if (item && playSet(item, session.heard)) setSession({ ...session, heard: [...session.heard, item.setId] });
-      }}
-      onSubmit={(timeUp) => void submit(timeUp)}
-    />
-  );
+  return <MockExam userId={userId} paper={paper} session={session} exam={exam} />;
 }
 
 function MockIntro({ paper, resumable, other, voiceMissing, onStart }: { paper: MockPaperView; resumable: MockSession | null; other: MockSession | null; voiceMissing: boolean; onStart: (from: MockSession | null) => void }) {
@@ -204,25 +99,11 @@ function MockIntro({ paper, resumable, other, voiceMissing, onStart }: { paper: 
   );
 }
 
-type MockExamProps = {
-  userId: string;
-  paper: MockPaperView;
-  session: MockSession;
-  setSession: (update: (session: MockSession | null) => MockSession | null) => void;
-  playing: Playing | null;
-  submittedRef: { current: boolean };
-  onGoTo: (index: number) => void;
-  onPlay: () => void;
-  onSubmit: (timeUp: boolean) => void;
-};
+type MockExamProps = { userId: string; paper: MockPaperView; session: MockSession; exam: TopikMockControls };
 
 /** 倒數自己每秒重畫 作答畫面只在作答 換題與標記時重畫 時間到自動交卷 */
 function ExamTimer({ clock, onSubmit }: { clock: ExamClock; onSubmit: (timeUp: boolean) => void }) {
-  const now = useClockStep(1000);
-  const left = now === null ? clock.leftMs : remainingMs(clock, now);
-  useEffect(() => {
-    if (now !== null && isTimeUp(clock, now)) onSubmit(true);
-  }, [now, clock, onSubmit]);
+  const left = useExamCountdown(clock, onSubmit);
   return (
     <span className="kr-topik-timer" role="timer" aria-label="剩下的時間" data-low={left < 5 * 60_000 ? "" : undefined}>
       {formatClock(left)}
@@ -230,58 +111,23 @@ function ExamTimer({ clock, onSubmit }: { clock: ExamClock; onSubmit: (timeUp: b
   );
 }
 
-/** 交卷視窗裡的剩下時間 視窗開著時才算繪 */
-function ExamTimeLeft({ clock }: { clock: ExamClock }) {
-  const now = useClockStep(1000);
-  return formatClock(now === null ? clock.leftMs : remainingMs(clock, now));
-}
-
-/** 定時把剩下的時間存起來 不畫東西 作答畫面才不用跟著重畫 */
-function MockAutosave({ save }: { save: () => void }) {
-  const slot = useClockStep(SAVE_EVERY_MS);
-  useEffect(() => {
-    if (slot !== null) save();
-  }, [slot, save]);
-  return null;
-}
-
-function MockExam({ userId, paper, session, setSession, playing, submittedRef, onGoTo, onPlay, onSubmit }: MockExamProps) {
+function MockExam({ userId, paper, session, exam }: MockExamProps) {
   const dialog = useDialog();
   const [tab, setTab] = useState<TopikSection | null>(null);
-  const latest = useRef(session);
+  // 存的時鐘一律是暫停的 作答一改就存 剩下的時間由 ExamAutosave 定時存 離開這一頁時暫停計時
+  const { save, timeUp } = useExamAutosave(session, exam.setSession, { userId, write: writeMockSession, submittedRef: exam.submittedRef, onSubmit: exam.submit });
   const item = paper.items[session.current];
   const answered = paper.items.filter((entry) => entry.id in session.chosen).length;
   const sectionItems = (section: TopikSection) => paper.items.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.section === section);
   const shownTab = tab ?? item.section;
 
-  // 存的時鐘一律是暫停的 作答一改就存 剩下的時間由 MockAutosave 定時存 離開這一頁時暫停計時
-  const persist = useCallback(() => {
-    if (!submittedRef.current) writeMockSession(userId, { ...latest.current, clock: pauseClock(latest.current.clock, Date.now()) });
-  }, [userId, submittedRef]);
-  const isPaused = useExamPause(setSession, persist);
-  const save = useCallback(() => {
-    if (!isPaused()) persist();
-  }, [isPaused, persist]);
-  const timeUp = useCallback(
-    (byTime: boolean) => {
-      if (!isPaused()) onSubmit(byTime);
-    },
-    [isPaused, onSubmit],
-  );
-  useEffect(() => {
-    latest.current = session;
-    save();
-  }, [session, save]);
-
   const go = (index: number) => {
     setTab(null);
-    onGoTo(index);
+    exam.goTo(index);
   };
-  const choose = (choice: number) => setSession((current) => current && { ...current, chosen: { ...current.chosen, [item.id]: choice } });
-  const toggleFlag = () => setSession((current) => current && { ...current, flags: current.flags.includes(item.id) ? current.flags.filter((id) => id !== item.id) : [...current.flags, item.id] });
   const flagged = session.flags.includes(item.id);
   const heard = session.heard.includes(item.setId);
-  const playingThis = playing?.setId === item.setId ? playing : null;
+  const playingThis = exam.playing?.setId === item.setId ? exam.playing : null;
   const sectionCount = sectionItems(item.section).length;
   const sectionNo = sectionItems(item.section).findIndex(({ entry }) => entry.id === item.id) + 1;
   const last = session.current === paper.items.length - 1;
@@ -299,7 +145,7 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
           </span>
         </div>
         <ExamTimer clock={session.clock} onSubmit={timeUp} />
-        <MockAutosave save={save} />
+        <ExamAutosave save={save} everyMs={SAVE_EVERY_MS} />
         <button {...dialog.triggerProps} className="btn-secondary btn-sm">
           交卷
         </button>
@@ -308,7 +154,7 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
         <section aria-label={`第 ${item.no} 題`} className="card stack">
           {item.section === "listen" && (
             <div className="kr-listen">
-              <button type="button" className="kr-big-play" aria-label={heard ? "已經念完了" : "播放 念兩次"} disabled={heard} onClick={onPlay}>
+              <button type="button" className="kr-big-play" aria-label={heard ? "已經念完了" : "播放 念兩次"} disabled={heard} onClick={exam.play}>
                 <Icon name={playingThis ? "volume-2" : "play"} />
               </button>
               <div role="status">
@@ -319,13 +165,13 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
           )}
           {item.section === "read" && <b>第 {item.no} 題</b>}
           <QuestionStem item={item} />
-          <OptionList item={item} chosen={session.chosen[item.id] ?? null} reveal={false} onChoose={choose} />
+          <OptionList item={item} chosen={session.chosen[item.id] ?? null} reveal={false} onChoose={(choice) => exam.choose(item.id, choice)} />
           <div className="kr-topik-nav">
             <button type="button" className="btn-secondary" disabled={session.current === 0} onClick={() => go(session.current - 1)}>
               <Icon name="chevron-left" className="size-4" />
               上一題
             </button>
-            <button type="button" className="btn-secondary btn-sm kr-topik-flag" aria-pressed={flagged} onClick={toggleFlag}>
+            <button type="button" className="btn-secondary btn-sm kr-topik-flag" aria-pressed={flagged} onClick={() => exam.toggleFlag(item.id)}>
               <Icon name={flagged ? "bookmark-check" : "bookmark"} className="size-4" />
               標記
             </button>
@@ -396,7 +242,7 @@ function MockExam({ userId, paper, session, setSession, playing, submittedRef, o
               className="btn-primary"
               onClick={() => {
                 dialog.close();
-                onSubmit(false);
+                exam.submit(false);
               }}
             >
               交卷
