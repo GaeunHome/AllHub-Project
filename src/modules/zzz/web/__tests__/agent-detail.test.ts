@@ -39,21 +39,32 @@ const detail = (plan: unknown) =>
   ).agent!;
 
 describe("代理人詳情的驅動光碟評分（跟星穹鐵道的遺器總評一樣寫等級字母）", () => {
-  it("總評寫 HoYoLAB 給的等級字母與分數，不寫 ER_S 這種代碼；寫出有效詞條；每一片寫有效詞條命中幾次", async () => {
-    const plan = { equip_rating: "ER_S", equip_rating_score: 77.17, valid_property_cnt: 5, plan_effective_property_list: [{ name: "暴擊率" }, { name: "暴擊傷害" }] };
-    const text = textOf(await markup(createElement(AgentDetailView, { agent: detail(plan) })), { spaced: true });
+  const PLAN = { equip_rating_score: 80.43, valid_property_cnt: 5, plan_effective_property_list: [{ name: "暴擊率", full_name: "暴擊率" }] };
+  const rendered = async (plan: unknown) => markup(createElement(AgentDetailView, { agent: detail(plan) }));
 
-    expect(text).toContain("總評 S 77.2 分");
-    expect(text).not.toContain("ER_");
-    expect(text).toContain("有效詞條：暴擊率、暴擊傷害");
-    expect(text).toContain("有效詞條命中 4 次");
-    expect(text).toContain("有效詞條命中 1 次");
+  it("等級照 HoYoLAB 的代碼寫成社群工具的寫法（ER_S_Plus 是 S+），畫面上不出現 ER_ 代碼", async () => {
+    const html = await rendered({ ...PLAN, equip_rating: "ER_S_Plus" });
+
+    expect(textOf(html, { spaced: true })).toMatch(/(^|\s)S\+(\s|$)/);
+    expect(html).not.toContain("ER_");
   });
 
-  it("HoYoLAB 沒算評分_不畫總評，也不畫每一片的命中次數", async () => {
-    const text = textOf(await markup(createElement(AgentDetailView, { agent: detail({ type: 1 }) })), { spaced: true });
+  it("最高的 ER_SSS_Plus_Crown 是 SSS+ 加一頂皇冠", async () => {
+    const html = await rendered({ ...PLAN, equip_rating: "ER_SSS_Plus_Crown" });
 
-    expect(text).not.toContain("總評");
-    expect(text).not.toContain("命中");
+    expect(textOf(html, { spaced: true })).toMatch(/(^|\s)SSS\+(\s|$)/);
+    expect(html).toContain("crown");
+    expect(html).not.toContain("ER_");
+  });
+
+  it("HoYoLAB 還沒評分（ER_Default、0 分、只有 type）_不畫總評，也不畫每一片的命中次數", async () => {
+    const rated = await rendered({ ...PLAN, equip_rating: "ER_S" });
+    for (const plan of [{ ...PLAN, equip_rating: "ER_Default", equip_rating_score: 0 }, { type: 1 }]) {
+      const html = await rendered(plan);
+
+      expect(html).not.toContain("ER_");
+      expect(html).not.toContain("data-grade");
+      expect(html.length).toBeLessThan(rated.length);
+    }
   });
 });

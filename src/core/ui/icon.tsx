@@ -42,6 +42,7 @@ export const UI_ICON_NAMES = [
   "coffee",
   "copy",
   "credit-card",
+  "crown",
   "download",
   "droplet",
   "dumbbell",

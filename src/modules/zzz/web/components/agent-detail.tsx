@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
 import { externalAssetUrl } from "@/core/external-url";
 import { ExternalImage } from "@/core/ui/external-image";
+import { Icon } from "@/core/ui/icon";
 import { InfoTip } from "@/core/ui/info-tip";
-import type { AgentDetail, Disc, DiscRating } from "../../lib/agents";
+import type { AgentDetail, Disc, DiscGrade, DiscRating } from "../../lib/agents";
 import { statIconOf } from "../../lib/game-icons";
 import { ElementBadge, GameIcon, StatIcon, ZzzTitle } from "./zzz-visuals";
 
@@ -188,14 +189,28 @@ function RatingSummary({ rating }: { rating: DiscRating }) {
   return (
     <p className="flex items-center gap-2 text-ink">
       <span className="font-medium">總評</span>
-      {rating.grade && (
-        <span className="zzz-grade" data-grade={rating.grade}>
-          {rating.grade}
-        </span>
-      )}
+      {rating.grade && <GradeMark grade={rating.grade} />}
       {rating.score !== null && <span className="font-bold tabular-nums">{rating.score.toFixed(1)} 分</span>}
       <InfoTip label="驅動光碟評分的說明">HoYoLAB 官方的評分{rating.hits !== null ? `，有效詞條命中 ${rating.hits} 次` : ""}</InfoTip>
     </p>
+  );
+}
+
+/**
+ * 寫法照 HoYoLAB 與社群工具 ER_S_Plus 是 S+ 最高的 SSS+ 多一頂皇冠
+ * 顏色照代理人的等級色 S 以上都是 S 的橘色
+ */
+function GradeMark({ grade }: { grade: DiscGrade }) {
+  const label = `${grade.rank}${grade.plus ? "+" : ""}`;
+  return (
+    <span className="zzz-grade" data-grade={grade.rank.at(0)} data-crown={grade.crown || undefined}>
+      {grade.crown && <Icon name="crown" className="size-5" />}
+      <span aria-hidden>{label}</span>
+      <span className="sr-only">
+        等級 {label}
+        {grade.crown ? " 加皇冠" : ""}
+      </span>
+    </span>
   );
 }
 
@@ -238,8 +253,9 @@ function DiscCard({ slot, disc, rated }: { slot: number; disc: Disc | null; rate
         </p>
       )}
       <ul className="flex flex-col gap-1">
-        {disc.subs.map((sub) => (
-          <li key={sub.name} className="zzz-disc-sub" data-valid={sub.valid || undefined}>
+        {/* 生命值這類的固定值與百分比名稱一樣 key 用位置 */}
+        {disc.subs.map((sub, index) => (
+          <li key={index} className="zzz-disc-sub" data-valid={sub.valid || undefined}>
             {/* 英文的名稱很長 換行時 +N 跟在名稱後面 數值不換行 */}
             <span className="min-w-0">
               {sub.name}

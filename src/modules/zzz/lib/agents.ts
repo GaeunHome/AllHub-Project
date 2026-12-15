@@ -81,8 +81,10 @@ export type DiscSet = { name: string; count: number; two: string | null; four: s
 export type Weapon = { name: string | null; icon: string | null; level: number | null; refine: number | null; rarity: Rarity | null; main: Stat | null; sub: Stat | null; effectTitle: string | null; effect: string | null };
 export type Skill = { type: number; label: string; level: number | null };
 
-/** HoYoLAB 自己算的評分 grade 是 S 這類字母 認不得的格式是 null */
-export type DiscRating = { grade: string | null; score: number | null; hits: number | null; effective: string[] };
+/** 等級照 HoYoLAB 的 ER_S_Plus 這類代碼拆開 plus 寫成 S+ crown 是最高的 SSS+ 加皇冠 */
+export type DiscGrade = { rank: "SSS" | "SS" | "S" | "A" | "B" | "C"; plus: boolean; crown: boolean };
+/** HoYoLAB 自己算的評分 認不得的等級格式 grade 是 null */
+export type DiscRating = { grade: DiscGrade | null; score: number | null; hits: number | null; effective: string[] };
 
 export type AgentDetail = AgentSummary & {
   portrait: string | null;
@@ -203,22 +205,32 @@ function setsOf(discs: unknown[]): DiscSet[] {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
-const RATING_CODE = /^ER_([A-Z]{1,3})$/;
+/** 真實回應看過的有 ER_C 到 ER_SSS_Plus_Crown 沒評分是 ER_Default */
+const RATING_CODE = /^ER_(SSS|SS|S|A|B|C)(_Plus)?(_Crown)?$/;
+const NOT_RATED = "ER_Default";
 
-/** 等級與分數都沒有就是 HoYoLAB 沒算 空字串與 0 分也是 */
+function gradeOf(code: string | null, unknown: Set<string>): DiscGrade | null {
+  if (code === null) return null;
+  const match = RATING_CODE.exec(code);
+  if (!match) {
+    unknown.add(`equip_rating ${code}`);
+    return null;
+  }
+  return { rank: match[1] as DiscGrade["rank"], plus: match[2] !== undefined, crown: match[3] !== undefined };
+}
+
+/** ER_Default 與 0 分是 HoYoLAB 還沒評分 命中次數照樣有 但整塊不畫 */
 function ratingOf(value: unknown, unknown: Set<string>): DiscRating | null {
   const plan = asRecord(value);
   const code = text(plan?.equip_rating);
-  const rawScore = numberOf(plan?.equip_rating_score);
-  const score = rawScore === null || rawScore <= 0 ? null : rawScore;
-  if (code === null && score === null) return null;
-  const grade = code === null ? null : (RATING_CODE.exec(code)?.[1] ?? null);
-  if (code !== null && grade === null) unknown.add(`equip_rating ${code}`);
+  const score = numberOf(plan?.equip_rating_score);
+  if (code === NOT_RATED || score === null || score <= 0) return null;
   return {
-    grade,
+    grade: gradeOf(code, unknown),
     score,
     hits: numberOf(plan?.valid_property_cnt),
-    effective: asArray(plan?.plan_effective_property_list).flatMap((item) => text(asRecord(item)?.name) ?? []),
+    // 攻擊力百分比的 name 只寫攻擊力 跟固定值分不出來
+    effective: asArray(plan?.plan_effective_property_list).flatMap((item) => text(asRecord(item)?.full_name) ?? text(asRecord(item)?.name) ?? []),
   };
 }
 

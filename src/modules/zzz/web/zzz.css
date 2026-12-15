@@ -296,7 +296,7 @@
 
 /* 驅動光碟評分 等級字母照代理人的等級色 每一片的命中次數靠右 */
 .zzz-grade {
-  @apply text-2xl leading-none font-black italic;
+  @apply inline-flex items-center gap-1 text-2xl leading-none font-black italic;
   color: var(--zzz-yellow);
 }
 .zzz-grade[data-grade="S"] {
@@ -307,6 +307,13 @@
 }
 .zzz-grade[data-grade="B"] {
   color: var(--zzz-rank-b);
+}
+.zzz-grade[data-grade="C"] {
+  color: var(--ink-soft);
+}
+/* 最高的 SSS+ 加皇冠 照 HoYoLAB 的粉紅 */
+.zzz-grade[data-crown] {
+  color: #ff799f;
 }
 .zzz-disc-score {
   @apply ml-auto shrink-0 text-xl leading-none font-black tabular-nums;

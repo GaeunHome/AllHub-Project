@@ -269,7 +269,7 @@ describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
   });
 });
 
-// 官方評分附在 avatar/info 的 equip_plan_info 欄位依社群整理的米游社回應 HoYoLAB 國際服還沒用真實帳號確認
+// 官方評分附在 avatar/info 的 equip_plan_info 欄位與等級代碼照公開的國際服真實回應 level 是 1 加 add
 describe("parseAgentDetail：驅動光碟評分（HoYoLAB 自己算好的 equip_plan_info，站長要的「跟崩鐵一樣的評分」）", () => {
   const withPlan = (plan: unknown, properties?: unknown[]) => {
     const [agent] = DETAIL_JSON.avatar_list;
@@ -283,13 +283,36 @@ describe("parseAgentDetail：驅動光碟評分（HoYoLAB 自己算好的 equip_
     equip_rating: "ER_S",
     equip_rating_score: 77.17,
     plan_effective_property_list: [
-      { id: 20103, name: "暴擊率", full_name: "暴擊率", system_id: 20, is_select: true },
-      { id: 21103, name: "暴擊傷害", full_name: "暴擊傷害", system_id: 21, is_select: true },
+      { id: 12102, name: "攻擊力", full_name: "攻擊力百分比", system_id: 121, is_select: true },
+      { id: 20103, name: "暴擊率", full_name: "暴擊率", system_id: 201, is_select: true },
+      { id: 21103, name: "暴擊傷害", system_id: 211, is_select: true },
     ],
   };
+  const gradeOf = (code: string) => parseAgentDetail(withPlan({ ...PLAN, equip_rating: code }), 1191);
 
-  it("總評的等級是 equip_rating 去掉 ER_ 前綴（不把 ER_S 這種代碼直接寫在畫面上），另外有連續分數、有效詞條命中次數與有效詞條", () => {
-    expect(parseAgentDetail(withPlan(PLAN), 1191).agent!.rating).toEqual({ grade: "S", score: 77.17, hits: 21, effective: ["暴擊率", "暴擊傷害"] });
+  it("總評的等級是 equip_rating 去掉 ER_ 前綴（不把 ER_S 這種代碼直接寫在畫面上），另外有連續分數與有效詞條命中次數", () => {
+    expect(parseAgentDetail(withPlan(PLAN), 1191).agent!.rating).toMatchObject({ grade: { rank: "S", plus: false, crown: false }, score: 77.17, hits: 21 });
+  });
+
+  it.each([
+    ["ER_C", { rank: "C", plus: false, crown: false }],
+    ["ER_B", { rank: "B", plus: false, crown: false }],
+    ["ER_A", { rank: "A", plus: false, crown: false }],
+    ["ER_S_Plus", { rank: "S", plus: true, crown: false }],
+    ["ER_SS", { rank: "SS", plus: false, crown: false }],
+    ["ER_SS_Plus", { rank: "SS", plus: true, crown: false }],
+    ["ER_SSS", { rank: "SSS", plus: false, crown: false }],
+    ["ER_SSS_Plus", { rank: "SSS", plus: true, crown: false }],
+    ["ER_SSS_Plus_Crown", { rank: "SSS", plus: true, crown: true }],
+  ])("真實回應的等級 %s 都認得，不記 log", (code, grade) => {
+    const { agent, unknown } = gradeOf(code);
+
+    expect(agent!.rating!.grade).toEqual(grade);
+    expect(unknown).toEqual([]);
+  });
+
+  it("有效詞條用 full_name：攻擊力百分比的 name 只是「攻擊力」，跟固定值分不出來；沒有 full_name 才用 name", () => {
+    expect(parseAgentDetail(withPlan(PLAN), 1191).agent!.rating!.effective).toEqual(["攻擊力百分比", "暴擊率", "暴擊傷害"]);
   });
 
   it("每一片的有效詞條命中次數：有效的副屬性的 level 加總（level 含初始那一次）", () => {
@@ -317,10 +340,17 @@ describe("parseAgentDetail：驅動光碟評分（HoYoLAB 自己算好的 equip_
     expect(parseAgentDetail(withPlan({ ...PLAN, equip_rating: "", equip_rating_score: 0 }), 1191).agent!.rating).toBeNull();
   });
 
-  it("認不得的等級格式_不畫字母、記進 unknown 給 log；分數與命中次數照留", () => {
-    const { agent, unknown } = parseAgentDetail(withPlan({ ...PLAN, equip_rating: "rating-x" }), 1191);
+  it("真實回應的 ER_Default（分數 0、命中次數照樣有）是還沒評分_null，不記 log", () => {
+    const { agent, unknown } = parseAgentDetail(withPlan({ ...PLAN, equip_rating: "ER_Default", equip_rating_score: 0, valid_property_cnt: 4 }), 1191);
 
-    expect(agent!.rating).toEqual({ grade: null, score: 77.17, hits: 21, effective: ["暴擊率", "暴擊傷害"] });
+    expect(agent!.rating).toBeNull();
+    expect(unknown).toEqual([]);
+  });
+
+  it("認不得的等級格式_不畫字母、記進 unknown 給 log；分數與命中次數照留", () => {
+    const { agent, unknown } = gradeOf("rating-x");
+
+    expect(agent!.rating).toMatchObject({ grade: null, score: 77.17, hits: 21 });
     expect(unknown).toContain("equip_rating rating-x");
   });
 });

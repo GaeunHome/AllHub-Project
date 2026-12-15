@@ -65,8 +65,8 @@ const SKILL_LEVELS = [[0, 12], [1, 10], [2, 11], [3, 12], [5, 7], [6, 9]];
 const DISC_MAINS = [["生命值", "2200"], ["攻擊力", "316"], ["防禦力", "184"], ["暴擊率", "24%"], ["冰屬性傷害加成", "30%"], ["攻擊力", "30%"]];
 /** 副屬性的名稱 編號與單位 驅動光碟用長編號 照社群整理的米游社回應 */
 const DISC_SUBS = [["暴擊率", 20103, "%"], ["暴擊傷害", 21103, "%"], ["攻擊力", 12102, "%"], ["穿透值", 23203, ""], ["生命值", 11103, ""], ["異常精通", 31203, ""]];
-/** HoYoLAB 照代理人的養成方案給的有效詞條 */
-const EFFECTIVE = [["暴擊率", 20103], ["暴擊傷害", 21103], ["攻擊力", 12102]];
+/** HoYoLAB 照代理人的養成方案給的有效詞條 百分比的 name 跟固定值一樣 full_name 才分得出來 */
+const EFFECTIVE = [["暴擊率", 20103, "暴擊率"], ["暴擊傷害", 21103, "暴擊傷害"], ["攻擊力", 12102, "攻擊力百分比"]];
 
 /** 每個位置四條副屬性 level 含初始那一次 add 是強化次數 有效詞條照上面的方案 */
 function discOf(agent, slot) {
@@ -75,7 +75,7 @@ function discOf(agent, slot) {
     const [name, id, unit] = DISC_SUBS[(slot + i) % DISC_SUBS.length];
     const level = 1 + ((slot + i) % 3);
     const valid = EFFECTIVE.some(([, effective]) => effective === id);
-    return { property_name: name, property_id: id, base: unit ? `${(2.4 * level).toFixed(1)}%` : String(9 * level), level, valid, system_id: Math.floor(id / 1000), add: level - 1 };
+    return { property_name: name, property_id: id, base: unit ? `${(2.4 * level).toFixed(1)}%` : String(9 * level), level, valid, system_id: Math.floor(id / 100), add: level - 1 };
   });
   return {
     id: agent.id * 10 + slot,
@@ -121,19 +121,20 @@ function detailOf(agent) {
 }
 
 /**
- * HoYoLAB 自己算的驅動光碟評分 等級前面有 ER_ 欄位照社群整理的米游社回應
- * 可琳還沒有評分 只有 type
+ * HoYoLAB 自己算的驅動光碟評分 欄位與代碼照公開的國際服真實回應
+ * 星見雅是 S+ 蒼角是還沒評分的 ER_Default 可琳只有 type
  */
 function planOf(agent, equip) {
   if (agent.id === 1071) return { type: 1 };
   const hits = equip.flatMap((disc) => disc.properties).reduce((sum, sub) => sum + (sub.valid ? sub.level : 0), 0);
+  const rating = agent.id === 1131 ? "ER_Default" : agent.id === 1091 ? "ER_S_Plus" : hits >= 26 ? "ER_S" : hits >= 20 ? "ER_A" : "ER_B";
   return {
     type: 1,
     valid_property_cnt: hits,
     plan_only_special_property: false,
-    equip_rating: hits >= 26 ? "ER_S" : hits >= 20 ? "ER_A" : "ER_B",
-    equip_rating_score: Math.round(hits * 321) / 100,
-    plan_effective_property_list: EFFECTIVE.map(([name, id]) => ({ id, name, full_name: name, system_id: Math.floor(id / 1000), is_select: true })),
+    equip_rating: rating,
+    equip_rating_score: rating === "ER_Default" ? 0 : Math.round(hits * 321) / 100,
+    plan_effective_property_list: EFFECTIVE.map(([name, id, fullName]) => ({ id, name, full_name: fullName, system_id: Math.floor(id / 100), is_select: true })),
   };
 }
 
