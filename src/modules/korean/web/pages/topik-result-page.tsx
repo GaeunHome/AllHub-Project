@@ -10,7 +10,7 @@ import { FOCUS_FRAME } from "@/core/ui/focus-frame";
 import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { cachedTopikProgress } from "../../service/cached";
-import { TopikResult } from "../components/topik-result";
+import { TopikResult } from "../components/topik/topik-result";
 import { latestAttempt } from "../../service/topik-results";
 
 type ResultPageProps = { info: ModuleInfo; params: Promise<{ paper: string }> };

@@ -9,7 +9,7 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { findWritingPrompt, promptsOfType, reviewedAllPrompts, writingNote } from "../../lib/writing";
 import { findWritingType } from "../../lib/writing-rules";
 import { cachedProgress } from "../../service/cached";
-import { WritingPractice } from "../components/writing-practice";
+import { WritingPractice } from "../components/writing/writing-practice";
 import { nextPrompt, practicePrompt, writingRecords } from "../writing-view";
 
 type PracticePageProps = { info: ModuleInfo; params: Promise<{ type: string }>; searchParams: SearchParams };

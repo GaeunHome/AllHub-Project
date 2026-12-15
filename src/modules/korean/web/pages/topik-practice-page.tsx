@@ -9,7 +9,7 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { practiceItems, reviewedAll, topikNote } from "../../lib/topik";
 import { findTopikType, typeItemId } from "../../lib/topik-rules";
 import { cachedTopikProgress } from "../../service/cached";
-import { TopikPractice } from "../components/topik-practice";
+import { TopikPractice } from "../components/topik/topik-practice";
 
 type PracticePageProps = { info: ModuleInfo; params: Promise<{ type: string }> };
 

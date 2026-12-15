@@ -7,7 +7,7 @@ import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
 import { cachedDueCards, cachedLearnedIds, cachedSummary } from "../../service/cached";
-import { ReviewSession } from "../components/review-session";
+import { ReviewSession } from "../components/words/review-session";
 import { todayView } from "../korean-view";
 import { reviewMode, reviewPlan } from "../review-plan";
 

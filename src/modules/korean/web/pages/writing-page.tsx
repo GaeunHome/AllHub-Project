@@ -12,7 +12,7 @@ import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { WRITING_PROMPTS, newMockSeed, promptsOfType, reviewedAllPrompts, writingNote } from "../../lib/writing";
 import { MOCK_WRITING_MINUTES, WRITING_RATINGS, WRITING_TYPES, typeOfPrompt, type WritingType } from "../../lib/writing-rules";
 import { cachedProgress } from "../../service/cached";
-import { WritingResume, type ResumeTarget } from "../components/writing-resume";
+import { WritingResume, type ResumeTarget } from "../components/writing/writing-resume";
 import { latestMock, latestOfType, writingRecords, type MockRecord, type WritingRecord } from "../writing-view";
 
 /** 原稿紙的寫法 照 TOPIK 的答案紙 網站的字數也照這套算 */

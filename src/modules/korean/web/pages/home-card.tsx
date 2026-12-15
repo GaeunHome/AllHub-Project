@@ -6,7 +6,7 @@ import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { VOCAB_TOTAL } from "../../lib/vocab-index";
 import { cachedGrammarCards, cachedSummary } from "../../service/cached";
-import { WeekDots } from "../components/week-dots";
+import { WeekDots } from "../components/home/week-dots";
 import { todayView } from "../korean-view";
 
 /** web 層不能 import 模組根目錄 所以 info 由 src/app 傳進來 */

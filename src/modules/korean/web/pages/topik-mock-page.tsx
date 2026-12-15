@@ -8,7 +8,7 @@ import { PageTheme } from "@/core/ui/page-theme";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { findPaper, miniItems, miniQuestionIds, newMiniSeed, paperItems, parseMiniSeed, reviewedAll, topikNote } from "../../lib/topik";
 import { MINI_EXAM, MINI_PAPER_ID } from "../../lib/topik-rules";
-import { TopikMock, type MockPaperView } from "../components/topik-mock";
+import { TopikMock, type MockPaperView } from "../components/topik/topik-mock";
 import { MINI_TITLE } from "../../service/topik-results";
 
 type MockPageProps = { info: ModuleInfo; params: Promise<{ paper: string }>; searchParams: SearchParams };

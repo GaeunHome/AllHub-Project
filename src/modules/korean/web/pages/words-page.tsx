@@ -12,7 +12,7 @@ import { taipeiDateKey } from "@/core/time";
 import { LEVEL_LABELS } from "../../lib/vocab";
 import { levelFiles, levelOfCard, levelProgress, VOCAB_LEVELS, vocabLevelOf } from "../../lib/vocab-index";
 import { cachedWordCards } from "../../service/cached";
-import { WordLibrary } from "../components/word-library";
+import { WordLibrary } from "../components/words/word-library";
 
 /** ?level=b 是中級 B c 是高級 C 只把那一級的檔與進度交給瀏覽器 */
 export function KoreanWordsPage({ info, searchParams }: { info: ModuleInfo; searchParams: SearchParams }) {
