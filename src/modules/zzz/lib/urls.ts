@@ -8,6 +8,9 @@ export const accountHref = (accountId: number) => `${ZZZ_HREF}?account=${account
 /** 代理人詳情 帳號也放在網址參數 */
 export const agentHref = (accountId: number, agentId: number) => `${ZZZ_HREF}/agents/${agentId}?account=${accountId}`;
 
+/** 調頻紀錄 看哪個頻段也放在網址參數 重新整理也保留 */
+export const signalsHref = (accountId: number, channelId?: number) => `${ZZZ_HREF}/signals?account=${accountId}${channelId === undefined ? "" : `&channel=${channelId}`}`;
+
 // 簽到與兌換照社群整理的 還沒用真實帳號驗證
 
 /** 每日簽到的活動 簽到要帶 x-rpc-signgame: zzz */

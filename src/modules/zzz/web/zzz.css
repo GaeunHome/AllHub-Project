@@ -328,3 +328,85 @@
     @apply min-h-11;
   }
 }
+
+/* 調頻紀錄 手上的調頻券一排三格 數字用招牌黃 */
+.zzz-tickets {
+  @apply grid grid-cols-3 gap-3;
+}
+.zzz-ticket {
+  @apply flex flex-col gap-1 rounded-xl px-4 py-3;
+  background-color: var(--zzz-panel);
+  border: 1px solid var(--line);
+}
+.zzz-ticket-count {
+  @apply text-2xl font-black tabular-nums;
+  color: var(--zzz-yellow);
+}
+/* 頻段的卡片也是切換的連結 選中的框成黃色 手機兩欄 */
+.zzz-channels {
+  @apply grid grid-cols-2 gap-3 lg:grid-cols-4;
+}
+.zzz-channel {
+  @apply flex min-h-11 flex-col gap-2 rounded-xl p-4;
+  background-color: var(--zzz-panel);
+  border: 1px solid var(--line);
+}
+/* 滑過時疊一層字色 卡片本身的底色留著 */
+.zzz-channel:hover,
+.zzz-signal-card:hover {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent), color-mix(in srgb, currentColor 7%, transparent));
+}
+.zzz-channel[aria-current="page"] {
+  border-color: var(--zzz-yellow);
+  box-shadow: inset 0 0 0 1px var(--zzz-yellow);
+}
+/* 已墊的長條 快到保底換成 S 級的橘色 */
+.zzz-pity-track {
+  @apply block h-2 w-full overflow-hidden rounded-full;
+  background-color: rgb(255 255 255 / 0.1);
+}
+.zzz-pity-fill {
+  @apply block h-full rounded-full;
+  background-image: linear-gradient(90deg, #c9b000, var(--zzz-yellow));
+}
+.zzz-pity-track[data-near] .zzz-pity-fill {
+  background-image: none;
+  background-color: var(--zzz-rank-s);
+}
+.zzz-version {
+  @apply text-sm font-bold tracking-wide text-ink;
+}
+/* S 級一列 手機上長條換到名字下面 */
+.zzz-srank {
+  @apply grid items-center gap-x-3 gap-y-1.5 py-2.5;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "avatar name pulls" "avatar bar bar";
+}
+.zzz-srank + .zzz-srank {
+  border-top: 1px solid var(--line);
+}
+.zzz-srank-avatar {
+  grid-area: avatar;
+  box-shadow: 0 0 0 2px var(--zzz-rank-s);
+}
+.zzz-srank-name {
+  @apply flex min-w-0 items-center gap-2;
+  grid-area: name;
+}
+.zzz-srank-bar {
+  grid-area: bar;
+}
+.zzz-srank-pulls {
+  @apply font-bold whitespace-nowrap text-ink tabular-nums;
+  grid-area: pulls;
+}
+@media (min-width: 40rem) {
+  .zzz-srank {
+    grid-template-columns: auto minmax(0, 13rem) minmax(0, 1fr) 4.5rem;
+    grid-template-areas: "avatar name bar pulls";
+    @apply gap-x-4;
+  }
+  .zzz-srank-pulls {
+    @apply text-right;
+  }
+}

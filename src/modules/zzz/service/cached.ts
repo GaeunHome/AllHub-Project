@@ -4,6 +4,7 @@ import { listAccountViews, type ZzzAccountView } from "./accounts";
 import { recentRedeems, type TriedCode } from "./auto-redeem";
 import { zzzTags } from "./cache-tags";
 import { agentFor, agentsFor, checkinFor, indexFor, noteFor, rewardsFor, type AgentFetch, type AgentsFetch, type CheckinFetch, type IndexFetch, type NoteFetch, type RewardsFetch } from "./page-reads";
+import { signalsFor, type SignalsFetch } from "./signals";
 
 // 只給頁面用 寫入流程與排程要讀最新資料 直接用 service 的其他檔
 // userId 是登入者也是快取 key 別人的帳號 id 當作不存在 cookie 在函式裡才解密 不進 key 也不進回傳值
@@ -66,6 +67,16 @@ export async function cachedAgent(userId: string, accountId: number, agentId: nu
   "use cache: remote";
   cacheTag(zzzTags.accounts);
   const result = await agentFor(userId, accountId, agentId);
+  if (result.ok) cacheLife("hoyolab");
+  else cacheLife("external");
+  return result;
+}
+
+/** 調頻紀錄不存資料庫 頁面與絕區零頁的摘要共用一份 */
+export async function cachedSignals(userId: string, accountId: number): Promise<SignalsFetch> {
+  "use cache: remote";
+  cacheTag(zzzTags.accounts);
+  const result = await signalsFor(userId, accountId);
   if (result.ok) cacheLife("hoyolab");
   else cacheLife("external");
   return result;

@@ -7,6 +7,7 @@ import { requestCookie, withAccountIds } from "./cookie";
 import { generateDs } from "./ds";
 import { appLoginDs, encryptCredential, interpretAppLogin, interpretEmailVerify, interpretTokens, passportDs, PASSPORT_APP_ID, type LoginStep, type TokenResult } from "./passport";
 import { interpretRedeem, type RedeemOutcome } from "./redeem";
+import { parseSignalIndex, parseSignalPools, type ChannelId, type SignalIndex, type SignalPools } from "./signals";
 import {
   interpretSign,
   interpretWith,
@@ -31,6 +32,7 @@ import { CHECKIN_ACT_ID, CHECKIN_BASE, GIFT_PAGE, REDEEM_URL } from "./urls";
 const GAME_BIZ = "nap_global";
 const ROLES_URL = `https://api-account-os.hoyolab.com/account/binding/api/getUserGameRolesByCookie?game_biz=${GAME_BIZ}`;
 const RECORD_BASE = "https://sg-act-public-api.hoyolab.com/event/game_record_zzz/api/zzz";
+const SIGNAL_BASE = "https://sg-act-public-api.hoyolab.com/event/nap_gacha_record/api/zzz";
 const APP_LOGIN_URL = "https://sg-public-api.hoyoverse.com/account/ma-passport/api/appLoginByPassword";
 const VERIFY_EMAIL_URL = "https://sg-public-api.hoyoverse.com/account/ma-verifier/api/verifyActionTicketPartly";
 const TOKEN_BY_STOKEN_URL = "https://sg-public-api.hoyoverse.com/account/ma-passport/token/getBySToken";
@@ -116,6 +118,25 @@ export async function fetchAgentDetail(cookie: string, uid: string, region: stri
     ["role_id", uid],
   ]);
   return interpretWith(await recordGet(cookie, "avatar/info", query), (data) => parseAgentDetail(data, agentId));
+}
+
+/** 調頻統計只靠 HoYoLAB 的 cookie 不帶 DS 也不用活動登入 照社群工具整理 */
+function signalGet(cookie: string, path: string, uid: string, region: string, extra: Record<string, string> = {}): Promise<unknown> {
+  const query = new URLSearchParams({ uid, region, lang: "zh-tw", ...extra });
+  return call(`${SIGNAL_BASE}/${path}?${query}`, { headers: headers(cookie) });
+}
+
+/** 總抽數 手上的調頻券與每個頻段的已墊 */
+export async function fetchSignalIndex(cookie: string, uid: string, region: string): Promise<HoyolabResult<SignalIndex>> {
+  return interpretWith(await signalGet(cookie, "index", uid, region), parseSignalIndex);
+}
+
+/** versions 是 null 時問目前版本的各期 其他問那幾個版本 一次最多 8 個 */
+export async function fetchSignalPools(cookie: string, uid: string, region: string, channelId: ChannelId, versions: readonly string[] | null): Promise<HoyolabResult<SignalPools>> {
+  const json = versions === null
+    ? await signalGet(cookie, "cur_pool_stat", uid, region, { gacha_type: String(channelId) })
+    : await signalGet(cookie, "hist_pool_stat", uid, region, { gacha_type: String(channelId), vers: versions.join(",") });
+  return interpretWith(json, parseSignalPools);
 }
 
 const checkinHeaders = (cookie: string) => headers(cookie, { "x-rpc-signgame": "zzz" });

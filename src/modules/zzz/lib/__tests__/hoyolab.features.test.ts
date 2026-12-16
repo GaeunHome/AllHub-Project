@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch } from "@/dev/fake-fetch";
 
-const { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchNote, redeemCode, signIn } = await import("../hoyolab");
+const { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchNote, fetchSignalIndex, fetchSignalPools, redeemCode, signIn } = await import("../hoyolab");
 
 const COOKIE = "ltoken_v2=v2_top_secret; ltuid_v2=42; ltmid_v2=m; stoken=v2_stoken";
 const ok = (data: unknown) => Response.json({ retcode: 0, message: "OK", data });
@@ -47,6 +47,37 @@ describe("戰績類（game_record_zzz）：帶 server、role_id 與 DS，cookie 
     expect(endpoint(hoyolab.urls[0])).toBe(`${record}/avatar/info`);
     expect(url.searchParams.getAll("id_list[]")).toEqual(["1191"]);
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ need_wiki: "true", server: "prod_gf_sg", role_id: "1700000001" });
+  });
+});
+
+describe("調頻統計（nap_gacha_record）：帶 uid、region、lang，只靠 HoYoLAB 的 cookie，不帶 DS、不用活動登入", () => {
+  const signals = "https://sg-act-public-api.hoyolab.com/event/nap_gacha_record/api/zzz";
+
+  it("首頁、目前版本的各期、以前的版本（vers 用逗號接）", async () => {
+    const hoyolab = fakeFetch(() => ok({ list: [] }));
+    vi.stubGlobal("fetch", hoyolab.impl);
+
+    await fetchSignalIndex(COOKIE, "1700000001", "prod_gf_sg");
+    await fetchSignalPools(COOKIE, "1700000001", "prod_gf_sg", 2, null);
+    await fetchSignalPools(COOKIE, "1700000001", "prod_gf_sg", 3, ["3.2", "3.1"]);
+
+    expect(hoyolab.urls.map(endpoint)).toEqual([`${signals}/index`, `${signals}/cur_pool_stat`, `${signals}/hist_pool_stat`]);
+    expect(hoyolab.urls.map((url) => Object.fromEntries(new URL(url).searchParams))).toEqual([
+      { uid: "1700000001", region: "prod_gf_sg", lang: "zh-tw" },
+      { uid: "1700000001", region: "prod_gf_sg", lang: "zh-tw", gacha_type: "2" },
+      { uid: "1700000001", region: "prod_gf_sg", lang: "zh-tw", gacha_type: "3", vers: "3.2,3.1" },
+    ]);
+    for (const call of hoyolab.calls) {
+      expect(headersOf(call).ds).toBeUndefined();
+      expect(headersOf(call).Cookie).not.toContain("stoken");
+      expect(headersOf(call)).toMatchObject({ Origin: "https://act.hoyolab.com", "x-rpc-lang": "zh-tw" });
+    }
+  });
+
+  it("沒登入（-100）_cookie 被拒", async () => {
+    vi.stubGlobal("fetch", fakeFetch(() => Response.json({ retcode: -100, message: "Please login", data: null })).impl);
+
+    expect(await fetchSignalIndex(COOKIE, "1700000001", "prod_gf_sg")).toMatchObject({ ok: false, retcode: -100, cookieInvalid: true });
   });
 });
 
