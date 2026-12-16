@@ -1,5 +1,5 @@
 import { devEnv } from "./env";
-import { logError } from "./errors";
+import { errorKind, logError } from "./errors";
 
 // 開發時只把 origin 換成假伺服器 才不會用假資料打到真實服務
 // production 先返回 連設定都不讀
@@ -53,6 +53,15 @@ export class HttpStatusError extends Error {
   constructor(readonly status: number) {
     super(`HTTP ${status}`);
   }
+}
+
+const KNOWN_PROBLEMS: Record<string, string> = { SyntaxError: "回應不是 JSON", TimeoutError: "逾時", AbortError: "連線中斷", TypeError: "連不上" };
+
+/** 系統狀態上讀不到的原因 跟 log 一樣只寫種類與狀態碼 錯誤訊息可能帶網址或回應 */
+export function externalProblem(error: unknown): string {
+  if (error instanceof HttpStatusError) return `回 HTTP ${error.status}`;
+  const kind = errorKind(error);
+  return KNOWN_PROBLEMS[kind] ?? `出錯（${kind}）`;
 }
 
 type ReadJsonOptions<T> = ExternalFetchOptions & {

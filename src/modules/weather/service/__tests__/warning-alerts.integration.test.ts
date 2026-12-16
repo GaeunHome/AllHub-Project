@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { coreNotifications, coreRateLimits, coreUsers } from "@/core/db/schema";
+import { coreNotifications, coreRateLimits, coreServiceStatus, coreUsers } from "@/core/db/schema";
 import { fakeFetch, serveJson } from "@/dev/fake-fetch";
 import { insertTestUser, setupTestDb } from "@/dev/test-db";
 import { stubWeatherEnv, TEST_WEATHER_ENV } from "@/dev/test-env";
@@ -169,6 +169,24 @@ describe("天氣警特報通知（weather:warnings）", () => {
     onTestFinished(() => warn.mockRestore());
     serveJson({ success: "false" });
     expect(await sendWarningAlerts(AFTERNOON)).toBe("讀不到天氣警特報，這一輪略過");
+  });
+
+  it("讀不到特報時系統狀態寫出原因：逾時寫逾時，格式不對寫格式不對", async () => {
+    stubWeatherEnv();
+    await member("alice", "臺北市");
+    const { sendWarningAlerts } = await load();
+    const status = async () => (await getDb().select().from(coreServiceStatus).where(eq(coreServiceStatus.service, "weather:warnings")))[0]?.lastError;
+    captureErrorLog();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+
+    vi.stubGlobal("fetch", fakeFetch(() => Promise.reject(new DOMException("timeout", "TimeoutError"))).impl);
+    await sendWarningAlerts(AFTERNOON);
+    expect(await status()).toBe("讀不到天氣警特報（逾時）");
+
+    serveJson({ success: "false" });
+    await sendWarningAlerts(AFTERNOON);
+    expect(await status()).toBe("讀不到天氣警特報（回應格式不對）");
   });
 
   it("結束時間已過、氣象署還沒撤掉的特報不寄：這一輪沒有要通知的，還在生效的照寄", async () => {
