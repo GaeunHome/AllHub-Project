@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { toasts } from "@/dev/toast-stub";
 import { escapeRegExp, textOf } from "@/dev/test-helpers";
 import type { FormState } from "../form-message";
-import { readStylesheet } from "@/dev/stylesheet";
+import { declarationOf, readStylesheet, stylesheetRules } from "@/dev/stylesheet";
 
 vi.mock("../toast", () => import("@/dev/toast-stub"));
 
@@ -462,3 +462,13 @@ describe("滿版的大面板（globals.css 的 .dialog-full）", () => {
     expect(wide).toMatch(/max-height:\s*none/);
   });
 });
+
+describe("視窗的文字不帶外面的樣式", () => {
+  // 發生過的 天氣卡片的白字加了深色陰影 設定視窗開在裡面 每個字都帶著黑色光暈 看起來加粗又糊
+  it("文字陰影一律拿掉：從疊在場景圖上、有陰影的地方打開也一樣", () => {
+    const base = stylesheetRules().filter(({ selectors }) => selectors.includes(".dialog"));
+
+    expect(base.map(({ body }) => declarationOf(body, "text-shadow"))).toContain("none");
+  });
+});
+
