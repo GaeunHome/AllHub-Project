@@ -78,6 +78,31 @@ describe("角色詳情：版面", () => {
     expect(relics.filter((c) => c.startsWith("sm:"))).toEqual([]);
   });
 
+  // 站長選的 手機上第一個畫面就是人物加名字 不另外一條標題列擋在立繪上面
+  it("手機上名字疊在立繪下方：標題列跟立繪排在同一格、靠下；寬螢幕的標題列照舊在右欄頂端", () => {
+    const html = detail();
+    const header = html.match(/<header class="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+    const onPhone = (selector: string) => stylesheetRules().find(({ selectors, at }) => selectors.includes(selector) && !at.some((outer) => outer.includes("lg")))?.body ?? "";
+
+    expect(header).toContain("sr-detail-head");
+    expect(declarationOf(onPhone(".sr-detail-head"), "grid-area")).toBe("1 / 1");
+    expect(declarationOf(onPhone(".sr-stage"), "grid-area")).toBe("1 / 1");
+    expect(declarationOf(onPhone(".sr-detail-head"), "align-self")).toBe("end");
+    expect(html.match(/<h3[^>]*id="title"[^>]*>([^<]*)</)?.[1]).toBe("希兒");
+  });
+
+  it("標題的 id 只有一個（視窗的 aria-labelledby 用）；關閉鈕手機與寬螢幕各一個，各自只在一邊看得到", () => {
+    const html = detail();
+    const closes = [...html.matchAll(/<button[^>]*aria-label="關閉"[^>]*>/g)].map((m) => m[0]);
+    const phoneBar = stylesheetRules().find(({ selectors, at }) => selectors.includes(".sr-detail-close-bar") && at.some((outer) => outer.includes("lg")))?.body ?? "";
+
+    expect(html.match(/id="title"/g)).toHaveLength(1);
+    expect(closes).toHaveLength(2);
+    expect(html).toMatch(/<div class="sr-detail-close-bar"><button[^>]*aria-label="關閉"/);
+    expect(declarationOf(phoneBar, "display")).toBe("none");
+    expect(closes.filter((button) => button.includes("max-lg:hidden"))).toHaveLength(1);
+  });
+
   it("立繪整張完整，不另外放大裁切：沒有「看全圖」與「放大人物」的切換（站長的決定）", () => {
     const text = textOf(detail());
 
