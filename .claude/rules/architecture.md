@@ -26,7 +26,8 @@ paths:
   - `db/users.ts`：`activeOwnerOf(table.userId, 模組 id)` 只留擁有者沒停用、能用這個模組的列；`canUseModuleSql()`；`lockUserRow(executor, userId, mode)` 在交易開頭鎖使用者那一列（`key share` 只擋刪除帳號，`no key update` 連同一個人的其他交易也排隊，先數再新增時用）。
   - `db/reorder.ts`：自己排的順序存檔用 `moveOwnRow()`（先 `lockUserRow`，不是自己的 id 丟模組給的錯誤），新增前用 `nextOwnSlot()`；新順序用 `changedPositions()`＋`integerById()` 組成一句 UPDATE，不要一列一句。畫面的計算在 `order.ts`，伺服器與畫面共用。
 - `admin/`：管理頁，只有站長。站長選的營運主控台：頁首是「發布公告」「建立邀請連結」，下面一排四格系統健康，有問題時一條 `NoticeStrip`，再下面是使用者表格（搜尋與篩選在瀏覽器裡做），點一列網址帶 `?user=<id>`，由伺服器算繪那個人的面板（lg 以上 sticky 在旁邊，lg 以下自己佔一頁），最下面是邀請連結與公告兩欄。最後上線、鎖定與權限每次直接讀，不走快取。模組清單與排程清單由 `src/app` 傳進來。
-  - 系統狀態頁 `/admin/status`：每次直接讀，外部服務與排程各一張表，正常綠色、異常紅色、太久沒跑黃色、還沒有紀錄灰色（站長的決定），有問題的排前面。
+  - 系統狀態頁 `/admin/status`：每次直接讀，外部服務與排程各一張表，正常綠色、異常紅色、太久沒跑黃色、還沒有紀錄灰色（站長的決定），有問題的排前面；最下面是最近 3 天的錯誤與警告數，連到 `/admin/system-logs`。
+  - 操作紀錄 `/admin/logs`（見 security.md）、錯誤與警告紀錄 `/admin/system-logs`（見下面的 `logs/`），都每次直接讀。
 - `auth/attempts.ts`：`claimOnce()` 同一件事只認領一次（記在 `core_rate_limits`、一天後清掉，週期超過一天的事不能靠它），沒做成時用 `releaseOnce()` 放掉。`auth/password-rules.ts` 瀏覽器也用，不 import 任何東西。
 - `claim.ts`：排程寄的提醒同一件事只寄一次，`sendOnce()`、`sendOnceEach()`（一批人各自認領）、`sendOrRelease()`（自己用條件式 update 認領的）；寄不出去放掉認領。
 - `cron.ts`：排程入口，`runDueCrons()`（每小時）與 `runCron()`（手動跑一個，名稱用 `Object.hasOwn` 比對）；`cron-schedule.ts` 算多久沒跑算太久；`cron-alerts.ts` 寄排程失敗與太久沒跑給站長。規則見 deploy.md 的排程。
@@ -49,7 +50,11 @@ paths:
 - `form.ts`：Server Action 的欄位解析與 `UserError`。不能加 `"use server"`（每個 export 都會變成可直接 POST 的 action，`architecture.test.ts` 檢查）。不經表單直接呼叫的 Server Action 收到的 id 一律用 `toId()` 驗。`UserError` 的子類別都寫 `name = "類別名稱"`（正式環境壓縮後類別名稱會被改掉），模組的放在 `service/errors.ts`。
 - `action.ts`：`runAction()`，要讀 header 與 session，只有 Server Action 能 import。
 - `audit/`：操作紀錄（見 security.md）與 `audit:cleanup` 排程。
-- `logs/`：各模組的錯誤與警告另外存進 `core_logs`（Vercel 免費方案的 log 留不久）。`src/instrumentation.ts` 的 `register()` 只在 Node 的伺服器、不是 build 時呼叫 `installLogCapture()`，把 `console.error`、`console.warn` 包一層：照原樣印，`[模組]` 開頭的才另外寫（`logEntryOf()`：Error 只寫種類、物件不寫、最長 500 字，`[logs]` 自己的與開發時 Next 轉印瀏覽器的 `[browser]` 不寫），同一小時同一則合併算次數，每個實例每分鐘最多寫 100 次。請求裡用 `after()` 寫，拿不到請求時直接送出去。站長在 `/admin/system-logs` 看，`logs:cleanup` 刪最後一次超過 3 天的。
+- `logs/`：各模組的錯誤與警告另外存進 `core_logs`（Vercel 免費方案的 log 留不久）。
+  - `src/instrumentation.ts` 的 `register()` 只在 Node 的伺服器、不是 build 時呼叫 `installLogCapture()`，把 `console.error`、`console.warn` 包一層：照原樣印，`[模組]` 開頭的才另外寫。
+  - `logEntryOf()`：Error 只寫種類、物件不寫、最長 500 字；`[logs]` 自己的與開發時 Next 轉印瀏覽器的 `[browser]` 不寫。
+  - 同一小時同一則合併算次數，每個實例每分鐘最多寫 100 次。請求裡用 `after()` 寫，拿不到請求時直接送出去。
+  - 站長在 `/admin/system-logs` 看，`logs:cleanup` 刪最後一次超過 3 天的。
 - `status.ts`：系統狀態，只更新不新增。`recordCronRun()` 由 `runCron()` 統一呼叫；模組的 service 用 `reportService()`、`trackService()` 回報，服務 id 是「模組 id:種類」，要在 `info.ts` 宣告 `services`（`architecture.test.ts` 檢查一一對應）。同一個平台依功能分開記（例如 `starrail:note`、`starrail:warps`），不然一個成功會蓋掉另一個的錯誤；使用者自己的 cookie 失效不回報；快取函式裡不能寫，所以只有打開頁面才讀的資料記不到。
 - `announcements/`、`push/`、`notifications/`：見各自的 `CLAUDE.md`。`cache.ts` 見 cache.md。`same-origin.ts`、`manifest.ts`、`robots.ts`。
 - `ui/`：共用的畫面元件，清單在 ui.md 的〈core/ui 的共用元件〉。

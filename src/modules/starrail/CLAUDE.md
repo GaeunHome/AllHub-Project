@@ -29,6 +29,11 @@
   - 通知：每個擁有者的每個 HoYoLAB 帳號一則；cookie 被拒的通知同一帳號一週最多一則（`notifiedSince()` 看 6.5 天，再用 `notifyOnce()` 擋同一天重送）。
 - 手動兌換：要 `cookie_token_v2` 加 `account_id_v2`（或補出來的）；4–20 個英數字（真的有 5 個字的）；碼與結果都不存，log 只記 retcode；失敗不動標記、不失效快取；按完停用約 5 秒。要求驗證請使用者到官方兌換頁。
 - 圖示（元素、命途、詞條）是 `public/icons/starrail/` 的靜態檔（StarRailRes 的遊戲素材，只用在非商業用途，見 `public/icons/LICENSE.md`），檔名是原檔名的 kebab-case。對照在 `lib/game-icons.ts`：`property_type` 照 hoyo-buddy 的 `YATTA_PROP_TYPE_TO_GPY_TYPE` 對到屬性、再照 StarRailRes 的 `properties.json` 對到檔名，對照表以外不顯示（不用 `property_info[type].icon`）。`web/*-assets.ts` 只改寫外部圖片，這些站內路徑原樣保留；`game-icons.test.ts` 檢查檔案一一對應。
+- 角色詳情（`size="full"` 的視窗）的立繪要完整、旁邊不能有白邊，也要大（站長的決定，以前反映過太小）：
+  - HoYoLAB 的立繪是 750×1624 的插畫、左右切齊畫布，舞台（`.sr-stage`）照畫布 5%–85% 那一段的比例，插畫的左右邊就是舞台的邊。
+  - 寬螢幕跟面板一樣高、寬度照比例（右欄至少 28rem），手機滿寬。圖用 cover 只裁上下透明的地方（`.sr-stage-art`），不另外放大，也不做「看全圖」切換。整個面板同一個捲動區。
+  - 手機上沒有標題列（站長選的）：名字、星級、屬性、命途、等級疊在立繪下方淡出的地方（`.sr-detail-head` 跟 `.sr-stage` 同一格，白字加深色漸層）；關閉鈕是浮在右上角的圓形 `scene-button`（`.sr-detail-close-bar` 高度 0、黏在捲動區上方，捲到下面也按得到）。
+  - 寬螢幕的標題列與關閉鈕照舊，標題的 id 只有一個。
 - 數字字型 Rajdhani 宣告在根 layout（`preload: false`）：放在星穹鐵道頁裡會多一個樣式檔，首頁預先讀取時瀏覽器會警告預載了沒用到的字型。
 - 顏色寫成 `globals.css` 裡 `.theme-starrail` 的變數，元件用 `var()`，不寫色碼（屬性的退回色例外，在 `sr-visuals.tsx`）。長條的長度都在 `web/chart-scale.ts`，只用一種金色、不做圓餅圖。
 - 遺器副詞條的強化次數是 `relicUpgrades()`（`times` − 1）：推定 `times` 含初始那一次（使用者回報的畫面對得上），**尚未用真實帳號的回應確認**。只在強化過時寫「+N」，主屬性不顯示。

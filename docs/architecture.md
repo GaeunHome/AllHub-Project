@@ -10,12 +10,17 @@
 src/
 ├─ app/              Next.js 路由，只轉接到 core 或模組
 ├─ core/             共用基礎（不依賴任何模組）
-│  ├─ admin/         管理頁（只有站長）：系統健康、使用者表格與面板、邀請連結、公告
+│  ├─ admin/         管理頁（只有站長）：系統健康、使用者表格與面板、邀請連結、系統狀態、紀錄頁
+│  ├─ announcements/ 站長的公告與跑馬燈
+│  ├─ audit/         操作紀錄
 │  ├─ auth/          帳號、登入／註冊／帳號頁、邀請、次數限制、session
 │  ├─ db/            資料庫連線、core 的資料表、migrations
+│  ├─ logs/          各功能的錯誤與警告另外存一份
 │  ├─ notifications/ 通知中心：鈴鐺、提示卡片、通知頁、輪詢 API
+│  ├─ push/          手機通知
+│  ├─ retention/     資料保留期與清理
 │  ├─ ui/            共用元件與圖示、首頁的排版與卡片外框、使用聲明（/terms）
-│  └─ env.ts、cron.ts、cache.ts、crypto.ts、notify.ts…
+│  └─ env.ts、cron.ts、cache.ts、crypto.ts、notify.ts、external-url.ts…
 ├─ modules/
 │  ├─ index.ts       模組清單（導覽列、首頁的模組入口）
 │  ├─ cron.ts        排程清單（時段寫在各模組的 info.ts）
@@ -28,6 +33,7 @@ src/
 │     ├─ lib/        純函式、外部 API client
 │     └─ dev/        本機假外部服務、測試共用的 fixture（選填，只給測試用）
 ├─ dev/              命令列工具（account）、假外部服務入口、測試用資料庫與測試輔助
+├─ instrumentation.ts 伺服器啟動時接上錯誤與警告的紀錄
 └─ proxy.ts          擋未登入的請求
 ```
 
@@ -60,6 +66,7 @@ src/
 | `core_push_mutes` | 跟著手機 | 這支手機關掉的模組 | 跟著手機 |
 | `core_cron_status`、`core_service_status` | — | 每個排程、每個外部服務最後一次的結果，只更新不新增，只有站長看得到 | 一個一列 |
 | `core_audit_logs` | — | 操作紀錄：帳號名稱、IP、功能、操作、對象與結果，只有站長看得到；`actor_id` 不設外鍵，刪除帳號後留到期滿 | 7 天 |
+| `core_logs` | — | 各功能印出的錯誤與警告（等級、功能、訊息、次數），同一小時同一則合併成一列，只有站長看得到；不記憑證、網址與回應原文 | 最後一次超過 3 天 |
 | `twitch_follows` | 依使用者 | 追蹤的主播、通知開關 | 永久 |
 | `twitch_streamers` | 共用 | 主播與 EventSub 訂閱（同一位只訂閱一次） | 沒有人追蹤時刪除 |
 | `twitch_stream_events` | 共用 | 開台紀錄（只給追蹤那位主播的人看） | 14 天 |
