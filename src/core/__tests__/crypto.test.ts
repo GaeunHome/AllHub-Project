@@ -33,7 +33,11 @@ describe("safeEqual", () => {
     ["abc", "abc", true],
     ["abc", "abd", false],
     ["abc", "abcd", false],
+    ["abcd", "abc", false],
     ["", "", true],
+    ["", "a", false],
+    ["簽章", "簽章", true],
+    ["簽章", "簽張", false],
   ])("safeEqual(%j, %j) = %s", (a, b, expected) => {
     expect(safeEqual(a, b)).toBe(expected);
   });
