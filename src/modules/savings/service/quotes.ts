@@ -1,6 +1,6 @@
 import "server-only";
-import { errorKind, logError } from "@/core/errors";
-import { HttpStatusError, readExternalJson } from "@/core/external-url";
+import { logError } from "@/core/errors";
+import { externalProblem, readExternalJson } from "@/core/external-url";
 import { QuoteFormatError, parseTpexQuotes, parseTwseQuotes, type Quote } from "../lib/quotes";
 
 // OpenAPI 一天更新一次 是前一個交易日的收盤價
@@ -26,14 +26,11 @@ class QuoteShortError extends Error {
   }
 }
 
-/** 系統狀態上的原因 跟 log 一樣只寫種類 狀態碼與筆數 不寫回應內容 */
+/** 系統狀態上的原因 收盤價自己的兩種錯誤寫筆數與格式 其他照共用的寫法 */
 function reasonOf(error: unknown): string {
-  if (error instanceof HttpStatusError) return `回 HTTP ${error.status}`;
   if (error instanceof QuoteShortError) return `只回了 ${error.count} 筆`;
   if (error instanceof QuoteFormatError) return "回應格式不對";
-  const kind = errorKind(error);
-  const known: Record<string, string> = { SyntaxError: "回應不是 JSON", TimeoutError: "逾時", AbortError: "連線中斷", TypeError: "連不上" };
-  return known[kind] ?? `出錯（${kind}）`;
+  return externalProblem(error);
 }
 
 type SourceRead = { label: string; quotes: Quote[]; reason: null } | { label: string; quotes: null; reason: string };

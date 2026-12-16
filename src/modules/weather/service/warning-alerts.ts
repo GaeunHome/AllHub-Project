@@ -6,7 +6,7 @@ import { reportService } from "@/core/status";
 import { HOUR_MS, taipeiDateKey } from "@/core/time";
 import { activeWarnings, warningEndText } from "../lib/warnings";
 import { recipientsByCounty } from "./recipients";
-import { ALL_COUNTIES_TIMEOUT_MS, fetchWarnings, weatherKeys } from "./weather";
+import { ALL_COUNTIES_TIMEOUT_MS, readWarnings, weatherKeys } from "./weather";
 
 // 特報隨時會發 所以大約每小時跑一次
 // 停用的帳號凍結不寄
@@ -35,8 +35,8 @@ export async function sendWarningAlerts(now = new Date()): Promise<string> {
   if (!weatherKeys().forecast) return "沒有設定氣象署的授權碼，略過";
   const groups = await recipientsByCounty("warningAlert");
   if (groups.size === 0) return "沒有開著天氣警特報通知的人";
-  const warnings = await fetchWarnings(undefined, ALL_COUNTIES_TIMEOUT_MS);
-  await reportService("weather:warnings", warnings === null ? "讀不到天氣警特報" : null);
+  const { data: warnings, problem } = await readWarnings(undefined, ALL_COUNTIES_TIMEOUT_MS);
+  await reportService("weather:warnings", problem && `讀不到天氣警特報（${problem}）`);
   if (warnings === null) return "讀不到天氣警特報，這一輪略過";
 
   const alertDay = taipeiDateKey(new Date(now.getTime() - ALERT_DAY_START_MS));
