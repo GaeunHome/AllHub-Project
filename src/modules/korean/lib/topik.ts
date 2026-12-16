@@ -126,11 +126,10 @@ export function miniItems(ids: readonly string[]): TopikItem[] {
 
 export const miniAvailable = (): boolean => miniQuestionIds(1) !== null;
 
-/** 迷你模擬考的種子 放在網址上 */
-const MINI_SEED_MAX = 2_000_000_000;
-// 種子只決定抽哪些題 用 Web Crypto 一樣簡單 程式掃描也不會當成不安全的亂數
-const cryptoRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-export const newMiniSeed = (random: () => number = cryptoRandom) => Math.floor(random() * MINI_SEED_MAX) + 1;
+/** 迷你模擬考的種子 放在網址上 以前發出去的不超過 20 億 都還在範圍裡 */
+const MINI_SEED_MAX = 2 ** 31;
+// 用 Web Crypto 的 31 位元直接當種子 不做除法與取整 每個數的機會一樣 掃描也不會當成偏差的亂數
+export const newMiniSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) + 1;
 export const parseMiniSeed = (value: unknown): number | null => {
   const seed = typeof value === "string" && /^\d{1,10}$/.test(value) ? Number(value) : NaN;
   return Number.isInteger(seed) && seed >= 1 && seed <= MINI_SEED_MAX ? seed : null;
