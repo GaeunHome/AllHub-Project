@@ -94,12 +94,12 @@
     display: none;
   }
 }
-/* 立繪亮的地方也看得到 底色用深的 讓開瀏海 */
+/* 底色跟標題列一樣是不透明的深色 立繪亮的地方看得到 捲到資料上時後面的字也不會透出來 */
 .sr-detail-close {
   @apply absolute size-11 rounded-full p-0;
   top: calc(env(safe-area-inset-top) + 0.75rem);
   right: calc(env(safe-area-inset-right) + 0.75rem);
-  background-color: color-mix(in oklab, var(--sr-stage-shade) 70%, transparent);
+  background-color: var(--sr-detail-bar);
 }
 .sr-stage[data-rarity="5"] {
   --sr-stage-glow: rgb(221 170 92 / 0.5);
