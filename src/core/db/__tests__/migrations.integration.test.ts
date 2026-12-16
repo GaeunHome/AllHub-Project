@@ -347,3 +347,48 @@ describe("0001_savings_regular_prepay：定期定額先扣款、多扣的退回�
     expect(await one(`select count(*)::int as n from "savings_transactions" where "refund_of_id" is not null`)).toEqual({ n: 0 });
   });
 });
+
+describe("0003_savings_bill_notes：填帳單補記的刷卡備註改成帳單月份的「X 月刷卡差額」", { timeout: 30_000 }, () => {
+  const sqlOf = (tag: string) => readMigrationFiles({ migrationsFolder: MIGRATIONS })[journal().entries.findIndex((entry) => entry.tag === tag)].sql;
+  const OLD_NOTE = "未記錄的刷卡（帳單差額）";
+
+  // 上一版 v3.1.x 套到 0002 舊程式補記的備註都是 OLD_NOTE
+  async function previousVersion() {
+    for (const tag of [BASELINE, "0001_savings_regular_prepay", "0002_zzz"]) for (const statement of sqlOf(tag)) await client.exec(statement);
+    const { boss } = USERS;
+    await insertUser(boss, "boss", "owner");
+    const card = await one<{ id: number }>(`insert into "savings_accounts" ("user_id", "name", "kind", "statement_day") values ($1, '國泰卡', 'credit', 5) returning "id"`, [boss]);
+    const bill = (statementDate: string) =>
+      one<{ id: number }>(`insert into "savings_card_bills" ("user_id", "account_id", "statement_date", "due_date", "amount") values ($1, $2, $3, $3, 1000) returning "id"`, [boss, card.id, statementDate]);
+    const record = (kind: string, date: string, note: string, billId: number | null) =>
+      client.query(`insert into "savings_transactions" ("user_id", "kind", "account_id", "amount", "date", "note", "card_bill_id") values ($1, $2, $3, 500, $4, $5, $6)`, [boss, kind, card.id, date, note, billId]);
+    return { bill, record };
+  }
+
+  it("月份照帳單的結帳日（記在開始記帳那天的也一樣）；帳單已經清掉的照紀錄的日期；自己改過的備註與調整不動", async () => {
+    const { bill, record } = await previousVersion();
+    const october = await bill("2026-10-05");
+    const july = await bill("2026-07-05");
+    await record("expense", "2026-10-05", OLD_NOTE, october.id);
+    // 開始記帳以前的那一期 補的記在開始記帳那天 8/1
+    await record("expense", "2026-08-01", OLD_NOTE, july.id);
+    // 只留最新 5 張 更舊的帳單清掉後 card_bill_id 變成 null
+    await record("expense", "2026-03-05", OLD_NOTE, null);
+    await record("expense", "2026-09-05", "九月的網購", null);
+    await record("adjust", "2026-10-05", "帳單差額", october.id);
+
+    await client.transaction(async (tx) => {
+      for (const statement of sqlOf("0003_savings_bill_notes")) await tx.exec(statement);
+    });
+
+    const { rows } = await client.query<{ kind: string; date: string; note: string }>(`select "kind", "date"::text as "date", "note" from "savings_transactions" order by "id"`);
+    expect(rows.map((row) => [row.kind, row.date, row.note])).toEqual([
+      ["expense", "2026-10-05", "10 月刷卡差額"],
+      ["expense", "2026-08-01", "7 月刷卡差額"],
+      ["expense", "2026-03-05", "3 月刷卡差額"],
+      ["expense", "2026-09-05", "九月的網購"],
+      ["adjust", "2026-10-05", "帳單差額"],
+    ]);
+  });
+});
+
