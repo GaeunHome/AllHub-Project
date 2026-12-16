@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { coreServiceStatus, coreUsers } from "@/core/db/schema";
 import { fakeFetch } from "@/dev/fake-fetch";
+import { captureErrorLog } from "@/dev/test-helpers";
 import { insertTestUsers, setupTestDb } from "@/dev/test-db";
 import { savingsAssetDays } from "../../data/schema";
 import { savingsRows } from "../../dev/db-fixtures";
@@ -108,6 +109,18 @@ describe("recordAssetDays：每天記下前一天的投資市值", () => {
     expect(summary).toContain("1 人");
     const [status] = await getDb().select().from(coreServiceStatus).where(eq(coreServiceStatus.service, "savings:quotes"));
     expect(status?.lastError).toBeTruthy();
+  });
+
+  it("只讀到證交所的（櫃買中心回 403）_系統狀態寫出讀不到的是櫃買中心、回了什麼", async () => {
+    captureErrorLog();
+    const broker = await mine.insertAccount({ name: "元大證券" });
+    await mine.insertHolding({ accountId: broker.id, shares: 100 });
+    const fetch = fakeFetch(({ url }) => (url.includes("twse") ? Response.json(filler(1101, "Code", "Name", "ClosingPrice")) : new Response("blocked", { status: 403 })));
+
+    await recordAssetDays(runAt("2026-11-10"), fetch.impl);
+
+    const [status] = await getDb().select().from(coreServiceStatus).where(eq(coreServiceStatus.service, "savings:quotes"));
+    expect(status?.lastError).toBe("讀不到櫃買中心的收盤價（回 HTTP 403）");
   });
 
   it("沒有證券帳戶的人不記，也不讀股價", async () => {

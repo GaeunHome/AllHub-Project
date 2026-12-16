@@ -53,7 +53,7 @@
   - 已繳（`payCard`）：從存款帳戶轉到卡；帶 `billAmount` 時同一個交易先填帳單。不夠扣用本期還要繳的算（`creditCardStatuses()`）。信用卡不能更新餘額。
 - 持股（`lib/holdings.ts`、`lib/quotes.ts`、`service/holdings.ts`、`service/quotes.ts`）：
   - 只存代號（大寫英數 4–6 碼）、建立時抄的名稱、股數與總成本（含手續費）。市值＝股數 × 收盤價（四捨五入，用 bigint 算），沒報價時用成本、`priced: false`。同一帳戶同一代號只能一筆。
-  - 收盤價：證交所 `STOCK_DAY_ALL` 與櫃買中心 `tpex_mainboard_quotes` 的 OpenAPI 同時讀、各等 8 秒，不到 100 筆當讀不到，價格用字串換成整數的分。**不呼叫證交所網站的端點（使用條款禁止程式下載），所以沒有歷史股價**。`cachedQuotes()` 用排序去重的代號當 key。新增持股時不走快取（`findQuote()`），只讀到一個清單時不說找不到。
+  - 收盤價：證交所 `STOCK_DAY_ALL` 與櫃買中心 `tpex_mainboard_quotes` 的 OpenAPI 同時讀、各等 8 秒，不到 100 筆當讀不到，價格用字串換成整數的分。**不呼叫證交所網站的端點（使用條款禁止程式下載），所以沒有歷史股價**。`cachedQuotes()` 用排序去重的代號當 key。新增持股時不走快取（`findQuote()`），只讀到一個清單時不說找不到。系統狀態 `savings:quotes` 只由 `savings:trend` 排程回報（快取函式不能寫），訊息是 `fetchQuotes()` 的 `problem`：寫出哪一邊讀不到與原因（狀態碼、逾時、只回了幾筆），不寫回應內容。
   - 買進（`buyHolding`）：一個交易鎖使用者、帳戶、持股，寫一筆存款到投資帳戶的轉帳（`holding_id`、`shares` 正、`cost_change`），持股加股數與成本。賣出不能超過持股，移除的成本照平均成本（`removedCost()`），`shares` 負。刪除買賣紀錄時把持股還原（夾在 0）；修改只能改日期、交割日與備註。
   - 交割日（台股 T+2）：`date` 是成交日、持股當天就加減，`settle_date` 是兩邊帳戶算進餘額那天，預設 `settleDateOf()`（成交後第 2 個營業日，`addBusinessDays()`），`parseSettleDate()` 不早於成交日、最晚 `MAX_SETTLE_DAYS` 天；定期定額的買進（`prepay`）可以早於成交日。資料庫的 check 只要求有交割日的是買賣或退款。還沒交割的由 `pendingSettlements()` 列在存款卡片下面。總資產照舊是存款加市值（站長選的：交割前存款還沒扣、新買的已算進市值）。
   - 修改持股（對帳、配股）直接改股數與成本，不產生紀錄；刪除持股時定期定額一起刪，買賣紀錄留著（`holding_id` 改 null）。

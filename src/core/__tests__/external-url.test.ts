@@ -170,6 +170,16 @@ describe("readExternalJson：讀外部服務的 JSON，讀不到記 log 回 null
     expect(loggedText(log)).not.toContain("secret-detail");
   });
 
+  it("給了 onError_讀不到時把錯誤交給它（系統狀態要寫出狀態碼），照樣記 log、回 null", async () => {
+    const log = captureErrorLog();
+    const errors: unknown[] = [];
+    const { impl } = fakeFetch(() => new Response("blocked", { status: 403 }));
+
+    expect(await readExternalJson(URL_WITH_KEY, { ...LOG, fetchImpl: impl, onError: (error) => errors.push(error) })).toBeNull();
+    expect(errors.map((error) => (error as { status?: unknown }).status)).toEqual([403]);
+    expect(log.mock.calls).toEqual([["[weather] 讀不到天氣預報", 403, "HttpStatusError"]]);
+  });
+
   it("逾時、連不上、回應不是 JSON_一律回 null，log 只記錯誤種類", async () => {
     const log = captureErrorLog();
     const responses = [

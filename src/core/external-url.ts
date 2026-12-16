@@ -63,13 +63,15 @@ type ReadJsonOptions<T> = ExternalFetchOptions & {
   init?: Omit<RequestInit, "headers">;
   /** 在同一段裡解析 解析時丟錯也當成讀不到 */
   parse?: (json: unknown) => T;
+  /** 除了 log 還要知道原因時用 例如系統狀態要寫出狀態碼 */
+  onError?: (error: unknown) => void;
 };
 
 /**
  * 狀態碼不對 逾時 不是 JSON 或解析失敗都回 null
  * log 不記網址與回應 網址可能帶授權碼
  */
-export async function readExternalJson<T = unknown>(url: string, { module, what, init, parse, ...options }: ReadJsonOptions<T>): Promise<T | null> {
+export async function readExternalJson<T = unknown>(url: string, { module, what, init, parse, onError, ...options }: ReadJsonOptions<T>): Promise<T | null> {
   try {
     const response = await externalFetch(url, { ...init, headers: { Accept: "application/json" } }, options);
     if (!response.ok) throw new HttpStatusError(response.status);
@@ -77,6 +79,7 @@ export async function readExternalJson<T = unknown>(url: string, { module, what,
     return parse ? parse(json) : (json as T);
   } catch (error) {
     logError(module, what, error);
+    onError?.(error);
     return null;
   }
 }
