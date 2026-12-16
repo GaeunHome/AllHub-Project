@@ -1,13 +1,18 @@
 import { addDays, daysBetween, dueStatus, earliestOf, latestOf, type DateKey, type DueStatus } from "./dates";
 import { shiftForHoliday } from "./holidays";
 import type { AccountDayFlow } from "./ledger";
-import { addMonths, dateToMonth } from "./month";
+import { addMonths, dateToMonth, formatMonthShort } from "./month";
 import { scheduledDate } from "./recurring";
 
 // 不是每筆刷卡都有記 填帳單時跟紀錄的差額自動補一筆
 // 沒有結帳日的卡 自己在帳戶頁填
 
 type CardLike = { id: number; statementDay: number | null };
+
+/** 帳單比紀錄多時補記的刷卡的備註 用結帳日的月份 跟銀行帳單的月份對得上 */
+export function unrecordedNote(statementDate: DateKey): string {
+  return `${formatMonthShort(dateToMonth(statementDate))}刷卡差額`;
+}
 
 /**
  * 填過的帳單 dueDate 照帳單填的存 遇假日還沒順延
