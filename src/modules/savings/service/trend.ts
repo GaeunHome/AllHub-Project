@@ -72,7 +72,7 @@ export async function recordAssetDays(now = new Date(), fetchImpl?: typeof fetch
 
   const anyHoldings = [...holdings.values()].some((rows) => rows.length > 0);
   const fetched = anyHoldings ? await fetchQuotes(fetchImpl) : null;
-  if (fetched) await reportService("savings:quotes", !fetched.ok ? "兩邊的收盤價都讀不到" : fetched.complete ? null : "只讀到其中一邊的收盤價");
+  if (fetched) await reportService("savings:quotes", fetched.problem);
   const quotes = fetched?.ok ? fetched.quotes : null;
 
   let [recorded, unpriced] = [0, 0];

@@ -1,7 +1,7 @@
 import "server-only";
-import { logError } from "@/core/errors";
-import { readExternalJson } from "@/core/external-url";
-import { parseTpexQuotes, parseTwseQuotes, type Quote } from "../lib/quotes";
+import { errorKind, logError } from "@/core/errors";
+import { HttpStatusError, readExternalJson } from "@/core/external-url";
+import { QuoteFormatError, parseTpexQuotes, parseTwseQuotes, type Quote } from "../lib/quotes";
 
 // OpenAPI 一天更新一次 是前一個交易日的收盤價
 // 證交所網站的使用條款不准程式下載 所以沒有歷史股價
@@ -26,23 +26,42 @@ class QuoteShortError extends Error {
   }
 }
 
-/** 讀不到回 null log 只記錯誤種類 狀態碼與筆數 不記回應內容 */
-async function readSource(source: Source, fetchImpl?: typeof fetch): Promise<Quote[] | null> {
-  const what = `讀不到${source.label}的收盤價`;
-  const quotes = await readExternalJson(source.url, { module: "savings", what, parse: source.parse, timeoutMs: SOURCE_TIMEOUT_MS, fetchImpl });
-  if (quotes === null) return null;
-  if (quotes.length < MIN_QUOTES) {
-    logError("savings", what, new QuoteShortError(quotes.length), quotes.length);
-    return null;
-  }
-  return quotes;
+/** 系統狀態上的原因 跟 log 一樣只寫種類 狀態碼與筆數 不寫回應內容 */
+function reasonOf(error: unknown): string {
+  if (error instanceof HttpStatusError) return `回 HTTP ${error.status}`;
+  if (error instanceof QuoteShortError) return `只回了 ${error.count} 筆`;
+  if (error instanceof QuoteFormatError) return "回應格式不對";
+  const kind = errorKind(error);
+  const known: Record<string, string> = { SyntaxError: "回應不是 JSON", TimeoutError: "逾時", AbortError: "連線中斷", TypeError: "連不上" };
+  return known[kind] ?? `出錯（${kind}）`;
 }
 
-/** 兩個都讀不到才是 ok false 只讀到一個時回那一個 complete 是 false */
-export async function fetchQuotes(fetchImpl?: typeof fetch): Promise<{ ok: true; quotes: Quote[]; complete: boolean } | { ok: false }> {
+type SourceRead = { label: string; quotes: Quote[]; reason: null } | { label: string; quotes: null; reason: string };
+
+/** 讀不到時 quotes 是 null reason 給系統狀態看 log 只記錯誤種類 狀態碼與筆數 */
+async function readSource(source: Source, fetchImpl?: typeof fetch): Promise<SourceRead> {
+  const what = `讀不到${source.label}的收盤價`;
+  let failure: unknown;
+  const quotes = await readExternalJson(source.url, { module: "savings", what, parse: source.parse, timeoutMs: SOURCE_TIMEOUT_MS, fetchImpl, onError: (error) => (failure = error) });
+  if (quotes === null) return { label: source.label, quotes: null, reason: reasonOf(failure) };
+  if (quotes.length < MIN_QUOTES) {
+    const short = new QuoteShortError(quotes.length);
+    logError("savings", what, short, quotes.length);
+    return { label: source.label, quotes: null, reason: reasonOf(short) };
+  }
+  return { label: source.label, quotes, reason: null };
+}
+
+/**
+ * 兩個都讀不到才是 ok false 只讀到一個時回那一個 complete 是 false
+ * problem 寫進系統狀態 直接看得出是哪一邊 為什麼 不用翻 log
+ */
+export async function fetchQuotes(fetchImpl?: typeof fetch): Promise<{ ok: true; quotes: Quote[]; complete: boolean; problem: string | null } | { ok: false; problem: string }> {
   const results = await Promise.all(SOURCES.map((source) => readSource(source, fetchImpl)));
-  if (results.every((quotes) => quotes === null)) return { ok: false };
-  return { ok: true, quotes: results.flatMap((quotes) => quotes ?? []), complete: results.every((quotes) => quotes !== null) };
+  const failed = results.filter((result) => result.quotes === null);
+  if (failed.length === results.length) return { ok: false, problem: `兩邊的收盤價都讀不到（${failed.map((result) => `${result.label}${result.reason}`).join("，")}）` };
+  const problem = failed.length === 0 ? null : failed.map((result) => `讀不到${result.label}的收盤價（${result.reason}）`).join("，");
+  return { ok: true, quotes: results.flatMap((result) => result.quotes ?? []), complete: failed.length === 0, problem };
 }
 
 /** 新增持股時確認代號 有一個清單沒讀到就不能說查無此代號 */

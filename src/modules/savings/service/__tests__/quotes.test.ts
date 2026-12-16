@@ -71,12 +71,32 @@ describe("fetchQuotes（證交所與櫃買中心的收盤價）", () => {
     expect(loggedText(log)).toContain("證交所");
   });
 
-  it("兩個都讀不到（連不上、逾時）_ok 是 false", async () => {
+  it("兩個都讀不到（連不上、逾時）_ok 是 false，problem 寫出兩邊各自的原因", async () => {
     const log = captureErrorLog();
 
-    expect(await fetchQuotes(exchangesFetch(new TypeError("fetch failed"), new DOMException("timeout", "TimeoutError")).impl)).toEqual({ ok: false });
+    expect(await fetchQuotes(exchangesFetch(new TypeError("fetch failed"), new DOMException("timeout", "TimeoutError")).impl)).toEqual({
+      ok: false,
+      problem: "兩邊的收盤價都讀不到（證交所連不上，櫃買中心逾時）",
+    });
     expect(loggedText(log)).toContain("TypeError");
     expect(loggedText(log)).toContain("TimeoutError");
+  });
+});
+
+describe("fetchQuotes 的 problem（系統狀態直接寫出哪一邊讀不到、為什麼，不用翻 log）", () => {
+  it("兩邊都讀到_沒有問題", async () => {
+    expect(await fetchQuotes(exchangesFetch(TWSE, TPEX).impl)).toMatchObject({ ok: true, complete: true, problem: null });
+  });
+
+  it.each([
+    ["櫃買中心回 403", () => exchangesFetch(TWSE, new Response("blocked", { status: 403 })), "讀不到櫃買中心的收盤價（回 HTTP 403）"],
+    ["證交所只回了 2 筆", () => exchangesFetch(TWSE_NAMED, TPEX), "讀不到證交所的收盤價（只回了 2 筆）"],
+    ["櫃買中心回的不是陣列", () => exchangesFetch(TWSE, { message: "rate limited" }), "讀不到櫃買中心的收盤價（回應格式不對）"],
+    ["證交所回的不是 JSON（錯誤頁）", () => exchangesFetch(new Response("<html>維護中</html>"), TPEX), "讀不到證交所的收盤價（回應不是 JSON）"],
+  ])("%s_只讀到另一邊，problem 寫出讀不到的那一邊與原因", async (_case, fetch, problem) => {
+    captureErrorLog();
+
+    expect(await fetchQuotes(fetch().impl)).toMatchObject({ ok: true, complete: false, problem });
   });
 });
 
