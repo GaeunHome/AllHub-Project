@@ -15,12 +15,13 @@
 - 一週：台灣用氣象署 F-D0047-091（**尚未用真實的授權碼驗證**），國外用 Open-Meteo（CC BY 4.0，出處寫在 i 圓圈）。Open-Meteo 每個 IP 每天 1 萬次、Vercel 的 IP 共用，撞到過限制，所以用座標當快取 key 大家共用。解析在 `lib/weekly.ts`。
 - 帶傘：`lib/rain.ts` 的 `rainOutlook()` 卡片與早上通知共用，一律傳 `upcomingPeriods(forecast, now).slice(0, 2)`，看降雨機率最高的那段（一樣高取早的）：50% 以上 `umbrella`（`UMBRELLA_PERCENT`，通知也用）、30% 以上 `maybe`（只在卡片）、其他 `dry`，兩段都讀不到不顯示。時段說法 `periodLabel()`、晚上的判斷 `isNight()` 都在 `lib/forecast.ts`，卡片與通知共用。
 - 排程 `weather:rain`（`service/rain-alerts.ts`，台北 6 點那個小時，排在 `weather:warnings` 前面）：
-  - 沒有 `CWA_API_KEY` 就略過；收件人是開著 `rain_alert`、沒停用的人（`activeOwnerOf()`），照縣市分組，沒人就不讀預報。全台一次讀（不帶 `locationName`，`fetchForecasts()`，最多等 15 秒），少了的縣市略過，整個讀不到今天略過。
+  - 沒有 `CWA_API_KEY` 就略過；收件人是開著 `rain_alert`、沒停用的人（`activeOwnerOf()`），照縣市分組，沒人就不讀預報。全台一次讀（不帶 `locationName`，`readForecasts()`，最多等 15 秒），少了的縣市略過，整個讀不到今天略過。
   - 只有 `umbrella` 才寄（kind `rain`，連到首頁，內容是縣市加兩段的降雨機率）。`sendOnceEach()`（scope `weather:rain`，key `claimKey(使用者 id, 台北日期)`），寄不出去只放掉這次認領到的人。摘要只有數字。只寫通知，`expiringTask` 不帶 tag。
   - 手動補跑請在台北 6 點以後：認領照台北日期，6 點前跑會用掉當天那一則（只寫在文件，程式不擋）。
 - 警特報：氣象署 W-C0033-001（`fetchWarnings()`，解析 `lib/warnings.ts`）。路徑 `records.location[].hazardConditions.hazards[]` 對過公開專案存下的真實回應（`warnings.test.ts`），**還沒用這個專案的授權碼讀過**。`records.location` 不是陣列才算讀不到；沒有 `hazardConditions` 或 `hazards` 空的是沒有特報。
   - `label` 是現象加等級（現象已以等級結尾時不重複），「警報」算 `severe` 排前面；同一個 label 留最晚結束的；結束時間已過的不算（`activeWarnings()`），讀不到結束時間的留著。卡片與天氣頁都用 `warningRows()`，不看通知開關。
   - 頁面跟排程一樣全台一次讀：`cachedTaiwanWarnings()` 一份、`cachedWarnings(county)` 從裡面挑，沒有的縣市當成沒有特報（以前每個縣市各問一次，正式環境常讀不到）。
+  - 兩個排程讀預報與特報用 `readForecasts()`、`readWarnings()`（頁面的快取照舊用 `fetchForecasts()`、`fetchWarnings()`），讀不到時系統狀態寫出原因，例如「讀不到天氣預報（回 HTTP 401）」（`externalProblem()`，只寫種類與狀態碼，不寫網址與授權碼）。
   - 排程 `weather:warnings`（`EVERY_HOUR`，`service/warning-alerts.ts`）：收件人跟下雨共用 `service/recipients.ts`；每種特報 `sendOnceEach()` 各寄一次，警報最後寄。key 是 `claimKey(使用者 id, 縣市, label, alertDay)`，`alertDay` 是扣掉 6 小時的台北日期（半夜跨日不重寄、持續好幾天時每天早上一次）；開始時間不進 key（氣象署更新時會變）。
 - 預報 F-C0032-001（今明 36 小時，全台一次讀 `cachedForecasts()`，卡片的 `cachedForecast(county)` 從裡面挑）：時段用天氣現象的 `startTime` 對齊其他要素，時間收舊的 `YYYY-MM-DD HH:mm:ss` 與 ISO 加 `+08:00`，都當台北時間。空氣品質環境部 aqx_p_432（全台一次讀，照縣市取最差的測站，AQI 空的略過，等級照環境部公告自己算、不讀 `status`，`aqiWarns()`）。解析在 `lib/`，**尚未用真實的授權碼驗證**。
 - 授權碼 `CWA_API_KEY`、`MOENV_API_KEY` 都選填（`weatherEnv`，去掉前後空白），放在網址參數裡（平台規定），所以 log 不記網址。
