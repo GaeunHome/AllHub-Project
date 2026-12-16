@@ -87,6 +87,7 @@ export type DiscGrade = { rank: "SSS" | "SS" | "S" | "A" | "B" | "C"; plus: bool
 export type DiscRating = { grade: DiscGrade | null; score: number | null; hits: number | null; effective: string[] };
 
 export type AgentDetail = AgentSummary & {
+  /** 戰績的立繪 684x356 的胸像 讀不到百科的全身立繪時用它 */
   portrait: string | null;
   /** 立繪的底色 只收色碼 */
   paintingColor: string | null;
@@ -97,7 +98,27 @@ export type AgentDetail = AgentSummary & {
   sets: DiscSet[];
   /** 驅動光碟的評分 HoYoLAB 有算時才有 */
   rating: DiscRating | null;
+  /** HoYoWiki 代理人頁的 entry id 全身立繪從那裡讀 */
+  wikiEntry: number | null;
+  /** 換了造型時的造型名稱 穿原版是 null */
+  skinName: string | null;
 };
+
+/** 代理人頁的網址最後是 entry id 例如 wiki.hoyolab.com/pc/zzz/entry/537 */
+function wikiEntryOf(url: string | null): number | null {
+  const id = url ? /\/entry\/(\d+)\/?(?:[?#]|$)/.exec(url)?.[1] : undefined;
+  const entry = id ? Number(id) : null;
+  return entry !== null && Number.isSafeInteger(entry) && entry > 0 ? entry : null;
+}
+
+/** 目前的立繪跟哪一個造型的一樣 原版的不算 */
+function skinNameOf(record: Record<string, unknown>): string | null {
+  const current = text(record.role_vertical_painting_url);
+  const skin = asArray(record.skin_list)
+    .map(asRecord)
+    .find((item) => current !== null && text(item?.skin_vertical_painting_url) === current);
+  return skin && skin.is_original !== true ? text(skin.skin_name) : null;
+}
 
 /** genshin.py 的 ZZZSkillType 畫面照遊戲裡的順序 */
 const SKILLS: [number, string][] = [
@@ -257,6 +278,9 @@ export function parseAgentDetail(data: unknown, agentId: number): { agent: Agent
     discs: equip.flatMap((item) => discOf(item) ?? []).sort((a, b) => a.slot - b.slot),
     sets: setsOf(equip),
     rating: ratingOf(record.equip_plan_info, unknown),
+    // 新角色可能還沒有百科頁 只有整個 avatar_wiki 不見才算少了欄位
+    wikiEntry: wikiEntryOf(text(asRecord(missing.need(asRecord(asRecord(data)?.avatar_wiki), "avatar_wiki"))?.[String(agentId)])),
+    skinName: skinNameOf(record),
   };
   return { agent, unknown: [...unknown].sort(), missing: missing.sorted() };
 }

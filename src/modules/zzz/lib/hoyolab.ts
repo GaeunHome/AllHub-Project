@@ -25,6 +25,7 @@ import {
   type ZzzNote,
 } from "./responses";
 import { CHECKIN_ACT_ID, CHECKIN_BASE, GIFT_PAGE, REDEEM_URL } from "./urls";
+import { parseWikiPortrait, type WikiPortrait } from "./wiki";
 
 // HoYoLAB 國際服的非官方介面 還沒用真實帳號驗證
 // 改版就可能失效 呼叫端都要能處理失敗
@@ -36,6 +37,7 @@ const SIGNAL_BASE = "https://sg-act-public-api.hoyolab.com/event/nap_gacha_recor
 const APP_LOGIN_URL = "https://sg-public-api.hoyoverse.com/account/ma-passport/api/appLoginByPassword";
 const VERIFY_EMAIL_URL = "https://sg-public-api.hoyoverse.com/account/ma-verifier/api/verifyActionTicketPartly";
 const TOKEN_BY_STOKEN_URL = "https://sg-public-api.hoyoverse.com/account/ma-passport/token/getBySToken";
+const WIKI_URL = "https://sg-wiki-api-static.hoyolab.com/hoyowiki/zzz/wapi/entry_page";
 
 /** 自動兌換的排程要在 60 秒內跑完 兌換的請求最多等 10 秒 */
 const REDEEM_TIMEOUT_MS = 10_000;
@@ -137,6 +139,16 @@ export async function fetchSignalPools(cookie: string, uid: string, region: stri
     ? await signalGet(cookie, "cur_pool_stat", uid, region, { gacha_type: String(channelId) })
     : await signalGet(cookie, "hist_pool_stat", uid, region, { gacha_type: String(channelId), vers: versions.join(",") });
   return interpretWith(json, parseSignalPools);
+}
+
+/**
+ * HoYoWiki 是公開的百科 不帶 cookie 也不帶 DS
+ * 沒帶 x-rpc-wiki_app 會回原神的資料
+ */
+export async function fetchWikiPortrait(entryId: number, skinName: string | null): Promise<HoyolabResult<WikiPortrait>> {
+  const wikiHeaders = { "User-Agent": USER_AGENT, Origin: "https://wiki.hoyolab.com", Referer: "https://wiki.hoyolab.com/", "x-rpc-language": "zh-tw", "x-rpc-wiki_app": "zzz" };
+  const json = await call(`${WIKI_URL}?${new URLSearchParams({ entry_page_id: String(entryId) })}`, { headers: wikiHeaders });
+  return interpretWith(json, (data) => parseWikiPortrait(data, skinName));
 }
 
 const checkinHeaders = (cookie: string) => headers(cookie, { "x-rpc-signgame": "zzz" });

@@ -195,6 +195,8 @@ const DETAIL_JSON = {
       ],
     },
   ],
+  // 真實回應的形狀 代理人 id 對到 HoYoWiki 的代理人頁
+  avatar_wiki: { "1191": "https://wiki.hoyolab.com/pc/zzz/entry/312" },
 };
 
 describe("withoutStyleTags：說明文字的顏色標籤（逐字掃，不用 regex 替換）", () => {
@@ -268,6 +270,39 @@ describe("parseAgentDetail：代理人詳情（avatar/info）", () => {
       { name: "啄木鳥電音", count: 4, two: "暴擊率提高8%。", four: "普通攻擊…" },
       { name: "極地重金屬", count: 2, two: "冰屬性傷害提高 10%。", four: "…" },
     ]);
+  });
+
+  it("百科頁：avatar_wiki 對到這個代理人的網址，取最後的 entry id（全身立繪從那裡讀）", () => {
+    expect(parseAgentDetail(DETAIL_JSON, 1191).agent).toMatchObject({ wikiEntry: 312, skinName: null });
+  });
+
+  it("百科頁對不到這個代理人（新角色還沒有頁面、網址格式不對）_null，畫面退回胸像；整個 avatar_wiki 不見才記少了欄位", () => {
+    const noEntry = { ...DETAIL_JSON, avatar_wiki: { "1091": "https://wiki.hoyolab.com/pc/zzz/entry/537" } };
+    expect(parseAgentDetail(noEntry, 1191)).toMatchObject({ agent: { wikiEntry: null }, missing: [] });
+    const odd = { ...DETAIL_JSON, avatar_wiki: { "1191": "https://wiki.hoyolab.com/pc/zzz/home" } };
+    expect(parseAgentDetail(odd, 1191).agent!.wikiEntry).toBeNull();
+    const noWiki = { avatar_list: DETAIL_JSON.avatar_list };
+    expect(parseAgentDetail(noWiki, 1191)).toMatchObject({ agent: { wikiEntry: null }, missing: ["avatar_wiki"] });
+  });
+
+  it("換了造型：skin_list 裡網址跟目前的立繪一樣、不是原版的那一筆就是現在的造型；穿原版或沒有清單_null", () => {
+    const skins = (current: string) => ({
+      ...DETAIL_JSON,
+      avatar_list: [
+        {
+          ...DETAIL_JSON.avatar_list[0],
+          role_vertical_painting_url: current,
+          skin_list: [
+            { skin_id: 1, skin_name: "艾蓮", skin_vertical_painting_url: "https://act-webstatic.hoyoverse.com/game_record/zzzv2/role_vertical_painting/role_vertical_painting_1191.png", is_original: true },
+            { skin_id: 3, skin_name: "夏日浪潮", skin_vertical_painting_url: "https://act-webstatic.hoyoverse.com/game_record/zzzv2/role_vertical_painting/role_vertical_painting_1191_3119101.png", is_original: false },
+          ],
+        },
+      ],
+    });
+
+    expect(parseAgentDetail(skins("https://act-webstatic.hoyoverse.com/game_record/zzzv2/role_vertical_painting/role_vertical_painting_1191_3119101.png"), 1191).agent!.skinName).toBe("夏日浪潮");
+    expect(parseAgentDetail(skins("https://act-webstatic.hoyoverse.com/game_record/zzzv2/role_vertical_painting/role_vertical_painting_1191.png"), 1191).agent!.skinName).toBeNull();
+    expect(parseAgentDetail(DETAIL_JSON, 1191).agent!.skinName).toBeNull();
   });
 
   it("清單裡沒有這個代理人（沒擁有或 id 不對）_null；立繪底色不是色碼_null", () => {

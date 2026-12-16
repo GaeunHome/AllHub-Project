@@ -231,6 +231,33 @@
   aspect-ratio: 684 / 356;
   background-color: var(--zzz-painting, var(--zzz-tile));
 }
+/* 百科的全身立繪 寬螢幕左邊是舞台 右邊是資料 */
+.zzz-detail-full {
+  @apply grid items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)];
+}
+/* 立繪縮成 900x1420 的透明底直圖 舞台照同樣比例 手機滿寬 */
+.zzz-stage {
+  @apply relative w-full overflow-hidden rounded-xl;
+  aspect-ratio: 900 / 1420;
+  background-color: var(--zzz-painting, var(--zzz-tile));
+}
+@variant lg {
+  .zzz-stage {
+    /* 讓開固定在頂部的導覽列 捲動右邊的資料時人一直看得到 */
+    position: sticky;
+    top: 5rem;
+    width: auto;
+    /* 扣掉導覽列與名字那一行 一打開腳就在畫面裡 */
+    height: calc(100dvh - 16rem);
+    min-height: 26rem;
+    /* 很高的螢幕舞台不會擠掉右欄 圖用 contain 照樣整張放得下 */
+    max-width: 45vw;
+  }
+}
+.zzz-stage-art {
+  object-fit: contain;
+  object-position: 50% 100%;
+}
 .zzz-portrait-name {
   @apply pointer-events-none absolute -left-2 bottom-2 text-7xl leading-none font-black whitespace-nowrap select-none sm:text-8xl;
   color: rgb(255 255 255 / 0.12);

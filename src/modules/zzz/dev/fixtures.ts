@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { AgentSummary } from "../lib/agents";
+import type { AgentDetail, AgentSummary } from "../lib/agents";
 import type { GameRole, ZzzIndex, ZzzNote } from "../lib/responses";
 import type { ZzzAccount } from "../data/schema";
 
@@ -60,6 +60,22 @@ export const agent = (overrides: Partial<AgentSummary> = {}): AgentSummary => ({
   ...overrides,
 });
 
+/** 代理人詳情 portrait 是戰績的胸像 wikiEntry 是 HoYoWiki 的代理人頁 */
+export const agentDetail = (overrides: Partial<AgentDetail> = {}): AgentDetail => ({
+  ...agent(),
+  portrait: "https://act-webstatic.hoyoverse.com/game_record/zzzv2/role_vertical_painting/role_vertical_painting_1191.png",
+  paintingColor: "#2E5FAE",
+  stats: [{ name: "生命值", value: "9801" }],
+  skills: [{ type: 0, label: "普通攻擊", level: 12 }],
+  weapon: null,
+  discs: [],
+  sets: [],
+  rating: null,
+  wikiEntry: 312,
+  skinName: null,
+  ...overrides,
+});
+
 /** 頁面拿到的帳號 欄位跟 service 的 ZzzAccountView 一樣 不含 cookie */
 type AccountView = Pick<ZzzAccount, "id" | "uid" | "nickname" | "region" | "level" | "cookieInvalid" | "batteryAlertThreshold" | "autoRedeem"> & { canAutoRedeem: boolean };
 
@@ -88,6 +104,7 @@ export const hoyolab = {
   fetchAgentDetail: vi.fn(),
   fetchSignalIndex: vi.fn(),
   fetchSignalPools: vi.fn(),
+  fetchWikiPortrait: vi.fn(),
   fetchCheckinInfo: vi.fn(),
   fetchCheckinHome: vi.fn(),
   signIn: vi.fn(),
