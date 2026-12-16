@@ -35,7 +35,7 @@ paths:
 - `crypto.ts`：`encryptSecret()`／`decryptSecret()`，換金鑰的排程用 `reencryptEach()`。
 - `notify.ts`：`notify()`、`notifiedSince()`。
 - `retention/`：保留期與 `deleteExpired()`。
-- `external-url.ts`：`externalFetch()`、`externalAssetUrl()`、`readExternalJson()`（出錯一律記 log 回 null，log 不記網址；要知道原因的給 `onError`）。
+- `external-url.ts`：`externalFetch()`、`externalAssetUrl()`、`readExternalJson()`（出錯一律記 log 回 null，log 不記網址；要知道原因的給 `onError`，再用 `externalProblem()` 寫成系統狀態上的原因）。
 - `json.ts`：讀外部回應的欄位，少了欄位用 `logMissing()` 記一行。
 - `api-route.ts`：Route Handler 的骨架，`withSession(guard, work)` 與 `withJsonBody(request, schema, guard, work)`，回應一律 `private, no-store`；新的 JSON route 都用它，回圖片的 route 例外。
 - `parsed.ts`：lib 解析表單的結果（`ok()`、`fail()`），service 用 `valueOrThrow()` 拆開；不 import 任何東西。

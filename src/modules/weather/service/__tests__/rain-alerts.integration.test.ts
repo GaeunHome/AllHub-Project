@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { coreNotifications, coreUsers } from "@/core/db/schema";
+import { coreNotifications, coreServiceStatus, coreUsers } from "@/core/db/schema";
 import { fakeFetch, serveJson } from "@/dev/fake-fetch";
 import { insertTestUser, setupTestDb } from "@/dev/test-db";
 import { stubWeatherEnv, TEST_WEATHER_ENV } from "@/dev/test-env";
@@ -210,6 +210,19 @@ describe("早上會下雨時提醒帶傘（weather:rain）", () => {
     expect(await notificationsOf(alice)).toEqual([]);
     expect(loggedText(log)).toContain("503");
     expect(loggedText(log)).not.toContain(TEST_WEATHER_ENV.CWA_API_KEY);
+  });
+
+  it("讀不到預報時系統狀態寫出原因（回 HTTP 401），不用翻 log；授權碼不會寫進去", async () => {
+    stubWeatherEnv();
+    await member("alice", "臺北市");
+    vi.stubGlobal("fetch", fakeFetch(() => new Response("Unauthorized", { status: 401 })).impl);
+    const { sendRainAlerts } = await load();
+    captureErrorLog();
+
+    await sendRainAlerts(MORNING);
+
+    const [status] = await getDb().select().from(coreServiceStatus).where(eq(coreServiceStatus.service, "weather:forecast"));
+    expect(status?.lastError).toBe("讀不到天氣預報（回 HTTP 401）");
   });
 
   it("回應裡少了某個縣市：略過那個縣市，其他縣市照常；警告不寫縣市（看不出誰住哪裡）", async () => {

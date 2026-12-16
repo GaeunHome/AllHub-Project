@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeFetch, hangUntilAborted } from "@/dev/fake-fetch";
 import { captureErrorLog, loggedText } from "@/dev/test-helpers";
-import { externalAssetUrl, externalFetch, externalUrl, readExternalJson } from "../external-url";
+import { externalAssetUrl, externalFetch, externalProblem, externalUrl, HttpStatusError, readExternalJson } from "../external-url";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -208,3 +208,16 @@ describe("readExternalJson：讀外部服務的 JSON，讀不到記 log 回 null
     expect(log.mock.calls).toEqual([["[savings] 讀不到證交所的收盤價", "QuoteFormatError"]]);
   });
 });
+
+describe("externalProblem：系統狀態上讀不到的原因，只寫種類與狀態碼", () => {
+  it.each([
+    ["對方回 403_寫回 HTTP 403", new HttpStatusError(403), "回 HTTP 403"],
+    ["逾時_寫逾時", new DOMException("timeout", "TimeoutError"), "逾時"],
+    ["連不上（DNS、連線被拒）_寫連不上", new TypeError("fetch failed"), "連不上"],
+    ["回的是網頁_寫回應不是 JSON", new SyntaxError("Unexpected token <"), "回應不是 JSON"],
+    ["其他錯誤_只寫種類，不寫錯誤訊息", new RangeError("secret-detail"), "出錯（RangeError）"],
+  ])("%s", (_case, error, text) => {
+    expect(externalProblem(error)).toBe(text);
+  });
+});
+

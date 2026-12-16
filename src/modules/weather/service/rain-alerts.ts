@@ -8,7 +8,7 @@ import type { County } from "../lib/counties";
 import { periodLabel, upcomingPeriods, type ForecastPeriod } from "../lib/forecast";
 import { rainOutlook } from "../lib/rain";
 import { recipientsByCounty } from "./recipients";
-import { fetchForecasts, weatherKeys } from "./weather";
+import { readForecasts, weatherKeys } from "./weather";
 
 // 台北早上 6 點多跑 會下雨就提醒帶傘
 // 停用的帳號凍結不寄 每人每天只寄一次
@@ -41,8 +41,8 @@ export async function sendRainAlerts(now = new Date()): Promise<string> {
   if (!weatherKeys().forecast) return "沒有設定氣象署的授權碼，略過";
   const groups = await recipientsByCounty("rainAlert");
   if (groups.size === 0) return "沒有開著下雨提醒的人";
-  const forecasts = await fetchForecasts([...groups.keys()]);
-  await reportService("weather:forecast", forecasts === null ? "讀不到天氣預報" : null);
+  const { data: forecasts, problem } = await readForecasts([...groups.keys()]);
+  await reportService("weather:forecast", problem && `讀不到天氣預報（${problem}）`);
   if (forecasts === null) return "讀不到天氣預報，今天略過";
 
   const today = taipeiDateKey(now);

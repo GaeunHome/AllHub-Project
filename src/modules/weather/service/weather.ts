@@ -1,6 +1,6 @@
 import "server-only";
 import { weatherEnv } from "@/core/env";
-import { readExternalJson } from "@/core/external-url";
+import { externalProblem, readExternalJson } from "@/core/external-url";
 import { logMissing } from "@/core/json";
 import { parseStations, type Station } from "../lib/aqi";
 import type { County } from "../lib/counties";
@@ -68,50 +68,66 @@ export function weatherKeys(): { forecast: boolean; airQuality: boolean } {
 }
 
 /** 讀不到時 log 只記錯誤種類與狀態碼 網址帶著授權碼不能記 */
-function readJson(url: URL, what: string, fetchImpl?: typeof fetch, timeoutMs = TIMEOUT_MS): Promise<unknown> {
-  return readExternalJson(url.toString(), { module: "weather", what: `讀不到${what}`, fetchImpl, timeoutMs });
+function readJson(url: URL, what: string, fetchImpl?: typeof fetch, timeoutMs = TIMEOUT_MS, onError?: (error: unknown) => void): Promise<unknown> {
+  return readExternalJson(url.toString(), { module: "weather", what: `讀不到${what}`, fetchImpl, timeoutMs, onError });
 }
 
+/** 讀不到時 problem 是給系統狀態看的原因 */
+export type WeatherRead<T> = { data: T; problem: null } | { data: null; problem: string };
+
+const unread = (problem: string): { data: null; problem: string } => ({ data: null, problem });
+
 /** county 是 null 時不帶 locationName 氣象署回全部的縣市 */
-async function readCwaJson(endpoint: string, what: string, county: County | null, fetchImpl: typeof fetch | undefined, timeoutMs?: number): Promise<unknown> {
+async function readCwaJson(endpoint: string, what: string, county: County | null, fetchImpl: typeof fetch | undefined, timeoutMs?: number): Promise<WeatherRead<unknown>> {
   const key = weatherEnv().CWA_API_KEY;
-  if (!key) return null;
+  if (!key) return unread("沒有設定氣象署的授權碼");
   const url = new URL(endpoint);
   url.searchParams.set("Authorization", key);
   if (county !== null) url.searchParams.set("locationName", county);
   url.searchParams.set("format", "JSON");
-  return readJson(url, what, fetchImpl, timeoutMs);
+  let failure: unknown;
+  const json = await readJson(url, what, fetchImpl, timeoutMs, (error) => (failure = error));
+  return json === null ? unread(externalProblem(failure)) : { data: json, problem: null };
 }
 
 /**
  * 全台一次讀 再挑出要的縣市 回應裡沒有的縣市不放進結果
- * 讀不到 沒有授權碼或一個縣市都解析不出來回 null
+ * 一個縣市都解析不出來也算讀不到
  */
-export async function fetchForecasts(counties: readonly County[], fetchImpl?: typeof fetch): Promise<Map<County, Forecast> | null> {
-  const json = await readCwaJson(FORECAST_URL, "天氣預報", null, fetchImpl, ALL_COUNTIES_TIMEOUT_MS);
-  if (json === null) return null;
+export async function readForecasts(counties: readonly County[], fetchImpl?: typeof fetch): Promise<WeatherRead<Map<County, Forecast>>> {
+  const read = await readCwaJson(FORECAST_URL, "天氣預報", null, fetchImpl, ALL_COUNTIES_TIMEOUT_MS);
+  if (read.problem !== null) return unread(read.problem);
   const forecasts = new Map<County, Forecast>();
   const missing = new Set<string>();
   for (const county of counties) {
-    const parsed = parseForecast(json, county);
+    const parsed = parseForecast(read.data, county);
     for (const name of parsed.missing) missing.add(name);
     if (parsed.forecast) forecasts.set(county, parsed.forecast);
   }
   // 只記欄位名稱 不記縣市 看不出誰住哪裡
   logMissing("weather", "天氣預報", missing);
-  return forecasts.size > 0 ? forecasts : null;
+  return forecasts.size > 0 ? { data: forecasts, problem: null } : unread("回應裡讀不到任何縣市");
+}
+
+/** 讀不到 沒有授權碼或一個縣市都解析不出來回 null */
+export async function fetchForecasts(counties: readonly County[], fetchImpl?: typeof fetch): Promise<Map<County, Forecast> | null> {
+  return (await readForecasts(counties, fetchImpl)).data;
 }
 
 /**
  * 一律全台一次讀 頁面與排程同一個請求 沒有特報的是空陣列
  * 少了欄位只記名稱 不記縣市 看不出誰住哪裡
  */
-export async function fetchWarnings(fetchImpl?: typeof fetch, timeoutMs?: number): Promise<Map<County, Warning[]> | null> {
-  const json = await readCwaJson(WARNING_URL, "天氣警特報", null, fetchImpl, timeoutMs);
-  if (json === null) return null;
-  const { warnings, missing } = parseWarnings(json);
+export async function readWarnings(fetchImpl?: typeof fetch, timeoutMs?: number): Promise<WeatherRead<Map<County, Warning[]>>> {
+  const read = await readCwaJson(WARNING_URL, "天氣警特報", null, fetchImpl, timeoutMs);
+  if (read.problem !== null) return unread(read.problem);
+  const { warnings, missing } = parseWarnings(read.data);
   logMissing("weather", "天氣警特報", missing);
-  return warnings;
+  return warnings ? { data: warnings, problem: null } : unread("回應格式不對");
+}
+
+export async function fetchWarnings(fetchImpl?: typeof fetch, timeoutMs?: number): Promise<Map<County, Warning[]> | null> {
+  return (await readWarnings(fetchImpl, timeoutMs)).data;
 }
 
 /** 全台的測站一次讀完 各縣市共用同一份 */
