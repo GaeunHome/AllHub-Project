@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireOwner } from "../auth";
 import { coreCronLabels, cronPlans } from "../cron";
+import type { LogLevel } from "../db/schema";
+import { countRecentLogs } from "../logs/store";
 import type { ModuleInfo } from "../module";
+import { LOG_RETENTION_DAYS } from "../retention";
 import { listStatus } from "../status";
 import { formatTaipeiDateTime } from "../time";
 import { Icon } from "../ui/icon";
@@ -72,13 +75,35 @@ export async function loadStatusViews({ modules, tasks, cronLabels = {} }: Statu
 
 export async function StatusSections(props: StatusPageProps) {
   await requireOwner();
-  const { services: serviceList, crons: cronList } = await loadStatusViews(props, new Date());
+  const now = new Date();
+  const [{ services: serviceList, crons: cronList }, logs] = await Promise.all([loadStatusViews(props, now), countRecentLogs(now)]);
   return (
     <>
       <Summary {...statusSummary(serviceList, cronList)} />
       <ServiceSection views={serviceList} />
       <CronSection views={cronList} />
+      <LogSection counts={logs} />
     </>
+  );
+}
+
+/** 各模組印的錯誤與警告另外存了一份 這裡只寫幾則 內容到紀錄頁看 */
+function LogSection({ counts }: { counts: Record<LogLevel, number> }) {
+  const any = counts.error + counts.warn > 0;
+  return (
+    <section aria-labelledby="status-logs" className="stack">
+      <SectionTitle id="status-logs">錯誤與警告</SectionTitle>
+      <div className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="flex items-center gap-3 text-ink tabular-nums">
+          <StatusLight dot={counts.error > 0 ? "danger" : counts.warn > 0 ? "warning" : "success"} />
+          {any ? `最近 ${LOG_RETENTION_DAYS} 天有 ${counts.error} 則錯誤、${counts.warn} 則警告` : `最近 ${LOG_RETENTION_DAYS} 天沒有錯誤與警告`}
+        </p>
+        <Link href="/admin/system-logs" className="btn-secondary btn-sm">
+          看紀錄
+          <Icon name="chevron-right" className="size-4" />
+        </Link>
+      </div>
+    </section>
   );
 }
 

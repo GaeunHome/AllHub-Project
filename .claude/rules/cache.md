@@ -21,7 +21,7 @@ paths:
 - 讀取放在各模組的 `service/cached.ts`（core 的在 `notifications/`、`admin/` 的 `cached.ts`；登入檢查不快取），函式開頭依序 `"use cache: remote"`、`cacheLife(...)`、`cacheTag(...)`。一律 remote：Vercel 是 serverless，記憶體快取與 tag 失效跨不了實例。
 - 只給頁面與輪詢 API 用；寫入流程、排程、翻譯鎖要讀最新資料，用原本的 service（service、cron、`web/actions*.ts`、`web/routes/` 與 core 的寫入流程都不能 import cached.ts）。例外逐條列在 `ALLOWED_READS`：保留影片的標題快照用觀看頁讀過的 oEmbed（只是顯示用）、交通的輪詢 API（每分鐘都問）、旅遊的匯率 API。
 - 依使用者的讀取把使用者 id 當第一個參數（頁面從 `requireSession()` 拿到後傳進去），每個人各自一份；共用的資料（翻譯）只用影片 id。
-- 快取函式裡不讀 cookies／headers、不做登入檢查、不寫資料庫（要寫就回傳結果，讓頁面在 `after()` 寫），所在的檔案也不 import 會讀 cookie 或 header 的檔。參數會以明文成為快取 key，不能放 cookie 或金鑰；回傳值不含金鑰、cookie（連密文）、翻譯鎖、密碼雜湊。
+- 快取函式裡不讀 cookies／headers、不做登入檢查、不寫資料庫（要寫就回傳結果，讓頁面在 `after()` 寫；例外是印出來的錯誤與警告由 `core/logs` 另外寫進 `core_logs`，只在真的讀的那一次寫），所在的檔案也不 import 會讀 cookie 或 header 的檔。參數會以明文成為快取 key，不能放 cookie 或金鑰；回傳值不含金鑰、cookie（連密文）、翻譯鎖、密碼雜湊。
 
 ## 外部資料
 

@@ -6,17 +6,19 @@ import type { CronPlan } from "./cron-schedule";
 import { safeEqual } from "./crypto";
 import { coreEnv } from "./env";
 import { errorKind, logError } from "./errors";
+import { logsCron } from "./logs/cron";
 import type { CronContext, CronTask, ModuleInfo } from "./module";
 import { notificationsCron } from "./notifications/cron";
 import { recordCronRun } from "./status";
 
 // core 的放後面 模組不小心用了同名排程也蓋不掉
-const CORE_TASKS: Record<string, CronTask> = { ...notificationsCron, ...auditCron };
+const CORE_TASKS: Record<string, CronTask> = { ...notificationsCron, ...auditCron, ...logsCron };
 
 /** core 自己的排程 系統狀態頁跟模組的排程一起列出 hours 是每小時那一支在哪幾個 UTC 小時跑它 */
 const CORE_PLANS: Record<string, CronPlan> = {
   "notifications:cleanup": { label: "清理舊通知、公告與邀請", hours: [21] },
   "audit:cleanup": { label: "清理操作紀錄", hours: [20] },
+  "logs:cleanup": { label: "清理錯誤與警告紀錄", hours: [20] },
 };
 
 export const coreCronLabels: Record<string, string> = Object.fromEntries(Object.entries(CORE_PLANS).map(([task, { label }]) => [task, label]));

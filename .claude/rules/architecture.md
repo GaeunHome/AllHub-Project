@@ -20,7 +20,7 @@ paths:
 
 不能 import 模組、模組清單或 `src/app`。不看會用錯的才寫在這裡，其他看檔案本身。
 
-- `env.ts`：所有環境變數（zod，分組用到才驗證，順序同 `.env.example`，`env.test.ts` 檢查）。別處不直接讀 `process.env`，例外只有 `NODE_ENV`、`proxy.ts` 的 `SESSION_SECRET`、`drizzle.config.ts` 的 `DATABASE_URL`、`src/dev` 的命令列工具（有 `import.meta.main` 的入口）、假外部服務的 `MOCK_` 設定與測試檔；`node:process` 的 `env` 與 `const { env } = process` 也算。新的用法對不上時先回報再決定要不要改規則，不要直接放寬。
+- `env.ts`：所有環境變數（zod，分組用到才驗證，順序同 `.env.example`，`env.test.ts` 檢查）。別處不直接讀 `process.env`，例外只有 `NODE_ENV`、`proxy.ts` 的 `SESSION_SECRET`、`instrumentation.ts` 的 `NEXT_RUNTIME` 與 `NEXT_PHASE`（Next 自己設的，build 時換成字串）、`drizzle.config.ts` 的 `DATABASE_URL`、`src/dev` 的命令列工具（有 `import.meta.main` 的入口）、假外部服務的 `MOCK_` 設定與測試檔；`node:process` 的 `env` 與 `const { env } = process` 也算。新的用法對不上時先回報再決定要不要改規則，不要直接放寬。
 - `db/`：postgres-js 接 Supabase pooler，`prepare: false`、`max_pipeline: 1`（Supavisor 2.10 以前收到管線化的查詢不回應，正式站會卡住）、`query_timeout`，`ssl` 由 `db/tls.ts` 決定（見 security.md），這幾項 `client.test.ts` 檢查。`Executor` 是 `db()` 或交易的 `tx`。`db/schema.ts` 放 core 的表與 `ROLE_LABELS`。
   - `db/timing.ts`：查詢耗時的 log，只記耗時、指令與表名，不記條件與參數。
   - `db/users.ts`：`activeOwnerOf(table.userId, 模組 id)` 只留擁有者沒停用、能用這個模組的列；`canUseModuleSql()`；`lockUserRow(executor, userId, mode)` 在交易開頭鎖使用者那一列（`key share` 只擋刪除帳號，`no key update` 連同一個人的其他交易也排隊，先數再新增時用）。
@@ -49,6 +49,7 @@ paths:
 - `form.ts`：Server Action 的欄位解析與 `UserError`。不能加 `"use server"`（每個 export 都會變成可直接 POST 的 action，`architecture.test.ts` 檢查）。不經表單直接呼叫的 Server Action 收到的 id 一律用 `toId()` 驗。`UserError` 的子類別都寫 `name = "類別名稱"`（正式環境壓縮後類別名稱會被改掉），模組的放在 `service/errors.ts`。
 - `action.ts`：`runAction()`，要讀 header 與 session，只有 Server Action 能 import。
 - `audit/`：操作紀錄（見 security.md）與 `audit:cleanup` 排程。
+- `logs/`：各模組的錯誤與警告另外存進 `core_logs`（Vercel 免費方案的 log 留不久）。`src/instrumentation.ts` 的 `register()` 只在 Node 的伺服器、不是 build 時呼叫 `installLogCapture()`，把 `console.error`、`console.warn` 包一層：照原樣印，`[模組]` 開頭的才另外寫（`logEntryOf()`：Error 只寫種類、物件不寫、最長 500 字，`[logs]` 自己的與開發時 Next 轉印瀏覽器的 `[browser]` 不寫），同一小時同一則合併算次數，每個實例每分鐘最多寫 100 次。請求裡用 `after()` 寫，拿不到請求時直接送出去。站長在 `/admin/system-logs` 看，`logs:cleanup` 刪最後一次超過 3 天的。
 - `status.ts`：系統狀態，只更新不新增。`recordCronRun()` 由 `runCron()` 統一呼叫；模組的 service 用 `reportService()`、`trackService()` 回報，服務 id 是「模組 id:種類」，要在 `info.ts` 宣告 `services`（`architecture.test.ts` 檢查一一對應）。同一個平台依功能分開記（例如 `starrail:note`、`starrail:warps`），不然一個成功會蓋掉另一個的錯誤；使用者自己的 cookie 失效不回報；快取函式裡不能寫，所以只有打開頁面才讀的資料記不到。
 - `announcements/`、`push/`、`notifications/`：見各自的 `CLAUDE.md`。`cache.ts` 見 cache.md。`same-origin.ts`、`manifest.ts`、`robots.ts`。
 - `ui/`：共用的畫面元件，清單在 ui.md 的〈core/ui 的共用元件〉。

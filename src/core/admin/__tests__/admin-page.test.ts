@@ -351,8 +351,8 @@ describe("管理頁：最上面一排系統健康", () => {
     const markup = await overview();
     const tiles = textOf(markup.slice(0, markup.indexOf("</ul>")), { spaced: true });
 
-    // 排程是登記的兩個加上 core 自己的兩個 還沒有紀錄的不算異常
-    expect(tiles).toContain("排程 正常 4 / 4");
+    // 排程是登記的兩個加上 core 自己的三個 還沒有紀錄的不算異常
+    expect(tiles).toContain("排程 正常 5 / 5");
     expect(tiles).toContain("外部服務 1 個有問題 0 / 1");
     expect(markup.match(/href="\/admin\/status"/g)!.length).toBeGreaterThanOrEqual(2);
   });
