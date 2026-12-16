@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OTHER_SESSION, TEST_SESSION, requireModule, requireSession } from "@/dev/session-stub";
-import { markup, mocksOf, textOf, withoutScripts } from "@/dev/test-helpers";
+import { escapeRegExp, markup, mocksOf, textOf, withoutScripts } from "@/dev/test-helpers";
 import { accountView, agent, agentDetail, zzzNote } from "../../../dev/fixtures";
 
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
@@ -120,7 +120,7 @@ describe("代理人詳情頁（/zzz/agents/[agentId]）", () => {
     const out = markup((await area("1191", "1")) as never);
 
     expect(cached.cachedWikiPortrait).toHaveBeenCalledWith(312, "夏日浪潮");
-    expect(out).toMatch(new RegExp(`class="zzz-stage"[\\s\\S]*src="${FULL}"`));
+    expect(out).toMatch(new RegExp(`class="zzz-stage"[\\s\\S]*src="${escapeRegExp(FULL)}"`));
     expect(out).not.toContain(BUST);
   });
 
@@ -130,7 +130,7 @@ describe("代理人詳情頁（/zzz/agents/[agentId]）", () => {
     const out = markup((await area("1191", "1")) as never);
 
     expect(out).not.toContain('class="zzz-stage"');
-    expect(out).toMatch(new RegExp(`class="zzz-portrait"[\\s\\S]*src="${BUST}"`));
+    expect(out).toMatch(new RegExp(`class="zzz-portrait"[\\s\\S]*src="${escapeRegExp(BUST)}"`));
   });
 
   it("沒有百科頁（新角色）_不去讀百科，直接用胸像", async () => {
