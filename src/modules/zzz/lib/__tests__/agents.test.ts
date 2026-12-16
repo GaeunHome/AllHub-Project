@@ -43,7 +43,7 @@ describe("屬性與職業的對照（HoYoLAB 的編號）", () => {
     [4, "支援", "support"],
     [5, "防護", "defense"],
     [6, "命破", "rupture"],
-    // 真實回應出現過 官方百科的特性寫鋒御（挽晝 克拉蕾）
+    // 真實回應出現過 官方百科的特性寫鋒御 例如挽晝 克拉蕾
     [7, "鋒御", "armorer"],
   ])("avatar_profession %i → %s", (id, name, file) => {
     expect(professionOf(id)).toEqual({ name, icon: `/icons/zzz/specialty/${file}.png` });
