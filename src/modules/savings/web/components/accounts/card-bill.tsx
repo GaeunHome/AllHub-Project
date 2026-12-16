@@ -6,7 +6,7 @@ import { FormButtons } from "@/core/ui/form-buttons";
 import { FormFeedback, type FormState } from "@/core/ui/form-message";
 import { Icon } from "@/core/ui/icon";
 import { StatusChip } from "@/core/ui/status-chip";
-import { MAX_DUE_DAYS, payableDueDate } from "../../../lib/cards";
+import { MAX_DUE_DAYS, payableDueDate, unrecordedNote } from "../../../lib/cards";
 import { addDays, formatSlashDate, parseDate, type DateKey } from "../../../lib/dates";
 import { formatTwd } from "../../../lib/money";
 import type { BillDraft, BillHistoryRow } from "../../account-details";
@@ -66,7 +66,7 @@ export function BillForm({ draft, categories, accounts, today, onDone, onCancel 
         autoFocus
         large
         placeholder="0"
-        hint={`比紀錄上的 ${formatTwd(draft.estimate)} 多的部分，會記成一筆「未記錄的刷卡」。`}
+        hint={`比紀錄上的 ${formatTwd(draft.estimate)} 多的部分，會記成一筆「${unrecordedNote(statementDate)}」。`}
       />
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <div className="field">
