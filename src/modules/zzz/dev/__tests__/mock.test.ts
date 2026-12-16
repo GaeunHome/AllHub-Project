@@ -7,6 +7,7 @@ import { interpretRedeem, redeemVerdict } from "../../lib/redeem";
 import { interpretSign, interpretWith, parseCheckinHome, parseCheckinInfo, parseGameRoles, parseIndex, parseNote } from "../../lib/responses";
 import { serverLabel } from "../../lib/roles";
 import { parseSignalIndex, parseSignalPools } from "../../lib/signals";
+import { parseWikiPortrait } from "../../lib/wiki";
 import { handle } from "../mock.mjs";
 
 const ROLES = "/account/binding/api/getUserGameRolesByCookie";
@@ -159,6 +160,31 @@ describe("假的即時便箋、代理人與詳情：用正式的解析讀得懂�
     expect(await imageOf(agent!.discs[0].icon)).toBeDefined();
     expect(anby.ok && anby.data.agent?.discs).toHaveLength(5);
     expect(none.ok && none.data.agent).toBeNull();
+  });
+
+  it("代理人詳情帶百科頁：用正式的解析讀得懂；全身立繪是 900×1420 的佔位圖；星見雅穿著造型對到造型的立繪；凱撒還沒有百科頁；沒帶 x-rpc-wiki_app 讀不到立繪", async () => {
+    const detailOf = async (id: number) => {
+      const read = interpretWith((await record(`avatar/info?id_list[]=${id}&need_wiki=true`)).data, (data) => parseAgentDetail(data, id));
+      return read.ok ? read.data.agent! : null;
+    };
+    const wiki = async (entry: number, skin: string | null, headers: Record<string, string> = { "x-rpc-wiki_app": "zzz" }) =>
+      interpretWith((await mockRequest(handle, `/hoyowiki/zzz/wapi/entry_page?entry_page_id=${entry}`, { headers })).data, (data) => parseWikiPortrait(data, skin));
+    const portraitOf = async (entry: number, skin: string | null) => {
+      const read = await wiki(entry, skin);
+      return read.ok ? read.data.portrait : null;
+    };
+
+    const ellen = await detailOf(1191);
+    expect(ellen).toMatchObject({ wikiEntry: 1191, skinName: null });
+    expect(await imageOf(await portraitOf(1191, null))).toEqual({ label: "艾蓮 全身", width: 900, height: 1420 });
+
+    const miyabi = await detailOf(1091);
+    expect(miyabi).toMatchObject({ wikiEntry: 1091, skinName: "銀庭花信" });
+    expect(await imageOf(await portraitOf(1091, miyabi!.skinName))).toMatchObject({ label: "星見雅 銀庭花信" });
+    expect(await imageOf(miyabi!.portrait)).toMatchObject({ label: "星見雅" });
+
+    expect((await detailOf(1381))?.wikiEntry).toBeNull();
+    expect(await wiki(1191, null, {})).toMatchObject({ ok: true, data: { portrait: null } });
   });
 
   it("代理人詳情的驅動光碟評分：等級、分數、命中次數與有效詞條都讀得懂；命中次數跟每一片加起來一樣；星見雅是 S+；蒼角的 ER_Default 與可琳只有 type 都是沒有評分", async () => {

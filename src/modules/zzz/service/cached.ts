@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { listAccountViews, type ZzzAccountView } from "./accounts";
 import { recentRedeems, type TriedCode } from "./auto-redeem";
 import { zzzTags } from "./cache-tags";
-import { agentFor, agentsFor, checkinFor, indexFor, noteFor, rewardsFor, type AgentFetch, type AgentsFetch, type CheckinFetch, type IndexFetch, type NoteFetch, type RewardsFetch } from "./page-reads";
+import { agentFor, agentsFor, checkinFor, indexFor, noteFor, rewardsFor, wikiPortraitFor, type AgentFetch, type AgentsFetch, type CheckinFetch, type IndexFetch, type NoteFetch, type RewardsFetch } from "./page-reads";
 import { signalsFor, type SignalsFetch } from "./signals";
 
 // 只給頁面用 寫入流程與排程要讀最新資料 直接用 service 的其他檔
@@ -80,6 +80,19 @@ export async function cachedSignals(userId: string, accountId: number): Promise<
   if (result.ok) cacheLife("hoyolab");
   else cacheLife("external");
   return result;
+}
+
+/**
+ * 百科的全身立繪 公開資料不依附帳號 參數只有百科頁與造型 每個代理人一份
+ * 找到才放久 讀不到或還沒上傳的幾分鐘後再試
+ */
+export async function cachedWikiPortrait(entryId: number, skinName: string | null): Promise<string | null> {
+  "use cache: remote";
+  cacheTag(zzzTags.external);
+  const result = await wikiPortraitFor(entryId, skinName);
+  if (result.portrait) cacheLife("wiki");
+  else cacheLife("external");
+  return result.portrait;
 }
 
 /** 自動兌換試過的碼 排程寫入後讓它失效 */

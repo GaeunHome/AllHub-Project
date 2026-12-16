@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch } from "@/dev/fake-fetch";
 
-const { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchNote, fetchSignalIndex, fetchSignalPools, redeemCode, signIn } = await import("../hoyolab");
+const { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchNote, fetchSignalIndex, fetchSignalPools, fetchWikiPortrait, redeemCode, signIn } = await import("../hoyolab");
 
 const COOKIE = "ltoken_v2=v2_top_secret; ltuid_v2=42; ltmid_v2=m; stoken=v2_stoken";
 const ok = (data: unknown) => Response.json({ retcode: 0, message: "OK", data });
@@ -47,6 +47,21 @@ describe("戰績類（game_record_zzz）：帶 server、role_id 與 DS，cookie 
     expect(endpoint(hoyolab.urls[0])).toBe(`${record}/avatar/info`);
     expect(url.searchParams.getAll("id_list[]")).toEqual(["1191"]);
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ need_wiki: "true", server: "prod_gf_sg", role_id: "1700000001" });
+  });
+});
+
+describe("HoYoWiki 的代理人頁（全身立繪）：公開的百科，不帶 cookie", () => {
+  it("GET entry_page 帶 entry_page_id；x-rpc-wiki_app 是 zzz（沒帶會回原神的資料）、語言是 zh-tw；沒有 Cookie 與 DS", async () => {
+    const wiki = fakeFetch(() => ok({ page: { modules: [] } }));
+    vi.stubGlobal("fetch", wiki.impl);
+
+    await fetchWikiPortrait(537, null);
+
+    expect(endpoint(wiki.urls[0])).toBe("https://sg-wiki-api-static.hoyolab.com/hoyowiki/zzz/wapi/entry_page");
+    expect(Object.fromEntries(new URL(wiki.urls[0]).searchParams)).toEqual({ entry_page_id: "537" });
+    expect(headersOf(wiki.calls[0])).toMatchObject({ "x-rpc-wiki_app": "zzz", "x-rpc-language": "zh-tw", Referer: "https://wiki.hoyolab.com/" });
+    expect(Object.keys(headersOf(wiki.calls[0]))).not.toContain("Cookie");
+    expect(Object.keys(headersOf(wiki.calls[0]))).not.toContain("ds");
   });
 });
 

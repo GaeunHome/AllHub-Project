@@ -10,7 +10,7 @@ vi.mock("../../lib/hoyolab", async () => (await import("../../dev/fixtures")).ho
 
 stubCoreEnv();
 
-const { cachedAccounts, cachedAgent, cachedAgents, cachedCheckin, cachedIndex, cachedNote, cachedRedeemHistory, cachedRewards, cachedSignals } = await import("../cached");
+const { cachedAccounts, cachedAgent, cachedAgents, cachedCheckin, cachedIndex, cachedNote, cachedRedeemHistory, cachedRewards, cachedSignals, cachedWikiPortrait } = await import("../cached");
 const { linkAccount } = await import("../link");
 
 const getDb = setupTestDb();
@@ -141,6 +141,23 @@ describe("其他向 HoYoLAB 讀的資料：只放快取，參數是使用者與�
     expect(cacheLife).toHaveBeenLastCalledWith("external");
 
     expect(await cachedSignals(other, id)).toMatchObject({ ok: false, message: "找不到這個帳號，請重新整理頁面" });
+  });
+
+  it("百科的全身立繪是公開資料：參數只有百科頁與造型，標 zzz:external 不標帳號；找到立繪效期 wiki（幾乎不會變），讀不到或沒有立繪 external", async () => {
+    hoyolab.fetchWikiPortrait.mockResolvedValueOnce(ok({ portrait: "https://act-upload.hoyoverse.com/full.png?x-oss-process=image/resize,w_900/format,webp", missing: [] }));
+
+    expect(await cachedWikiPortrait(537, "銀庭花信")).toBe("https://act-upload.hoyoverse.com/full.png?x-oss-process=image/resize,w_900/format,webp");
+    expect(hoyolab.fetchWikiPortrait).toHaveBeenCalledWith(537, "銀庭花信");
+    expect(tagged()).toEqual(["zzz:external"]);
+    expect(cacheLife).toHaveBeenLastCalledWith("wiki");
+
+    hoyolab.fetchWikiPortrait.mockResolvedValueOnce({ ok: false, retcode: null, message: "連不上", cookieInvalid: false });
+    expect(await cachedWikiPortrait(537, null)).toBeNull();
+    expect(cacheLife).toHaveBeenLastCalledWith("external");
+
+    hoyolab.fetchWikiPortrait.mockResolvedValueOnce(ok({ portrait: null, missing: [] }));
+    expect(await cachedWikiPortrait(999, null)).toBeNull();
+    expect(cacheLife).toHaveBeenLastCalledWith("external");
   });
 
   it("自動兌換試過的碼：標 zzz:accounts 與 zzz:redeem-codes", async () => {

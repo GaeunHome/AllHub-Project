@@ -52,6 +52,8 @@ const nextConfig: NextConfig = {
     warnings: { stale: 30, revalidate: 60, expire: 3600 },
     // 證交所與櫃買的收盤價一天更新一次 每小時看一次就能接到早上的更新
     quotes: { stale: 30, revalidate: 3600, expire: 21_600 },
+    // HoYoWiki 的官方立繪上傳後幾乎不會換 一天背景重讀一次 先給的最多 30 天前
+    wiki: { stale: 30, revalidate: 86_400, expire: 2_592_000 },
   },
   // public 的檔名沒有雜湊 換圖要換檔名或等效期過 重新整理時不用一個個問伺服器
   // 要登入的 /images 與 /illustrations 由 proxy 驗過才加 不然導回登入頁的轉址也會被記住
