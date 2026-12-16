@@ -45,7 +45,9 @@
    插畫的左右邊就是舞台的邊 放在比它寬的舞台裡會露出兩條硬邊 */
 .sr-stage {
   --sr-stage-glow: rgb(148 163 184 / 0.3);
-  @apply relative order-2 w-full shrink-0 overflow-hidden;
+  @apply relative w-full shrink-0 overflow-hidden;
+  /* 手機上跟標題列排在同一格 名字疊在立繪下方 寬螢幕是 flex 這一行沒有作用 */
+  grid-area: 1 / 1;
   aspect-ratio: 750 / 1299;
   background:
     radial-gradient(circle closest-side, var(--sr-stage-glow), transparent),
@@ -55,7 +57,6 @@
   .sr-stage {
     position: sticky;
     top: 0;
-    order: 0;
     height: 100cqh;
     /* 右欄至少留 28rem 很高的螢幕舞台變窄時改成左右裁一點 */
     width: min(100cqh * 750 / 1299, 100cqw - 28rem);
@@ -66,6 +67,39 @@
 .sr-stage-art {
   object-fit: cover;
   object-position: 50% 25%;
+}
+/* 手機上名字疊在立繪下方淡出的地方 第一個畫面就是人物加名字 */
+/* 寬螢幕是右欄頂端的標題列 捲動時留在上方 */
+.sr-detail-head {
+  @apply relative z-10 flex items-start gap-3 px-4 pt-20 pb-5 sm:px-6;
+  grid-area: 1 / 1;
+  align-self: end;
+  background: linear-gradient(180deg, transparent, var(--sr-stage-shade));
+}
+@variant lg {
+  .sr-detail-head {
+    position: sticky;
+    top: 0;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--sr-detail-bar);
+  }
+}
+/* 高度 0 不佔位置 黏在捲動區上方 裡面的關閉鈕捲到下面也按得到 */
+.sr-detail-close-bar {
+  @apply sticky top-0 z-20 h-0;
+}
+@variant lg {
+  .sr-detail-close-bar {
+    display: none;
+  }
+}
+/* 立繪亮的地方也看得到 底色用深的 讓開瀏海 */
+.sr-detail-close {
+  @apply absolute size-11 rounded-full p-0;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  right: calc(env(safe-area-inset-right) + 0.75rem);
+  background-color: color-mix(in oklab, var(--sr-stage-shade) 70%, transparent);
 }
 .sr-stage[data-rarity="5"] {
   --sr-stage-glow: rgb(221 170 92 / 0.5);
