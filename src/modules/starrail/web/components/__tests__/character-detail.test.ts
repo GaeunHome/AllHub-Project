@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { markup, textOf } from "@/dev/test-helpers";
 import type { Relic, StarrailCharacter } from "../../../lib/characters";
 import { CharacterBrowser } from "../character-browser";
@@ -75,6 +76,23 @@ describe("角色詳情：版面", () => {
     expect(classesOf(markup, /<\/header><div class="[^"]*"><div class="([^"]*)"/)).toContain("@3xl:grid-cols-2");
     expect(relics).toEqual(expect.arrayContaining(["@lg:grid-cols-2", "@3xl:grid-cols-3"]));
     expect(relics.filter((c) => c.startsWith("sm:"))).toEqual([]);
+  });
+
+  it("立繪整張完整，不另外放大裁切：沒有「看全圖」與「放大人物」的切換（站長的決定）", () => {
+    const text = textOf(detail());
+
+    expect(text).not.toContain("看全圖");
+    expect(text).not.toContain("放大人物");
+  });
+
+  // 發生過的 立繪是 750x1624 的插畫 左右切齊畫布 放在比它寬的舞台中間 左右露出硬邊 有白霧的角色像兩條白邊
+  it("舞台的比例跟 HoYoLAB 的立繪一樣（750×1624 的畫布只裁掉上面 5% 與下面 15% 的透明空白），插畫的左右邊就是舞台的邊", () => {
+    const rules = stylesheetRules();
+    const stage = rules.filter(({ selectors }) => selectors.includes(".sr-stage"));
+    const art = rules.filter(({ selectors }) => selectors.includes(".sr-stage-art"));
+
+    expect(stage.map(({ body }) => declarationOf(body, "aspect-ratio"))).toContain("750 / 1299");
+    expect(art.map(({ body }) => [declarationOf(body, "object-fit"), declarationOf(body, "object-position")])).toEqual([["cover", "50% 25%"]]);
   });
 });
 

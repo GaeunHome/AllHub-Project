@@ -41,47 +41,31 @@
 }
 /* 深藍底加稀有度色的光暈 不用整片亮色底 */
 /* 寬螢幕佔面板大半 右欄最多 32rem 文字不會把立繪擠小 */
+/* 立繪是 750x1624 的插畫 左右切齊畫布 舞台照畫布 5% 到 85% 那一段的比例
+   插畫的左右邊就是舞台的邊 放在比它寬的舞台裡會露出兩條硬邊 */
 .sr-stage {
   --sr-stage-glow: rgb(148 163 184 / 0.3);
-  @apply relative order-2 aspect-square max-h-[75dvh] w-full shrink-0 overflow-hidden;
+  @apply relative order-2 w-full shrink-0 overflow-hidden;
+  aspect-ratio: 750 / 1299;
   background:
     radial-gradient(circle closest-side, var(--sr-stage-glow), transparent),
     linear-gradient(180deg, #141c4f 0%, #0a0f2c 100%);
 }
 @variant lg {
   .sr-stage {
-    --sr-stage-width: max(55cqw, 100cqw - 32rem);
     position: sticky;
     top: 0;
     order: 0;
-    width: var(--sr-stage-width);
     height: 100cqh;
-    max-height: none;
+    /* 右欄至少留 28rem 很高的螢幕舞台變窄時改成左右裁一點 */
+    width: min(100cqh * 750 / 1299, 100cqw - 28rem);
     aspect-ratio: auto;
   }
 }
-/* 方形的立繪比舞台大 裁掉左右的空白與腳邊 上面只裁一點 臉才看得到 */
+/* 裁掉的 20% 裡上面佔 5% 所以對齊 25% 多數角色的畫都在 8% 到 77% */
 .sr-stage-art {
-  --sr-art-size: 135%;
-  position: absolute;
-  top: -4%;
-  left: 50%;
-  width: var(--sr-art-size);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-}
-@variant lg {
-  .sr-stage-art {
-    --sr-art-size: clamp(130cqh, var(--sr-stage-width), 150cqh);
-    top: calc((100cqh - var(--sr-art-size)) * 0.12);
-  }
-}
-/* 看全圖 完整放進舞台 不裁切 */
-.sr-stage[data-whole] .sr-stage-art {
-  inset: 0;
-  width: auto;
-  aspect-ratio: auto;
-  transform: none;
+  object-fit: cover;
+  object-position: 50% 25%;
 }
 .sr-stage[data-rarity="5"] {
   --sr-stage-glow: rgb(221 170 92 / 0.5);

@@ -115,7 +115,7 @@ function detail({ id, name, element, base_type, rarity, level, rank, cone, sets 
     level,
     rank,
     icon: `${IMG}/avatar/${id}.png`,
-    image: `${IMG}/figure/${id}.png`,
+    image: `${IMG}/stage/${id}.png`,
     base_type,
     figure_path: `${IMG}/figure/${id}.png`,
     element_id: 0,
@@ -622,6 +622,8 @@ export function handle({ req, url, body, json, text, image }) {
     // 遊戲頭像會被裁成圓形 字放在正中間 每個 UID 的字與顏色不同
     if (kind === "head") return image(`像${key.slice(-2)}`, { width: 128, height: 128 });
     if (kind === "figure") return image(NAME_OF.get(key) ?? "?", { width: 512, height: 512 });
+    // 角色詳情的立繪跟真的一樣是 750x1624 的直長圖
+    if (kind === "stage") return image(NAME_OF.get(key) ?? "?", { width: 750, height: 1624 });
     if (kind === "equip") return image((CONE_OF.get(key) ?? "光錐").slice(0, 4), { width: 128, height: 160 });
     if (kind === "relic") {
       const [characterId, pos] = key.split("-");
