@@ -20,6 +20,8 @@
   --sr-gauge-from: #b8893e;
   --sr-gauge-to: #f1d28e;
   --sr-detail-bar: color-mix(in oklab, #0d1233 95%, transparent);
+  /* 手機上疊在立繪下方的名字底下那一層 跟關閉鈕的底色 */
+  --sr-stage-shade: rgb(8 12 36 / 0.92);
   --sr-bonus: #8fe3bd;
   --sr-rarity: #ffe3a3;
   /* 異相仲裁的王棋 星星與高難度跟一般的金色分開 */

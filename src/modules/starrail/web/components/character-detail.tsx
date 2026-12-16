@@ -24,85 +24,93 @@ const stars = (rarity: number | null) => (rarity ? "★".repeat(Math.min(rarity,
 
 /**
  * 滿版的角色詳情 寬螢幕立繪佔畫面大半 文字留在右邊窄窄的一欄
- * 手機上直排 讀不到的欄位顯示橫線
+ * 手機上名字疊在立繪下方 讀不到的欄位顯示橫線
  */
 export function CharacterDetail({ character, titleId, onClose }: { character: StarrailCharacter; titleId: string; onClose: () => void }) {
   const c = character;
   const traces = c.traces.filter((t) => t.kind !== "bonus");
   const bonuses = c.traces.filter((t) => t.kind === "bonus");
   return (
-    // 寬螢幕整個面板同一個捲動區 游標在立繪上也捲得動
-    // container-type 設成 size 立繪才拿得到面板的高度
-    <div className="flex flex-col lg:h-full lg:flex-row lg:items-start lg:overflow-y-auto lg:overscroll-contain lg:[container-type:size]">
-      <CharacterStage character={c} />
+    <>
+      {/* 手機上沒有標題列 關閉鈕浮在立繪右上角 高度 0 的外框黏在上方 捲到下面也按得到 */}
+      <div className="sr-detail-close-bar">
+        <button type="button" onClick={onClose} className="scene-button sr-detail-close" aria-label="關閉">
+          <Icon name="x" className="size-5" />
+        </button>
+      </div>
+      {/* 寬螢幕整個面板同一個捲動區 游標在立繪上也捲得動 */}
+      {/* container-type 設成 size 立繪才拿得到面板的高度 */}
+      <div className="grid grid-cols-1 lg:flex lg:h-full lg:flex-row lg:items-start lg:overflow-y-auto lg:overscroll-contain lg:[container-type:size]">
+        <CharacterStage character={c} />
 
-      {/* 右欄在手機上用 contents 拆開 標題列才排得到立繪前面 */}
-      <div className="contents lg:block lg:min-w-0 lg:flex-1">
-        <DetailHeader character={c} titleId={titleId} onClose={onClose} />
+        {/* 右欄在手機上用 contents 拆開 標題列才疊得到立繪上 */}
+        <div className="contents lg:block lg:min-w-0 lg:flex-1">
+          <DetailHeader character={c} titleId={titleId} onClose={onClose} />
 
-        {/* 用容器查詢依右欄自己的寬度分欄 遺器與行跡橫跨兩欄 */}
-        <div className="@container order-3 min-w-0 p-4 sm:p-6 lg:order-none">
-          <div className="grid gap-8 @3xl:grid-cols-2">
-            <Section title="面板" icon="chart-column">
-              {c.stats.length > 0 ? <StatsTable stats={c.stats} /> : <p className="text-ink-soft">沒有面板資料</p>}
-            </Section>
-
-            <div className="page-stack min-w-0">
-              <Section title="光錐" icon="sparkles">
-                {c.lightCone ? <LightConeCard lightCone={c.lightCone} /> : <p className="text-ink-soft">沒有裝備光錐</p>}
+          {/* 用容器查詢依右欄自己的寬度分欄 遺器與行跡橫跨兩欄 */}
+          <div className="@container min-w-0 p-4 sm:p-6">
+            <div className="grid gap-8 @3xl:grid-cols-2">
+              <Section title="面板" icon="chart-column">
+                {c.stats.length > 0 ? <StatsTable stats={c.stats} /> : <p className="text-ink-soft">沒有面板資料</p>}
               </Section>
 
-              {c.eidolons.length > 0 && (
-                <Section title="星魂" icon="star">
-                  <EidolonGrid eidolons={c.eidolons} />
+              <div className="page-stack min-w-0">
+                <Section title="光錐" icon="sparkles">
+                  {c.lightCone ? <LightConeCard lightCone={c.lightCone} /> : <p className="text-ink-soft">沒有裝備光錐</p>}
+                </Section>
+
+                {c.eidolons.length > 0 && (
+                  <Section title="星魂" icon="star">
+                    <EidolonGrid eidolons={c.eidolons} />
+                  </Section>
+                )}
+              </div>
+
+              <Section title="遺器與位面飾品" icon="shield-check" className="@3xl:col-span-2" aside={c.relicGrade && <RelicGradeSummary grade={c.relicGrade} />}>
+                {c.relics.length > 0 ? (
+                  <ul className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+                    {c.relics.map((relic, i) => (
+                      <RelicCard key={relic.pos ?? `i${i}`} relic={relic} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-ink-soft">沒有裝備遺器</p>
+                )}
+              </Section>
+
+              {traces.length > 0 && (
+                <Section title="行跡" icon="target" className="@3xl:col-span-2">
+                  <ul className="grid grid-cols-1 gap-1.5 @md:grid-cols-2 @3xl:grid-cols-3">
+                    {traces.map((trace, i) => (
+                      <TraceRow key={i} trace={trace} />
+                    ))}
+                  </ul>
+                  {bonuses.length > 0 && (
+                    <p className="text-ink-soft">
+                      屬性加成已點亮{" "}
+                      <span className="sr-num text-lg font-bold text-ink">
+                        {bonuses.filter((b) => b.activated).length} / {bonuses.length}
+                      </span>
+                    </p>
+                  )}
                 </Section>
               )}
             </div>
-
-            <Section title="遺器與位面飾品" icon="shield-check" className="@3xl:col-span-2" aside={c.relicGrade && <RelicGradeSummary grade={c.relicGrade} />}>
-              {c.relics.length > 0 ? (
-                <ul className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
-                  {c.relics.map((relic, i) => (
-                    <RelicCard key={relic.pos ?? `i${i}`} relic={relic} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-ink-soft">沒有裝備遺器</p>
-              )}
-            </Section>
-
-            {traces.length > 0 && (
-              <Section title="行跡" icon="target" className="@3xl:col-span-2">
-                <ul className="grid grid-cols-1 gap-1.5 @md:grid-cols-2 @3xl:grid-cols-3">
-                  {traces.map((trace, i) => (
-                    <TraceRow key={i} trace={trace} />
-                  ))}
-                </ul>
-                {bonuses.length > 0 && (
-                  <p className="text-ink-soft">
-                    屬性加成已點亮{" "}
-                    <span className="sr-num text-lg font-bold text-ink">
-                      {bonuses.filter((b) => b.activated).length} / {bonuses.length}
-                    </span>
-                  </p>
-                )}
-              </Section>
-            )}
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
-/** 捲動時標題列留在上方 手機上是全螢幕 關閉鈕要一直按得到 */
+/** 寬螢幕捲動時標題列留在右欄上方 手機上疊在立繪下方 關閉鈕改用浮在右上角的那一個 */
 function DetailHeader({ character: c, titleId, onClose }: { character: StarrailCharacter; titleId: string; onClose: () => void }) {
   const path = pathLabel(c.path);
   const rarity = stars(c.rarity);
   return (
-    <header className="sticky top-0 z-10 order-1 flex items-start gap-3 border-b border-line bg-[var(--sr-detail-bar)] px-4 py-4 backdrop-blur pointer-coarse:backdrop-blur-none sm:px-6 lg:order-none">
+    <header className="sr-detail-head lg:backdrop-blur pointer-coarse:backdrop-blur-none">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h3 id={titleId} className="truncate text-2xl font-bold tracking-wide text-ink lg:text-3xl">
+        <h3 id={titleId} className="truncate text-2xl font-bold tracking-wide text-white lg:text-3xl lg:text-ink">
           {c.name ?? "（未知角色）"}
         </h3>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -131,7 +139,7 @@ function DetailHeader({ character: c, titleId, onClose }: { character: StarrailC
           )}
         </div>
       </div>
-      <button type="button" onClick={onClose} className="btn-secondary btn-sm btn-icon" aria-label="關閉">
+      <button type="button" onClick={onClose} className="btn-secondary btn-sm btn-icon max-lg:hidden" aria-label="關閉">
         <Icon name="x" className="size-4" />
       </button>
     </header>
