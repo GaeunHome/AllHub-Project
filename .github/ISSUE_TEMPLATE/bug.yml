@@ -6,12 +6,12 @@ body:
     attributes:
       value: |
         不要貼密鑰、cookie、連線字串、AI 的 API Key 或 HoYoLAB 帳號；截圖前先遮掉個人資料。
-        漏洞請私下回報（見 SECURITY.md），不要開公開的 Issue。
+        漏洞請私下回報，不要開公開的 Issue，做法見 [安全性政策（SECURITY.md）](https://github.com/GaeunHome/AllHub-Project/security/policy)。
   - type: input
     id: version
     attributes:
       label: 版本
-      description: 例如 v1.3.0，看 package.json 的 version 或 CHANGELOG.md 最上面那一版
+      description: 例如 v3.3.0，看 package.json 的 version 或 CHANGELOG.md 最上面那一版
     validations:
       required: true
   - type: dropdown
@@ -33,6 +33,7 @@ body:
         - Twitch
         - YouTube
         - 星穹鐵道
+        - 絕區零
         - 理財
         - 旅遊
         - 交通

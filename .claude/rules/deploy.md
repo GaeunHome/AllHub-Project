@@ -77,9 +77,10 @@ paths:
 站長在網頁上設的，改了要跟這裡一起改。
 
 - General：只開 squash（標題用 PR 標題）、自動合併、建議更新分支、合併後刪分支；Wiki 關掉，Discussions 開著（`ISSUE_TEMPLATE/config.yml` 連到它）。
-- Actions：外部貢獻者的 fork PR 一律要站長核准才跑，workflow 權限唯讀，要求 action 釘完整的 commit SHA。`uses:` 一律寫完整的 SHA、後面註解版本（`src/__tests__/workflows.test.ts` 檢查）；查 SHA 用 `gh api repos/<owner>/<action>/git/ref/tags/<標籤>`，`object.type` 是 `tag` 時再查 `git/tags/<sha>` 拿 commit。
+- Actions：外部貢獻者的 fork PR 每次都要站長核准才跑（`all_external_contributors`），workflow 權限唯讀，要求 action 釘完整的 commit SHA。`uses:` 一律寫完整的 SHA、後面註解版本（`src/__tests__/workflows.test.ts` 檢查）；查 SHA 用 `gh api repos/<owner>/<action>/git/ref/tags/<標籤>`，`object.type` 是 `tag` 時再查 `git/tags/<sha>` 拿 commit。
 - db-migrate 安裝套件用 `npm ci --ignore-scripts`；`cron.yml` 是 `permissions: {}`，只印 HTTP 狀態碼、不印回應內容（公開 repo 的 log 誰都看得到）。`MIGRATION_DATABASE_URL` 是 repo 層級的 secret（站長的決定），不另外建 environment。
 - Advanced Security：Private vulnerability reporting、Dependabot alerts、secret scanning 與 push protection 開著；Dependabot 只開警報。
+- Code scanning：CodeQL 用預設設定（JavaScript／TypeScript 與 Actions），PR 帶進新的警報時 CodeQL 檢查會失敗。它不在 ruleset 的必要檢查裡，照樣要修好再合併；測試裡的正規表示式也算（網址先 `escapeRegExp()`）。
 - Labels：多 `資料庫` 與 `待討論`。
 - Rulesets：`main`（禁止刪除與 force push；要 PR、0 個核准、討論要解決、只能 squash；上面六個檢查要過、分支要是最新的；Bypass 不放人，緊急時暫時改成 Disabled）、`branch-names`（白名單前綴以外禁止建立，改白名單時兩邊一起改）、`tags`（`v*` 只有 Repository admin 能建）。
 - Vercel 的 Git Fork Protection 開著。

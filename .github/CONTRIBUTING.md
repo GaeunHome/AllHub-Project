@@ -4,9 +4,9 @@
 
 ## 從哪裡開始
 
-- **回報問題、建議功能**：開 Issue，照表單填。
-- **漏洞**：私下回報，見 [SECURITY.md](SECURITY.md)，不要開公開的 Issue。
-- **怎麼部署、怎麼設定**：到 Discussions 問，也可以先看 [部署](../docs/deploy.md) 與 [模組設定與使用](../docs/modules.md)。
+- **回報問題、建議功能**：開 [Issue](https://github.com/GaeunHome/AllHub-Project/issues/new/choose)，照表單填。
+- **漏洞**：不要開公開的 Issue，照 [安全性政策（SECURITY.md）](https://github.com/GaeunHome/AllHub-Project/security/policy) 私下回報。
+- **怎麼部署、怎麼設定**：到 [Discussions](https://github.com/GaeunHome/AllHub-Project/discussions) 問，也可以先看 [部署](../docs/deploy.md) 與 [模組設定與使用](../docs/modules.md)。
 - **小的修正**（錯字、明顯的 bug）可以直接開 PR。下面這些**要先在 Issue 談好再動手**，免得做完不收：
   - 改配色、版面方向或新頁面的樣子。
   - 新套件。
@@ -70,13 +70,18 @@
 | `chore` | 套件、設定與雜項 |
 | `ci` | GitHub Actions |
 
-scope 可以省略，有的話寫模組 id（`twitch` `youtube` `starrail` `savings` `travel` `transit` `weather` `reminders` `korean`）、core 的部分（`auth` `notifications` `push` `announcements` `admin` `db` `ui`）或 `deps`。
+scope 可以省略，有的話寫其中一種：
+
+- 模組 id：`twitch` `youtube` `starrail` `zzz` `savings` `travel` `transit` `weather` `reminders` `korean`。
+- core 的部分：`auth` `notifications` `push` `announcements` `admin` `audit` `logs` `db` `ui`。
+- 其他：`deps`（套件）、`security`（跨模組的安全修正）。
 
 例如 `fix(savings): 信用卡未繳不再算進結帳後刷的`、`feat(weather): 一週預報加上紫外線`、`docs: 補上自架的升級步驟`。
 
 ### 審查與合併
 
-- 第一次送 PR 時，CI 要等站長按核准才會跑。
+- 從 fork 送來的 PR，CI 每次都要等站長按核准才會跑。
+- CodeQL 會掃描每個 PR，帶進新的安全警報時要先修好。
 - 站長審查時可能要求修改；不合網站方向的可能不收，會寫原因。
 - 合併到 main 會直接部署站長的網站，有 migration 時也會套用到正式資料庫，所以改到資料表、套件與 `.github/workflows/` 的 PR 會看得特別仔細。
 - 合併後會列在下一版的 CHANGELOG 並感謝。

@@ -123,7 +123,7 @@ fork 這個 repo 部署的，照版本標籤升級：
 
 - 不要按 GitHub 的 **Sync fork**：它拉的是 main 的最新狀態，會拿到已經合併、還沒發版的改動。剛 fork 時的 main 也可能比最新版多幾個這樣的改動，照常可以用，之後照標籤升級。
 - 自己改過程式的話，合併標籤時的衝突要自己解決；改得越少越好升級。
-- 只有最新版會修漏洞（見 [SECURITY.md](../.github/SECURITY.md)）。
+- 只有最新版會修漏洞（見 [安全性政策（SECURITY.md）](../.github/SECURITY.md)）。
 
 ## 之後的部署
 

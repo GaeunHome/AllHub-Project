@@ -16,7 +16,7 @@
   - `MOCK_TDX_PER_MINUTE`：假 TDX 每分鐘的上限，超過回 429，平常不擋。改交通的讀取時設成 5（免費會員的上限），重開 `next dev` 清掉快取，看第一次打開會不會讀不到。
 - **重設本機資料**：資料存在 `.pglite/`。停掉 `db:local`、刪掉這個資料夾，再跑一次 `db:migrate` 與 `account create`。
 - **圖片**：頭像、縮圖、直播預覽與角色圖經 `externalAssetUrl()` 改寫到假伺服器，由各模組的 `dev/mock.mjs` 回傳 SVG 佔位圖。佔位圖只有幾百 bytes，Chrome 的 LCP 不算這種圖，量 LCP 時要記得（YouTube 的影片縮圖補到約 12 KB，量得準）。
-- **不經過假伺服器的**：觀看頁的 YouTube 播放器（瀏覽器直接向 youtube.com 載入）；場景圖 `public/images/scenes/`（要登入才讀得到）、登入頁的照片 `public/auth-photos/` 與星穹鐵道的小圖示 `public/icons/starrail/` 都是真的檔。
+- **不經過假伺服器的**：觀看頁的 YouTube 播放器（瀏覽器直接向 youtube.com 載入）；場景圖 `public/images/scenes/`（要登入才讀得到）、登入頁的照片 `public/auth-photos/` 與兩個遊戲的小圖示 `public/icons/starrail/`、`public/icons/zzz/` 都是真的檔。
 
 ## 假伺服器的特殊輸入
 
