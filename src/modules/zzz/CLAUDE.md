@@ -6,6 +6,9 @@
   - 語言：`x-rpc-lang` 與 `x-rpc-language` 都送 `zh-tw`（`lib/hoyolab.ts` 的 `headers()`，星穹鐵道也一樣），簽到的 `lang` 與兌換的 body 也是。圖示照繁中名稱對，回英文時圖示會不見。
   - 戰績類在 `sg-act-public-api.hoyolab.com/event/game_record_zzz/api/zzz/`，帶 `server`、`role_id`、DS 與 `x-rpc-*`（`recordGet()`）：`index`（頭像與 `stats`）、`note`（即時便箋）、`avatar/basic`（代理人清單）、`avatar/info?id_list[]=<id>&need_wiki=true`（一次只問一個）。
   - 簽到 `sg-public-api.hoyolab.com/event/luna/zzz/os/{info,home,sign}`，`act_id=e202406031448091`，標頭 `x-rpc-signgame: zzz`；通知連到的簽到頁網址也是推的。
+  - 調頻統計 `sg-act-public-api.hoyolab.com/event/nap_gacha_record/api/zzz/{index,cur_pool_stat,hist_pool_stat}`（`lib/signals.ts`、`service/signals.ts`）：GET 帶 `uid`、`region`、`lang=zh-tw`，只靠 HoYoLAB 的 cookie，不帶 DS、不用活動登入（跟星穹鐵道的躍遷紀錄不同）。`index` 有調頻券與各頻段的 `total_count`、`s_count`、`next_s_cur_times`（已墊）、`new_s_max_times`（離保底）、`has_data_vers`；`cur_pool_stat?gacha_type=` 是目前版本各期，`hist_pool_stat?gacha_type=&vers=`（一次最多 8 個）每個版本一筆、沒出 S 的版本沒有。查詢的 `gacha_type`：常駐 1、獨家 2、音擎 3、邦布 5、獨家重映 102、音擎迴響 103；回應裡的字串只確定 `GACHA_TYPE_CHARACTER_UP`、`GACHA_TYPE_PERMANENT`，其他照關鍵字對（`channelIdOf()`），認不得的記一行。紀錄的 `count` 是花了幾抽、`sort` 是頻段的第幾抽（排新舊用）。
+    - 常駐目前版本的 S 沒有端點回：列出的比 `s_count` 少時照實寫少了幾個（`unlisted`），平均用（總抽數 − 已墊）÷ S 數算，不受影響。
+    - 打開時才讀、不存資料庫：先 `index`，只問有抽過的頻段，請求間隔 200ms、最多 40 次，中途失敗整次算失敗；不動 cookie 失效標記。頁面與絕區零頁的摘要共用 `cachedSignals()`，在 `after()` 用 `reportSignals()` 回報 `zzz:signals`（只回報 30 秒內真的讀到的、HoYoLAB 自己的問題）。
   - 兌換 `public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk`（POST JSON，`game_biz=nap_global`，Origin `https://zenless.hoyoverse.com`），社群清單 `hoyo-codes.seria.moe/codes?game=nap`。
   - 解析都在 lib，讀不到的欄位給 null、用 `logMissing` 只記欄位路徑，畫面寫「—」；認不得的屬性、職業編號與便箋狀態另外記一行（只有值）。第一次連結真實帳號時看 log 少了哪些欄位。
 - 即時便箋（`lib/responses.ts` 的 `parseNote()`）：電量 `energy.progress.current/max`、回滿秒數 `energy.restore`、活躍度 `vitality`、刮刮樂 `card_sign`（`CardSignDone`／`CardSignNo`）、錄影帶店 `vhs_sale.sale_state`（`SaleStateNo`／`SaleStateDoing`／`SaleStateDone`）；`bounty_commission`、`weekly_task`、`survey_points` 沒回就不列、不算少欄位。回滿時間照台北日曆寫（`lib/battery.ts`），清單在 `web/note-view.ts`。
@@ -17,12 +20,13 @@
   - `zzz:checkin`（UTC 17 點＝台北 1 點）：同一人同一個 HoYoLAB 帳號只簽一次，回報 `zzz:checkin`，每個擁有者一則通知（全都簽過不寄）。簽到不存紀錄，今天簽了沒看 HoYoLAB 的 `info`。
   - `zzz:redeem`（UTC 5 點）：照星穹鐵道的自動兌換（`service/auto-redeem.ts`），試過的碼記在 `zzz_redeem_codes`（只記成功、已兌換、過期、無效），回報 `zzz:codes`。
   - `zzz:reencrypt`（UTC 17 點，簽到之後）：cookie（含 `stoken`）改用目前的金鑰，停用的人也處理。
-- 快取（`service/cached.ts`，只標 `zzz:accounts`）：帳號清單 `db`；便箋 `external`；簽到狀態 `external` 加標 `zzz:checkin`；戰績、簽到獎勵、代理人成功 `hoyolab`、失敗 `external`；試過的碼 `db` 加標 `zzz:redeem-codes`。
+- 快取（`service/cached.ts`，只標 `zzz:accounts`）：帳號清單 `db`；便箋 `external`；簽到狀態 `external` 加標 `zzz:checkin`；戰績、簽到獎勵、代理人、調頻紀錄成功 `hoyolab`、失敗 `external`；試過的碼 `db` 加標 `zzz:redeem-codes`。
 - 手動兌換照星穹鐵道：4–20 個英數字，按完停用約 5 秒，碼與結果都不存，log 只記 retcode，不動標記、不失效快取。要求驗證時請使用者到 `zenless.hoyoverse.com/redemption`。
 - 畫面照常見 App 的版面套用（站長同意，程式與樣式自己寫）：整頁固定深色 `.theme-zzz`（調色盤在 `web/theme.css`、只放在 `PageTheme` 上，整頁底色在 `web/page-background.css`），class 前綴 `zzz-`（`web/zzz.css`），模組點綴色維持 `violet`（不跟星穹鐵道的金色撞）。招牌黃 `#FDDD00`，等級色 S `#FF8800`、A `#E12BFA`、B `#14A9FE`。
   - 代理人詳情 `/zzz/agents/[agentId]?account=`：立繪 `role_vertical_painting_url` 是 684×356 的橫幅胸像（量過真實的圖，假服務也回這個大小），框照同樣比例、整張鋪滿，用直式的框會擠在底部看起來歪一邊。技能照 `skill_type` 0、2、6、1、3、5 排（普攻、閃避、支援、特殊、連攜、核心）。驅動光碟用 `auto-fill`（每格至少 13.5rem）、套裝名稱最多兩行、+N 跟在換行的名稱後面，不然英文長名稱在 1280 寬時被切掉；統計列的繩網信譽（`world_level_name`）在手機佔兩欄，同理。
   - 驅動光碟評分（站長要的）直接用 HoYoLAB 的 `equip_plan_info`，不自己維護權重表。欄位已用公開的國際服真實回應確認：`equip_rating` 是 `ER_C`…`ER_SSS_Plus_Crown`，沒評分是 `ER_Default`（分數 0、命中次數照樣有）；`valid_property_cnt` 是有效副屬性 `level` 的加總，`level` 是 1 加 `add`；`plan_effective_property_list` 的 `name` 跟固定值同名，用 `full_name` 才分得出百分比。`lib/agents.ts`：`ratingOf()` 遇到 `ER_Default` 或分數不是正數回 null（整塊與命中次數都不畫），`gradeOf()` 拆成 `rank`、`plus`、`crown`，認不得的記進 `unknown`；`discOf()` 有 `add` 用 `add`，沒有才用 `level` 減 1。副屬性的 key 用位置（固定值與百分比同名）。
   - 小圖示是 `public/icons/zzz/` 的靜態檔（授權見 `public/icons/LICENSE.md`），對照在 `lib/game-icons.ts`：`element_type` 200 物理、201 火、202 冰、203 電、205 以太；`sub_element_type` 1 烈霜（有圖示）、2 玄墨、4 凜刃（只有名稱），不確定的（204、300）不放；`avatar_profession` 1 強攻、2 擊破、3 異常、4 支援、5 防護、6 命破。數值照繁中名稱對圖示。`agents.test.ts` 檢查對照到的檔都在、沒有多的。
   - 頁首的標誌就是 h1（`zzz-banner.tsx`）；`public/images/zzz-logo.png` 是 HoYoPlay `getGames` 的 `nap_global` 標誌，只有 223×80，找不到更大的繁中版本。首頁入口與卡片標題列是自己畫的向量圖（`module-zzz.svg`、`banner-zzz.svg`），不用遊戲素材。
+  - 調頻紀錄 `/zzz/signals?account=&channel=`：上面一排調頻券，頻段卡片（已墊與保底進度，也是切換的連結，手機兩欄），下面是選中頻段的統計與依版本的 S 級；快到保底（八成）長條換成 S 級的橘色。
   - 首頁卡片（`half`）每個帳號一列；「今天要注意」是 cookie 失效與電量到門檻（`web/home-view.ts`）。
-- 假服務（`dev/mock.mjs`）：代理人的特例有 `儀玄`（子屬性玄墨，退回文字）、`安比`（少一件光碟）、`星見雅`（S+）、`蒼角`（`ER_Default`）、`可琳`（只有 `type`）。登入、換新與兌換是兩個遊戲共用的路徑，兩邊的假服務行為要一樣（誰先載入誰回應，`mock-external.test.ts` 檢查），兌換碼 `GIFT` 開頭成功。
+- 假服務（`dev/mock.mjs`）：調頻統計每個頻段列出的 S 花的抽數加起來等於總抽數減已墊，常駐少列一個、獨家 2.0 歪了一次。代理人的特例有 `儀玄`（子屬性玄墨，退回文字）、`安比`（少一件光碟）、`星見雅`（S+）、`蒼角`（`ER_Default`）、`可琳`（只有 `type`）。登入、換新與兌換是兩個遊戲共用的路徑，兩邊的假服務行為要一樣（誰先載入誰回應，`mock-external.test.ts` 檢查），兌換碼 `GIFT` 開頭成功。

@@ -6,6 +6,7 @@ import { parseActiveCodes } from "../../lib/codes";
 import { interpretRedeem, redeemVerdict } from "../../lib/redeem";
 import { interpretSign, interpretWith, parseCheckinHome, parseCheckinInfo, parseGameRoles, parseIndex, parseNote } from "../../lib/responses";
 import { serverLabel } from "../../lib/roles";
+import { parseSignalIndex, parseSignalPools } from "../../lib/signals";
 import { handle } from "../mock.mjs";
 
 const ROLES = "/account/binding/api/getUserGameRolesByCookie";
@@ -83,6 +84,47 @@ describe("假的帳號密碼登入：圖形驗證 → email 驗證 → 成功，
 const COOKIE = { Cookie: "ltoken_v2=t; ltuid_v2=1" };
 const record = (path: string, roleId = "1700000001") => mockRequest(handle, `/event/game_record_zzz/api/zzz/${path}${path.includes("?") ? "&" : "?"}server=prod_gf_sg&role_id=${roleId}`, { headers: COOKIE });
 const imageOf = async (url: string | null) => (await mockRequest(handle, new URL(url!).pathname)).image;
+
+describe("假的調頻統計：用正式的解析讀得懂，數字前後對得上", () => {
+  const signal = (path: string, query = "", cookie = COOKIE) => mockRequest(handle, `/event/nap_gacha_record/api/zzz/${path}?uid=1700000001&region=prod_gf_sg&lang=zh-tw${query}`, { headers: cookie });
+  const recordsOf = async (channelId: number, versions: string[], current: string) => {
+    const now = interpretWith((await signal("cur_pool_stat", `&gacha_type=${channelId}`)).data, parseSignalPools);
+    const past = versions.filter((version) => version !== current);
+    const old = past.length > 0 ? interpretWith((await signal("hist_pool_stat", `&gacha_type=${channelId}&vers=${past.join(",")}`)).data, parseSignalPools) : null;
+    return [...(now.ok ? now.data.records : []), ...(old?.ok ? old.data.records : [])];
+  };
+
+  it("首頁：調頻券與四個頻段都讀得懂，沒有缺欄位與認不得的類型", async () => {
+    const index = interpretWith((await signal("index")).data, parseSignalIndex);
+
+    expect(index.ok && index.data.missing).toEqual([]);
+    expect(index.ok && index.data.unknown).toEqual([]);
+    expect(index.ok && index.data.stats.map((stat) => stat.channelId)).toEqual([2, 3, 5, 1]);
+    expect(index.ok && Object.values(index.data.tickets).every((count) => count !== null)).toBe(true);
+  });
+
+  it("每個頻段列出的 S 花的抽數加起來等於總抽數減已墊；常駐目前版本的 S 官方不提供，少列一個；獨家有一個歪；圖是佔位圖", async () => {
+    const index = interpretWith((await signal("index")).data, parseSignalIndex);
+    if (!index.ok) throw new Error("讀不到首頁");
+
+    for (const stat of index.data.stats) {
+      const records = await recordsOf(stat.channelId, stat.versions, index.data.currentVersion ?? "");
+      if (stat.channelId === 1) {
+        expect(stat.sCount - records.length).toBe(1);
+        continue;
+      }
+      expect(records).toHaveLength(stat.sCount);
+      expect(records.reduce((sum, row) => sum + row.pulls, 0)).toBe(stat.total - stat.pity);
+      if (stat.channelId === 2) expect(records.filter((row) => row.isUp === false)).toHaveLength(1);
+    }
+    const [first] = await recordsOf(2, ["3.3"], "3.3");
+    expect(await imageOf(first.icon)).toMatchObject({ label: expect.any(String) });
+  });
+
+  it("ltoken_v2=expired_-100", async () => {
+    expect((await signal("index", "", { Cookie: "ltoken_v2=expired; ltuid_v2=42" })).data).toMatchObject({ retcode: -100 });
+  });
+});
 
 describe("假的即時便箋、代理人與詳情：用正式的解析讀得懂，欄位都在", () => {
   it("即時便箋：每個欄位都讀得到；小號沒有麗都週記", async () => {

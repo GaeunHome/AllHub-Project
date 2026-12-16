@@ -86,6 +86,8 @@ export const hoyolab = {
   fetchNote: vi.fn(),
   fetchAgents: vi.fn(),
   fetchAgentDetail: vi.fn(),
+  fetchSignalIndex: vi.fn(),
+  fetchSignalPools: vi.fn(),
   fetchCheckinInfo: vi.fn(),
   fetchCheckinHome: vi.fn(),
   signIn: vi.fn(),

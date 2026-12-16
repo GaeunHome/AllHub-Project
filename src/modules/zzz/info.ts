@@ -15,6 +15,7 @@ export const zzzInfo: ModuleInfo = {
     { id: "zzz:note", label: "HoYoLAB 絕區零即時便箋" },
     { id: "zzz:checkin", label: "HoYoLAB 絕區零簽到" },
     { id: "zzz:codes", label: "社群的絕區零兌換碼清單" },
+    { id: "zzz:signals", label: "HoYoLAB 絕區零調頻紀錄" },
   ],
   crons: [
     { id: "zzz:battery", label: "電量提醒", hours: EVERY_TWO_HOURS },

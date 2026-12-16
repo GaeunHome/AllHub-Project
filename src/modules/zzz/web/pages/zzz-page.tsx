@@ -12,6 +12,7 @@ import { CheckinPanel, CheckinPanelSkeleton } from "../components/checkin-panel"
 import { LinkAccountForm } from "../components/link-account-form";
 import { NotePanel, NotePanelSkeleton } from "../components/note-panel";
 import { RedeemPanel } from "../components/redeem-panel";
+import { SignalCard, SignalCardSkeleton } from "../components/signal-card";
 import { ZzzBanner } from "../components/zzz-banner";
 
 // web 不能 import 模組根目錄 info 由 src/app 傳進來
@@ -57,6 +58,9 @@ export async function AccountArea({ searchParams }: { searchParams: SearchParams
           <RedeemPanel key={`redeem-${account.id}`} account={account} />
         </div>
       </div>
+      <Suspense key={`signals-${account.id}`} fallback={<SignalCardSkeleton />}>
+        <SignalCard account={account} />
+      </Suspense>
       <Suspense key={`agents-${account.id}`} fallback={<AgentsPanelSkeleton />}>
         <AgentsPanel account={account} />
       </Suspense>

@@ -257,6 +257,75 @@ const FAKE_GEETEST = `window.initGeetest4 = function (config, ready) {
 };
 `;
 
+// 調頻統計 數字照真的寫成字串 每個頻段列出的 S 花的抽數加起來等於總抽數減已墊
+// 常駐目前版本的 S 官方不提供 所以少列一個 獨家 2.0 那次歪了
+const SIGNAL_VERSION = "3.3";
+const sRank = (name, count, sort, isUp, kind = "Agent") => ({
+  item_id: String(sort),
+  name,
+  icon: `${IMG}/srank/${encodeURIComponent(name)}.png`,
+  item_type: kind,
+  rarity: "S",
+  count: String(count),
+  sort: String(sort),
+  is_up: isUp,
+  up_tag: "UP_TAG_NONE",
+  record_time: String(1_792_553_604 - (300 - sort) * 3600),
+});
+const SIGNAL_CHANNELS = [
+  {
+    type: "GACHA_TYPE_CHARACTER_UP", id: 2, total: 213, s: 3, up: 2, pity: 23, hard: 90,
+    current: [{ state: "GACHA_STATE_IN_PROGRESS", records: [] }, { state: "GACHA_STATE_ENDED", records: [sRank("儀玄", 77, 190, true)] }],
+    history: { "3.2": [sRank("艾蓮", 70, 113, true)], "2.0": [sRank("11號", 43, 43, false)] },
+    versions: ["3.3", "3.2", "3.1", "2.0"],
+  },
+  { type: "GACHA_TYPE_WEAPON_UP", id: 3, total: 50, s: 1, up: 1, pity: 12, hard: 80, current: [{ state: "GACHA_STATE_IN_PROGRESS", records: [sRank("青溟籠舍", 38, 38, true, "Weapon")] }], history: {}, versions: ["3.3", "3.2"] },
+  { type: "GACHA_TYPE_BANGBOO", id: 5, total: 52, s: 1, up: 1, pity: 12, hard: 80, current: [{ state: "", records: [sRank("阿全", 40, 40, true, "Bangboo")] }], history: {}, versions: ["3.3"] },
+  { type: "GACHA_TYPE_PERMANENT", id: 1, total: 160, s: 2, up: 0, pity: 20, hard: 90, current: [], history: { "3.1": [sRank("珂蕾妲", 72, 72, false)] }, versions: ["3.3", "3.1"] },
+];
+const TICKETS = [
+  ["GACHA_TICKET_TYPE_RECHARGE_MONOCHROME", 160],
+  ["GACHA_TICKET_TYPE_POLYCHROME", 1600],
+  ["GACHA_TICKET_TYPE_ENCRYPTED_MASTER_TAPE", 12],
+  ["GACHA_TICKET_TYPE_MASTER_TAPE", 3],
+  ["GACHA_TICKET_TYPE_BOOPON", 5],
+];
+const pool = (channel, version, phase) => ({
+  gacha_type: channel.type,
+  gacha_state: phase?.state ?? "GACHA_STATE_ENDED",
+  version,
+  start_ts: phase ? "1794369600" : "0",
+  end_ts: phase ? "1796108399" : "0",
+  cur_item_list: [],
+  cur_records: phase ? phase.records : channel.history[version],
+});
+
+function signalStat(path, params) {
+  if (path === "index") {
+    return {
+      cur_ver: SIGNAL_VERSION,
+      total_gacha_count: String(SIGNAL_CHANNELS.reduce((sum, row) => sum + row.total, 0)),
+      total_s_count: String(SIGNAL_CHANNELS.reduce((sum, row) => sum + row.s, 0)),
+      cur_tickets: TICKETS.map(([ticket_type, count]) => ({ ticket_type, ticket_cnt: String(count) })),
+      type_stats: SIGNAL_CHANNELS.map((row) => ({
+        gacha_type: row.type,
+        total_count: String(row.total),
+        s_count: String(row.s),
+        up_count: String(row.up),
+        avr_up_count: row.up > 0 ? (row.total / row.up).toFixed(1) : "0",
+        next_s_cur_times: row.pity,
+        new_s_max_times: row.hard - row.pity,
+        has_data_vers: row.versions,
+      })),
+    };
+  }
+  const channel = SIGNAL_CHANNELS.find((row) => String(row.id) === params.get("gacha_type"));
+  if (!channel) return { list: [] };
+  if (path === "cur_pool_stat") return { cur_ver: SIGNAL_VERSION, list: channel.current.map((phase) => pool(channel, SIGNAL_VERSION, phase)) };
+  const versions = (params.get("vers") ?? "").split(",").filter((version) => channel.history[version]);
+  return { list: versions.map((version) => pool(channel, version, null)) };
+}
+
 export function handle({ req, url, body, json, text, image }) {
   const cookie = req.headers.cookie ?? "";
   const isExpired = cookie.includes("ltoken_v2=expired");
@@ -312,6 +381,11 @@ export function handle({ req, url, body, json, text, image }) {
   if (url.pathname === "/common/apicdkey/api/webExchangeCdkeyRisk" && req.method === "POST") return json(200, redeem(JSON.parse(body || "{}"), isExpired));
   // hoyo-codes.seria.moe
   if (url.pathname === "/codes" && url.searchParams.get("game") === "nap") return json(200, { codes: PUBLIC_CODES, game: "nap" });
+  if (url.pathname.startsWith("/event/nap_gacha_record/api/zzz/")) {
+    if (isExpired) return json(200, expired);
+    if (cookie.includes("ltoken_v2=private")) return json(200, notPublic);
+    return json(200, ok(signalStat(url.pathname.slice("/event/nap_gacha_record/api/zzz/".length), url.searchParams)));
+  }
   if (url.pathname === "/event/game_record_zzz/api/zzz/index") {
     if (isExpired) return json(200, expired);
     if (cookie.includes("ltoken_v2=private")) return json(200, notPublic);
@@ -342,6 +416,7 @@ export function handle({ req, url, body, json, text, image }) {
     if (kind === "weapon") return image(`音擎${key.slice(-2)}`, { width: 128, height: 128 });
     if (kind === "disc") return image(Array.from(decodeURIComponent(key))[0], { width: 88, height: 88, round: true });
     if (kind === "reward") return image(`獎${key}`, { width: 80, height: 80 });
+    if (kind === "srank") return image(Array.from(decodeURIComponent(key))[0], { width: 128, height: 128 });
     return image(kind, { width: 96, height: 96 });
   }
 

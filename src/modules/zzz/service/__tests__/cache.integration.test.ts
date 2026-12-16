@@ -10,7 +10,7 @@ vi.mock("../../lib/hoyolab", async () => (await import("../../dev/fixtures")).ho
 
 stubCoreEnv();
 
-const { cachedAccounts, cachedAgent, cachedAgents, cachedCheckin, cachedIndex, cachedNote, cachedRedeemHistory, cachedRewards } = await import("../cached");
+const { cachedAccounts, cachedAgent, cachedAgents, cachedCheckin, cachedIndex, cachedNote, cachedRedeemHistory, cachedRewards, cachedSignals } = await import("../cached");
 const { linkAccount } = await import("../link");
 
 const getDb = setupTestDb();
@@ -123,6 +123,24 @@ describe("其他向 HoYoLAB 讀的資料：只放快取，參數是使用者與�
     expect(await cachedAgent(me, id, 1191)).toMatchObject({ ok: false, message: "資料沒有公開" });
     expect(hoyolab.fetchAgentDetail).toHaveBeenCalledWith(COOKIE, "1700000001", "prod_gf_sg", 1191);
     expect(cacheLife).toHaveBeenLastCalledWith("external");
+  });
+
+  it("調頻紀錄不存資料庫：只標 zzz:accounts；讀得到效期 hoyolab、讀不到 external；回傳值沒有 cookie；別人的帳號當作不存在", async () => {
+    const { id } = await account();
+    hoyolab.fetchSignalIndex.mockResolvedValueOnce({ ...ok({ currentVersion: "3.3", tickets: { encrypted: 1, master: 0, boopon: 2 }, stats: [], unknown: [], missing: [] }), echo: COOKIE });
+
+    const read = await cachedSignals(me, id);
+
+    expect(read).toMatchObject({ ok: true, tickets: { encrypted: 1 } });
+    expect(JSON.stringify(read)).not.toContain("v2_secret");
+    expect(tagged()).toEqual(["zzz:accounts"]);
+    expect(cacheLife).toHaveBeenLastCalledWith("hoyolab");
+
+    hoyolab.fetchSignalIndex.mockResolvedValueOnce({ ok: false, retcode: -110, message: "太頻繁", cookieInvalid: false });
+    expect(await cachedSignals(me, id)).toMatchObject({ ok: false });
+    expect(cacheLife).toHaveBeenLastCalledWith("external");
+
+    expect(await cachedSignals(other, id)).toMatchObject({ ok: false, message: "找不到這個帳號，請重新整理頁面" });
   });
 
   it("自動兌換試過的碼：標 zzz:accounts 與 zzz:redeem-codes", async () => {
