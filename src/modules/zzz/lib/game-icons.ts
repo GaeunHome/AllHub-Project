@@ -28,8 +28,11 @@ export function elementOf(type: number | null, sub: number | null): GameTag {
   return (type !== null && ELEMENTS[type]) || NONE;
 }
 
+// 鋒御代理人的 sub_element_type 5 官方百科照主屬性寫 不是另外的屬性
+const MAIN_ELEMENT_SUBS = new Set([0, 5]);
+
 /** 有沒有認得這個屬性編號 不認得的記 log */
-export const knownElement = (type: number | null, sub: number | null): boolean => (sub !== null && sub !== 0 ? Boolean(SUB_ELEMENTS[sub]) : type !== null && Boolean(ELEMENTS[type]));
+export const knownElement = (type: number | null, sub: number | null): boolean => (sub !== null && !MAIN_ELEMENT_SUBS.has(sub) ? Boolean(SUB_ELEMENTS[sub]) : type !== null && Boolean(ELEMENTS[type]));
 
 const PROFESSIONS: Record<number, GameTag> = {
   1: tag("強攻", "attack", "specialty", "png"),
@@ -38,6 +41,7 @@ const PROFESSIONS: Record<number, GameTag> = {
   4: tag("支援", "support", "specialty", "png"),
   5: tag("防護", "defense", "specialty", "png"),
   6: tag("命破", "rupture", "specialty", "png"),
+  7: tag("鋒御", "armorer", "specialty", "png"),
 };
 
 export function professionOf(id: number | null): GameTag {
