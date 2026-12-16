@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { filterAgents, parseAgentDetail, parseAgents, sortAgents, withoutStyleTags, type AgentSummary } from "../agents";
-import { elementOf, professionOf, statIconOf } from "../game-icons";
+import { elementOf, knownElement, professionOf, statIconOf } from "../game-icons";
 
 // 欄位依 genshin.py 的 ZZZPartialAgent 與 ZZZFullAgent 還沒用真實帳號驗證
 const basic = (overrides: Record<string, unknown> = {}) => ({
@@ -43,12 +43,20 @@ describe("屬性與職業的對照（HoYoLAB 的編號）", () => {
     [4, "支援", "support"],
     [5, "防護", "defense"],
     [6, "命破", "rupture"],
+    // 真實回應出現過 官方百科的特性寫鋒御 例如挽晝 克拉蕾
+    [7, "鋒御", "armorer"],
   ])("avatar_profession %i → %s", (id, name, file) => {
     expect(professionOf(id)).toEqual({ name, icon: `/icons/zzz/specialty/${file}.png` });
   });
 
-  it("職業 7 這類認不得的_沒有名稱與圖示", () => {
-    expect(professionOf(7)).toEqual({ name: null, icon: null });
+  it("職業 8 這類認不得的_沒有名稱與圖示", () => {
+    expect(professionOf(8)).toEqual({ name: null, icon: null });
+  });
+
+  it("sub_element_type 5（真實回應裡的鋒御代理人）_官方百科照主屬性寫，畫面也照主屬性，不算認不得", () => {
+    expect(elementOf(201, 5)).toEqual({ name: "火", icon: "/icons/zzz/element/fire.svg" });
+    expect(elementOf(203, 5)).toEqual({ name: "電", icon: "/icons/zzz/element/electric.svg" });
+    expect(knownElement(201, 5)).toBe(true);
   });
 
   it("屬性的名稱對到圖示；認不得的沒有圖示", () => {
@@ -61,7 +69,7 @@ describe("屬性與職業的對照（HoYoLAB 的編號）", () => {
   it("對照到的圖示檔都在 public/icons/zzz/，資料夾裡也沒有沒用到的檔", () => {
     const used = new Set<string>();
     for (const [type, sub] of [[200, 0], [201, 0], [202, 0], [203, 0], [205, 0], [202, 1]]) used.add(elementOf(type, sub).icon!);
-    for (let id = 1; id <= 6; id += 1) used.add(professionOf(id).icon!);
+    for (let id = 1; id <= 7; id += 1) used.add(professionOf(id).icon!);
     for (const name of ["生命值", "攻擊力", "防禦力", "衝擊力", "暴擊率", "暴擊傷害", "異常掌控", "異常精通", "穿透率", "穿透值", "能量自動回復", "貫穿力"]) used.add(statIconOf(name)!);
     const root = new URL("../../../../../public", import.meta.url);
     const files = fs.readdirSync(new URL("icons/zzz/", `${root.href}/`), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(png|svg)$/.test(e.name));
@@ -93,10 +101,10 @@ describe("parseAgents：代理人清單（avatar/basic）", () => {
   });
 
   it("沒有 id 的略過；認不得的屬性與職業記下編號（只記編號）；沒有清單記下欄位路徑", () => {
-    const result = parseAgents({ avatar_list: [basic({ id: null }), basic({ id: 1091, element_type: 204, avatar_profession: 7 })] });
+    const result = parseAgents({ avatar_list: [basic({ id: null }), basic({ id: 1091, element_type: 204, avatar_profession: 8 })] });
 
     expect(result.agents.map((agent) => agent.id)).toEqual([1091]);
-    expect(result.unknown).toEqual(["avatar_profession 7", "element_type 204"]);
+    expect(result.unknown).toEqual(["avatar_profession 8", "element_type 204"]);
     expect(parseAgents({}).missing).toEqual(["avatar_list"]);
   });
 });
