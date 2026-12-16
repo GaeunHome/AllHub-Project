@@ -112,9 +112,16 @@ export async function reencryptEach<T>(items: readonly T[], { ciphertext, write,
   return { reencrypted, failed };
 }
 
-/** 長度不同也不會提早結束的比對 用在密碼與 token */
+/**
+ * 不會提早結束的比對 用在簽章 驗證碼與排程的密鑰
+ * 長度不同時也比一次 花的時間只跟 a 的長度有關 不用雜湊 掃描才不會當成存密碼
+ */
 export function safeEqual(a: string, b: string): boolean {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) {
+    timingSafeEqual(left, left);
+    return false;
+  }
+  return timingSafeEqual(left, right);
 }

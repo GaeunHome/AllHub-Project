@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { newMiniSeed, parseMiniSeed } from "../topik";
 import {
   TOPIK_POINTS,
   drawMini,
@@ -196,3 +197,17 @@ describe("題型練習的一輪", () => {
     for (const [i, id] of ids.entries()) if (id.endsWith("a")) expect(ids[i + 1]).toBe(id.replace(/a$/, "b"));
   });
 });
+
+describe("迷你模擬考的種子", () => {
+  // CodeQL 的 js/insecure-randomness 把 Math.random 當成不安全 種子改用 Web Crypto 的亂數
+  it("預設的種子不用 Math.random，而且是網址收得下的種子", () => {
+    const random = vi.spyOn(Math, "random");
+    onTestFinished(() => random.mockRestore());
+
+    const seed = newMiniSeed();
+
+    expect(random).not.toHaveBeenCalled();
+    expect(parseMiniSeed(String(seed))).toBe(seed);
+  });
+});
+
