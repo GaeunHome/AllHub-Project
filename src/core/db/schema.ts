@@ -185,6 +185,29 @@ export const coreServiceStatus = pgTable("core_service_status", {
   lastError: text("last_error"),
 }).enableRLS();
 
+export const LOG_LEVELS = ["error", "warn"] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+/**
+ * 各模組印的錯誤與警告 正式站的 log 留不久 存一份給站長看 留 3 天
+ * 同一小時同一則合併成一列算次數 跟 log 一樣不放憑證 網址與回應原文
+ */
+export const coreLogs = pgTable(
+  "core_logs",
+  {
+    id: serial("id").primaryKey(),
+    level: text("level", { enum: LOG_LEVELS }).notNull(),
+    /** 模組 id 或 core 的部分 log 開頭方括號裡的字 */
+    scope: text("scope").notNull(),
+    message: text("message").notNull(),
+    count: integer("count").notNull().default(1),
+    firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+    mergeKey: text("merge_key").notNull().unique(),
+  },
+  (t) => [check("core_logs_level", sql`${t.level} in ('error', 'warn')`), index("core_logs_last_at_idx").on(t.lastAt)],
+).enableRLS();
+
 /** 停止服務 不停機維護 一般公告 */
 const ANNOUNCEMENT_KINDS = ["outage", "maintenance", "general"] as const;
 export type AnnouncementKind = (typeof ANNOUNCEMENT_KINDS)[number];

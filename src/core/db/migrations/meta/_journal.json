@@ -29,6 +29,13 @@
       "when": 1797419485580,
       "tag": "0003_savings_bill_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797419879464,
+      "tag": "0004_core_logs",
+      "breakpoints": true
     }
   ]
 }

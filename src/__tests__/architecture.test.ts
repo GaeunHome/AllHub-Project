@@ -201,6 +201,7 @@ describe("架構規則", () => {
       "core/admin/admin-page.tsx",
       "core/admin/audit-page.tsx",
       "core/admin/status-page.tsx",
+      "core/admin/system-log-page.tsx",
       "core/announcements/announcement-page.tsx",
       "core/auth/account-page.tsx",
       "core/auth/avatar-route.ts",
@@ -530,7 +531,7 @@ describe("架構規則", () => {
 
   // 規則寫在 .claude/rules/architecture.md 的 env.ts
   // 環境變數都經過 core/env.ts 驗證 例外只有這裡列的幾種
-  it("process.env 只出現在例外的地方：core/env.ts、NODE_ENV、proxy.ts 的 SESSION_SECRET、drizzle.config.ts 的 DATABASE_URL、src/dev 的命令列工具、假外部服務的 MOCK_ 設定、測試檔；node:process 的 env 也算", () => {
+  it("process.env 只出現在例外的地方：core/env.ts、NODE_ENV、proxy.ts 的 SESSION_SECRET、instrumentation.ts 的 NEXT_RUNTIME 與 NEXT_PHASE、drizzle.config.ts 的 DATABASE_URL、src/dev 的命令列工具、假外部服務的 MOCK_ 設定、測試檔；node:process 的 env 也算", () => {
     const rootConfigs = fs
       .readdirSync(path.join(SRC, ".."))
       .filter((name) => /\.(ts|mts|cts|js|mjs|cjs)$/.test(name) && !name.endsWith(".d.ts"))
@@ -543,6 +544,8 @@ describe("架構規則", () => {
     const allowed = (file: string, name: string | undefined): boolean => {
       if (isTest(file) || file === "core/env.ts" || name === "NODE_ENV") return true;
       if (file === "proxy.ts") return name === "SESSION_SECRET";
+      // Next 自己設的 build 時直接換成字串 不經過 env.ts 驗證
+      if (file === "instrumentation.ts") return name === "NEXT_RUNTIME" || name === "NEXT_PHASE";
       if (file === "../drizzle.config.ts") return name === "DATABASE_URL";
       if (isMock(file)) return name?.startsWith("MOCK_") ?? false;
       return isCli(file);

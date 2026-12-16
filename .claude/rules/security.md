@@ -76,7 +76,7 @@ paths:
 ## 憑證與錯誤
 
 - 第三方憑證（HoYoLAB cookie 與 `stoken`、AI API Key）用 `encryptSecret` 加密後才存；HoYoverse 的帳號密碼只在登入那一個請求經過伺服器，不存、不記 log、不進操作紀錄；畫面與 log 不出現原文（AI Key 只顯示前 8 碼，不另外存）。新增加密欄位要加進該模組的 `reencrypt` 排程（`reencryptEach()`）。
-- 錯誤訊息可能夾帶憑證或 SQL 參數：對外回應只放摘要，log 用 `logError()` 只記錯誤種類，不記 message；寫進資料庫、會顯示在畫面上的狀態也只寫中文摘要（例如訂閱失敗的 `subscriptionFailure()`）。
+- 錯誤訊息可能夾帶憑證或 SQL 參數：對外回應只放摘要，log 用 `logError()` 只記錯誤種類，不記 message（log 會另外存進 `core_logs` 給站長看，一樣不放憑證、網址與回應原文，只記 `[模組]` 開頭的）；寫進資料庫、會顯示在畫面上的狀態也只寫中文摘要（例如訂閱失敗的 `subscriptionFailure()`）。
 - `/api/notifications` 的 POST、`/api/push` 檢查同源與 JSON。手機通知的 `endpoint` 只收推送服務的網域（`isPushEndpoint()`），不然等於讓人指定伺服器去 POST 哪裡。
 
 ## 資料庫連線

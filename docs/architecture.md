@@ -119,6 +119,7 @@ Vercel Cron 每個 UTC 小時呼叫一次 `GET /api/cron/hourly`，由它跑這�
 | `twitch:sync` | 檢查並補建 EventSub 訂閱，刪掉沒有人追蹤的主播 | 4 點 |
 | `youtube:renew` | 續訂快到期的 WebSub 訂閱，刪掉沒有人追蹤的頻道 | 4 點 |
 | `audit:cleanup` | 刪除超過 7 天的操作紀錄 | 4 點 |
+| `logs:cleanup` | 刪除最後一次超過 3 天的錯誤與警告紀錄 | 4 點 |
 | `notifications:cleanup` | 刪除過期的通知、公告與邀請 | 5 點 |
 | `weather:rain` | 選的縣市今天降雨機率 50% 以上時提醒帶傘（每人每天最多一則） | 6 點 |
 | `reminders:daily` | 寄到期的提醒，再刪掉日期過了的；中午補寄早上沒寄出去的 | 7 點、12 點 |
@@ -137,7 +138,7 @@ Vercel Cron 每個 UTC 小時呼叫一次 `GET /api/cron/hourly`，由它跑這�
 | 17（1 點） | 再加 `zzz:checkin` → `zzz:reencrypt` |
 | 18（2 點） | 再加 `starrail:cleanup`（開拓力之後）、`twitch:cleanup`、`youtube:cleanup` |
 | 19（3 點） | 再加 `starrail:reencrypt`（開拓力之後）、`youtube:reencrypt`、`travel:cleanup` |
-| 20（4 點） | 再加 `twitch:sync`、`youtube:renew`、`audit:cleanup` |
+| 20（4 點） | 再加 `twitch:sync`、`youtube:renew`、`audit:cleanup`、`logs:cleanup` |
 | 21（5 點） | 再加 `notifications:cleanup` |
 | 22（6 點） | 再加 `weather:rain`（警特報之前） |
 | 23（7 點） | 再加 `reminders:daily` |

@@ -14,6 +14,7 @@ paths:
 沒列在這裡的資料永久保留，刪除帳號時依使用者的資料一起刪除。
 
 - 通知類紀錄留 14 天（`core/retention/index.ts`，刪除用 `deleteExpired()`）：`twitch_stream_events`、`starrail_checkin_logs`（各模組的 `cleanup` 排程）與 `core_notifications`（`notifications:cleanup`）。
+- 錯誤與警告紀錄 `core_logs` 留 3 天（站長的決定，`LOG_RETENTION_DAYS`，`logs:cleanup`）：照最後一次發生的時間算，還在發生的留著；同一小時同一則合併成一列。
 - 操作紀錄 `core_audit_logs` 留 7 天（`AUDIT_RETENTION_DAYS`，`audit:cleanup`）：有 IP 原文，比通知類短；刪除帳號後已經記下的留到期滿。
 - 公告 `core_announcements` 結束超過 30 天、邀請 `core_invites` 到期或撤銷超過 30 天，由 `notifications:cleanup` 一起刪掉（不另外登記排程）；沒寫結束時間的公告留到站長刪除。刪掉邀請不影響已經註冊的人（模組權限註冊時已經寫進 `core_module_denials`，沒有外鍵指向邀請）。
 - 系統狀態 `core_cron_status`、`core_service_status` 只更新不新增，沒有清理排程；排程的摘要會顯示在站長的頁面上，不寫成員的遊戲暱稱與數值。

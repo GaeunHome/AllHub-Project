@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { auditCron } from "@/core/audit/cron";
+import { logsCron } from "@/core/logs/cron";
 import { coreCronLabels, cronPlans } from "@/core/cron";
 import { notificationsCron } from "@/core/notifications/cron";
 import { cronTasks } from "../cron";
@@ -8,7 +9,7 @@ import { modules } from "../index";
 
 const { crons } = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8")) as { crons: { path: string; schedule: string }[] };
 
-const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron)];
+const registered = [...Object.keys(cronTasks), ...Object.keys(notificationsCron), ...Object.keys(auditCron), ...Object.keys(logsCron)];
 const plans = cronPlans(modules);
 const hoursOf = (task: string) => [...plans[task].hours].sort((a, b) => a - b);
 const EVERY_UTC_HOUR = Array.from({ length: 24 }, (_, hour) => hour);
@@ -31,7 +32,7 @@ describe("排程清單", () => {
   });
 
   // 太久沒跑也照這份時段算 不然會誤報或漏報
-  it("每個登記的排程（模組的與 core 的 notifications:cleanup、audit:cleanup）都在 info.ts 或 core 寫了時段：UTC 0–23 點、不重複；只能手動跑的另外列、時段是空的", () => {
+  it("每個登記的排程（模組的與 core 的 notifications:cleanup、audit:cleanup、logs:cleanup）都在 info.ts 或 core 寫了時段：UTC 0–23 點、不重複；只能手動跑的另外列、時段是空的", () => {
     expect(MANUAL_ONLY.filter((task) => !registered.includes(task))).toEqual([]);
     expect(Object.keys(plans).sort()).toEqual([...registered].sort());
     for (const task of registered) {

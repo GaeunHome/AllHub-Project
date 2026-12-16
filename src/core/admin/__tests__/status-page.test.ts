@@ -7,8 +7,10 @@ import type { ModuleInfo } from "../../module";
 
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("../../status", () => ({ listStatus: vi.fn() }));
+vi.mock("../../logs/store", () => ({ countRecentLogs: vi.fn() }));
 
 const status = mocksOf(await import("../../status"), "listStatus");
+const logs = mocksOf(await import("../../logs/store"), "countRecentLogs");
 const { StatusSections } = await import("../status-page");
 
 const MODULES: ModuleInfo[] = [{ id: "starrail", name: "星穹鐵道", href: "/starrail", description: "", icon: "/icons/ui/train-front.svg", services: [{ id: "starrail:warps", label: "HoYoLAB 躍遷紀錄" }] }];
@@ -17,6 +19,7 @@ const render = async () => renderToStaticMarkup((await StatusSections({ modules:
 
 beforeEach(() => {
   requireOwner.mockReset().mockResolvedValue(TEST_SESSION);
+  logs.countRecentLogs.mockReset().mockResolvedValue({ error: 0, warn: 0 });
   status.listStatus.mockReset().mockResolvedValue({
     services: [{ service: "starrail:warps", lastOkAt: null, lastErrorAt: AT, lastError: "-100：authkey error" }],
     cron: [{ task: "starrail:warps", lastRunAt: AT, durationMs: 2500, ok: true, summary: "同步 0 個帳號，1 個失敗" }],
@@ -30,6 +33,15 @@ describe("系統狀態頁", () => {
     await expect(render()).rejects.toThrow("NEXT_REDIRECT");
 
     expect(status.listStatus).not.toHaveBeenCalled();
+  });
+
+  it("錯誤與警告：寫最近 3 天各幾則，連到 /admin/system-logs 看內容", async () => {
+    logs.countRecentLogs.mockResolvedValue({ error: 2, warn: 5 });
+
+    const markup = await render();
+
+    expect(textOf(markup)).toContain("最近 3 天有 2 則錯誤、5 則警告");
+    expect(markup).toContain('href="/admin/system-logs"');
   });
 
   it("每個外部服務寫出狀態與原因 時間用台北時間", async () => {
