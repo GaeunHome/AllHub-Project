@@ -2,7 +2,7 @@ import "server-only";
 import { logMissing } from "@/core/json";
 import type { AgentDetail, AgentSummary } from "../lib/agents";
 import { canRefresh } from "../lib/cookie";
-import { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchIndex, fetchNote } from "../lib/hoyolab";
+import { fetchAgentDetail, fetchAgents, fetchCheckinHome, fetchCheckinInfo, fetchIndex, fetchNote, fetchWikiPortrait } from "../lib/hoyolab";
 import type { CheckinInfo, CheckinRewards, HoyolabResult, ZzzIndex, ZzzNote } from "../lib/responses";
 import { isLoginExpired } from "../lib/retcodes";
 import type { ZzzAccount } from "../data/schema";
@@ -120,4 +120,18 @@ export type AgentFetch = Fetched<{ agent: AgentDetail | null }>;
 export async function agentFor(userId: string, accountId: number, agentId: number): Promise<AgentFetch> {
   const read = await readRecord(userId, accountId, "代理人詳情", (cookie, account) => fetchAgentDetail(cookie, account.uid, account.region, agentId));
   return read.ok ? { ok: true, agent: read.data.agent, fetchedAt: read.fetchedAt } : read;
+}
+
+/**
+ * 百科的全身立繪 公開資料不用帳號 讀不到或沒有立繪回 null 畫面退回戰績的胸像
+ * ok 是 false 的不要快取太久 幾分鐘後再試
+ */
+export async function wikiPortraitFor(entryId: number, skinName: string | null): Promise<{ ok: boolean; portrait: string | null }> {
+  const result = await fetchWikiPortrait(entryId, skinName);
+  if (!result.ok) {
+    console.error("[zzz] 讀取百科的立繪失敗", entryId, `retcode ${result.retcode}`);
+    return { ok: false, portrait: null };
+  }
+  logMissing("zzz", "百科的立繪", result.data.missing, entryId);
+  return { ok: true, portrait: result.data.portrait };
 }

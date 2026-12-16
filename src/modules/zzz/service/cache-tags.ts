@@ -10,4 +10,6 @@ export const zzzTags = {
   redeemCodes: "zzz:redeem-codes",
   /** HoYoLAB 上今天簽了沒 簽到後讓它失效 不用動帳號的 tag */
   checkin: "zzz:checkin",
+  /** HoYoWiki 這類公開資料 不依附帳號 沒有寫入點 靠效期更新 */
+  external: "zzz:external",
 } as const satisfies Record<string, CacheTag<"zzz">>;

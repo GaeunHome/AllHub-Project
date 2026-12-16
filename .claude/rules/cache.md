@@ -26,7 +26,7 @@ paths:
 ## 外部資料
 
 - 外部 API 的回應**不存資料庫**，只放在快取。效期照資料變動的頻率選 `next.config.ts` 的 profile；讀不到時改用短效期 `external`：成功與失敗各一個 `cacheLife`，寫在讀完之後。
-- tag 用 `<模組 id>:external`（沒有寫入點，靠效期更新）；依附資料庫狀態的另外標那張表（例如直播狀態標 `twitch:streamers`）。HoYoLAB 的資料讀了帳號的 cookie，只標帳號的 tag（`starrail:accounts`、`zzz:accounts`），沒有 external tag。
+- tag 用 `<模組 id>:external`（沒有寫入點，靠效期更新）；依附資料庫狀態的另外標那張表（例如直播狀態標 `twitch:streamers`）。HoYoLAB 的資料讀了帳號的 cookie，只標帳號的 tag（`starrail:accounts`、`zzz:accounts`），沒有 external tag；絕區零從 HoYoWiki 讀的全身立繪是公開資料、不讀 cookie，標 `zzz:external`（效期 `wiki`，參數只有百科頁與造型）。
 - 帳號的 tag 只在帳號那一列真的改了時失效（cookie 失效標記、換新的 cookie、重新加密）：排程用 `trackingAccountChanges()` 記下有沒有改到，立即簽到看 `checkinAccount()` 回傳的 `accountChanged`；開拓力提醒的 `last_stamina_alert_at` 只有排程自己讀，寫了不算改到（站長的決定）；兌換不寫資料庫，不失效。不然每小時的排程會讓頁面重查十幾個 HoYoLAB 端點。絕區零同樣做法，另外的 `zzz:checkin`、`zzz:redeem-codes` 見它的 `CLAUDE.md`。
 - 參數一律是明確的識別碼，清單排序後才當參數（`cacheKeyIds()`），不寫成「抓全部帳號」。HoYoLAB 的資料用使用者 id 加帳號 id 讀帳號，cookie 在函式裡自己讀並解密，不進 key 也不進回傳值。
 

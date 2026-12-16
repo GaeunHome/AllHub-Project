@@ -90,13 +90,47 @@ function discOf(agent, slot) {
   };
 }
 
+// 星見雅穿著造型 戰績的胸像換成造型的 百科有同名造型的立繪
+const SKIN_OF = { 1091: "銀庭花信" };
+// 凱撒還沒有百科頁 畫面退回戰績的胸像
+const NO_WIKI = new Set([1381]);
+const WIKI_IMG = "https://act-upload.hoyoverse.com/event-ugc-hoyowiki/mock";
+
+const skinListOf = (agent) =>
+  SKIN_OF[agent.id]
+    ? [
+        { skin_id: 1, skin_name: agent.name, skin_vertical_painting_url: `${IMG}/vertical/${agent.id}.png`, is_original: true },
+        { skin_id: 3, skin_name: SKIN_OF[agent.id], skin_vertical_painting_url: `${IMG}/vertical/${agent.id}-skin.png`, is_original: false },
+      ]
+    : [];
+
+/** 百科的畫廊 艾蓮的標題是角色立繪 其他人是官方立繪 跟真的一樣每個人不同 */
+function wikiPageOf(agent) {
+  const list = [
+    { key: agent.id === 1191 ? "角色立繪" : "官方立繪", img: `${WIKI_IMG}/${agent.id}.png`, imgDesc: "<p>立繪</p>", id: `gallery_character${agent.id}` },
+    ...(SKIN_OF[agent.id] ? [{ key: `${agent.name}·${SKIN_OF[agent.id]} 立繪`, img: `${WIKI_IMG}/${agent.id}-skin.png`, imgDesc: "", id: `gallery_character${agent.id}1` }] : []),
+    { key: "待機動畫", img: `${WIKI_IMG}/${agent.id}-idle.gif`, imgDesc: "", id: `gallery_character${agent.id}2` },
+  ];
+  return {
+    page: {
+      id: String(agent.id),
+      name: agent.name,
+      modules: [
+        { name: "屬性", components: [{ component_id: "baseInfo", data: "{}" }] },
+        { name: "畫廊", components: [{ component_id: "gallery_character", data: JSON.stringify({ pic: `${WIKI_IMG}/${agent.id}-card.png`, list }) }] },
+      ],
+    },
+  };
+}
+
 /** 安比少一件驅動光碟 看得到沒有裝備的格子 */
 function detailOf(agent) {
   const slots = agent.id === 1011 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6];
   const equip = slots.map((slot) => discOf(agent, slot));
   return {
     ...basicOf(agent),
-    role_vertical_painting_url: `${IMG}/vertical/${agent.id}.png`,
+    role_vertical_painting_url: `${IMG}/vertical/${agent.id}${SKIN_OF[agent.id] ? "-skin" : ""}.png`,
+    skin_list: skinListOf(agent),
     vertical_painting_color: agent.element === 201 ? "#8A3B26" : agent.element === 205 ? "#5B2C6F" : "#2E5FAE",
     properties: STATS.map(([property_name, property_id, base, add, final]) => ({ property_name, property_id, base, add, final })),
     skills: SKILL_LEVELS.map(([skill_type, level]) => ({ level, skill_type, items: [] })),
@@ -363,7 +397,8 @@ export function handle({ req, url, body, json, text, image }) {
     if (cookie.includes("ltoken_v2=private")) return json(200, notPublic);
     const ids = url.searchParams.getAll("id_list[]").map(Number);
     const list = rosterOf(url.searchParams.get("role_id")).filter((agent) => ids.includes(agent.id));
-    return json(200, ok({ avatar_list: list.map(detailOf), equip_wiki: {}, weapon_wiki: {}, avatar_wiki: {}, strategy_wiki: {}, cultivate_index: {}, cultivate_equip: {} }));
+    const avatarWiki = Object.fromEntries(list.filter((agent) => !NO_WIKI.has(agent.id)).map((agent) => [String(agent.id), `https://wiki.hoyolab.com/pc/zzz/entry/${agent.id}`]));
+    return json(200, ok({ avatar_list: list.map(detailOf), equip_wiki: {}, weapon_wiki: {}, avatar_wiki: avatarWiki, strategy_wiki: {}, cultivate_index: {}, cultivate_equip: {} }));
   }
   if (url.pathname === "/event/luna/zzz/os/info") {
     if (isExpired) return json(200, expired);
@@ -405,11 +440,25 @@ export function handle({ req, url, body, json, text, image }) {
   }
   if (url.pathname === "/v4/gt4.js") return text(200, FAKE_GEETEST, "application/javascript");
 
+  // HoYoWiki 沒帶 x-rpc-wiki_app 時真的會回原神的資料 這裡回一頁沒有畫廊的
+  if (url.pathname === "/hoyowiki/zzz/wapi/entry_page") {
+    const agent = AGENTS.find((item) => String(item.id) === url.searchParams.get("entry_page_id"));
+    if (req.headers["x-rpc-wiki_app"] !== "zzz" || !agent) return json(200, ok({ page: { id: "0", name: "奇怪的炸肉排三明治", modules: [] } }));
+    return json(200, ok(wikiPageOf(agent)));
+  }
+  // 百科的官方立繪 真的是透明底的全身圖 CDN 縮成 900x1420
+  if (url.pathname.startsWith("/event-ugc-hoyowiki/mock/")) {
+    const key = url.pathname.slice("/event-ugc-hoyowiki/mock/".length).replace(/\.\w+$/, "");
+    const [id, variant] = key.split("-");
+    const name = AGENTS.find((agent) => String(agent.id) === id)?.name ?? "?";
+    return image(variant === "skin" ? `${name} ${SKIN_OF[id]}` : `${name} 全身`, { width: 900, height: 1420 });
+  }
+
   // 圖片 CDN act-webstatic.hoyoverse.com 遊戲頭像會被裁成圓形 每個 UID 的字與顏色不同
   if (url.pathname.startsWith("/darkmatter/nap/mock/")) {
     const [kind, file = ""] = url.pathname.slice("/darkmatter/nap/mock/".length).split("/");
     const key = file.replace(/\.png$/, "");
-    const name = AGENTS.find((agent) => String(agent.id) === key)?.name ?? "?";
+    const name = AGENTS.find((agent) => String(agent.id) === key.split("-")[0])?.name ?? "?";
     if (kind === "head") return image(`繩${key.slice(-2)}`, { width: 128, height: 128 });
     if (kind === "square") return image(name, { width: 160, height: 200 });
     if (kind === "vertical") return image(name, { width: 684, height: 356 });

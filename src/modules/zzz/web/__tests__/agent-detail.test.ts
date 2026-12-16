@@ -72,10 +72,21 @@ describe("代理人詳情的驅動光碟評分（跟星穹鐵道的遺器總評�
 
 describe("代理人詳情的立繪", () => {
   // 發生過的 HoYoLAB 的立繪是寬 684 高 356 的橫幅胸像 放進直式的框只佔底部 上面空一大片 角色看起來歪一邊
-  it("框的長寬比跟 HoYoLAB 的立繪一樣（684×356），各種寬度都不換比例，整張圖剛好鋪滿", () => {
+  it("讀不到百科時退回的胸像：框的長寬比跟 HoYoLAB 的立繪一樣（684×356），各種寬度都不換比例，整張圖剛好鋪滿", () => {
     const frames = stylesheetRules().filter(({ selectors }) => selectors.includes(".zzz-portrait"));
 
     expect(frames.map(({ body }) => declarationOf(body, "aspect-ratio"))).toEqual(["684 / 356"]);
     expect(frames.map(({ body }) => body).join("")).not.toMatch(/aspect-\[/);
+  });
+
+  // 站長要全身 戰績的胸像只到腰 百科的官方立繪是透明底的全身圖 CDN 縮成 900x1420
+  it("全身立繪的舞台：手機滿寬、比例跟縮好的立繪一樣（900×1420）；寬螢幕跟可視高度一樣高、捲動時固定；圖用 contain 整張放進去不裁切", () => {
+    const rules = stylesheetRules();
+    const stage = rules.filter(({ selectors }) => selectors.includes(".zzz-stage"));
+    const art = rules.filter(({ selectors }) => selectors.includes(".zzz-stage-art"));
+
+    expect(stage.map(({ body }) => declarationOf(body, "aspect-ratio"))).toContain("900 / 1420");
+    expect(stage.map(({ body }) => declarationOf(body, "position"))).toContain("sticky");
+    expect(art.map(({ body }) => declarationOf(body, "object-fit"))).toEqual(["contain"]);
   });
 });

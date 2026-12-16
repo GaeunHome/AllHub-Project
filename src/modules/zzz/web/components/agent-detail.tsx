@@ -10,10 +10,10 @@ import { ElementBadge, GameIcon, StatIcon, ZzzTitle } from "./zzz-visuals";
 const SLOTS = [1, 2, 3, 4, 5, 6];
 
 /**
- * 照 HoYoLAB 戰績的分塊 寬螢幕左邊立繪 技能與音擎 右邊屬性與驅動光碟
- * 手機上照同樣的順序往下排
+ * 有百科的全身立繪時 寬螢幕左邊是全身的舞台 右邊依序是屬性 技能 音擎 驅動光碟
+ * 只有戰績的胸像時照原本的兩欄 手機都照同樣的順序往下排
  */
-export function AgentDetailView({ agent }: { agent: AgentDetail }) {
+export function AgentDetailView({ agent, fullPortrait = null }: { agent: AgentDetail; fullPortrait?: string | null }) {
   const name = agent.name ?? "代理人";
   return (
     <div className="page-stack">
@@ -30,41 +30,65 @@ export function AgentDetailView({ agent }: { agent: AgentDetail }) {
         {agent.level !== null && <span className="zzz-lv">Lv.{agent.level}</span>}
         {agent.rank !== null && <Ranks rank={agent.rank} />}
       </header>
-      <div className="zzz-detail">
-        <div className="page-stack">
-          <Portrait agent={agent} />
-          <section aria-labelledby="zzz-skills" className="zzz-panel">
-            <ZzzTitle id="zzz-skills">技能</ZzzTitle>
-            <ul className="zzz-skills">
-              {agent.skills.map((skill) => (
-                <li key={skill.type} className="zzz-skill">
-                  <span className="text-ink">{skill.label}</span>
-                  <span className="font-black text-zzz-yellow tabular-nums">Lv.{skill.level ?? "?"}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <WeaponPanel agent={agent} />
+      {fullPortrait ? (
+        <div className="zzz-detail-full">
+          <Stage agent={agent} src={fullPortrait} />
+          <div className="page-stack min-w-0">
+            <StatsPanel agent={agent} />
+            <SkillsPanel agent={agent} />
+            <WeaponPanel agent={agent} />
+            <DiscsPanel agent={agent} />
+          </div>
         </div>
-        <div className="page-stack">
-          <section aria-labelledby="zzz-stats" className="zzz-panel">
-            <ZzzTitle id="zzz-stats">代理人屬性</ZzzTitle>
-            <dl className="zzz-stat-table">
-              {agent.stats.map((stat) => (
-                <div key={stat.name} className="zzz-stat-row">
-                  <dt className="flex items-center gap-2 text-ink-soft">
-                    <StatIcon icon={statIconOf(stat.name)} />
-                    {stat.name}
-                  </dt>
-                  <dd className="font-bold text-ink tabular-nums">{stat.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <DiscsPanel agent={agent} />
+      ) : (
+        <div className="zzz-detail">
+          <div className="page-stack">
+            <Portrait agent={agent} />
+            <SkillsPanel agent={agent} />
+            <WeaponPanel agent={agent} />
+          </div>
+          <div className="page-stack">
+            <StatsPanel agent={agent} />
+            <DiscsPanel agent={agent} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+function SkillsPanel({ agent }: { agent: AgentDetail }) {
+  return (
+    <section aria-labelledby="zzz-skills" className="zzz-panel">
+      <ZzzTitle id="zzz-skills">技能</ZzzTitle>
+      <ul className="zzz-skills">
+        {agent.skills.map((skill) => (
+          <li key={skill.type} className="zzz-skill">
+            <span className="text-ink">{skill.label}</span>
+            <span className="font-black text-zzz-yellow tabular-nums">Lv.{skill.level ?? "?"}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function StatsPanel({ agent }: { agent: AgentDetail }) {
+  return (
+    <section aria-labelledby="zzz-stats" className="zzz-panel">
+      <ZzzTitle id="zzz-stats">代理人屬性</ZzzTitle>
+      <dl className="zzz-stat-table">
+        {agent.stats.map((stat) => (
+          <div key={stat.name} className="zzz-stat-row">
+            <dt className="flex items-center gap-2 text-ink-soft">
+              <StatIcon icon={statIconOf(stat.name)} />
+              {stat.name}
+            </dt>
+            <dd className="font-bold text-ink tabular-nums">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -79,15 +103,29 @@ function Ranks({ rank }: { rank: number }) {
   );
 }
 
-/** 立繪鋪在 vertical_painting_color 的底上 後面一行很淡的大名字 */
+const paintingStyle = (agent: AgentDetail) => (agent.paintingColor ? ({ "--zzz-painting": agent.paintingColor } as CSSProperties) : undefined);
+
+/** 戰績的胸像鋪在 vertical_painting_color 的底上 後面一行很淡的大名字 */
 function Portrait({ agent }: { agent: AgentDetail }) {
-  const style = agent.paintingColor ? ({ "--zzz-painting": agent.paintingColor } as CSSProperties) : undefined;
   return (
-    <div className="zzz-portrait" style={style}>
+    <div className="zzz-portrait" style={paintingStyle(agent)}>
       <span aria-hidden className="zzz-portrait-name">
         {agent.name}
       </span>
       <ExternalImage src={externalAssetUrl(agent.portrait)} alt="" fill loading="eager" className="object-cover" />
+    </div>
+  );
+}
+
+/** 百科的全身立繪是透明底 整張放進舞台不裁切 瀏覽器載入失敗時換回戰績的胸像 */
+function Stage({ agent, src }: { agent: AgentDetail; src: string }) {
+  const bust = <ExternalImage src={externalAssetUrl(agent.portrait)} alt="" fill loading="eager" className="zzz-stage-art" />;
+  return (
+    <div className="zzz-stage" style={paintingStyle(agent)}>
+      <span aria-hidden className="zzz-portrait-name">
+        {agent.name}
+      </span>
+      <ExternalImage src={externalAssetUrl(src)} alt="" fill loading="eager" className="zzz-stage-art" fallback={bust} />
     </div>
   );
 }

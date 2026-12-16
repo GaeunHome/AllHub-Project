@@ -10,7 +10,7 @@ import { Icon } from "@/core/ui/icon";
 import { LoadingState, Skeleton } from "@/core/ui/skeleton";
 import { PageTheme } from "@/core/ui/page-theme";
 import { accountHref, ZZZ_HREF } from "../../lib/urls";
-import { cachedAccounts, cachedAgent } from "../../service/cached";
+import { cachedAccounts, cachedAgent, cachedWikiPortrait } from "../../service/cached";
 import { pickAccount } from "../account-tabs";
 import { AgentDetailView } from "../components/agent-detail";
 import { refreshLoginAfter } from "../cookie-flag";
@@ -54,6 +54,9 @@ export async function AgentArea({ params, searchParams }: { params: Params; sear
 
   const result = await cachedAgent(user.id, account.id, agentId);
   refreshLoginAfter(user.id, account.id, result);
+  // 全身立繪在百科 讀不到時畫面退回戰績的胸像
+  const wiki = result.ok ? result.agent?.wikiEntry : null;
+  const fullPortrait = result.ok && result.agent && wiki ? await cachedWikiPortrait(wiki, result.agent.skinName) : null;
   return (
     <div className="page-stack">
       <BackLink href={accountHref(account.id)}>{account.nickname ?? "絕區零"} 的代理人</BackLink>
@@ -63,7 +66,7 @@ export async function AgentArea({ params, searchParams }: { params: Params; sear
           {result.message}
         </p>
       ) : result.agent ? (
-        <AgentDetailView agent={result.agent} />
+        <AgentDetailView agent={result.agent} fullPortrait={fullPortrait} />
       ) : (
         <EmptyState icon="users" title="這個帳號沒有這個代理人" />
       )}

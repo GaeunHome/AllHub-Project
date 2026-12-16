@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OTHER_SESSION, TEST_SESSION, requireModule, requireSession } from "@/dev/session-stub";
-import { markup, mocksOf, textOf, withoutScripts } from "@/dev/test-helpers";
-import { accountView, agent, zzzNote } from "../../../dev/fixtures";
+import { escapeRegExp, markup, mocksOf, textOf, withoutScripts } from "@/dev/test-helpers";
+import { accountView, agent, agentDetail, zzzNote } from "../../../dev/fixtures";
 
 vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock("../../../service/cached", { spy: true });
 vi.mock("../../../service/accounts", { spy: true });
 vi.mock("../../../service/refresh", () => ({ refreshOwnCookie: vi.fn() }));
 
-const cached = mocksOf(await import("../../../service/cached"), "cachedAccounts", "cachedNote", "cachedCheckin", "cachedRewards", "cachedAgents", "cachedAgent", "cachedRedeemHistory");
+const cached = mocksOf(await import("../../../service/cached"), "cachedAccounts", "cachedNote", "cachedCheckin", "cachedRewards", "cachedAgents", "cachedAgent", "cachedRedeemHistory", "cachedWikiPortrait");
 const accounts = mocksOf(await import("../../../service/accounts"), "syncCookieInvalid");
 const { after } = await import("next/server");
 const { NotePanel } = await import("../../components/note-panel");
@@ -39,6 +39,7 @@ beforeEach(() => {
   cached.cachedAgents.mockReset().mockResolvedValue({ ok: true, agents: [agent()], fetchedAt: new Date() });
   cached.cachedAgent.mockReset().mockResolvedValue({ ok: true, agent: null, fetchedAt: new Date() });
   cached.cachedRedeemHistory.mockReset().mockResolvedValue([]);
+  cached.cachedWikiPortrait.mockReset().mockResolvedValue(null);
 });
 
 describe("即時便箋：cookie 失效標記看這一塊", () => {
@@ -107,6 +108,37 @@ describe("代理人詳情頁（/zzz/agents/[agentId]）", () => {
     expect(requireModule).toHaveBeenCalledWith("zzz");
     expect(cached.cachedAccounts).toHaveBeenCalledWith(OTHER_SESSION.id);
     expect(cached.cachedAgent).toHaveBeenCalledWith(OTHER_SESSION.id, 1, 1191);
+  });
+
+  const FULL = "https://act-upload.hoyoverse.com/event-ugc-hoyowiki/full-1191.png";
+  const BUST = agentDetail().portrait!;
+
+  it("有百科頁_用代理人的百科頁與造型讀全身立繪，畫在左邊的舞台；不再畫胸像", async () => {
+    cached.cachedAgent.mockResolvedValue({ ok: true, agent: agentDetail({ wikiEntry: 312, skinName: "夏日浪潮" }), fetchedAt: new Date() });
+    cached.cachedWikiPortrait.mockResolvedValue(FULL);
+
+    const out = markup((await area("1191", "1")) as never);
+
+    expect(cached.cachedWikiPortrait).toHaveBeenCalledWith(312, "夏日浪潮");
+    expect(out).toMatch(new RegExp(`class="zzz-stage"[\\s\\S]*src="${escapeRegExp(FULL)}"`));
+    expect(out).not.toContain(BUST);
+  });
+
+  it("讀不到百科的立繪_退回戰績的胸像（照胸像的比例），畫面照樣能用", async () => {
+    cached.cachedAgent.mockResolvedValue({ ok: true, agent: agentDetail(), fetchedAt: new Date() });
+
+    const out = markup((await area("1191", "1")) as never);
+
+    expect(out).not.toContain('class="zzz-stage"');
+    expect(out).toMatch(new RegExp(`class="zzz-portrait"[\\s\\S]*src="${escapeRegExp(BUST)}"`));
+  });
+
+  it("沒有百科頁（新角色）_不去讀百科，直接用胸像", async () => {
+    cached.cachedAgent.mockResolvedValue({ ok: true, agent: agentDetail({ wikiEntry: null }), fetchedAt: new Date() });
+
+    await area("1191", "1");
+
+    expect(cached.cachedWikiPortrait).not.toHaveBeenCalled();
   });
 
   it("這個帳號沒有這個代理人_說沒有；還沒連結帳號_請先連結", async () => {
