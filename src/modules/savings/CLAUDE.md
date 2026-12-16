@@ -48,7 +48,7 @@
 - 薪水是 `kind = income`、`allocate = true` 的固定收支（建議遇假日提前：發薪日只能提前）。`allocateSalary` 帶 `ruleId`、`period`，在一個交易裡記收入再轉到各帳戶（都不能是信用卡、目的不重複、合計不超過薪水），收入與轉帳都標這一期、同一個交易認領游標。建議金額 `suggestAllocation()`：照每月規劃，有目標的最多分到目標，有持股的投資帳戶不列。
 - 信用卡（`lib/cards.ts`、`service/cards.ts`）：
   - 截止日每期照帳單填（使用者的決定）：不能早於結帳日、不能晚於結帳後 60 天（`MAX_DUE_DAYS`），照填的存；逾期、通知與畫面的日期一律用 `payableDueDate()`（遇假日順延）。視窗的預設由伺服器的 `defaultDueDate()` 填（帳單上印的日子，不順延）。
-  - 填帳單（`enterCardBill`）：寫一張 `savings_card_bills`（每卡每結帳日一張），跟紀錄算到結帳日的未繳比（`billDifference()`）：帳單多就在結帳日記一筆支出「未記錄的刷卡（帳單差額）」，少就記一筆調整，帶 `card_bill_id`。同一期再填先刪上次補的再重算；刪掉補的那筆＝撤銷帳單；補的支出只能改分類與備註，補的調整不能改。
+  - 填帳單（`enterCardBill`）：寫一張 `savings_card_bills`（每卡每結帳日一張），跟紀錄算到結帳日的未繳比（`billDifference()`）：帳單多就在結帳日記一筆支出，備註是結帳月份的「10 月刷卡差額」（`unrecordedNote()`），少就記一筆調整，帶 `card_bill_id`。同一期再填先刪上次補的再重算；刪掉補的那筆＝撤銷帳單；補的支出只能改分類與備註，補的調整不能改。
   - 有結帳日的卡：結帳日（嚴格早於今天）後還沒填是 `needs-bill`，金額是照紀錄估的 `estimate`（0 也列）；填了之後 `remainingDue > 0` 才列「已繳」。沒有結帳日的卡要自己按填帳單（那天當結帳日）。已繳＝結帳後轉進這張卡的合計（`listCardBills()` 的 `paid`）。
   - 已繳（`payCard`）：從存款帳戶轉到卡；帶 `billAmount` 時同一個交易先填帳單。不夠扣用本期還要繳的算（`creditCardStatuses()`）。信用卡不能更新餘額。
 - 持股（`lib/holdings.ts`、`lib/quotes.ts`、`service/holdings.ts`、`service/quotes.ts`）：

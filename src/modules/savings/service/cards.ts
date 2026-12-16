@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, inArray, ne, or, sql, type SQL } from "drizzle-
 import { db, type Executor } from "@/core/db";
 import { lockUserRow } from "@/core/db/users";
 import { savingsAccounts, savingsCardBills, savingsTransactions, type SavingsAccount, type SavingsCardBill, type SavingsTransaction } from "../data/schema";
-import { billCutoff, billDifference, billPayments, fillStatementDate, isStatementDate, lastStatementDate, type CardStatement } from "../lib/cards";
+import { billCutoff, billDifference, billPayments, fillStatementDate, isStatementDate, lastStatementDate, unrecordedNote, type CardStatement } from "../lib/cards";
 import { addDays, earliestOf, taipeiToday, type DateKey } from "../lib/dates";
 import { accountStartDate } from "../lib/ledger";
 import { MAX_AMOUNT } from "../lib/money";
@@ -31,8 +31,6 @@ export type PayCardFields = { cardId: string; fromAccountId: string; amount: str
 export type CardBillFields = { cardId: string; amount: string; statementDate: string; dueDate: string; categoryId: string };
 
 const PAY_CARD_NOTE = "繳卡費";
-// 從紀錄頁看得出這一筆是填帳單時補的
-const UNRECORDED_NOTE = "未記錄的刷卡（帳單差額）";
 const BILL_ADJUST_NOTE = "帳單差額";
 // 帳戶詳情列最近幾張帳單 排程清掉更舊的
 const KEPT_BILLS = 5;
@@ -158,7 +156,7 @@ async function writeBill(
     // 卡是這一期中間才開始記帳的 補的那一筆要算進目前餘額 不能早於開始記帳那天
     const start = accountStartDate(card);
     const date = statementDate < start ? start : statementDate;
-    const fields = difference > 0 ? { kind: "expense" as const, categoryId: input.categoryId, amount: difference, note: UNRECORDED_NOTE } : { kind: "adjust" as const, amount: 0 - difference, note: BILL_ADJUST_NOTE };
+    const fields = difference > 0 ? { kind: "expense" as const, categoryId: input.categoryId, amount: difference, note: unrecordedNote(statementDate) } : { kind: "adjust" as const, amount: 0 - difference, note: BILL_ADJUST_NOTE };
     await tx.insert(t).values({ userId, accountId: card.id, date, cardBillId: bill.id, ...fields });
   }
   return { bill, difference };

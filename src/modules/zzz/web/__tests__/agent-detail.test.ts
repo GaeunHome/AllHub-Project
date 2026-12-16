@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { declarationOf, stylesheetRules } from "@/dev/stylesheet";
 import { markup, textOf } from "@/dev/test-helpers";
 import { parseAgentDetail } from "../../lib/agents";
 import { AgentDetailView } from "../components/agent-detail";
@@ -66,5 +67,15 @@ describe("代理人詳情的驅動光碟評分（跟星穹鐵道的遺器總評�
       expect(html).not.toContain("data-grade");
       expect(html.length).toBeLessThan(rated.length);
     }
+  });
+});
+
+describe("代理人詳情的立繪", () => {
+  // 發生過的 HoYoLAB 的立繪是寬 684 高 356 的橫幅胸像 放進直式的框只佔底部 上面空一大片 角色看起來歪一邊
+  it("框的長寬比跟 HoYoLAB 的立繪一樣（684×356），各種寬度都不換比例，整張圖剛好鋪滿", () => {
+    const frames = stylesheetRules().filter(({ selectors }) => selectors.includes(".zzz-portrait"));
+
+    expect(frames.map(({ body }) => declarationOf(body, "aspect-ratio"))).toEqual(["684 / 356"]);
+    expect(frames.map(({ body }) => body).join("")).not.toMatch(/aspect-\[/);
   });
 });

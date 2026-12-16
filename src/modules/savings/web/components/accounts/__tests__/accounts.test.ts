@@ -63,12 +63,12 @@ describe("填帳單", () => {
     return describedBy ? textOf(markup.match(new RegExp(`<p id="${describedBy}"[^>]*>([\\s\\S]*?)</p>`))?.[1] ?? "") : "";
   };
 
-  it("帳單金額照銀行 App 填：先填紀錄算的這一期未繳；差額會記成「未記錄的刷卡」的說明接在欄位上；差額的分類選填、只列支出", () => {
+  it("帳單金額照銀行 App 填：先填紀錄算的這一期未繳；差額會記成「10 月刷卡差額」（帳單的月份）的說明接在欄位上；差額的分類選填、只列支出", () => {
     const markup = bill();
 
     expect(valueOf(markup, "amount")).toBe("12480");
     expect(valueOf(markup, "cardId")).toBe("6");
-    expect(describedHint(markup, "amount")).toContain("未記錄的刷卡");
+    expect(describedHint(markup, "amount")).toContain("10 月刷卡差額");
     expect(optionsOf(markup, "categoryId")).toEqual(["未分類", "餐飲"]);
     expect(inputOf(markup, "payToo")).toContain('type="checkbox"');
   });

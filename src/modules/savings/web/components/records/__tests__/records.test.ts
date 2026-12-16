@@ -280,7 +280,7 @@ describe("定期定額多扣的退款", () => {
 });
 
 describe("填帳單時補的紀錄", () => {
-  const UNRECORDED = record({ id: 90, accountId: 3, accountName: "國泰信用卡", categoryId: null, categoryName: null, amount: 520, date: "2026-10-05", note: "未記錄的刷卡（帳單差額）", cardBillId: 4 });
+  const UNRECORDED = record({ id: 90, accountId: 3, accountName: "國泰信用卡", categoryId: null, categoryName: null, amount: 520, date: "2026-10-05", note: "10 月刷卡差額", cardBillId: 4 });
   const BILL_ADJUST = record({ id: 91, kind: "adjust", accountId: 3, accountName: "國泰信用卡", categoryId: null, categoryName: null, amount: 300, date: "2026-10-05", note: "帳單差額", cardBillId: 4 });
 
   it("補的刷卡只能改分類和備註：金額、日期與帳戶原樣送回 updateTransactionAction（伺服器擋下其他改動）", () => {

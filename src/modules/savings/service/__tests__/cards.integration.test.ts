@@ -108,7 +108,7 @@ describe("enterCardBill（填帳單：金額與截止日照銀行的，跟紀錄
 
     expect(first).toMatchObject({ difference: 9480, bill: { accountId: card.id, statementDate: "2026-10-05", dueDate: "2026-10-20", amount: 12_480 } });
     expect((await reconciles()).map((t) => [t.kind, t.accountId, t.amount, t.date, t.categoryId, t.note, t.cardBillId])).toEqual([
-      ["expense", card.id, 9480, "2026-10-05", null, "未記錄的刷卡（帳單差額）", first.bill.id],
+      ["expense", card.id, 9480, "2026-10-05", null, "10 月刷卡差額", first.bill.id],
     ]);
 
     const second = await enterCardBill(me, billFields(card.id, { amount: "12,000" }), NOW);
@@ -224,11 +224,11 @@ describe("enterCardBill（填帳單：金額與截止日照銀行的，跟紀錄
     expect(await billNow(card)).toMatchObject({ statementAmount: 3000, paid: 2000, remainingDue: 1000, owedNow: 1000 });
   });
 
-  it("開始記帳時還沒繳的那一期（7/5 結帳，8/1 才開始記帳）也能填_補的那一筆記在開始記帳那天", async () => {
+  it("開始記帳時還沒繳的那一期（7/5 結帳，8/1 才開始記帳）也能填_補的那一筆記在開始記帳那天，備註照帳單的月份寫 7 月刷卡差額", async () => {
     const { card } = await cathay(-3000);
 
     expect((await enterCardBill(me, billFields(card.id, { statementDate: "2026-07-05", dueDate: "2026-07-20", amount: "3,500" }), NOW)).difference).toBe(500);
-    expect((await reconciles()).map((t) => [t.amount, t.date])).toEqual([[500, "2026-08-01"]]);
+    expect((await reconciles()).map((t) => [t.amount, t.date, t.note])).toEqual([[500, "2026-08-01", "7 月刷卡差額"]]);
   });
 
   it("沒有結帳日（也沒有舊的截止日設定）的卡也能填：填的那天就是結帳日，截止日照填的存；那天以前的紀錄才算這一期，之後還沒繳清就列進待處理", async () => {

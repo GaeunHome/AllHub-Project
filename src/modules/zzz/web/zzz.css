@@ -225,8 +225,10 @@
 .zzz-detail {
   @apply grid items-start gap-6 lg:grid-cols-2;
 }
+/* HoYoLAB 的立繪是寬 684 高 356 的橫幅胸像 框照同樣比例 不然圖擠在一邊 */
 .zzz-portrait {
-  @apply relative aspect-[4/5] overflow-hidden rounded-xl sm:aspect-[5/4] lg:aspect-[4/5];
+  @apply relative overflow-hidden rounded-xl;
+  aspect-ratio: 684 / 356;
   background-color: var(--zzz-painting, var(--zzz-tile));
 }
 .zzz-portrait-name {
