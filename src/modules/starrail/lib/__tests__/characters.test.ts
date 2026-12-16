@@ -229,6 +229,16 @@ describe("parseCharacters：角色列表與詳情", () => {
     ]);
   });
 
+  it("歡愉命途的歡愉技（真實回應的 point_type 4）_跟技能一樣列出，不算少欄位", () => {
+    const data = sampleData();
+    Object.assign(data.avatar_list[0].skills[0], { point_type: 4, remake: "歡愉技" });
+
+    const { characters, missing } = parseCharacters(data);
+
+    expect(characters[0].traces[0]).toMatchObject({ kind: "skill", name: "強寇", typeLabel: "歡愉技", level: 6 });
+    expect(missing.join()).not.toContain("point_type");
+  });
+
   it("真實回應出現過認不得的 point_type：跳過那一項 log 記下代碼才知道是什麼", () => {
     const data = sampleData();
     (data.avatar_list[0].skills[0] as { point_type: number }).point_type = 9;

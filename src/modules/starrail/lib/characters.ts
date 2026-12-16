@@ -72,7 +72,8 @@ export function interpretCharacters(json: unknown): HoyolabResult<CharacterList>
   return result;
 }
 
-const TRACE_KINDS: Record<number, Trace["kind"]> = { 1: "bonus", 2: "skill", 3: "major" };
+// 4 是歡愉命途的歡愉技 跟技能一樣有等級
+const TRACE_KINDS: Record<number, Trace["kind"]> = { 1: "bonus", 2: "skill", 3: "major", 4: "skill" };
 
 export function parseCharacters(data: unknown): CharacterList {
   const missing = createMissing();
