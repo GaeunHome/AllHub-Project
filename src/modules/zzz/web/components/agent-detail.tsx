@@ -87,7 +87,7 @@ function Portrait({ agent }: { agent: AgentDetail }) {
       <span aria-hidden className="zzz-portrait-name">
         {agent.name}
       </span>
-      <ExternalImage src={externalAssetUrl(agent.portrait)} alt="" fill loading="eager" className="object-contain object-bottom" />
+      <ExternalImage src={externalAssetUrl(agent.portrait)} alt="" fill loading="eager" className="object-cover" />
     </div>
   );
 }

@@ -338,7 +338,7 @@ export function handle({ req, url, body, json, text, image }) {
     const name = AGENTS.find((agent) => String(agent.id) === key)?.name ?? "?";
     if (kind === "head") return image(`繩${key.slice(-2)}`, { width: 128, height: 128 });
     if (kind === "square") return image(name, { width: 160, height: 200 });
-    if (kind === "vertical") return image(name, { width: 640, height: 800 });
+    if (kind === "vertical") return image(name, { width: 684, height: 356 });
     if (kind === "weapon") return image(`音擎${key.slice(-2)}`, { width: 128, height: 128 });
     if (kind === "disc") return image(Array.from(decodeURIComponent(key))[0], { width: 88, height: 88, round: true });
     if (kind === "reward") return image(`獎${key}`, { width: 80, height: 80 });
