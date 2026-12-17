@@ -1,6 +1,6 @@
 # 國旗的來源與授權
 
-這個資料夾的圖來自 [circle-flags](https://github.com/HatScripts/circle-flags)，只留兩個字母的國家代碼，內容沒有修改。
+這個資料夾的圖來自 [circle-flags](https://github.com/HatScripts/circle-flags)，只留天氣的國外城市用到的國家（`src/modules/weather/lib/cities.ts`），內容沒有修改。
 
 ```text
 # MIT License

@@ -57,4 +57,12 @@ describe("管理城市的視窗（使用者要的：不用拖曳）", () => {
 
     expect(textOf(html([home, ...nine]))).toContain("新增城市");
   });
+
+  it("以前用英文搜尋加的城市照常列出 國旗已經不在就不畫 才不會破圖", () => {
+    const page = html([home, { key: "5", id: 5, name: "Berlin", country: "de" }, { key: "7", id: 7, name: "東京", country: "jp" }]);
+
+    expect(textOf(page)).toContain("Berlin");
+    expect(page).not.toContain("/images/flags/de.svg");
+    expect(page).toContain("/images/flags/jp.svg");
+  });
 });

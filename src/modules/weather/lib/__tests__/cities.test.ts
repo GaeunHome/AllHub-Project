@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { WORLD_CITIES, parsePlaceChoice } from "../cities";
 import { COUNTIES } from "../counties";
@@ -31,5 +31,11 @@ describe("parsePlaceChoice：表單送來的地點", () => {
       expect(parsePlaceChoice(place.name), place.name).toEqual({ ok: true, value: { kind: "world", ...place } });
       expect(existsSync(`public/images/flags/${place.country}.svg`), place.name).toBe(true);
     }
+  });
+
+  it("國旗只留內建城市用到的：清單拿掉國家時圖也要一起刪", () => {
+    const flags = readdirSync("public/images/flags").filter((file) => file.endsWith(".svg"));
+
+    expect(flags.sort()).toEqual([...new Set(WORLD_CITIES.map((place) => `${place.country}.svg`))].sort());
   });
 });

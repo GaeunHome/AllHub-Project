@@ -232,7 +232,8 @@ export function ReviewSession({ userId, plan }: { userId: string; plan: ReviewPl
   );
 }
 
-function ReviewSkeleton() {
+/** 頁面的 Suspense 也用這個 讀完字卡前後才不會跳一下 */
+export function ReviewSkeleton() {
   return (
     <LoadingState label="載入字卡…" className="kr-review">
       <Skeleton className="h-9 w-full" />

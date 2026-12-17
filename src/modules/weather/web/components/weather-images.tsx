@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { COUNTRY_NAMES } from "../../lib/cities";
 import type { WeatherArt } from "../weather-view";
 import type { AdviceArt } from "../detail-view";
 
@@ -18,6 +19,7 @@ export function TileImage({ art }: { art: TileArt }) {
 
 /** 台灣的縣市沒有國家代碼 不畫 名稱旁邊已經看得出是哪裡 所以對報讀器是裝飾 */
 export function Flag({ country, size }: { country: string | null; size: number }) {
-  if (!country) return null;
+  // 只留內建城市的國旗 以前用英文搜尋加的其他國家不畫 才不會破圖
+  if (!country || !Object.hasOwn(COUNTRY_NAMES, country)) return null;
   return <Image src={`/images/flags/${country}.svg`} alt="" width={size} height={size} unoptimized className="shrink-0" />;
 }
