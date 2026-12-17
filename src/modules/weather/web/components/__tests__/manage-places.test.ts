@@ -6,7 +6,7 @@ vi.mock("@/core/auth", () => import("@/dev/session-stub"));
 
 const { PlaceManager } = await import("../manage-places");
 
-const city = (id: number | null, name: string) => ({ key: id === null ? "home" : String(id), id, name, country: null });
+const city = (id: number | null, name: string, country: string | null = null) => ({ key: id === null ? "home" : String(id), id, name, country });
 const home = city(null, "臺北市");
 const cities = [city(7, "東京"), city(8, "首爾"), city(9, "大阪")];
 const html = (tabs = [home, ...cities]) => markup(createElement(PlaceManager, { tabs }));
@@ -56,5 +56,13 @@ describe("管理城市的視窗（使用者要的：不用拖曳）", () => {
     const nine = Array.from({ length: 9 }, (_, index) => city(index + 1, `城市${index + 1}`));
 
     expect(textOf(html([home, ...nine]))).toContain("新增城市");
+  });
+
+  it("以前用英文搜尋加的城市照常列出 國旗已經不在就不畫 才不會破圖", () => {
+    const page = html([home, city(5, "Berlin", "de"), city(7, "東京", "jp")]);
+
+    expect(textOf(page)).toContain("Berlin");
+    expect(page).not.toContain("/images/flags/de.svg");
+    expect(page).toContain("/images/flags/jp.svg");
   });
 });

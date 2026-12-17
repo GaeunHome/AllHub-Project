@@ -9,7 +9,7 @@
   - 「我的城市」（`place-chips.tsx`）與「管理」視窗（`manage-places.tsx`，不用拖曳，使用者要的）：上移下移用 `core/order.ts` 的 `swapTarget()`、`movedIds()`，存在 `sort_order`。點了就亮：`pending-place.tsx` 用 `useLinkStatus()` 加標記。
   - 首頁的縣市固定第一個（`PLACE_HOME`，不是 `weather_places` 的列，不能排序移除）；存著的城市跟它一樣時不再列一次（`placeTabs()`，資料留著），新增城市時不收首頁的縣市。其他的存在 `weather_places`（每人最多 10 個 `PLACE_LIMIT`，先 `lockUserRow` 再數；`kind` 是 `county` 或 `world`）。
   - 國外城市固定用內建清單 `lib/cities.ts` 的 `WORLD_CITIES`（使用者要的：不開放搜尋；Open-Meteo 用中文查不穩），表單只送名稱，`parsePlaceChoice()` 用清單的座標與時區；以前用英文搜尋加的照常能用。每個國外城市各讀一次，照座標共用快取。
-  - 圖片（使用者不要線條圖示）：天氣與建議的圖是 `public/images/weather/*.png`（Fluent Emoji 3D），國旗是 `public/images/flags/<國碼>.svg`（circle-flags，檢查過沒有腳本），各自的 `LICENSE.md` 不能刪。挑圖用 `weatherArt(描述, 是不是晚上)`。
+  - 圖片（使用者不要線條圖示）：天氣與建議的圖是 `public/images/weather/*.png`（Fluent Emoji 3D），國旗是 `public/images/flags/<國碼>.svg`（circle-flags，檢查過沒有腳本），只留 `WORLD_CITIES` 用到的國家（`cities.test.ts` 檢查，加新國家的城市時從 circle-flags 補圖），清單外的國家 `Flag` 不畫；各自的 `LICENSE.md` 不能刪。挑圖用 `weatherArt(描述, 是不是晚上)`。
 - 右邊選到的地方（`place-detail.tsx`，文字在 `web/detail-view.ts`；字級只有三種，使用者要的）：現在、一週的每小時與 36 小時各包一層 `Suspense`、key 帶城市，不然換城市時要等舊的讀完（`weather-page.test.ts` 的〈切換城市〉）；同一次請求同一城市只讀一次（`web/place-week.ts` 用 React `cache`）。建議清單（`adviceRows()`）讀不到的那列不畫。空氣品質只用縣市最差的測站（`airView()`，卡片共用）。
 - 每小時：點一週的某一天打開（`week-list.tsx`，`place-detail.tsx` 的 `WeekWithHours`，在 `Suspense` 裡讀到才能點，不影響一週）。台灣用氣象署 F-D0047-089（`cachedCountyHours()`，三天，溫度是時間點、降雨與天氣是 3 小時一段，`parseCwaHours()` 找涵蓋的那段，**尚未用真實的授權碼驗證**），第四天起不能點開；國外跟一週同一個 Open-Meteo 回應（`parseOpenMeteoHours()`），不多用額度。過去的小時不列（`upcomingHours()`），一週從當地的今天算（`fromToday()`，在快取外面濾）。
 - 一週：台灣用氣象署 F-D0047-091（**尚未用真實的授權碼驗證**），國外用 Open-Meteo（CC BY 4.0，出處寫在 i 圓圈）。Open-Meteo 每個 IP 每天 1 萬次、Vercel 的 IP 共用，撞到過限制，所以用座標當快取 key 大家共用。解析在 `lib/weekly.ts`。

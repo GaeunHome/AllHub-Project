@@ -53,7 +53,6 @@ export const youtubeVideos = pgTable(
 
 /** 每人一列 API Key 與模型在 youtube_ai_keys */
 export const youtubeSettings = pgTable("youtube_settings", {
-  // 資料庫裡還有舊的 id 欄 部署時線上的舊程式還會寫它 先留著不用
   userId: uuid("user_id")
     .primaryKey()
     .references(() => coreUsers.id, { onDelete: "cascade" }),
