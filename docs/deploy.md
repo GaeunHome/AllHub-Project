@@ -247,6 +247,21 @@ Hobby 方案的 Instant Rollback 只能回到上一個 production 部署。網�
 
 關掉之後網站照常運作。確認：專案 → **Advisors** → **Security Advisor** 沒有 `rls_disabled_in_public`。畫面跟這裡不一樣時以官方說明為準：[Securing your API › Disable the Data API](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)。
 
+**關掉之後 log 每 30 秒出現一次 `schema "pg_pgrst_no_exposed_schemas" does not exist`（3F000）**：這是正常的。Supabase 關掉 Data API 時沒有停掉 PostgREST，只把它要讀的 schema 換成一個不存在的名稱，它讀不到就記一筆錯誤。網站不經過 PostgREST，所以不受影響，只是 Postgres 的 log 變多。
+
+想清掉的話，到 **SQL Editor** 執行一次，讓它改讀一個空的 schema：
+
+```sql
+create schema pgrst_no_exposed_schemas;
+alter role authenticator set pgrst.db_schemas = 'pgrst_no_exposed_schemas';
+notify pgrst;
+```
+
+- 只多一個空的 schema 與 `authenticator` 角色的一項設定，網站的資料表與 db-migrate 都不受影響，Data API 照樣關著。
+- 確認：一兩分鐘後到 **Logs** → **Postgres**，最新的紀錄不再出現這個錯誤。
+- 以後要重新打開 Data API，打開前先執行 `alter role authenticator reset pgrst.db_schemas;` 與 `notify pgrst;`。
+- 官方說明：[schema "pg_pgrst_no_exposed_schemas" does not exist](https://supabase.com/docs/guides/troubleshooting/schema-pg_pgrst_no_exposed_schemas-does-not-exist)。
+
 ### 資料庫連線的加密
 
 - **一律加密並驗證憑證**：網站、db-migrate 與 `npm run account` 連 Supabase 時一律用 TLS，並驗證伺服器的憑證是 Supabase 的根憑證（`src/core/db/supabase-ca.ts`）簽的、主機名稱也對得上。有人在中間冒充資料庫時，連線會在送出帳號密碼之前中斷。
