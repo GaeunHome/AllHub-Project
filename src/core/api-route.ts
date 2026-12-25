@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 import { canUseModule, currentSession, type SessionUser } from "./auth";
 import { logError } from "./errors";
@@ -24,6 +25,8 @@ export async function withSession(guard: RouteGuard, work: (user: SessionUser) =
     if (guard.module !== undefined && !(await canUseModule(user, guard.module))) return jsonResponse({ error: "forbidden" }, 403);
     return await work(user);
   } catch (error) {
+    // build 時讀 cookie 會被 Next 中止 那是它改成每次請求才執行的訊號 不是失敗
+    unstable_rethrow(error);
     logError(guard.scope, "API 失敗", error);
     return jsonResponse({ error: guard.failure }, 500);
   }
