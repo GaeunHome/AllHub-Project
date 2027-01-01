@@ -22,7 +22,7 @@ paths:
 
 - 全部升到最新，`npm audit` 連開發工具也是 0（站長的決定）。
 - TypeScript 6 與 7 共存：`typescript` 指向 `@typescript/typescript6`（Next 的建置、typescript-eslint 與 `architecture.test.ts` 用，指令 `tsc6`），`@typescript/native` 是 7（`tsc`，型別檢查），7.x 有 API 後再合成一個。
-- `package.json` 的 `overrides` 把開發工具帶的有漏洞的版本換掉，上游改要修正版後拿掉：drizzle-kit 帶的舊 esbuild、ESLint 與 typescript-eslint 的 `minimatch@^10` → `^11.0.10`（10.x 沒有修正版）、ESLint 的 `cross-spawn@^7` → `^7.1.2`。
+- `package.json` 的 `overrides` 把開發工具帶的有漏洞的版本換掉，上游改要修正版後拿掉：drizzle-kit 帶的舊 esbuild、ESLint 與 typescript-eslint 的 `minimatch@^10` → `^11.0.33`（10.x 沒有修正版）、ESLint 的 `cross-spawn@^7` → `^7.1.2`。
 - ESLint 10 的外掛（react、import、jsx-a11y）安裝時會警告 peer，lint 實測正常。`@types/node` 跟網站與 GitHub Actions 的 Node 一樣留在 24。
 - postgres 驅動的 `max_pipeline: 1` 要等 Supabase 的 Supavisor 升到 2.10 才能拿掉。升級驅動或改連線設定時，本機的 PGlite 測不出連線池的問題，上線後要在正式站連續操作幾分鐘確認。
 
