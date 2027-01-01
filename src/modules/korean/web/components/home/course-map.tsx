@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/core/ui/icon";
 import type { CourseStageView } from "../../korean-view";
 
-const STAGE_NUMBERS = ["一", "二", "三", "四", "五", "六", "七", "八"];
+const STAGE_NUMBERS = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 
 /** 課不鎖順序 建議的下一課是主色 那一段的編號是朱紅 */
 export function CourseMap({ stages }: { stages: CourseStageView[] }) {
