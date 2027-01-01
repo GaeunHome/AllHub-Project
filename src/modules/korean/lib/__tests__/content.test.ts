@@ -121,7 +121,14 @@ describe("字母課與發音規則課的內容", () => {
     expect(grammar.filter((lesson) => lesson.stage === 8)).toHaveLength(12);
   });
 
-  it("課程地圖八段都開放，每一課都在地圖上（文法 3 級多兩段）", () => {
+  it("文法 4 級兩段各 12 課（站長通過的課綱，2027-01-01）：原因讓步與對比、被動使動與書面表達", () => {
+    const grammar = content.lessons.filter((lesson) => lesson.quiz.kind === "grammar");
+
+    expect(grammar.filter((lesson) => lesson.stage === 9)).toHaveLength(12);
+    expect(grammar.filter((lesson) => lesson.stage === 10)).toHaveLength(12);
+  });
+
+  it("課程地圖十段都開放，每一課都在地圖上（文法 4 級多兩段）", () => {
     expect(COURSE_STAGES.map((stage) => [stage.no, stage.lessons.length])).toEqual([
       [1, 5],
       [2, 10],
@@ -131,9 +138,12 @@ describe("字母課與發音規則課的內容", () => {
       [6, 12],
       [7, 12],
       [8, 12],
+      [9, 12],
+      [10, 12],
     ]);
     expect(COURSE_STAGES.slice(4, 6).map((stage) => stage.title)).toEqual(["文法 2 級：連接與經驗", "文法 2 級：能力、義務與請求"]);
-    expect(COURSE_STAGES.slice(6).map((stage) => stage.title)).toEqual(["文法 3 級：推測、原因與時間", "文法 3 級：變化、目的與轉述"]);
+    expect(COURSE_STAGES.slice(6, 8).map((stage) => stage.title)).toEqual(["文法 3 級：推測、原因與時間", "文法 3 級：變化、目的與轉述"]);
+    expect(COURSE_STAGES.slice(8).map((stage) => stage.title)).toEqual(["文法 4 級：原因、讓步與對比", "文法 4 級：被動、使動與書面表達"]);
     expect(COURSE_STAGES.flatMap((stage) => stage.lessons).length).toBe(content.lessons.length);
   });
 
@@ -258,11 +268,13 @@ describe("文法課的檢查擋得住", () => {
     expect(check({})).toEqual([]);
   });
 
-  it("文法 2 級與 3 級的四段（stage 5–8）也算文法課；文法課放到字母或發音規則的段擋下", () => {
+  it("文法 2 到 4 級的六段（stage 5–10）也算文法課；文法課放到字母或發音規則的段擋下", () => {
     expect(check({ stage: 5 })).toEqual([]);
     expect(check({ stage: 6 })).toEqual([]);
     expect(check({ stage: 7 })).toEqual([]);
     expect(check({ stage: 8 })).toEqual([]);
+    expect(check({ stage: 9 })).toEqual([]);
+    expect(check({ stage: 10 })).toEqual([]);
     expect(check({ stage: 2 }).length).toBeGreaterThan(0);
   });
 
