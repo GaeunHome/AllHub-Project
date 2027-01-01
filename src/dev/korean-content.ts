@@ -733,8 +733,8 @@ export function checkLessons(content: LessonContent, lock: string[]): string[] {
     if (seen.has(item)) problems.push(`${at}：id 重複`);
     seen.add(item);
     if (!lockSet.has(item)) problems.push(`${at}：沒有寫進 lessons.lock`);
-    // id 的開頭決定是哪一段 字母 1 發音規則 2 文法 1 級的兩段 3 4 2 級的 5 6 3 級的 7 8 4 級的 9 10
-    const expected = lesson.id.startsWith("letters-") ? [1] : lesson.id.startsWith("rule-") ? [2] : [3, 4, 5, 6, 7, 8, 9, 10];
+    // id 的開頭決定是哪一段 字母 1 發音規則 2 文法 1 級的兩段 3 4 2 級的 5 6 3 級的 7 8 4 級的 9 10 5 級 11 6 級 12
+    const expected = lesson.id.startsWith("letters-") ? [1] : lesson.id.startsWith("rule-") ? [2] : [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     if (!expected.includes(lesson.stage)) problems.push(`${at}：stage 跟 id 的開頭對不上`);
     if ((lesson.stage >= 3) !== (lesson.quiz.kind === "grammar")) problems.push(`${at}：文法的課才用文法的練習`);
     if (!lesson.title || !lesson.heading || lesson.body.length === 0) problems.push(`${at}：名稱、標題或說明是空的`);

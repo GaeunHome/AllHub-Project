@@ -63,6 +63,12 @@ describe("文法課及格就排進間隔複習", () => {
     expect(result.scheduled).toBe(2);
   });
 
+  it("文法 5、6 級（第十一、十二段）也是文法課：及格就建卡", async () => {
+    const result = await sync(alice, { progress: [lesson(90, -10, "grammar-eumeuro"), lesson(90, -5, "grammar-n-chae")] });
+
+    expect(result.scheduled).toBe(2);
+  });
+
   it("沒及格不建卡；字母與發音規則的課及格也不建卡", async () => {
     const result = await sync(alice, { progress: [lesson(50, -10), lesson(100, -5, "rule-liaison")] });
 
