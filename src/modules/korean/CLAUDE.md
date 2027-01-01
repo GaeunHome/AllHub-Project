@@ -24,14 +24,14 @@
   - 朗讀用 `speechSynthesis`（`web/speech.ts`），優先挑裝置上的韓文語音，沒有時跳「這台裝置沒有韓文語音」（`useSay()`）。快捷鍵用 `listenPageKeys()`（有彈出層時不處理）。
   - 課程地圖（`courseView()`）的段來自 `lib/lessons.ts` 的 `COURSE_STAGES`，段的編號是 `course-map.tsx` 的 `STAGE_NUMBERS`，加段時一起加。課不鎖順序（站長的決定），照順序第一個還沒及格的是建議的下一課。
 - 字母表：資料在 `lib/content/hangul.json`，組字拆字在 `lib/hangul.ts`（Unicode 公式 `0xAC00 + (初聲 × 21 + 中聲) × 28 + 終聲`，不用套件；測試照 Unicode 碼位與標準發音法）。單獨念字母會念成名稱，所以子音念配 ㅏ、母音念配 ㅇ 的字（`sayJamo()`）。字母表不算進度。
-- 課（`lib/content/lessons.json` 字母與發音規則，`grammar.json` 文法 1–4 級）：
+- 課（`lib/content/lessons.json` 字母與發音規則，`grammar.json` 文法 1–6 級）：
   - 規則在 `lib/lesson-rules.ts`：`buildQuestions()` **在伺服器產生好再交給畫面**（hydration 才對得上）；`answerPractice()` 第一次答錯的最後再出一次；`practiceScore()` 是第一次就答對的比例，`PASS_SCORE` 80。內容只在伺服器讀（`lib/lessons.ts`），client 不能 import。
   - 課的 id 發出去不改（`lesson:<課 id>` 是進度的 key）：`lib/content/lessons.lock` 只增不減（跟讀的組也記在這裡），拿掉的放 `retired`。
   - 說明、題目由 AI 寫進 JSON，例詞與念法照韓國語基礎辭典、每個記 `krdict:<詞條編號>`；改完跑 `check` 與 `verify-pron <辭典資料夾>`。
   - 盲審：`quiz-export` 只輸出題目與選項給另一個 AI 自己作答（文法課另外用 `content-export` 給說明、變化表與例句，分兩步），結果寫進每課的 `review`（一輪一筆，記日期、模型、範圍、提出幾個問題與怎麼處理，不刪；從第 1 輪起依序編號，沒進某一輪的記成它的下一筆、範圍註明是整體的第幾輪，`check` 檢查）；i 圓圈有紀錄才寫「經另一個 AI 盲審」。不找母語者抽查、不做回報功能（站長的決定）。
   - 怎麼念的選項一律是音標形式（`phoneticProblems()`，照標準發音法），不然朗讀時會跟另一個選項念起來一樣；念起來一樣的母音算重複（`soundKey()`）；干擾選項寫真的會犯的錯。聽音選字同一組不放念起來一樣的（애 에、얘 예、왜 외 웨）。
   - 選項答完不用 `disabled`（停用的樣子會讓對錯的顏色變淡），改成不理會再按。`.kr-lesson` 在手機單欄也是 `minmax(0,1fr)`，太寬的變化表在 `.kr-conj-wrap` 裡橫捲。
-- 文法課（課綱是站長定的）：放在 `grammar.json` 而不是 `lessons.json`，因為授權不同（辭典的念法是 CC BY-SA，文法課是自己寫的與 Tatoeba 的 CC BY 2.0 FR）。id 是 `grammar-<形式>`，`stage` 3–10 依序是 1 到 4 級，每級兩段（盲審輸出用 `grammar-` 再挑 `stage`）。
+- 文法課（課綱是站長定的）：放在 `grammar.json` 而不是 `lessons.json`，因為授權不同（辭典的念法是 CC BY-SA，文法課是自己寫的與 Tatoeba 的 CC BY 2.0 FR）。id 是 `grammar-<形式>`，`stage` 3–10 依序是 1 到 4 級，每級兩段，11 是 5 級、12 是 6 級（盲審輸出用 `grammar-` 再挑 `stage`）。
   - 一課是變化表 `table.conj`、例句 `sentences`（3–6 句，`mark` 要含這課 `forms` 裡的一個，`src` 是 `tatoeba:<id>` 加作者 `by` 或 `ai`）與練習 5–8 題（`choice`、`fill`、`order`；`order` 的 `chunks` 照答案順序，`accept` 收其他正確語序）。
   - Tatoeba 的韓文原句不改字，中文自己重寫；改完跑 `verify-tatoeba <資料夾>`。
   - 寫法：例句與題目只用前面教過的文法（照課的順序），沒教過的固定說法寫在說明；說明與變化表寫出不規則（르 不規則碰到 -(으) 開頭不變也寫明）；干擾選項放進句子後不能也成立；標準的完整形與縮略形都算對；排序題列出所有正確語序。

@@ -176,6 +176,10 @@
   border: 1px solid var(--line);
   background-color: var(--surface-muted);
 }
+/* 十一以後是兩個字 原本的大小會貼到圓圈的邊 */
+.kr-stage-no[data-wide] {
+  @apply text-sm tracking-tighter;
+}
 .kr-toc-head[data-now] .kr-stage-no {
   color: #fffcf5;
   border-color: var(--accent);
